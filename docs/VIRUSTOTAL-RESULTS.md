@@ -1,6 +1,6 @@
 # Groundwork VirusTotal results
 
-Checked on 1 December 2026. VirusTotal accepted all 17 files. Of the 16 available results, 14 showed zero detections and two PTO DLLs had detections. High Fell Quarries was accepted and its vendor count was still unavailable.
+Checked on 1 December 2026. All 17 files have VirusTotal results. Fifteen showed zero detections and two PTO DLLs had detections.
 
 The report links identify the exact bytes by SHA-256. The two distinct DLLs were also submitted as individual files. Results apply to the bytes submitted and reflect the vendors that returned results.
 
@@ -9,7 +9,7 @@ The configurable PTO DLL received Cynet’s verdict **“Malicious (score: 100)�
 | File | Detections | Notes |
 | --- | --- | --- |
 | [Blackridge_Quarry.groundwork-simulator-map](https://www.virustotal.com/gui/file/1766b026765c62da337a35aa4a5f8e16f88273615cea2e3ee3d0c017bc21258e) | 0/63 |  |
-| [High_Fell_Quarries_v7.groundwork-simulator-map](https://www.virustotal.com/gui/file/af3633fbb3c853d57da3830eb521cc00d1dbdb47bb320a65bee5667cc25fceaf) | Pending | Accepted. Vendor count unavailable at the time of checking. |
+| [High_Fell_Quarries_v7.groundwork-simulator-map](https://www.virustotal.com/gui/file/af3633fbb3c853d57da3830eb521cc00d1dbdb47bb320a65bee5667cc25fceaf) | 0/64 | |
 | [UK-Aggregate-Tipper-v2.zip](https://www.virustotal.com/gui/file/db607baad86da819c2c54bddc6b481d52387cb8f5b612a8ffe22b41fe15b556d) | 0/67 |  |
 | [UK-Aggregate-Tipper-v2.zip › GroundworkTipperPTO.dll](https://www.virustotal.com/gui/file/bdfd3c9f37c22160b883b074ade9c8c233581a83a9c23c1833995513714f1333) | 2/68 | Cynet and SecureAge flagged the DLL. |
 | [UK-Aggregate-Tipper.zip](https://www.virustotal.com/gui/file/5bfd7c761c4d7309a656a2ccbd105aaacf634314927b7ceb8eb5a4e0a2d5e637) | 0/66 |  |
