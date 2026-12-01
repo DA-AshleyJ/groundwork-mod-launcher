@@ -1,5 +1,7 @@
 # Groundwork Mod Launcher
 
+[Full VirusTotal report](docs/VIRUSTOTAL-RESULTS.md)
+
 A Windows C# launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools. The executable uses a bundled build helper for vehicle preparation.
 
 ## Build locally
