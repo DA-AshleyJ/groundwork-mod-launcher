@@ -31,6 +31,8 @@ The [developer tools](MOD-AUTHORING.md#developer-tools) convert source models, i
 
 ## Download mods
 
+The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) lists scan results by SHA-256 for the release downloads, starter packages, source archive and standalone PTO DLLs.
+
 - [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Blackridge_Quarry.groundwork-simulator-map). Map for Groundwork 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
 
   <img src="docs/mod-screenshots/blackridge-quarry.webp" alt="Blackridge Quarry map overview showing the benches, haul road and settling pond" width="680">
