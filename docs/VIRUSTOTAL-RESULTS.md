@@ -4,6 +4,8 @@ Checked on 1 December 2026. VirusTotal accepted all 17 files. Of the 16 availabl
 
 The report links identify the exact bytes by SHA-256. The two distinct DLLs were also submitted as individual files. Results apply to the bytes submitted and reflect the vendors that returned results.
 
+The configurable PTO DLL received Cynet’s verdict **“Malicious (score: 100)”**, the only detection in its 1/68 result. The [PTO source](../Vehicle%20Mod%20Loader/NativePTO/tipper_pto.c) uses a Windows message hook on the game’s input thread to read the PTO key bindings. That hook is a possible explanation for the detection. The report does not identify what triggered it, and Cynet has not confirmed a false positive.
+
 | File | Detections | Notes |
 | --- | --- | --- |
 | [Blackridge_Quarry.groundwork-simulator-map](https://www.virustotal.com/gui/file/1766b026765c62da337a35aa4a5f8e16f88273615cea2e3ee3d0c017bc21258e) | 0/63 |  |
