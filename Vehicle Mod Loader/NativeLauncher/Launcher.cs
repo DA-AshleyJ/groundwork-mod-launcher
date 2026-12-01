@@ -1128,7 +1128,7 @@ namespace GroundworkLauncher {
                 setup.Click += delegate {
                     try {
                         Process.Start(new ProcessStartInfo(
-                            "https://github.com/AshleyJ1994/groundwork-mod-launcher/blob/main/docs/INSTALLING-MODS.md#map-game-folder-0147") {
+                            "https://github.com/DA-AshleyJ/groundwork-mod-launcher/blob/main/docs/INSTALLING-MODS.md#map-game-folder-0147") {
                             UseShellExecute = true
                         });
                     } catch (Exception error) { message.Text = error.Message; }

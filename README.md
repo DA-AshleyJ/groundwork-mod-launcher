@@ -31,25 +31,25 @@ The [developer tools](MOD-AUTHORING.md#developer-tools) convert source models, i
 
 ## Download mods
 
-- [Blackridge Quarry](https://github.com/AshleyJ1994/groundwork-mod-launcher/releases/download/mods-preview-1/Blackridge_Quarry.groundwork-simulator-map). Map for Groundwork 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
+- [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Blackridge_Quarry.groundwork-simulator-map). Map for Groundwork 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
 
   <img src="docs/mod-screenshots/blackridge-quarry.webp" alt="Blackridge Quarry map overview showing the benches, haul road and settling pond" width="680">
 
-- [High Fell Quarries v7](https://github.com/AshleyJ1994/groundwork-mod-launcher/releases/download/mods-preview-1/High_Fell_Quarries_v7.groundwork-simulator-map). Map for Groundwork 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
+- [High Fell Quarries v7](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/High_Fell_Quarries_v7.groundwork-simulator-map). Map for Groundwork 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
 
   <img src="docs/mod-screenshots/high-fell-quarries-v7.webp" alt="High Fell Quarries v7 map overview showing the reservoir and quarry roads" width="680">
 
-- [Volvo L120H](https://github.com/AshleyJ1994/groundwork-mod-launcher/releases/download/mods-preview-1/Volvo-L120H.gwsvehicle). Vehicle package for the 0.1.4.8 shared runtime. The current launcher builds a 9 m³ Volvo bucket. The stock WL-19 retains its 2.70 m³ capacity.
+- [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Volvo-L120H.gwsvehicle). Vehicle package for the 0.1.4.8 shared runtime. The current launcher builds a 9 m³ Volvo bucket. The stock WL-19 retains its 2.70 m³ capacity.
 
   <img src="docs/mod-screenshots/volvo-l120h.jpg" alt="Volvo L120H with its bucket raised beside the haul road in Groundwork Simulator" width="680">
 
-- [UK Aggregate Tipper v2](downloads/uk-aggregate-tipper.gwsmod?raw=1) and its required [Groundwork PTO](downloads/groundwork-pto.gwsmod?raw=1). The Steam 0.1.4.8 cargo preview adds a rising soil layer, excavator fill readout and staged tipping. Import both after rebuilding the launcher helper. See the [controls and preview limits](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together). The [standalone ZIP](https://github.com/AshleyJ1994/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
+- [UK Aggregate Tipper v2](downloads/uk-aggregate-tipper.gwsmod?raw=1) and its required [Groundwork PTO](downloads/groundwork-pto.gwsmod?raw=1). The Steam 0.1.4.8 cargo preview adds a rising soil layer, excavator fill readout and staged tipping. Import both after rebuilding the launcher helper. See the [controls and preview limits](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together). The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
 
   <img src="docs/mod-screenshots/uk-aggregate-tipper.jpg" alt="UK Aggregate Tipper hitched to a truck with its tipper bed raised in Groundwork Simulator" width="680">
 
   **Multiplayer development update.** A local host-and-guest PTO test passed. The simulated guest received the correct bed position while raising, holding and lowering, and caught up after reconnecting. Two trailers kept independent state. Steam co-op integration and in-game multiplayer testing are still pending.
 
-For installation notes and compatibility, see [Groundwork Mods Preview 1](https://github.com/AshleyJ1994/groundwork-mod-launcher/releases/tag/mods-preview-1).
+For installation notes and compatibility, see [Groundwork Mods Preview 1](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/mods-preview-1).
 
 ### Groundwork PTO
 
