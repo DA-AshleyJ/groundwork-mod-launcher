@@ -323,6 +323,7 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
                    builder_fingerprint=None, profile_name=None):
     """Stage one 0.1.4.8 runtime with this exact selection of packages."""
     from build_shared_vehicle_dealer import EnabledVehicle, INPUT_SHA256, OFFER_SLOTS, build, map_profile
+    from vehicle_dealer_ids import TIPPER_DEALER_ID, runtime_save_profile, loader_offers
 
     profile = map_profile(profile_name) if profile_name is not None else None
     packages = tuple(packages)
@@ -371,8 +372,12 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
         )
         for package, _ in verified
     ]
+    offers = loader_offers(mod.mod_id for mod in enabled)
+    save_profile = runtime_save_profile(profile_name, offers, tipper)
     inputs = {
         "game_version": "0.1.4.8",
+        "save_profile": save_profile,
+        "dealer_ids": offers | ({TIPPER: TIPPER_DEALER_ID} if tipper else {}),
         "map_profile": profile_name,
         "thumbnail_sha256": {mod.mod_id: sha256(mod.thumbnail).hexdigest()
                              for mod in enabled if mod.thumbnail is not None},

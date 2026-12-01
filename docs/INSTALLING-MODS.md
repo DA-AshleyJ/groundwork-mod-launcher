@@ -28,7 +28,7 @@ Keep packages as files at the top level of `Mods`. The launcher scans that direc
 
 1. Locate your own Windows Groundwork Simulator 0.1.4.7 backup. Keep it in a separate folder outside your regular Steam game directory. You can name it anything. For example, `C:\Games\Groundwork 0.1.4.7` should directly contain `game.exe` and `assets\assets.pak`.
 2. Download and extract [Menu Map Selector v0.3.2](https://github.com/Set5dot0/groundwork-simulator-mods/releases/tag/menu-map-selector-v0.3.2) by SetAName. Copy `menu-patch-data.json` and `menu-payload.bin` from its `builds/0.1.4.7` folder into `NativeLauncher/MapPatch` beside the launcher. The launcher applies these files to a private game session.
-3. Open launcher **Settings**, select **Browse** beside **Map game folder (0.1.4.7)**, pick the folder from step 1, and save. Import a map, then set **Next session** to **Map game**, select **Choose map**, open the legacy map menu and select the map in **New Game**.
+3. Open launcher **Settings**, select **Browse** beside **Legacy map copy (optional)**, pick the folder from step 1, and save. Import a map, then select **Legacy map menu (0.1.4.7)** under **Play**, then choose **Open map menu** and select the map in **New Game**.
 
 Leave the legacy folder blank if you only use Steam 0.1.4.8. The launcher does not download earlier game builds.
 
@@ -42,14 +42,14 @@ Leave the legacy folder blank if you only use Steam 0.1.4.8. The launcher does n
 
 ## Choose the right game session
 
-- **Vehicles** → **Launch game** opens the shared vehicle session and its configured slot. Open the Field Journal, choose **Machine Dealer**, and look for the name from the mod manifest. For the starter, buy **Starter Loader**, then use **Tab** to cycle to the delivered vehicle.
-- Set **Next session** to **Map game**, then use **Choose map** to see the enabled maps. Select **Starter Worksite** and launch. The launcher reuses the same local save for each map and placement combination.
-- **Items**, **Production Facilities** and **Prefabs** → enable the desired placement packages and use **Choose map** in **Map game** mode. Select **Stock map** with the three enabled packages to test the placement starters. Each placement package declares its target map. The Starter Worksite is a separate custom map.
-- **Launch stock** is available in **Vehicle / stock game** mode when the enabled vehicle count is zero. Stock Steam launch is also available independently from Steam.
+- **Vehicles** → **Play solo** opens the shared vehicle session and its configured slot. Open the Field Journal, choose **Machine Dealer**, and look for the name from the mod manifest. For the starter, buy **Starter Loader**, then use **Tab** to cycle to the delivered vehicle.
+- Select **Starter Worksite** directly in the map list under **Play**, then choose **Play map solo**. The launcher reuses the same local save for each map and placement combination.
+- **Items**, **Production Facilities** and **Prefabs** → select **MAIN MAP v2** under **Play**, tick the desired placement packages under **Session packages**, then choose **Play map solo**. Each placement package declares its target map. The Starter Worksite is a separate custom map.
+- Choose **MAIN MAP v2**, clear the session mods and choose **Play solo** to start the stock game. Select a save slot or leave **Game menu** selected.
 
 For stock WL-19 plus Volvo, enable the Volvo package alone in **Vehicles** and open the shared vehicle session. The stock WL-19 remains in the game and in the dealer. The Volvo L120H has its own offer. The Starter Loader package is optional for vehicle authors.
 
-**Next session** lists the packages selected for the next vehicle launch, including required PTO. Use its mode selector to switch to map sessions independently of the category you are browsing. The map picker updates its package list when you switch maps or toggle vehicle mods. Use the checkbox in a package row or press **Space** to enable or disable it. Disabled packages stay installed. Select a mod to see its dealer image when available. **Full image** opens the preview and can switch to an in-game screenshot where supplied.
+**Play** opens the session workspace with map, save and launch options. Use the **Mods** tab to import and manage the library. The **Map** dropdown lists the stock map and every installed custom map. Selecting a map applies it to this session. **Session packages** shows installed vehicles and placements that target the picked map. Library enablement supplies the initial ticks. Changes here apply to the session. Required PTO is included automatically. Pick the solo save slot and difficulty when available. Window size and safe graphics apply at launch. Online co-op uses the game’s own save picker. Use the checkbox in a package row or press **Space** to enable or disable it. Disabled packages stay installed. Select a mod to see its dealer image when available. **Full image** opens the preview and can switch to an in-game screenshot where supplied.
 
 Current map sessions use a separate save profile for each map, placement and vehicle combination. Re-enable the original selection to reopen its save. Use **Open legacy 0.1.4.7 map menu** to access legacy map slots.
 
@@ -63,6 +63,16 @@ Keep the original modded save and use a separate stock slot for the copy. The co
 
 The result covers these two stock-based vehicle mods on the stock map. Vehicles with a new type need their own fallback. Joining a modded host from a stock client remains untested.
 
+## Play online
+
+1. On each PC, enable the same packages. In **Play**, pick the same worksite type and, for a custom session, the same map.
+2. Choose **Online co-op…**. Compare the setup code with the host. It covers the installed game executable and selected package files. It is separate from the lobby code.
+3. Choose **Open game menu**, then **Multiplayer (Beta)** in Groundwork. The host chooses **Host Game**, sets lobby access and selects an existing save slot. Guests choose **Join by Code** and enter the lobby code provided by the host.
+
+The slot picker in the launcher is for solo sessions. Guests join the hosted worksite through the lobby. In a 0.1.4.8 test with the Volvo L120H, UK Aggregate Tipper and Groundwork PTO enabled, the host saved and reopened the same slot. The second client on the same PC and Steam login was rejected during lobby authorisation with HTTP 400 (session became full while joining), although the host showed one player. Joining from a second PC and Steam account remains unverified.
+
+Save names preload in **Play**. **Recent saves** lists the latest three saves for the selected setup. Click one to select its slot for solo play. **View saves** lists every slot with the map, difficulty, playtime and last saved date.
+
 ## Use the tipper and its PTO together
 
 Install the two packages from the [downloads](../README.md#download-mods). The **UK Aggregate Tipper** appears under **Vehicles**. **Groundwork PTO** appears under **Scripts / Tools** as a runtime dependency. Enable the trailer. The launcher enables its installed PTO and prevents disabling it while the trailer is enabled.
@@ -71,7 +81,7 @@ The cargo preview is for the checked Windows Steam 0.1.4.8 build. Update both pa
 
 - **Loading** — Park the trailer with the bed down. Pour loose material inside the sides with a nearby excavator. The load display appears automatically while operating the excavator within 24 m of the supported trailer. Successive bucketfuls build a visible soil layer. The rendered depth is increased for readability. The measured capacity is 15.5 m³, about 29 t at the reference bulk density.
 - **Tipping** — Hitch a compatible tractor and park. **Ctrl+P** opens or closes the panel. **P** or **Numpad 0** toggles PTO. **I** or **Numpad 8** raises, **F8** or **Numpad 5** holds and **K** or **Numpad 2** lowers. The keys are configurable in the staged `Tipper PTO.ini` while the game is closed. Your edits persist for that prepared session.
-- **Custom maps** — Tick **Include enabled vehicle mods** when launching. The map, placements and vehicle selection form their own local save profile.
+- **Custom maps** — Select the map under **Play** and tick the vehicles you want under **Session packages**. The map, placements and vehicle selection form their own local save profile.
 - **Preview limits** — Cargo tracking covers one supported trailer. Soil height growth was confirmed in Blackridge. Tailgate discharge passed the simulation checks. A complete in-game dump remains unverified, a reloaded test save opened with an empty bed, and multiplayer remains untested.
 
 The legacy standalone tipper ZIP remains available for old standalone saves. For a new installation, use the two packages and the current launcher.
@@ -103,7 +113,7 @@ Edit `[Keys]` to change the bindings. PTO defaults to `P` or `NUMPAD0`. The pane
 | No package appears after copying | Use **Open Mods** to check the configured location. Place the archive at the folder root and press **Refresh**. |
 | The package imports but starts disabled | Files picked up by Refresh require **Enable**. Imported updates keep the previous state. |
 | A file appears in Folder issues | Open the issue details. A duplicate can be resolved by keeping one copy with the declared ID. Correct a malformed archive with the authoring guide. |
-| There is no dealer entry | Confirm that the package is enabled in **Vehicles**, then use **Launch game** on the matching Steam build. The mod appears under its manifest name. |
+| There is no dealer entry | Confirm that the package is enabled in **Vehicles**, then use **Play solo** on the matching Steam build. The mod appears under its manifest name. |
 | The game rejects a selected map | Check the Steam build, the map export's terrain entries, byte counts and checksum. Launch a fresh map or placement combination from the launcher. |
 | A placement variant fails to build | Check `target_map`, enable the target if it is custom, and confirm that every asset ID and X/Z position is valid for that map. |
 | Windows cannot create or write Mods | Check that the configured game directory is writable by your Windows account. The game can also be installed through Steam in a writable library. |

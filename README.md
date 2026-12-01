@@ -4,6 +4,8 @@
 
 A Windows C# launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools. The executable uses a bundled build helper for vehicle preparation.
 
+[Download the Windows launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) and extract the whole ZIP before opening the EXE. The archive includes the vehicle runtime helper.
+
 ## Build locally
 
 1. Install Python 3.14 and the packages in requirements-build.txt for the build. The shipped launcher and builder run as EXEs.
@@ -82,7 +84,7 @@ The required Groundwork PTO package includes panel configuration. Choose the Ful
 | Prefabs | [Starter Site Cabin](examples/starters/starter-site-cabin.gwsmod?raw=1) | Place a stock house prop on the main map. |
 | Scripts / Tools | [Starter Tool](examples/starters/starter-tool.cmd?raw=1) | Save the CMD file, select **Scripts / Tools**, then import it. **Run script** prints a message and waits for a key. |
 
-Import the archives directly with **Import mods**. To inspect one locally, open it with a ZIP utility or give a copy the extension `.zip`. Import the original filename. The three placement packages target `main-map-v2`. Enable them together, choose **Map game** under **Next session**, then use **Choose map** and select **Stock map** with the enabled placements in the launcher. The Starter Worksite is a separate map. Runtime prerequisites are listed above.
+Import the archives directly with **Import mods**. To inspect one locally, open it with a ZIP utility or give a copy the extension `.zip`. Import the original filename. The three placement packages target `main-map-v2`. Select **MAIN MAP v2** under **Play**, tick the three placement packages, then choose **Play map solo**. The Starter Worksite is a separate map. Runtime prerequisites are listed above.
 
 The vehicle is a low-poly import example. Its driving, animation and fit in the WL-19 runtime require playtesting. The three placement JSON files in [examples](examples/) are editable, and [the example builder](examples/build_starters.py) regenerates the five archives using Python and Pillow.
 

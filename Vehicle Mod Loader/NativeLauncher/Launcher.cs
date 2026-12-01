@@ -40,7 +40,7 @@ namespace GroundworkLauncher {
             Mods = new List<Mod>(); PendingImports = new List<Mod>();
         }
     }
-    internal sealed class Store {
+    internal sealed partial class Store {
         public static readonly string[] Categories = {"Scripts / Tools", "Maps", "Vehicles",
             "Items", "Production Facilities", "Prefabs"};
         public static readonly string[] Sizes = {"1024x700", "1280x800", "1600x900", "1920x1080"};
@@ -96,18 +96,20 @@ namespace GroundworkLauncher {
                 else File.Move(temp, Config);
             } finally { if (File.Exists(temp)) File.Delete(temp); }
         }
-        string VehicleSavePath(int slot, List<Mod> packages) {
-            bool tipper = packages.Any(mod => mod.RuntimeRole == "aggregate-tipper");
-            bool loaders = packages.Any(mod => mod.Category == "Vehicles" && mod.RuntimeRole != "aggregate-tipper");
-            string profile = tipper ? (loaders ? "groundwork-mix-test0" : "groundwork-tipper-v1") : "groundwork-mods-test";
+        string VehicleSavePath(int slot, string executable) {
+            string receipt = Path.Combine(Path.GetDirectoryName(executable), "shared.json");
+            var runtime = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(receipt));
+            string profile = Field(runtime, "save_profile", "");
+            if (!Regex.IsMatch(profile, @"\A(?:groundwork-(?:mix-test0|tipper-v1|mods-test)|gws-map-[0-9a-f]{12})\z"))
+                throw new InvalidDataException("The vehicle runtime has an invalid save profile.");
             return Path.Combine(saves, profile, profile,
                 "data", "saves", "slots", "slot-" + slot.ToString("00") + ".groundwork-simulator");
         }
         static Dictionary<string, string> VehicleSelection(IEnumerable<Mod> packages) {
             return packages.ToDictionary(Key, mod => mod.Name, StringComparer.Ordinal);
         }
-        public bool CheckVehicleSave(int slot, List<Mod> packages) {
-            string save = VehicleSavePath(slot, packages);
+        public bool CheckVehicleSave(int slot, List<Mod> packages, string executable) {
+            string save = VehicleSavePath(slot, executable);
             if (!File.Exists(save)) return true;
             string receipt = save + ".launcher-mods.json";
             if (!File.Exists(receipt)) return false;
@@ -125,8 +127,8 @@ namespace GroundworkLauncher {
                     ". Restore its mod selection or choose a different slot.");
             return true;
         }
-        public void RecordVehicleSave(int slot, List<Mod> packages) {
-            string save = VehicleSavePath(slot, packages);
+        public void RecordVehicleSave(int slot, List<Mod> packages, string executable) {
+            string save = VehicleSavePath(slot, executable);
             string receipt = save + ".launcher-mods.json";
             Directory.CreateDirectory(Path.GetDirectoryName(save));
             string temp = Path.Combine(Path.GetDirectoryName(save), Guid.NewGuid().ToString("N") + ".tmp");
@@ -156,7 +158,7 @@ namespace GroundworkLauncher {
         static bool SameFile(string left, string right) {
             return String.Equals(left, right, StringComparison.OrdinalIgnoreCase);
         }
-        static string Key(Mod mod) {
+        public static string Key(Mod mod) {
             return mod.Category + ":" + mod.Id;
         }
         static void Stamp(Mod mod, FileInfo info) {
@@ -431,17 +433,10 @@ namespace GroundworkLauncher {
             if (map == null && overlays.Count == 0)
                 throw new InvalidOperationException("Enable a placement package for the stock map.");
             vehicles = vehicles ?? new List<Mod>();
-            var fingerprints = overlays.Concat(vehicles.OrderBy(item => item.Id, StringComparer.Ordinal))
-                .Select(item => item.Category + ":" + item.Id + ":" + Hash(item.File));
-            string definition = String.Join("|", new[] { "steam-0148-map-v1", Hash(stock), Hash(selected) }.Concat(fingerprints));
-            string profile;
-            using (var sha = SHA256.Create()) {
-                var identity = sha.ComputeHash(Encoding.UTF8.GetBytes(definition));
-                profile = "gws-map-" + BitConverter.ToString(identity, 0, 6).Replace("-", "").ToLowerInvariant();
-            }
+            string profile = MapSaveProfile(stock, selected, overlays, vehicles);
             string workspace = Path.Combine(Home, "Map Sessions", "0.1.4.8");
             Directory.CreateDirectory(workspace);
-            string final = Path.Combine(workspace, profile);
+            string final = Path.Combine(workspace, vehicles.Count > 0 ? profile + "-dealer-v2" : profile);
             string output = Path.Combine(final, "game.exe");
             if (File.Exists(output) && File.Exists(Path.Combine(final, "assets", "maps", Path.GetFileName(stock))))
                 return output;
@@ -476,6 +471,16 @@ namespace GroundworkLauncher {
                 return output;
             } finally {
                 if (Directory.Exists(stage)) Directory.Delete(stage, true);
+            }
+        }
+
+        static string MapSaveProfile(string stock, string selected, IEnumerable<Mod> overlays, IEnumerable<Mod> vehicles) {
+            var fingerprints = overlays.Concat(vehicles.OrderBy(item => item.Id, StringComparer.Ordinal))
+                .Select(item => item.Category + ":" + item.Id + ":" + Hash(item.File));
+            string definition = String.Join("|", new[] { "steam-0148-map-v1", Hash(stock), Hash(selected) }.Concat(fingerprints));
+            using (var sha = SHA256.Create()) {
+                var identity = sha.ComputeHash(Encoding.UTF8.GetBytes(definition));
+                return "gws-map-" + BitConverter.ToString(identity, 0, 6).Replace("-", "").ToLowerInvariant();
             }
         }
 
@@ -630,6 +635,7 @@ namespace GroundworkLauncher {
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(1040, 690);
             Size = new Size(1280, 815);
+            WindowState = FormWindowState.Maximized;
             BackColor = BaseColor; ForeColor = Ink;
             Font = new Font("Segoe UI", 10f);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -637,7 +643,8 @@ namespace GroundworkLauncher {
             ShowCategory("All mods");
             footer.Text = startupMessage == "" ? "Mod library ready." : startupMessage;
             ResumeLayout(true);
-            Shown += async delegate { await RefreshLibrary(true); };
+            Shown += async delegate { WindowState = FormWindowState.Maximized; await RefreshLibrary(true); };
+            Activated += delegate { if (worksites != null && !busy) PreloadSaves(true); };
         }
         static Label TextLabel(string text, float size, Color color, FontStyle weight = FontStyle.Regular) {
             return new Label { Text = text, ForeColor = color,
@@ -665,7 +672,7 @@ namespace GroundworkLauncher {
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                layout.Controls.Add(TextLabel(stock ? "Stock game" : "Vehicle session · Slot " + settings.Slot,
+                layout.Controls.Add(TextLabel(stock ? "Stock game" : "Vehicle session · Slot " + (saveSlot.SelectedIndex + 1),
                     17, Ink, FontStyle.Bold), 0, 0);
                 var status = TextLabel(stock ? "Stock vehicles and saves are available." :
                     selected.Count + (selected.Count == 1 ? " selected package" : " selected packages"), 10, Fade);
@@ -707,9 +714,100 @@ namespace GroundworkLauncher {
                 default: return false;
             }
         }
-        bool MapMode {
-            get { return launchTarget.SelectedIndex == 1; }
+        enum WorksiteKind { Stock, Custom, Legacy }
+
+        sealed class Worksite {
+            public readonly WorksiteKind Kind;
+            public readonly string Name, Slug;
+            public readonly Mod Map;
+
+            public Worksite(WorksiteKind kind, string name, string slug = null, Mod map = null) {
+                Kind = kind;
+                Name = name;
+                Slug = slug;
+                Map = map;
+            }
+
+            public bool SameAs(Worksite other) {
+                return other != null && Kind == other.Kind && (Kind != WorksiteKind.Custom || Slug == other.Slug);
+            }
         }
+
+        List<Mod> EnabledMaps() {
+            return settings.Mods.Where(mod => mod.Enabled && mod.Category == "Maps")
+                .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        List<Mod> EnabledPlacements() {
+            return settings.Mods.Where(mod => mod.Enabled && !String.IsNullOrEmpty(mod.MapTarget)).ToList();
+        }
+
+        Worksite UpdateWorksites() {
+            var previous = worksites == null ? null : worksites[launchTarget.SelectedIndex];
+            worksites = new List<Worksite> { DefaultWorksite() };
+            worksites.AddRange(settings.Mods.Where(mod => mod.Category == "Maps")
+                .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(map => new Worksite(WorksiteKind.Custom, map.Name, map.Id, map)));
+            if (!String.IsNullOrWhiteSpace(settings.MapRuntime))
+                worksites.Add(new Worksite(WorksiteKind.Legacy, "Legacy map menu (0.1.4.7)"));
+            int index = Math.Max(0, worksites.FindIndex(site => site.SameAs(previous)));
+            launchTarget.SetChoices(worksites.Select(site => site.Name).ToArray(), index);
+            return worksites[index];
+        }
+
+        string defaultMapStamp;
+        Worksite defaultWorksite;
+
+        Worksite DefaultWorksite() {
+            var fallback = new Worksite(WorksiteKind.Stock, "Default map");
+            try {
+                var file = new FileInfo(Path.Combine(settings.Game, "assets", "maps", "main-map.groundwork-simulator-map"));
+                if (!file.Exists) return fallback;
+                string stamp = file.FullName + "|" + file.Length + "|" + file.LastWriteTimeUtc.Ticks;
+                if (stamp == defaultMapStamp && defaultWorksite != null) return defaultWorksite;
+                string name;
+                string slug = MapPlacements.ReadIdentity(file.FullName, out name);
+                defaultWorksite = new Worksite(WorksiteKind.Stock, String.IsNullOrWhiteSpace(name) ? fallback.Name : name, slug);
+                defaultMapStamp = stamp;
+                return defaultWorksite;
+            } catch (IOException) { return fallback; }
+            catch (InvalidDataException) { return fallback; }
+            catch (UnauthorizedAccessException) { return fallback; }
+            catch (ArgumentException) { return fallback; }
+        }
+
+        List<Mod> VehiclesFor(Worksite worksite) {
+            return worksite.Kind == WorksiteKind.Legacy ? new List<Mod>() : SessionVehicles();
+        }
+
+        IEnumerable<Mod> AvailablePlacements(Worksite worksite) {
+            if (String.IsNullOrEmpty(worksite.Slug)) return Enumerable.Empty<Mod>();
+            return settings.Mods.Where(mod => mod.MapTarget == worksite.Slug)
+                .OrderBy(mod => mod.Category, StringComparer.Ordinal).ThenBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase);
+        }
+
+        bool IsSessionSelected(Mod mod) {
+            bool selected;
+            return sessionSelections.TryGetValue(Store.Key(mod), out selected) ? selected : mod.Enabled;
+        }
+
+        List<Mod> MapPackagesFor(Worksite worksite) {
+            if (worksite.Kind == WorksiteKind.Legacy)
+                return EnabledMaps().Concat(EnabledPlacements()).ToList();
+            var mods = new List<Mod>();
+            if (worksite.Map != null) mods.Add(worksite.Map);
+            mods.AddRange(AvailablePlacements(worksite).Where(IsSessionSelected));
+            return mods;
+        }
+
+        string[] SessionPackageNames(Worksite worksite, List<Mod> vehicles) {
+            var names = MapPackagesFor(worksite).Concat(vehicles.OrderBy(mod => mod.Category == "Vehicles" ? 0 : 1)
+                .ThenBy(mod => mod.Name)).Select(DescribeMod).ToList();
+            if (names.Count == 0) names.Add("No mods selected");
+            if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto())) names.Add("Groundwork PTO required");
+            return names.ToArray();
+        }
+
         static string Capability(string category) {
             switch (category) {
                 case "Maps": return "Launch an enabled map in Steam 0.1.4.8 or open the legacy 0.1.4.7 map menu.";
@@ -759,7 +857,7 @@ namespace GroundworkLauncher {
             emptyLibrary.Text = query.Length > 0 || filter != 0 ? "No packages match these filters." :
                 "No packages in this category. Use Import mods to add one.";
             grid.Visible = grid.Rows.Count > 0;
-            emptyLibrary.Visible = !grid.Visible;
+            emptyLibrary.Visible = grid.Rows.Count == 0;
             ShowDetail();
         }
         void ShowDetail() {
@@ -787,38 +885,33 @@ namespace GroundworkLauncher {
             tool.Visible = mod != null;
             tool.Text = runnable ? (Path.GetExtension(mod.File).Equals(".exe", StringComparison.OrdinalIgnoreCase) ? "Run tool" : "Run script")
                 : "Show file";
-            bool maps = MapMode;
-            var vehicles = SessionVehicles();
-            int enabledMaps = settings.Mods.Count(m => m.Enabled && WorldMod(m));
-            launch.Text = maps ? "Choose map…" : vehicles.Count > 0 ? "Launch game" : "Launch stock";
-            session.Text = maps ? "Review maps" : "Review mods";
-            session.Enabled = !busy && (maps ? enabledMaps > 0 : vehicles.Count > 0);
-            launch.Enabled = !busy && (!maps || enabledMaps > 0);
-            launchTarget.Enabled = !busy;
-            sessionPackages.BeginUpdate();
-            sessionPackages.Items.Clear();
-            if (maps) {
-                sessionHint.Text = "Choose a map to review its exact packages.";
-                sessionPackages.Items.AddRange(settings.Mods.Where(m => m.Enabled && m.Category == "Maps")
-                    .OrderBy(m => m.Name).Select(m => m.Name).ToArray());
-                if (sessionPackages.Items.Count == 0)
-                    sessionPackages.Items.Add(enabledMaps == 0 ? "No enabled maps or placements" : "Stock map placements");
-            } else {
-                sessionHint.Text = vehicles.Count == 0 ? "Steam save profile" :
-                    "Slot " + settings.Slot + "  ·  " + vehicles.Count + (vehicles.Count == 1 ? " package" : " packages");
-                sessionPackages.Items.AddRange(vehicles.OrderBy(m => m.Category == "Vehicles" ? 0 : 1)
-                    .ThenBy(m => m.Name).Select(DescribeMod).ToArray());
-                if (vehicles.Count == 0) sessionPackages.Items.Add("No mods selected");
-                if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto())) sessionPackages.Items.Add("Groundwork PTO required");
-            }
-            sessionPackages.EndUpdate();
+            var worksite = UpdateWorksites();
+            var vehicles = VehiclesFor(worksite);
+            bool legacy = worksite.Kind == WorksiteKind.Legacy;
+            bool mapSession = UsesMapRuntime(worksite);
+            bool plainStock = !legacy && !mapSession && vehicles.Count == 0;
+            bool hasSoloSlot = !legacy;
+            launch.Text = mapSession ? "Play map solo" : legacy ? "Open map menu" : "Play solo";
+            session.Enabled = !busy && (mapSession || legacy || vehicles.Count > 0);
+            onlinePlay.Enabled = !busy && !legacy;
+            launch.Enabled = !busy;
+            saveSlot.Visible = !mapSession && !legacy && !plainStock;
+            mapSlot.Visible = mapSession;
+            stockSlot.Visible = plainStock;
+            soloSlotField.Visible = difficultyField.Visible = hasSoloSlot;
+            mapDifficulty.SetChoices(Difficulties, mapSession ? worksiteDifficulty : stockDifficulty);
+            sessionOptions.Visible = !legacy;
+            sessionOptions.Enabled = !busy;
+            launchTarget.Enabled = saveInfoButton.Enabled = !busy;
+            UpdateSelectedSaveDetails();
+            UpdateWorksitePreview(worksite);
+            ShowSessionPackages(worksite, vehicles);
+            PreloadSaves();
             int installed = settings.Mods.Count;
             int active = settings.Mods.Count(m => InGame(m) && m.Enabled);
             int disabled = settings.Mods.Count(m => InGame(m) && !m.Enabled);
-            summaryValues[0].Text = installed.ToString();
-            summaryValues[1].Text = active.ToString();
-            summaryValues[2].Text = disabled.ToString();
-            summaryValues[3].Text = (installed - active - disabled).ToString();
+            librarySummary.Text = installed + " installed  ·  " + active + " enabled  ·  " + disabled +
+                " disabled  ·  " + (installed - active - disabled) + " tools / stored";
             issuesButton.Visible = issues.Count > 0;
             issuesButton.Text = issues.Count + (issues.Count == 1 ? " folder issue" : " folder issues");
             toggle.Enabled = tool.Enabled = import.Enabled = configure.Enabled =
@@ -827,10 +920,20 @@ namespace GroundworkLauncher {
         Mod Pto() {
             return settings.Mods.FirstOrDefault(m => m.Id == "groundwork-pto" && m.RuntimeRole == "aggregate-tipper-pto");
         }
+        bool UsesMapRuntime(Worksite worksite) {
+            return worksite.Kind == WorksiteKind.Custom ||
+                (worksite.Kind == WorksiteKind.Stock && AvailablePlacements(worksite).Any(IsSessionSelected));
+        }
+
+        IEnumerable<Mod> AvailableVehicles() {
+            return settings.Mods.Where(mod => mod.Category == "Vehicles")
+                .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase);
+        }
+
         List<Mod> SessionVehicles() {
-            var vehicles = settings.Mods.Where(mod => mod.Enabled && mod.Category == "Vehicles").ToList();
+            var vehicles = AvailableVehicles().Where(IsSessionSelected).ToList();
             var pto = Pto();
-            if (vehicles.Any(RequiresPto) && pto != null && pto.Enabled)
+            if (vehicles.Any(RequiresPto) && pto != null)
                 vehicles.Add(pto);
             return vehicles;
         }
@@ -946,139 +1049,114 @@ namespace GroundworkLauncher {
                 } else Process.Start(new ProcessStartInfo(mod.File) { WorkingDirectory = directory, UseShellExecute = true });
             } catch (Exception error) { footer.Text = error.Message; }
         }
-        Mod PickMap(List<Mod> maps, List<Mod> placements, List<Mod> vehicles, out bool legacy, out bool withVehicles,
-                    out string difficulty, out bool cancelled, bool previewOnly = false) {
-            legacy = false; withVehicles = false; cancelled = true; difficulty = "normal";
-            var choices = maps.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-            // A null map represents the stock world with the selected placements.
-            string stockSlug = "";
-            if (placements.Any(m => m.MapTarget == "main-map-v2" || m.MapTarget == "main-map")) {
-                var stockMap = Path.Combine(settings.Game, "assets", "maps", "main-map.groundwork-simulator-map");
-                if (File.Exists(stockMap)) stockSlug = MapPlacements.Slug(stockMap);
-                if (placements.Any(m => m.MapTarget == stockSlug)) choices.Add(null);
-            }
-            var missing = placements.Select(item => item.MapTarget).Distinct().Where(slug =>
-                slug != "main-map-v2" && slug != "main-map" && !maps.Any(map => map.Id == slug)).ToList();
-            if (missing.Count != 0) {
-                ShowMessages("Enable the required maps", missing.Select(slug => "Missing enabled map: " + slug));
-                return null;
-            }
-            using (var dialog = new Form { Text = previewOnly ? "Map session mods" : "Launch a map", StartPosition = FormStartPosition.CenterParent,
-                BackColor = Sidebar, ForeColor = Ink, Size = new Size(560, 444), Padding = new Padding(18),
-                FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
-                var fields = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-                    WrapContents = false, Margin = Padding.Empty };
-                fields.Controls.Add(TextLabel("Map and save", 15, Ink, FontStyle.Bold));
-                var select = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 475 };
-                foreach (var map in choices) {
-                    string slug = map == null ? stockSlug : map.Id;
-                    int count = placements.Count(mod => mod.MapTarget == slug);
-                    string name = map == null ? "Stock map" : map.Name;
-                    select.Items.Add(name + (count == 0 ? "" : " · " + count + " placement " +
-                        (count == 1 ? "package" : "packages")));
-                }
-                if (!String.IsNullOrWhiteSpace(settings.MapRuntime))
-                    select.Items.Add("Open legacy 0.1.4.7 map menu");
-                if (select.Items.Count == 0) {
-                    ShowMessages("No map selected", new [] {"Enable a map or a placement package for the installed stock map."});
-                    return null;
-                }
-                select.SelectedIndex = Math.Max(0, choices.IndexOf(Selected));
-                fields.Controls.Add(select);
-                fields.Controls.Add(TextLabel("Difficulty for a new world", 10, Fade));
-                var mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 155 };
-                mode.Items.AddRange(new object[] {"Normal", "Easy", "Realistic", "Creative"});
-                mode.SelectedIndex = 0;
-                fields.Controls.Add(mode);
-                int vehicleCount = vehicles.Count(mod => mod.Category == "Vehicles");
-                var vehicleOption = new CheckBox { Text = "Include enabled vehicle mods (" + vehicleCount + ")",
-                    AutoSize = true, Visible = vehicleCount > 0, Checked = vehicleCount > 0, ForeColor = Ink };
-                fields.Controls.Add(vehicleOption);
-                fields.Controls.Add(TextLabel("Packages for this session", 11, Ink, FontStyle.Bold));
-                var packageList = new ListBox { Width = 475, Height = 122, IntegralHeight = false,
-                    BackColor = PanelColor, ForeColor = Ink, HorizontalScrollbar = true,
-                    AccessibleName = "Packages for this session" };
-                fields.Controls.Add(packageList);
-                Action update = delegate {
-                    bool legacyChoice = select.SelectedIndex == choices.Count;
-                    vehicleOption.Enabled = mode.Enabled = !legacyChoice;
-                    packageList.Items.Clear();
-                    if (legacyChoice) {
-                        packageList.Items.AddRange(maps.Concat(placements).Select(DescribeMod).ToArray());
-                        return;
-                    }
-                    var map = choices[select.SelectedIndex];
-                    string slug = map == null ? stockSlug : map.Id;
-                    packageList.Items.Add(map == null ? "Stock map" : DescribeMod(map));
-                    packageList.Items.AddRange(placements.Where(mod => mod.MapTarget == slug).Select(DescribeMod).ToArray());
-                    if (vehicleOption.Checked)
-                        packageList.Items.AddRange(vehicles.Select(DescribeMod).ToArray());
-                };
-                select.SelectedIndexChanged += delegate { update(); };
-                vehicleOption.CheckedChanged += delegate { update(); };
-                update();
-                var go = Action(previewOnly ? "Close" : "Launch map", true);
-                go.DialogResult = previewOnly ? DialogResult.Cancel : DialogResult.OK;
-                fields.Controls.Add(go); dialog.AcceptButton = go;
-                dialog.Controls.Add(fields);
-                if (dialog.ShowDialog(this) != DialogResult.OK) return null;
-                legacy = select.SelectedIndex == choices.Count;
-                withVehicles = !legacy && vehicleOption.Checked;
-                cancelled = false;
-                difficulty = ((string)mode.SelectedItem).ToLowerInvariant();
-                return legacy ? null : choices[select.SelectedIndex];
-            }
-        }
-
-        async Task Launch() {
+        async Task Launch(bool online = false) {
             if (busy) return;
-            bool maps = MapMode;
-            var mods = settings.Mods.Where(m => m.Enabled && (maps ? WorldMod(m) : m.Category == "Vehicles")).ToList();
+            var worksite = worksites[launchTarget.SelectedIndex];
+            bool legacy = worksite.Kind == WorksiteKind.Legacy;
+            if (online && legacy) return;
+            var vehicles = VehiclesFor(worksite);
+            var maps = MapPackagesFor(worksite);
+            var placements = maps.Where(mod => !String.IsNullOrEmpty(mod.MapTarget)).ToList();
+            bool mapSession = UsesMapRuntime(worksite);
+            string difficulty = mapDifficulty.Text.ToLowerInvariant();
+            var slotSelector = SlotSelector(worksite, vehicles);
+            int slot = slotSelector == stockSlot ? stockSlot.SelectedIndex :
+                slotSelector == null ? 0 : slotSelector.SelectedIndex + 1;
+            string options = " --window-size " + sessionWindow.Text + (sessionSafe.Checked ? " --safe-mode" : "");
             busy = true; footer.Text = "Preparing game files…"; ShowDetail();
             try {
-                if (Process.GetProcesses().Any(p => p.MainWindowTitle == "Groundwork Simulator"))
-                    throw new InvalidOperationException("Close Groundwork before starting another session.");
-                bool legacy = false, withVehicles = false, cancelled;
-                string difficulty = "normal";
-                var mapsEnabled = mods.Where(m => m.Category == "Maps").ToList();
-                var placements = mods.Where(m => !String.IsNullOrEmpty(m.MapTarget)).ToList();
-                Mod choice = null;
-                var vehicles = SessionVehicles();
-                if (maps) {
-                    choice = PickMap(mapsEnabled, placements, vehicles, out legacy, out withVehicles, out difficulty, out cancelled);
-                    if (cancelled) { footer.Text = "Map launch cancelled."; return; }
-                    if (!withVehicles) vehicles.Clear();
-                }
                 if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto()))
                     throw new InvalidOperationException("Enable Groundwork PTO for the UK Aggregate Tipper.");
-                if (mods.Concat(vehicles).Any(m => !File.Exists(m.File)))
-                    throw new IOException("An enabled package is missing. Refresh the Mods folder before launching.");
-                bool vehicleSlot = !maps && vehicles.Count > 0;
-                if (vehicleSlot && !store.CheckVehicleSave(settings.Slot, vehicles) && !ConfirmSavedMods(vehicles)) {
+                var packages = maps.Concat(vehicles).ToList();
+                if (packages.Any(mod => !File.Exists(mod.File)))
+                    throw new IOException("A selected package is missing. Refresh the Mods folder before launching.");
+                if (online && !await ReviewOnlineSetup(packages)) {
+                    footer.Text = "Online launch cancelled.";
+                    return;
+                }
+                if (Process.GetProcesses().Any(process => process.MainWindowTitle == "Groundwork Simulator"))
+                    throw new InvalidOperationException("Close Groundwork before starting another session.");
+                bool vehicleSlot = !online && !legacy && !mapSession && vehicles.Count > 0;
+                string path = await Task.Run(() => legacy
+                    ? store.PrepareMaps(settings, maps.Where(mod => mod.Category == "Maps").ToList(), placements)
+                    : mapSession ? store.PrepareCurrentMap(settings, worksite.Map, placements, vehicles)
+                    : vehicles.Count > 0 ? store.PrepareVehicles(settings, vehicles) : Path.Combine(settings.Game, "game.exe"));
+                if (vehicleSlot && !store.CheckVehicleSave(slot, vehicles, path) && !ConfirmSavedMods(slot, vehicles)) {
                     footer.Text = "Launch cancelled.";
                     return;
                 }
-                string path = await Task.Run(() => maps ? (legacy ? store.PrepareMaps(settings, mapsEnabled, placements) :
-                    store.PrepareCurrentMap(settings, choice, placements, vehicles)) :
-                    vehicles.Count > 0 ? store.PrepareVehicles(settings, vehicles) : Path.Combine(settings.Game, "game.exe"));
-                string options = " --window-size " + settings.Window + (settings.Safe ? " --safe-mode" : "");
-                string args = maps ? (legacy ? "" : "--no-menu --slot 1 --difficulty " + difficulty + options) :
-                    mods.Count == 0 ? "" : "--no-menu --slot " + settings.Slot + " --difficulty creative" + options;
-                if (vehicleSlot) store.RecordVehicleSave(settings.Slot, vehicles);
+                string args = SessionArguments(legacy, !online && slot > 0, slot, difficulty, options);
+                if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
                 Process.Start(new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false });
-                footer.Text = legacy ? "Game started. Choose your map in New Game." :
-                    maps ? "Groundwork 0.1.4.8 map session started." : "Groundwork started.";
+                footer.Text = online ? "Open Multiplayer (Beta) in Groundwork to host or join." :
+                    legacy ? "Game started. Choose your map in New Game." :
+                    mapSession ? worksite.Name + " started." : "Groundwork started.";
             } catch (Exception error) {
-                footer.Text = error.Message; ShowMessages("Could not start Groundwork", new [] {error.Message});
+                footer.Text = error.Message; ShowMessages("Could not start Groundwork", new[] {error.Message});
             } finally { busy = false; ShowDetail(); }
         }
-        bool ConfirmSavedMods(List<Mod> vehicles) {
+
+        static string SessionArguments(bool legacy, bool openSave, int slot, string difficulty, string options) {
+            if (legacy) return "";
+            return openSave ? "--no-menu --slot " + slot + " --difficulty " + difficulty + options : options.TrimStart();
+        }
+
+        async Task<bool> ReviewOnlineSetup(List<Mod> mods) {
+            var names = mods.OrderBy(Store.Key, StringComparer.Ordinal).ToList();
+            var setupCode = await Task.Run(() => {
+                var identity = new[] {
+                    "groundwork-coop-v1", Store.Hash(Path.Combine(settings.Game, "game.exe"))
+                }.Concat(names.Select(mod => Store.Key(mod) + "=" + Store.Hash(mod.File)));
+                using (var sha = SHA256.Create())
+                    return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(String.Join("\n", identity))), 0, 6);
+            });
+            using (var dialog = new Form { Text = "Online co-op", StartPosition = FormStartPosition.CenterParent,
+                BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(566, 380), Padding = new Padding(20),
+                FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
+                var layout = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
+                var heading = TextLabel(mods.Count == 0 ? "Play stock co-op" : "Test modded co-op", 17, Ink, FontStyle.Bold);
+                heading.Margin = new Padding(0, 0, 0, 10);
+                layout.Controls.Add(heading, 0, 0);
+                var instructions = TextLabel("Host: open Multiplayer (Beta), choose Host Game and select your save slot. Share the lobby code.\r\n"
+                    + "Guests: open Multiplayer (Beta), choose Join by Code and enter the lobby code.", 10, Ink);
+                instructions.MaximumSize = new Size(514, 0);
+                instructions.Margin = new Padding(0, 0, 0, 10);
+                layout.Controls.Add(instructions, 0, 1);
+                var setup = TextLabel(mods.Count == 0 ? "Setup code " + setupCode
+                    : "Match setup code " + setupCode + " with the host. Mod sync and save loading are unverified.", 9, Fade);
+                setup.MaximumSize = new Size(514, 0);
+                setup.Margin = new Padding(0, 0, 0, 8);
+                layout.Controls.Add(setup, 0, 2);
+                var packages = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
+                    BorderStyle = BorderStyle.None, HorizontalScrollbar = true, AccessibleName = "Online setup packages" };
+                packages.Items.AddRange(names.Count == 0 ? new[] { "Stock game" } : names.Select(DescribeMod).ToArray());
+                layout.Controls.Add(packages, 0, 3);
+                var actions = Inline();
+                actions.Margin = new Padding(0, 10, 0, 0);
+                var play = Action("Open game menu", true);
+                play.DialogResult = DialogResult.OK;
+                var copy = Action("Copy setup code");
+                copy.Click += delegate {
+                    try { Clipboard.SetText(setupCode); copy.Text = "Copied"; }
+                    catch (System.Runtime.InteropServices.ExternalException error) { setup.Text = error.Message; }
+                };
+                var cancel = Action("Cancel");
+                cancel.DialogResult = DialogResult.Cancel;
+                actions.Controls.AddRange(new Control[] { play, copy, cancel });
+                layout.Controls.Add(actions, 0, 4);
+                dialog.Controls.Add(layout);
+                dialog.AcceptButton = play;
+                dialog.CancelButton = cancel;
+                return dialog.ShowDialog(this) == DialogResult.OK;
+            }
+        }
+        bool ConfirmSavedMods(int slot, List<Mod> vehicles) {
             using (var dialog = new Form { Text = "Check saved mods", StartPosition = FormStartPosition.CenterParent,
                 BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(535, 276), Padding = new Padding(17),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
                 var fields = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
                     WrapContents = false, Margin = Padding.Empty };
-                var warning = TextLabel("Slot " + settings.Slot + " predates mod tracking. Launch only if this list matches the save. " +
+                var warning = TextLabel("Slot " + slot + " predates mod tracking. Launch only if this list matches the save. " +
                     "A missing vehicle package can prevent a saved vehicle from loading.", 10, Ink);
                 warning.MaximumSize = new Size(488, 0);
                 fields.Controls.Add(warning);
@@ -1101,30 +1179,28 @@ namespace GroundworkLauncher {
             using (var dialog = new Form { Text = "Launcher settings", StartPosition = FormStartPosition.CenterParent,
                 BackColor = Sidebar, ForeColor = Ink, Size = new Size(735, 400), Padding = new Padding(20),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
-                var table = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 8, ColumnCount = 3 };
+                var table = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 7, ColumnCount = 3 };
                 table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
                 table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
                 table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86));
-                for (int i = 0; i < 5; i++) table.RowStyles.Add(new RowStyle(SizeType.Absolute, 39));
+                for (int i = 0; i < 4; i++) table.RowStyles.Add(new RowStyle(SizeType.Absolute, 39));
                 table.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
                 table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
                 table.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
                 dialog.Controls.Add(table);
                 var game = FolderField(table, 0, "Steam game folder", settings.Game, dialog);
                 var map = FolderField(table, 1, "Legacy map copy (optional)", settings.MapRuntime, dialog);
-                var slot = new NumericUpDown { Minimum = 1, Maximum = 10, Value = Math.Min(10, Math.Max(1, settings.Slot)), Width = 70 };
                 var size = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 145 };
                 size.Items.AddRange(Store.Sizes); size.SelectedItem = Store.Sizes.Contains(settings.Window) ? settings.Window : Store.Sizes[1];
                 var safe = new CheckBox { AutoSize = true, Checked = settings.Safe, Text = "Start vehicle sessions in safe mode" };
-                table.Controls.Add(TextLabel("Vehicle save slot", 10, Ink), 0, 2); table.Controls.Add(slot, 1, 2);
-                table.Controls.Add(TextLabel("Vehicle window size", 10, Ink), 0, 3); table.Controls.Add(size, 1, 3);
-                table.Controls.Add(safe, 1, 4);
+                table.Controls.Add(TextLabel("Game window size", 10, Ink), 0, 2); table.Controls.Add(size, 1, 2);
+                table.Controls.Add(safe, 1, 3);
                 var guide = TextLabel("Steam 0.1.4.8 runs maps directly. Add a 0.1.4.7 folder here to reopen legacy map saves.", 9, Ink);
                 guide.MaximumSize = new Size(560, 0);
-                table.Controls.Add(guide, 0, 5); table.SetColumnSpan(guide, 2);
-                var setup = Action("Map setup"); table.Controls.Add(setup, 2, 5);
+                table.Controls.Add(guide, 0, 4); table.SetColumnSpan(guide, 2);
+                var setup = Action("Map setup"); table.Controls.Add(setup, 2, 4);
                 var message = TextLabel("", 9, Gold); message.MaximumSize = new Size(600, 0);
-                table.Controls.Add(message, 0, 6); table.SetColumnSpan(message, 3);
+                table.Controls.Add(message, 0, 5); table.SetColumnSpan(message, 3);
                 setup.Click += delegate {
                     try {
                         Process.Start(new ProcessStartInfo(
@@ -1133,7 +1209,7 @@ namespace GroundworkLauncher {
                         });
                     } catch (Exception error) { message.Text = error.Message; }
                 };
-                var apply = Action("Save settings", true); table.Controls.Add(apply, 1, 7);
+                var apply = Action("Save settings", true); table.Controls.Add(apply, 1, 6);
                 apply.Click += async delegate {
                     try {
                         if (!File.Exists(Path.Combine(game.Text, "game.exe"))) throw new IOException("Select the Steam folder containing game.exe.");
@@ -1148,12 +1224,19 @@ namespace GroundworkLauncher {
                                 throw new IOException("Select the separate 0.1.4.7 folder containing game.exe and assets\\assets.pak.");
                         }
                         var next = new Settings { Game = steamFolder, MapRuntime = mapFolder,
-                            Slot = (int)slot.Value, Window = (string)size.SelectedItem, Safe = safe.Checked,
+                            Slot = settings.Slot, Window = (string)size.SelectedItem, Safe = safe.Checked,
                             Mods = settings.Mods, PendingImports = settings.PendingImports };
                         store.EnsureModsFolder(next);
                         bool changedGame = !String.Equals(store.ModsFolder(settings), store.ModsFolder(next),
                             StringComparison.OrdinalIgnoreCase);
-                        store.Save(next); settings = next; dialog.Close(); await RefreshLibrary(changedGame);
+                        bool defaultsChanged = next.Window != settings.Window || next.Safe != settings.Safe;
+                        store.Save(next); settings = next;
+                        if (defaultsChanged) {
+                            sessionWindow.SelectedIndex = Array.IndexOf(Store.Sizes, next.Window);
+                            sessionSafe.Checked = next.Safe;
+                        }
+                        if (changedGame) sessionSelections.Clear();
+                        dialog.Close(); await RefreshLibrary(changedGame);
                     } catch (Exception error) { message.Text = error.Message; }
                 };
                 dialog.AcceptButton = apply; dialog.ShowDialog(this);

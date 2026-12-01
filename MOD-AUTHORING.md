@@ -11,6 +11,7 @@
 - [Vehicles](#vehicles)
   - [Vehicle archive layout](#archive-layout)
   - [Model export](#model-export)
+  - [Reserve and check shop IDs](#reserve-and-check-shop-ids)
   - [Native package dependency example](#native-package-dependency-example)
 - [Maps](#maps)
   - [Map archive layout](#archive-layout-1)
@@ -140,7 +141,19 @@ python -c "from vehicle_package import pack_vehicle; pack_vehicle('my-loader.gws
 
 Use the `wl19` runtime profile for a new loader. The schema also recognises `volvo-full-dash`. Optional WAV files go under `audio/` in the archive. Pass the source directory as `audio_dir` to the packer. Recognised names include `Engine_low_exterior.wav`, `Engine_load_exterior.wav`, `Engine_accel_exterior.wav`, `Bucket_entry.wav`, `Hydraulic_pressure.wav` and `Hydraulic_lift.wav`. See `AUDIO_TARGETS` for the full list. The shared dealer uses the GLB, name and optional thumbnail. To supply dealer art, add a root `thumbnail.png` with an optional `thumbnail` manifest record using `path`, `size` and `sha256`. Use a PNG up to 1024 × 1024 px and 2,000,000 bytes. Pass `thumbnail_path` to the packer. A package with this field requires the current launcher. The Volvo can fall back to its local dealer image. The shared builder has no general per-mod audio or dashboard binding.
 
-Import the archive, enable it and choose **Launch game**. The shared builder accepts up to ten distinct mod IDs in one session and gives them separate dealer offers. Keep the same enabled set when reopening a shared save. If you change the set, test in a separate save first.
+Import the archive, enable it and choose **Play solo**. The shared builder accepts up to ten distinct mod IDs in one session, including at most nine loaders without reserved slots and gives them separate dealer offers. Keep the same enabled set when reopening a shared save. If you change the set, test in a separate save first.
+
+### Reserve and check shop IDs
+
+Pick a permanent manifest `mod_id` and reserve a unique runtime shop ID in [the release registry](vehicle_dealer_ids.py) before publishing. The current reservations are Volvo L120H at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Keep both IDs across updates. Never derive a runtime ID from the package filename, display name or version.
+
+Check the complete enabled vehicle loadout before publishing or attempting a co-op test. Run this on the host and guest and compare the JSON output, which includes the exact package hashes.
+
+```powershell
+python tools/modkit.py check-vehicle-ids Volvo-L120H.gwsvehicle downloads/uk-aggregate-tipper.gwsmod downloads/groundwork-pto.gwsmod
+```
+
+The runtime allocates published IDs first and excludes those slots from local loader allocation, even when the published loader is absent. The release check rejects unregistered vehicles. Local loadouts whose IDs differ from the old allocator get a separate save profile. Use the earlier launcher build to open a save that used that old layout. The tipper's shop variant is distinct from its stock Platform Trailer physics type. Matching shop IDs and package hashes are prerequisites for Steam co-op testing.
 
 ### Native package dependency example
 

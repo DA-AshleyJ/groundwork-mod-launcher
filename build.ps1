@@ -32,6 +32,7 @@ $resources += foreach ($id in $dealer) {
     ('/out:"' + (Join-Path $launcher "Groundwork Mod Launcher.exe") + '"'),
     ('"' + (Join-Path $native "Launcher.cs") + '"'),
     ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
+    ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
     ('"' + (Join-Path $native "MapPlacements.cs") + '"')
 ) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
 & $csc "@$rsp"

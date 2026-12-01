@@ -3,16 +3,33 @@ using System.Drawing;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 
 namespace GroundworkLauncher {
     internal sealed partial class Launcher {
-        readonly Label[] summaryValues = new Label[4];
+        Panel playWorkspace;
+        TableLayoutPanel libraryWorkspace;
+        Button playTab, modsTab;
+        CoverImage worksiteImage;
+        Label worksiteName, packageCount;
+        TableLayoutPanel recentSaves;
+        Panel mapArtwork;
+        Label librarySummary;
+        LauncherSelector saveSlot, mapSlot, stockSlot, sessionWindow;
+        TableLayoutPanel sessionOptions, soloSlotField, difficultyField;
+        CheckBox sessionSafe;
+        Button onlinePlay, saveInfoButton;
         TextBox search;
-        ChoiceButton libraryFilter, launchTarget;
+        LauncherSelector libraryFilter, launchTarget, mapDifficulty;
+        static readonly string[] Difficulties = {"Normal", "Easy", "Realistic", "Creative"};
+        int stockDifficulty = 3, worksiteDifficulty;
+        List<Worksite> worksites;
         Label resultCount, emptyLibrary, sessionHint;
-        ListBox sessionPackages;
+        CheckedListBox sessionPackages;
+        readonly Dictionary<string, bool> sessionSelections = new Dictionary<string, bool>(StringComparer.Ordinal);
+        bool updatingSessionPackages;
         Button viewImage;
 
         static TableLayoutPanel Stack(params SizeType[] rows) {
@@ -30,13 +47,14 @@ namespace GroundworkLauncher {
 
         void Build() {
             var root = Stack(SizeType.Absolute, SizeType.Percent, SizeType.Absolute);
-            root.RowStyles[0].Height = 64;
+            root.RowStyles[0].Height = 67;
             root.RowStyles[2].Height = 34;
             Controls.Add(root);
 
-            var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
-                Margin = Padding.Empty, Padding = new Padding(20, 0, 13, 0), BackColor = Sidebar };
+            var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
+                Margin = Padding.Empty, Padding = new Padding(20, 0, 18, 0), BackColor = Sidebar };
             header.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 324));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             var brand = Inline();
@@ -55,29 +73,33 @@ namespace GroundworkLauncher {
             brand.Controls.Add(brandText);
             header.Controls.Add(brand, 0, 0);
 
-            var actions = Inline();
-            actions.Anchor = AnchorStyles.Right;
-            openMods = Action("Open Mods folder");
-            openMods.Click += delegate {
-                try { Process.Start("explorer.exe", "\"" + store.EnsureModsFolder(settings) + "\""); }
-                catch (Exception error) { footer.Text = error.Message; }
-            };
-            refreshMods = Action("Refresh");
-            refreshMods.Click += async delegate { await RefreshLibrary(false); };
-            import = Action("Import mods", true);
-            import.Click += async delegate { await ImportMods(); };
-            actions.Controls.AddRange(new Control[] {openMods, refreshMods, import});
-            header.Controls.Add(actions, 1, 0);
+            var tabs = Inline();
+            tabs.Anchor = AnchorStyles.Left;
+            playTab = Action("Play");
+            modsTab = Action("Mods");
+            foreach (var tab in new[] {playTab, modsTab}) tab.Padding = new Padding(21, 0, 21, 0);
+            playTab.Click += delegate { ShowWorkspace(false); };
+            modsTab.Click += delegate { ShowWorkspace(true); };
+            tabs.Controls.AddRange(new Control[] {playTab, modsTab});
+            header.Controls.Add(tabs, 1, 0);
+            configure = Action("Launcher settings");
+            configure.Anchor = AnchorStyles.Right;
+            configure.Margin = Padding.Empty;
+            configure.Click += delegate { OpenSettings(); };
+            header.Controls.Add(configure, 2, 0);
             root.Controls.Add(header, 0, 0);
 
+            var workspace = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+            root.Controls.Add(workspace, 0, 1);
             var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 184));
-            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 334));
-            root.Controls.Add(body, 0, 1);
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 174));
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 61));
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 39));
+            libraryWorkspace = body;
+            workspace.Controls.Add(body);
 
-            var rail = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
+            var rail = Stack(SizeType.AutoSize, SizeType.Percent);
             rail.BackColor = Sidebar;
             rail.Padding = new Padding(12, 17, 12, 12);
             var railTitle = TextLabel("Categories", 10, Fade, FontStyle.Bold);
@@ -101,16 +123,11 @@ namespace GroundworkLauncher {
                 navigation[value] = nav;
             }
             rail.Controls.Add(navList, 0, 1);
-            configure = Action("Launcher settings");
-            configure.Dock = DockStyle.Fill;
-            configure.Margin = Padding.Empty;
-            configure.Click += delegate { OpenSettings(); };
-            rail.Controls.Add(configure, 0, 2);
             body.Controls.Add(rail, 0, 0);
 
-            var library = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.Absolute, SizeType.AutoSize, SizeType.Percent);
+            var library = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Absolute, SizeType.AutoSize, SizeType.Percent);
             library.Padding = new Padding(22, 18, 20, 14);
-            library.RowStyles[2].Height = 48;
+            library.RowStyles[3].Height = 48;
             var heading = Stack(SizeType.AutoSize, SizeType.AutoSize);
             heading.AutoSize = true;
             heading.AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -124,29 +141,23 @@ namespace GroundworkLauncher {
             heading.Controls.Add(title, 0, 0);
             heading.Controls.Add(subtitle, 0, 1);
             library.Controls.Add(heading, 0, 0);
-            var summary = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, RowCount = 1,
-                Margin = new Padding(0, 0, 0, 12), BackColor = Line };
-            var summaryLabels = new[] {"Installed", "Enabled", "Disabled", "Tools / stored"};
-            for (int index = 0; index < summaryLabels.Length; index++) {
-                summary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-                var cell = Stack(SizeType.AutoSize, SizeType.AutoSize);
-                cell.AutoSize = true;
-                cell.BackColor = PanelColor;
-                cell.Margin = new Padding(0, 0, index == summaryLabels.Length - 1 ? 0 : 1, 0);
-                cell.Padding = new Padding(10, 7, 6, 8);
-                var value = TextLabel("0", 17, index == 1 ? Green : Ink, FontStyle.Bold);
-                value.AccessibleName = summaryLabels[index] + " package count";
-                summaryValues[index] = value;
-                cell.Controls.Add(value, 0, 0);
-                var caption = TextLabel(summaryLabels[index], 8.5f, Fade);
-                caption.AutoEllipsis = true;
-                caption.Dock = DockStyle.Fill;
-                caption.AutoSize = false;
-                caption.Height = 18;
-                cell.Controls.Add(caption, 0, 1);
-                summary.Controls.Add(cell, index, 0);
-            }
-            library.Controls.Add(summary, 0, 1);
+            librarySummary = TextLabel("", 9, Fade);
+            librarySummary.Margin = new Padding(0, 0, 0, 7);
+            library.Controls.Add(librarySummary, 0, 1);
+
+            var libraryToolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true,
+                WrapContents = false, Margin = new Padding(0, 3, 0, 5) };
+            import = Action("Import mods", true);
+            import.Click += async delegate { await ImportMods(); };
+            openMods = Action("Open folder");
+            openMods.Click += delegate {
+                try { Process.Start("explorer.exe", "\"" + store.EnsureModsFolder(settings) + "\""); }
+                catch (Exception error) { footer.Text = error.Message; }
+            };
+            refreshMods = Action("Refresh");
+            refreshMods.Click += async delegate { await RefreshLibrary(false); };
+            libraryToolbar.Controls.AddRange(new Control[] {import, openMods, refreshMods});
+            library.Controls.Add(libraryToolbar, 0, 2);
 
             var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
                 Margin = Padding.Empty, Padding = new Padding(0, 4, 0, 4) };
@@ -175,28 +186,26 @@ namespace GroundworkLauncher {
             libraryFilter.Margin = new Padding(0, 5, 0, 0);
             libraryFilter.SelectedIndexChanged += delegate { RefreshRows(); };
             filters.Controls.Add(libraryFilter, 1, 0);
-            library.Controls.Add(filters, 0, 2);
+            library.Controls.Add(filters, 0, 3);
 
             resultCount = TextLabel("", 9, Fade);
             resultCount.Margin = new Padding(0, 0, 0, 8);
-            library.Controls.Add(resultCount, 0, 3);
+            library.Controls.Add(resultCount, 0, 4);
             var librarySurface = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = PanelColor };
             BuildGrid();
             emptyLibrary = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
                 ForeColor = Fade, BackColor = PanelColor, AccessibleName = "Empty mod library message" };
             librarySurface.Controls.Add(emptyLibrary);
             librarySurface.Controls.Add(grid);
-            library.Controls.Add(librarySurface, 0, 4);
+            library.Controls.Add(librarySurface, 0, 5);
             body.Controls.Add(library, 1, 0);
 
-            var right = Stack(SizeType.Percent, SizeType.Absolute);
-            right.RowStyles[1].Height = 226;
+            var right = Stack(SizeType.Percent);
             right.Padding = new Padding(0, 17, 14, 14);
             var details = Stack(SizeType.AutoSize, SizeType.Absolute, SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize,
                 SizeType.AutoSize);
-            details.AutoScroll = true;
             details.BackColor = PanelColor;
-            details.Margin = new Padding(0, 0, 0, 10);
+            details.Margin = Padding.Empty;
             details.Padding = new Padding(13, 12, 13, 11);
             detailKind = TextLabel("", 9, Fade, FontStyle.Bold);
             detailKind.Margin = new Padding(0, 0, 0, 7);
@@ -206,7 +215,7 @@ namespace GroundworkLauncher {
             preview.Click += delegate { ShowModImage(); };
             details.Controls.Add(preview, 0, 1);
             detailTitle = TextLabel("", 16, Ink, FontStyle.Bold);
-            detailTitle.MaximumSize = new Size(283, 0);
+            detailTitle.MaximumSize = new Size(300, 0);
             details.Controls.Add(detailTitle, 0, 2);
             detailStatus = TextLabel("", 9, Green, FontStyle.Bold);
             detailStatus.Margin = new Padding(0, 4, 0, 5);
@@ -227,9 +236,11 @@ namespace GroundworkLauncher {
             detailActions.Controls.AddRange(new Control[] {toggle, tool, viewImage});
             details.Controls.Add(detailActions, 0, 5);
             right.Controls.Add(details, 0, 0);
-            ClientSizeChanged += delegate { if (preview.Image != null) UpdateImage(Selected); };
-            BuildSession(right);
+            details.SizeChanged += delegate { if (preview.Image != null) UpdateImage(Selected); };
             body.Controls.Add(right, 2, 0);
+            playWorkspace = new Panel { Dock = DockStyle.Fill };
+            BuildSession(playWorkspace);
+            workspace.Controls.Add(playWorkspace);
 
             var statusBar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
                 BackColor = Sidebar, Padding = new Padding(15, 1, 8, 1), Margin = Padding.Empty };
@@ -245,67 +256,72 @@ namespace GroundworkLauncher {
             statusBar.Controls.Add(footer, 0, 0);
             statusBar.Controls.Add(issuesButton, 1, 0);
             root.Controls.Add(statusBar, 0, 2);
+            ShowWorkspace(false);
         }
 
-        sealed class ChoiceButton : Button {
-            readonly string[] options;
-            int selected;
-            public event EventHandler SelectedIndexChanged;
-            public int SelectedIndex {
-                get { return selected; }
-                set {
-                    if (selected == value) return;
-                    selected = value;
-                    Text = options[value];
-                    AccessibleDescription = Text;
-                    if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty);
-                }
-            }
-            public ChoiceButton(string name, string[] choices) {
-                options = choices;
-                Text = options[0];
-                AccessibleDescription = Text;
+        void ShowWorkspace(bool library) {
+            libraryWorkspace.Visible = library;
+            playWorkspace.Visible = !library;
+            playTab.BackColor = library ? Sidebar : Line;
+            playTab.ForeColor = library ? Ink : Gold;
+            modsTab.BackColor = library ? Line : Sidebar;
+            modsTab.ForeColor = library ? Gold : Ink;
+            if (library) libraryWorkspace.BringToFront();
+            else playWorkspace.BringToFront();
+        }
+
+        sealed class LauncherSelector : ComboBox {
+            bool updatingChoices;
+
+            public LauncherSelector(string name, string[] choices) {
                 AccessibleName = name;
                 Dock = DockStyle.Top;
-                Height = 32;
                 Margin = Padding.Empty;
-                Padding = new Padding(9, 0, 27, 0);
+                DropDownStyle = ComboBoxStyle.DropDownList;
                 FlatStyle = FlatStyle.Flat;
-                FlatAppearance.BorderSize = 0;
-                FlatAppearance.MouseOverBackColor = Selection;
+                DrawMode = DrawMode.OwnerDrawFixed;
+                ItemHeight = 25;
+                MaxDropDownItems = 10;
                 BackColor = Line;
                 ForeColor = Ink;
-                TextAlign = ContentAlignment.MiddleLeft;
+                SetChoices(choices, 0);
             }
-            protected override void OnPaint(PaintEventArgs e) {
-                base.OnPaint(e);
-                int x = ClientSize.Width - 17, y = ClientSize.Height / 2;
-                using (var pen = new Pen(Enabled ? Ink : Fade, 1.5f))
-                    e.Graphics.DrawLines(pen, new[] {new Point(x - 4, y - 2), new Point(x, y + 2), new Point(x + 4, y - 2)});
-            }
-            protected override void OnClick(EventArgs e) {
-                base.OnClick(e);
-                var menu = new ContextMenuStrip { BackColor = PanelColor, ForeColor = Ink, ShowImageMargin = false };
-                for (int i = 0; i < options.Length; i++) {
-                    int value = i;
-                    var item = menu.Items.Add(options[i]);
-                    item.ForeColor = value == selected ? Gold : Ink;
-                    item.Click += delegate { SelectedIndex = value; };
+
+            public void SetChoices(string[] choices, int index) {
+                if (Items.Cast<string>().SequenceEqual(choices) && SelectedIndex == index) return;
+                updatingChoices = true;
+                BeginUpdate();
+                try {
+                    Items.Clear();
+                    Items.AddRange(choices);
+                    SelectedIndex = index;
+                } finally {
+                    EndUpdate();
+                    updatingChoices = false;
                 }
-                menu.Closed += delegate { menu.Dispose(); };
-                menu.Show(this, new Point(0, Height));
             }
-            protected override bool ProcessCmdKey(ref Message message, Keys keyData) {
-                if (keyData == Keys.Down || keyData == (Keys.Alt | Keys.Down)) {
-                    OnClick(EventArgs.Empty);
-                    return true;
+
+            protected override void OnSelectedIndexChanged(EventArgs e) {
+                if (updatingChoices) return;
+                base.OnSelectedIndexChanged(e);
+            }
+
+            protected override void OnDrawItem(DrawItemEventArgs e) {
+                bool highlighted = (e.State & DrawItemState.Selected) != 0;
+                bool field = (e.State & DrawItemState.ComboBoxEdit) != 0;
+                var background = field ? Line : highlighted ? Selection : PanelColor;
+                using (var fill = new SolidBrush(background)) e.Graphics.FillRectangle(fill, e.Bounds);
+                if (e.Index >= 0 && e.Index < Items.Count) {
+                    var text = Rectangle.Inflate(e.Bounds, -7, 0);
+                    TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, text, Enabled ? Ink : Fade,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
-                return base.ProcessCmdKey(ref message, keyData);
+                e.DrawFocusRectangle();
             }
         }
 
-        static ChoiceButton Selector(string name, params string[] options) {
-            return new ChoiceButton(name, options);
+        static LauncherSelector Selector(string name, params string[] options) {
+            return new LauncherSelector(name, options);
         }
 
         sealed class CoverImage : PictureBox {
@@ -387,56 +403,248 @@ namespace GroundworkLauncher {
                     new Point(x + 2 * size / 5, y + 7 * size / 10), new Point(x + 4 * size / 5, y + size / 3)});
         }
 
-        void BuildSession(TableLayoutPanel right) {
-            var plan = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
-            plan.BackColor = PanelColor;
-            plan.Padding = new Padding(13, 12, 13, 11);
-            var headingRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2,
-                RowCount = 1, Margin = new Padding(0, 0, 0, 5) };
-            headingRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            headingRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var heading = TextLabel("Next session", 13, Ink, FontStyle.Bold);
-            heading.Anchor = AnchorStyles.Left;
-            session = Action("Review mods");
-            session.Margin = Padding.Empty;
-            session.Padding = new Padding(8, 0, 8, 0);
-            session.Click += delegate { ReviewSession(); };
-            headingRow.Controls.Add(heading, 0, 0);
-            headingRow.Controls.Add(session, 1, 0);
-            plan.Controls.Add(headingRow, 0, 0);
-            launchTarget = Selector("Game session type", "Vehicle / stock game", "Map game");
+        void BuildSession(Panel workspace) {
+            var page = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.Absolute);
+            page.Padding = new Padding(24, 17, 24, 0);
+            page.RowStyles[2].Height = 68;
+            var pageTitle = TextLabel("Play", 26, Ink, FontStyle.Bold);
+            pageTitle.Margin = new Padding(1, 0, 0, 14);
+            page.Controls.Add(pageTitle, 0, 0);
+
+            var columns = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+                Margin = Padding.Empty };
+            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+            columns.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+            var setup = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize, SizeType.AutoSize);
+            setup.BackColor = PanelColor;
+            setup.Padding = new Padding(17, 14, 17, 12);
+            setup.Margin = new Padding(0, 0, 9, 0);
+            var mapLabel = TextLabel("Map", 12, Ink, FontStyle.Bold);
+            mapLabel.Margin = new Padding(0, 0, 0, 7);
+            setup.Controls.Add(mapLabel, 0, 0);
+            launchTarget = Selector("Select map", "Default map");
+            launchTarget.Margin = new Padding(0, 0, 0, 11);
             launchTarget.SelectedIndexChanged += delegate { ShowDetail(); };
-            plan.Controls.Add(launchTarget, 0, 1);
+            setup.Controls.Add(launchTarget, 0, 1);
+
+            mapArtwork = new Panel { Dock = DockStyle.Fill, BackColor = BaseColor, Margin = new Padding(0, 0, 0, 13) };
+            mapArtwork.Paint += PaintWorksiteBackdrop;
+            worksiteName = TextLabel("", 19, Ink, FontStyle.Bold);
+            worksiteName.Margin = Padding.Empty;
+            worksiteName.Location = new Point(16, 16);
+            mapArtwork.Controls.Add(worksiteName);
+            mapArtwork.SizeChanged += delegate {
+                worksiteName.MaximumSize = new Size(Math.Max(100, mapArtwork.ClientSize.Width - 32), 0);
+            };
+            worksiteImage = new CoverImage { Dock = DockStyle.Fill, BackColor = BaseColor, Visible = false };
+            mapArtwork.Controls.Add(worksiteImage);
+            setup.Controls.Add(mapArtwork, 0, 2);
+
+            sessionOptions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2,
+                AutoSize = true, Margin = Padding.Empty };
+            sessionOptions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            sessionOptions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            var slots = Enumerable.Range(1, 10).Select(slot => "Slot " + slot.ToString("00")).ToArray();
+            saveSlot = Selector("Solo vehicle save slot", slots);
+            saveSlot.SelectedIndex = Math.Min(10, Math.Max(1, settings.Slot)) - 1;
+            mapSlot = Selector("Solo map save slot", slots);
+            var slotOptions = new Panel { Dock = DockStyle.Fill, Height = 30, Margin = Padding.Empty };
+            slotOptions.Controls.Add(saveSlot);
+            slotOptions.Controls.Add(mapSlot);
+            stockSlot = Selector("Stock game save slot", new[] {"Game menu"}.Concat(slots).ToArray());
+            slotOptions.Controls.Add(stockSlot);
+            foreach (var slotSelector in new[] {saveSlot, mapSlot, stockSlot})
+                slotSelector.DropDownClosed += delegate {
+                    BeginInvoke(new Action(UpdateSaveSlotLabels));
+                };
+            soloSlotField = SessionField("Save slot", slotOptions, true);
+            sessionOptions.Controls.Add(soloSlotField, 0, 0);
+            mapDifficulty = Selector("Solo session difficulty", Difficulties);
+            mapDifficulty.SelectedIndexChanged += delegate {
+                if (UsesMapRuntime(worksites[launchTarget.SelectedIndex])) worksiteDifficulty = mapDifficulty.SelectedIndex;
+                else stockDifficulty = mapDifficulty.SelectedIndex;
+            };
+            difficultyField = SessionField("Difficulty", mapDifficulty, false);
+            sessionOptions.Controls.Add(difficultyField, 1, 0);
+            sessionWindow = Selector("Game window size", Store.Sizes);
+            sessionWindow.SelectedIndex = Store.Sizes.Contains(settings.Window) ? Array.IndexOf(Store.Sizes, settings.Window) : 1;
+            sessionOptions.Controls.Add(SessionField("Window size", sessionWindow, true), 0, 1);
+            sessionSafe = new CheckBox { Text = "Safe graphics", Checked = settings.Safe, AutoSize = true,
+                ForeColor = Ink, Margin = new Padding(1, 5, 0, 0) };
+            sessionOptions.Controls.Add(SessionField("Graphics", sessionSafe, false), 1, 1);
+            setup.Controls.Add(sessionOptions, 0, 3);
             sessionHint = TextLabel("", 9, Fade);
-            sessionHint.MaximumSize = new Size(280, 0);
-            sessionHint.Margin = new Padding(0, 6, 0, 5);
-            plan.Controls.Add(sessionHint, 0, 2);
-            sessionPackages = new ListBox { BackColor = BaseColor, ForeColor = Ink, BorderStyle = BorderStyle.None,
-                IntegralHeight = false, HorizontalScrollbar = true, Dock = DockStyle.Fill, Margin = Padding.Empty,
-                AccessibleName = "Packages selected for next session" };
-            plan.Controls.Add(sessionPackages, 0, 3);
-            launch = Action("Launch game", true);
-            launch.Dock = DockStyle.Fill;
-            launch.Margin = new Padding(0, 8, 0, 0);
-            launch.MinimumSize = new Size(0, 42);
+            sessionHint.Margin = new Padding(0, 4, 0, 0);
+            setup.Controls.Add(sessionHint, 0, 4);
+            foreach (var slotSelector in new[] {saveSlot, mapSlot, stockSlot})
+                slotSelector.SelectedIndexChanged += delegate { UpdateSelectedSaveDetails(); };
+            columns.Controls.Add(setup, 0, 0);
+
+            var packages = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize, SizeType.Absolute);
+            packages.Padding = new Padding(17, 14, 17, 13);
+            packages.BackColor = PanelColor;
+            packages.Margin = new Padding(9, 0, 0, 0);
+            var packageHeading = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2,
+                RowCount = 1, Margin = new Padding(0, 0, 0, 9) };
+            packageHeading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            packageHeading.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var packagesTitle = TextLabel("Session mods", 13, Ink, FontStyle.Bold);
+            packageHeading.Controls.Add(packagesTitle, 0, 0);
+            packageCount = TextLabel("", 9, Fade);
+            packageCount.Anchor = AnchorStyles.Right;
+            packageHeading.Controls.Add(packageCount, 1, 0);
+            packages.Controls.Add(packageHeading, 0, 0);
+            sessionPackages = new CheckedListBox { CheckOnClick = true, BackColor = BaseColor, ForeColor = Ink,
+                BorderStyle = BorderStyle.None, IntegralHeight = false, HorizontalScrollbar = true, Dock = DockStyle.Fill,
+                Margin = Padding.Empty, AccessibleName = "Session packages. Tick the vehicles and placements to include." };
+            sessionPackages.ItemCheck += UpdateSessionSelection;
+            packages.Controls.Add(sessionPackages, 0, 1);
+            var recentTitle = TextLabel("Recent saves", 13, Ink, FontStyle.Bold);
+            recentTitle.Margin = new Padding(0, 14, 0, 7);
+            packages.Controls.Add(recentTitle, 0, 2);
+            packages.RowStyles[3].Height = 135;
+            recentSaves = Stack(SizeType.Absolute, SizeType.Absolute, SizeType.Absolute);
+            foreach (RowStyle row in recentSaves.RowStyles) row.Height = 45;
+            packages.Controls.Add(recentSaves, 0, 3);
+            columns.Controls.Add(packages, 1, 0);
+            page.Controls.Add(columns, 0, 1);
+
+            var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
+                Margin = Padding.Empty };
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            actions.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var secondary = Inline();
+            secondary.Anchor = AnchorStyles.Left;
+            session = Action("Review setup");
+            session.Click += delegate { ReviewSession(); };
+            saveInfoButton = Action("View saves");
+            saveInfoButton.Click += async delegate { await ViewSaves(); };
+            secondary.Controls.AddRange(new Control[] {saveInfoButton, session});
+            actions.Controls.Add(secondary, 0, 0);
+            onlinePlay = Action("Online co-op…");
+            onlinePlay.Anchor = AnchorStyles.Right;
+            onlinePlay.MinimumSize = new Size(140, 39);
+            onlinePlay.Click += async delegate { await Launch(true); };
+            actions.Controls.Add(onlinePlay, 1, 0);
+            launch = Action("Play solo", true);
+            launch.Anchor = AnchorStyles.Right;
+            launch.MinimumSize = new Size(156, 39);
+            launch.Margin = Padding.Empty;
             launch.Click += async delegate { await Launch(); };
-            plan.Controls.Add(launch, 0, 4);
-            right.Controls.Add(plan, 0, 1);
+            actions.Controls.Add(launch, 2, 0);
+            page.Controls.Add(actions, 0, 2);
+            workspace.Controls.Add(page);
+        }
+
+        static TableLayoutPanel SessionField(string caption, Control field, bool left) {
+            var panel = Stack(SizeType.AutoSize, SizeType.AutoSize);
+            panel.AutoSize = true;
+            panel.Margin = new Padding(0, 0, left ? 10 : 0, 6);
+            var label = TextLabel(caption, 9, Fade);
+            label.Margin = new Padding(0, 0, 0, 4);
+            panel.Controls.Add(label, 0, 0);
+            panel.Controls.Add(field, 0, 1);
+            return panel;
+        }
+
+        void PaintWorksiteBackdrop(object sender, PaintEventArgs e) {
+            if (worksiteImage == null || worksiteImage.Image != null) return;
+            var bounds = mapArtwork.ClientRectangle;
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var pen = new Pen(Selection)) {
+                for (int line = 0; line < 6; line++) {
+                    int shift = line * 18;
+                    e.Graphics.DrawBezier(pen, bounds.Width / 3 + shift, bounds.Bottom + 20,
+                        bounds.Width * 2 / 3 + shift, bounds.Top - 38,
+                        bounds.Width + shift, bounds.Bottom + 10,
+                        bounds.Width - 64 + shift, bounds.Top - 28);
+                }
+            }
+        }
+
+        void UpdateWorksitePreview(Worksite site) {
+            string key = site.Map == null ? site.Name : site.Map.File + "|" + site.Map.LastWriteUtcTicks;
+            if (!String.Equals(worksiteImage.Tag as string, key, StringComparison.Ordinal)) {
+                var old = worksiteImage.Image;
+                bool fit;
+                worksiteImage.Image = site.Map == null ? null : LoadModImage(site.Map, out fit);
+                if (old != null) old.Dispose();
+                worksiteImage.Tag = key;
+            }
+            worksiteImage.Visible = worksiteImage.Image != null;
+            worksiteImage.AccessibleName = site.Name + " map preview";
+            worksiteName.Text = site.Name;
+            worksiteName.Visible = worksiteImage.Image == null;
+            worksiteName.MaximumSize = new Size(Math.Max(100, mapArtwork.ClientSize.Width - 32), 0);
+            mapArtwork.Invalidate();
+        }
+
+        sealed class SessionRow {
+            public readonly string Label;
+            public readonly Mod Package;
+            public SessionRow(string label, Mod package = null) {
+                Label = label;
+                Package = package;
+            }
+            public override string ToString() { return Label; }
+        }
+
+        void UpdateSessionSelection(object sender, ItemCheckEventArgs e) {
+            if (updatingSessionPackages) return;
+            var row = (SessionRow)sessionPackages.Items[e.Index];
+            if (busy || row.Package == null) {
+                e.NewValue = e.CurrentValue;
+                return;
+            }
+            sessionSelections[Store.Key(row.Package)] = e.NewValue == CheckState.Checked;
+            BeginInvoke(new Action(ShowDetail));
+        }
+
+        void ShowSessionPackages(Worksite site, List<Mod> selected) {
+            var current = sessionPackages.SelectedItem as SessionRow;
+            updatingSessionPackages = true;
+            sessionPackages.BeginUpdate();
+            try {
+                sessionPackages.Items.Clear();
+                if (site.Kind == WorksiteKind.Legacy) {
+                    foreach (var package in MapPackagesFor(site))
+                        sessionPackages.Items.Add(new SessionRow(DescribeMod(package)), true);
+                } else {
+                    if (site.Map != null) sessionPackages.Items.Add(new SessionRow(DescribeMod(site.Map)), true);
+                    foreach (var package in AvailablePlacements(site).Concat(AvailableVehicles())) {
+                        int index = sessionPackages.Items.Add(new SessionRow(DescribeMod(package), package),
+                            IsSessionSelected(package));
+                        if (current != null && current.Package != null && Store.Key(current.Package) == Store.Key(package))
+                            sessionPackages.SelectedIndex = index;
+                    }
+                    var pto = Pto();
+                    if (pto != null && selected.Contains(pto)) sessionPackages.Items.Add(new SessionRow(DescribeMod(pto)), true);
+                    else if (selected.Any(RequiresPto))
+                        sessionPackages.Items.Add(new SessionRow("Groundwork PTO required"), false);
+                }
+                if (sessionPackages.Items.Count == 0)
+                    sessionPackages.Items.Add(new SessionRow("No mods selected"), false);
+                int count = sessionPackages.CheckedItems.Count;
+                packageCount.Text = count + " selected";
+            } finally {
+                sessionPackages.EndUpdate();
+                updatingSessionPackages = false;
+            }
         }
 
         void ReviewSession() {
-            if (!MapMode) { ShowVehicleSession(); return; }
-            try {
-                bool legacy, withVehicles, cancelled;
-                string difficulty;
-                PickMap(settings.Mods.Where(m => m.Enabled && m.Category == "Maps").ToList(),
-                    settings.Mods.Where(m => m.Enabled && !String.IsNullOrEmpty(m.MapTarget)).ToList(),
-                    SessionVehicles(), out legacy, out withVehicles, out difficulty, out cancelled, true);
-            } catch (Exception error) { ShowMessages("Could not inspect session", new[] {error.Message}); }
+            var selected = worksites[launchTarget.SelectedIndex];
+            if (selected.Kind == WorksiteKind.Stock && !UsesMapRuntime(selected)) { ShowVehicleSession(); return; }
+            ShowMessages(selected.Name, SessionPackageNames(selected, VehiclesFor(selected)));
         }
 
         protected override bool ProcessCmdKey(ref Message message, Keys keyData) {
             if (keyData == (Keys.Control | Keys.F)) {
+                ShowWorkspace(true);
                 search.Focus();
                 search.SelectAll();
                 return true;
@@ -456,7 +664,9 @@ namespace GroundworkLauncher {
             }
             bool hasImage = preview.Image != null;
             var details = (TableLayoutPanel)preview.Parent;
-            details.RowStyles[1].Height = hasImage ? Math.Max(98, Math.Min(154, 105 + (ClientSize.Height - 651) / 2)) : 0;
+            details.RowStyles[1].Height = hasImage ? Math.Max(120, Math.Min(350, Math.Min(details.ClientSize.Height - 200, details.ClientSize.Width * 9 / 16))) : 0;
+            int textWidth = Math.Max(240, details.ClientSize.Width - 40);
+            detailTitle.MaximumSize = detailBody.MaximumSize = new Size(textWidth, 0);
             if (hasImage) preview.Invalidate();
             preview.Visible = viewImage.Visible = hasImage;
             preview.AccessibleName = mod == null ? "Mod preview" : mod.Name + " preview";

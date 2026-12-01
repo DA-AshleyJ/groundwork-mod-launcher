@@ -7,6 +7,7 @@ from struct import iter_unpack, pack, pack_into, unpack_from
 
 from build_volvo_additive_probe import assemble
 from build_volvo_override import STEAM_0148_INDEX_CALLS, aligned, pefile
+from vehicle_dealer_ids import OFFER_SLOTS, runtime_save_profile, loader_offers
 
 
 INPUT_SHA256 = "1d9af76cfa431bcac7af652fec4f59ca5d39a5e071b3caaa6dde8a1d7309d28d"
@@ -15,7 +16,6 @@ ROW_SIZE = 56
 ROW_COUNT = 40
 STOCK_INDEX = 9
 STOCK_KIND = 15
-OFFER_SLOTS = (28, 24, 17, 12, 8, 7, 5, 4, 3, 2)
 PROFILE = b"groundwork-mods-test"
 
 
@@ -44,8 +44,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
     mods = sorted(enabled, key=lambda mod: mod.mod_id)
     if not 1 <= len(mods) <= len(OFFER_SLOTS):
         raise ValueError(f"Enable between 1 and {len(OFFER_SLOTS)} vehicle packages")
-    if len({mod.mod_id for mod in mods}) != len(mods):
-        raise ValueError("Each enabled package must have a distinct mod ID")
+    dealer_ids = loader_offers(mod.mod_id for mod in mods)
     if sum(len(mod.model) for mod in mods) > 512 * 1024 * 1024:
         raise ValueError("The enabled vehicle models exceed 512 MiB in total")
     if len(PROFILE) != len(b"groundwork-vlv-probe"):
@@ -160,7 +159,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
                     checks.append(f"jne {mismatch}")
         return "\n".join(checks)
 
-    entries = list(zip(OFFER_SLOTS, mods))
+    entries = [(dealer_ids[mod.mod_id], mod) for mod in mods]
     offer_mask = sum(1 << kind for kind, _ in entries)
     thumbnails = []
     for index, (kind, mod) in enumerate(entries):
@@ -171,8 +170,9 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
             raise ValueError(f"Invalid PNG dealer thumbnail for {mod.mod_id}")
         image_slug = f"gwm{index:02d}".encode("ascii")
         thumbnails.append((index, kind, image_slug, artwork))
-    profile = append(map_profile(profile_name) if profile_name is not None else
-                     b"groundwork-mix-test0" if tipper else PROFILE)
+    if profile_name is not None:
+        map_profile(profile_name)
+    profile = append(runtime_save_profile(profile_name, dealer_ids, tipper).encode("ascii"))
     table_site = 0x144C16AD3
     table_address = table_site + 7 + unpack_from("<i", read(table_site, 7), 3)[0] if tipper else CATALOGUE
     stock = read(table_address, ROW_SIZE * row_count)

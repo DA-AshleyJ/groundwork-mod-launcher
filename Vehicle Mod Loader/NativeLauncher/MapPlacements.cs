@@ -69,8 +69,15 @@ namespace GroundworkLauncher {
             }
         }
         public static string Slug(string mapPath) {
-            using (var zip = ZipFile.OpenRead(mapPath))
-                return Store.Field(Read(zip, "manifest.json", 65536), "slug", "");
+            string name;
+            return ReadIdentity(mapPath, out name);
+        }
+        public static string ReadIdentity(string mapPath, out string name) {
+            using (var zip = ZipFile.OpenRead(mapPath)) {
+                var manifest = Read(zip, "manifest.json", 65536);
+                name = Store.Field(manifest, "name", "");
+                return Store.Field(manifest, "slug", "");
+            }
         }
         public static void Build(string stockMap, string map, List<Mod> overlays, string folder) {
             Dictionary<string, object> stock;

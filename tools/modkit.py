@@ -3,7 +3,7 @@
 import argparse
 from codecs import BOM_UTF8
 import csv
-from hashlib import sha256
+from hashlib import file_digest, sha256
 import json
 import math
 from pathlib import Path, PurePosixPath
@@ -12,9 +12,11 @@ import shutil
 import sys
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Vehicle Mod Loader"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "Vehicle Mod Loader")]
 from vehicle_package import AUDIO_TARGETS, RUNTIMES, WL19_PARTS, _json, pack_vehicle, read_package, vehicle_payloads
-from vehicle_tipper import read_addon
+from vehicle_dealer_ids import RELEASE_DEALER_IDS, TIPPER_DEALER_ID, loader_offers
+from vehicle_tipper import PTO, TIPPER, read_addon, validate_cargo_pair
 
 MAP = ".groundwork-simulator-map"
 MANIFEST = "manifest.json"
@@ -364,6 +366,43 @@ def check(path):
     raise ValueError(f"Unsupported package or missing runnable tool: {path}")
 
 
+def release_vehicle_ids(args):
+    loaders = set()
+    addons = {}
+    fingerprints = {}
+    for path in args.paths:
+        extension = path.suffix.casefold()
+        if extension == ".gwsvehicle":
+            package = read_package(path)
+            mod_id = package.mod_id
+            loaders.add(mod_id)
+        elif extension == ".gwsmod":
+            addon = read_addon(path)
+            mod_id = addon.metadata["mod_id"]
+            addons[mod_id] = addon
+        else:
+            raise ValueError(f"Expected a vehicle or vehicle dependency package: {path}")
+        if mod_id in fingerprints:
+            raise ValueError(f"Duplicate mod ID: {mod_id}")
+        with path.open("rb") as stream:
+            fingerprints[mod_id] = file_digest(stream, "sha256").hexdigest()
+
+    if (TIPPER in addons) != (PTO in addons):
+        raise ValueError("Include both UK Aggregate Tipper and Groundwork PTO")
+    actual = loader_offers(loaders)
+    if TIPPER in addons:
+        validate_cargo_pair(addons[TIPPER], addons[PTO])
+        actual[TIPPER] = TIPPER_DEALER_ID
+    for mod_id, dealer_id in actual.items():
+        reserved_id = RELEASE_DEALER_IDS.get(mod_id)
+        if reserved_id is None:
+            raise ValueError(f"{mod_id} has no reserved release dealer ID")
+        if dealer_id != reserved_id:
+            raise ValueError(f"{mod_id} gets dealer ID {dealer_id} in this loadout; expected {reserved_id}")
+    return json.dumps({"dealer_ids": actual, "package_sha256": fingerprints},
+                      indent=2, sort_keys=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -371,6 +410,8 @@ def main():
     requirements.add_argument("category", choices=REQUIREMENTS)
     verify = commands.add_parser("check", help="validate existing packages")
     verify.add_argument("paths", type=Path, nargs="+")
+    release_ids = commands.add_parser("check-vehicle-ids", help="verify release dealer IDs and print package hashes")
+    release_ids.add_argument("paths", type=Path, nargs="+")
     for command, description in (
         ("pack-vehicle", "validate WL-19 model, thumbnail and audio"),
         ("pack-map", "validate or package a map export folder or ZIP"),
@@ -407,7 +448,7 @@ def main():
                 print(f"ERROR {path}: {error}", file=sys.stderr)
         return int(failed)
     action = {"pack-vehicle": vehicle, "pack-map": pack_map, "pack-mod": pack_mod,
-              "pack-placements": pack_mod}[args.command]
+              "pack-placements": pack_mod, "check-vehicle-ids": release_vehicle_ids}[args.command]
     try:
         print(action(args))
     except errors as error:

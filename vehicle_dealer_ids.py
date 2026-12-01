@@ -1,0 +1,37 @@
+"""Assign Groundwork dealer IDs and protect saves written with older assignments."""
+
+from hashlib import sha256
+
+OFFER_SLOTS = (28, 24, 17, 12, 8, 7, 5, 4, 3, 2)
+TIPPER_DEALER_ID = 0xFE
+RELEASE_LOADER_IDS = {"volvo-l120h": 28}
+RELEASE_DEALER_IDS = RELEASE_LOADER_IDS | {"uk-aggregate-tipper": TIPPER_DEALER_ID}
+
+
+def loader_offers(mod_ids):
+    """Reserve published IDs before allocating slots to local loaders."""
+    ordered = sorted(mod_ids)
+    if len(set(ordered)) != len(ordered):
+        raise ValueError("Each enabled package must have a distinct mod ID")
+    reserved = set(RELEASE_LOADER_IDS.values())
+    if len(reserved) != len(RELEASE_LOADER_IDS) or not reserved.issubset(OFFER_SLOTS):
+        raise ValueError("Release loader IDs must use distinct supported dealer slots")
+    available = [slot for slot in OFFER_SLOTS if slot not in reserved]
+    if sum(mod_id not in RELEASE_LOADER_IDS for mod_id in ordered) > len(available):
+        raise ValueError(f"Enable at most {len(available)} loaders without reserved dealer IDs")
+    slots = iter(available)
+    return {mod_id: RELEASE_LOADER_IDS[mod_id] if mod_id in RELEASE_LOADER_IDS else next(slots)
+            for mod_id in ordered}
+
+
+def dealer_save_profile(profile, offers):
+    """Use a separate profile when the former layout would interpret IDs differently."""
+    if offers == dict(zip(sorted(offers), OFFER_SLOTS)):
+        return profile
+    identity = sha256(repr((profile, sorted(offers.items()))).encode("ascii")).hexdigest()
+    return "gws-map-" + identity[:12]
+
+
+def runtime_save_profile(map_profile, offers, tipper):
+    default = ("groundwork-mix-test0" if offers else "groundwork-tipper-v1") if tipper else "groundwork-mods-test"
+    return dealer_save_profile(map_profile or default, offers)

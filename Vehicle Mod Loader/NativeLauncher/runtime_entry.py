@@ -16,6 +16,8 @@ def main():
     parser.add_argument("--library", type=Path)
     parser.add_argument("--validate", type=Path)
     parser.add_argument("--profile")
+    parser.add_argument("--save-profile-only", action="store_true")
+    parser.add_argument("--has-tipper", action="store_true")
     parser.add_argument("packages", type=Path, nargs="*")
     args = parser.parse_args()
     if args.validate:
@@ -25,6 +27,10 @@ def main():
             package = vehicle_runtime.read_package(args.validate)
             metadata = {"name": package.name, "mod_id": package.mod_id}
         print(json.dumps(metadata, ensure_ascii=True))
+        return
+    if args.save_profile_only:
+        from vehicle_dealer_ids import loader_offers, runtime_save_profile
+        print(runtime_save_profile(args.profile, loader_offers(str(item) for item in args.packages), args.has_tipper))
         return
     if not args.game or not args.library or not args.packages:
         parser.error("A game folder, runtime library and vehicle package are required.")
