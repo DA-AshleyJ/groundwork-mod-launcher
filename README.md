@@ -33,7 +33,7 @@ The library shows installed, enabled, disabled and on-demand or stored counts. *
 
 ## Author a mod
 
-The [developer tools](MOD-AUTHORING.md#developer-tools) convert source models, images, heightmaps and audio, package mods, and check archives before import. The [format reference](MOD-AUTHORING.md#file-formats-at-a-glance) lists the required files, vehicle nodes and supported asset IDs.
+Use [**Mods → Build mod…**](MOD-AUTHORING.md#build-and-import-in-the-launcher) to build and import a vehicle GLB, extracted map export or placement manifest. The [CLI developer tools](MOD-AUTHORING.md#developer-tools) also support batch packaging, asset conversion and optional payloads. The [format reference](MOD-AUTHORING.md#file-formats-at-a-glance) lists the required files, vehicle nodes and supported asset IDs.
 
 ## Download mods
 

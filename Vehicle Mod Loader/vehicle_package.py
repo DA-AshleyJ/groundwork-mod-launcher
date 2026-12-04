@@ -300,7 +300,7 @@ def pack_vehicle(output_path, name, model_path, *, mod_id, runtime="wl19", audio
     try:
         with stream, zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED, compresslevel=4, allowZip64=False) as archive:
             for path, data in files.items():
-                archive.writestr(path, data)
+                archive.writestr(zipfile.ZipInfo(path), data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=4)
     except BaseException:
         destination.unlink(missing_ok=True)
         raise

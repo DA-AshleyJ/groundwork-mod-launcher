@@ -10,6 +10,10 @@ from vehicle_tipper import read_addon
 
 
 def main():
+    if sys.argv[1:2] == ["--author"]:
+        from modkit import main as author
+
+        sys.exit(author(sys.argv[2:]))
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--game", type=Path)

@@ -33,9 +33,10 @@ $resources += foreach ($id in $dealer) {
     ('"' + (Join-Path $native "Launcher.cs") + '"'),
     ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
     ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
+    ('"' + (Join-Path $native "Authoring.cs") + '"'),
     ('"' + (Join-Path $native "MapPlacements.cs") + '"')
 ) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
 & $csc "@$rsp"
 if ($LASTEXITCODE -ne 0) { throw "The native launcher did not compile." }
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --collect-binaries keystone --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --collect-binaries keystone --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }

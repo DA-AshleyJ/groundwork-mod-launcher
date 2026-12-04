@@ -10,7 +10,8 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import sys
-from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "Vehicle Mod Loader")]
@@ -279,9 +280,9 @@ def pack_map(args):
 
         def write(stream):
             with ZipFile(stream, "w", ZIP_DEFLATED, compresslevel=4) as zip_out:
-                zip_out.writestr(MANIFEST, manifest_bytes)
+                write_member(zip_out, MANIFEST, manifest_bytes)
                 for name in ordered:
-                    zip_out.write(path(name), name)
+                    write_file_member(zip_out, name, path(name))
     else:
         with ZipFile(source) as archive:
             inspect_map(archive)
@@ -293,6 +294,19 @@ def pack_map(args):
     if args.output:
         write_new(args.output, MAP, write, check)
     return args.output or "Map inputs ready"
+
+
+def write_member(archive, name, data):
+    archive.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED, compresslevel=4)
+
+
+def write_file_member(archive, name, file):
+    # Stable ZIP metadata keeps an unchanged author build in the same save profile.
+    entry = ZipInfo(name)
+    entry.compress_type = ZIP_DEFLATED
+    entry.file_size = file.stat().st_size
+    with file.open("rb") as source, archive.open(entry, "w") as target:
+        shutil.copyfileobj(source, target)
 
 
 def pack_mod(args):
@@ -315,9 +329,9 @@ def pack_mod(args):
 
     def write(stream):
         with ZipFile(stream, "w", ZIP_DEFLATED, compresslevel=4) as archive:
-            archive.writestr(MANIFEST, data)
+            write_member(archive, MANIFEST, data)
             for path in extras:
-                archive.write(path, path.name)
+                write_file_member(archive, path.name, path)
 
     if args.output:
         write_new(args.output, ".gwsmod", write, check)
@@ -338,9 +352,24 @@ def vehicle(args):
         if ignored:
             print("Skipped unrecognised audio directory entries: " + ", ".join(ignored), file=sys.stderr)
     options = dict(mod_id=args.id, runtime=args.runtime, audio_dir=args.audio, thumbnail_path=args.thumbnail)
+    if args.normalise:
+        from convert_assets import normalise_glb
+        from vehicle_package import _bounded_file, MAX_MODEL
+
+        if args.model.suffix.casefold() != ".glb":
+            raise ValueError("Export a GLB or use convert_assets.py model for Blender and other source formats")
+        data = normalise_glb(_bounded_file(args.model, MAX_MODEL))
+        with TemporaryDirectory() as temp:
+            prepared = Path(temp) / "model.glb"
+            prepared.write_bytes(data)
+            return pack_vehicle_input(args, prepared, options)
+    return pack_vehicle_input(args, args.model, options)
+
+
+def pack_vehicle_input(args, model, options):
     if args.output:
-        return pack_vehicle(args.output, args.name, args.model, **options)
-    vehicle_payloads(args.name, args.model, **options)
+        return pack_vehicle(args.output, args.name, model, **options)
+    vehicle_payloads(args.name, model, **options)
     return "Vehicle inputs ready"
 
 
@@ -403,7 +432,7 @@ def release_vehicle_ids(args):
                       indent=2, sort_keys=True)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     requirements = commands.add_parser("requirements", help="list required inputs")
@@ -425,6 +454,7 @@ def main():
             action.add_argument("--name", required=True)
             action.add_argument("--id", required=True)
         if command == "pack-vehicle":
+            action.add_argument("--normalise", action="store_true", help="put GLB parts in WL-19 order before validation")
             action.add_argument("--audio", type=Path)
             action.add_argument("--thumbnail", type=Path)
             action.add_argument("--runtime", choices=sorted(RUNTIMES), default="wl19")
@@ -433,7 +463,7 @@ def main():
             action.add_argument("--target", required=True)
         elif command == "pack-mod":
             action.add_argument("--file", type=Path, action="append", default=[])
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.command == "requirements":
         print(REQUIREMENTS[args.category])
         return 0
