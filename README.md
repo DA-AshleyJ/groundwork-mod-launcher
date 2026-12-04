@@ -6,6 +6,8 @@ A Windows C# launcher for Groundwork Simulator mods. It manages map sessions, sh
 
 [Download the Windows launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) and extract the whole ZIP before opening the EXE. The archive includes the vehicle runtime helper.
 
+[Make a mod with the illustrated developer guide](MOD-AUTHORING.md) · [Install and play a mod with screenshots](docs/INSTALLING-MODS.md) · [Download working examples](#download-starter-packages)
+
 ## Build locally
 
 1. Install Python 3.14 and the packages in requirements-build.txt for the build. The shipped launcher and builder run as EXEs.
@@ -16,7 +18,7 @@ A Windows C# launcher for Groundwork Simulator mods. It manages map sessions, sh
 
 See the [installation and troubleshooting guide](docs/INSTALLING-MODS.md).
 
-Set **Steam game folder** in Settings to the folder containing Groundwork's game.exe. The launcher uses its Mods subfolder for all six categories, including packages that run through the separate map runtime. **Open Mods** opens that shared folder.
+Set **Steam game folder** in **Launcher settings** to the folder containing Groundwork's `game.exe`. The launcher uses its `Mods` subfolder for all six categories. **Open folder** on the **Mods** tab opens that shared folder.
 
 Use **Import mods** to validate and copy a file. You can also drop packages directly into Mods and press **Refresh**. New game packages found this way start disabled. Imported game packages start enabled unless the mod already has a saved state. Scripts and tools are opened on demand.
 

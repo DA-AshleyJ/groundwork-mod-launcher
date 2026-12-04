@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="330" viewBox="0 0 1000 330" role="img"><title>What goes inside the archive</title><desc>These three starter downloads use the same root layout as a real mod.</desc>
+<rect width="1000" height="330" rx="16" fill="#151a22"/>
+<text x="32" y="46" fill="#f1f4f8" font-family="system-ui, sans-serif" font-size="29" font-weight="700">What goes inside the archive</text>
+<text x="32" y="77" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="18" font-weight="500">These three starter downloads use the same root layout as a real mod.</text>
+<rect x="32" y="100" width="304" height="201" rx="12" fill="#202834" stroke="#364353"/>
+ <text x="49" y="132" fill="#ffc45b" font-family="system-ui, sans-serif" font-size="22" font-weight="700">Vehicle</text>
+ <text x="49" y="161" fill="#f1f4f8" font-family="Consolas, monospace" font-size="16" font-weight="500">starter-loader.gwsvehicle</text>
+ <text x="49" y="208" fill="#b8c6d6" font-family="Consolas, monospace" font-size="17">manifest.json</text>
+ <text x="49" y="233" fill="#b8c6d6" font-family="Consolas, monospace" font-size="17">model.glb</text>
+ <text x="49" y="258" fill="#b8c6d6" font-family="Consolas, monospace" font-size="17">thumbnail.png</text>
+<rect x="348" y="100" width="304" height="201" rx="12" fill="#202834" stroke="#364353"/>
+ <text x="365" y="132" fill="#ffc45b" font-family="system-ui, sans-serif" font-size="22" font-weight="700">Map</text>
+ <text x="365" y="161" fill="#f1f4f8" font-family="Consolas, monospace" font-size="16" font-weight="500">starter-worksite.groundwork-</text>
+ <text x="365" y="180" fill="#f1f4f8" font-family="Consolas, monospace" font-size="16" font-weight="500">simulator-map</text>
+ <text x="365" y="208" fill="#b8c6d6" font-family="Consolas, monospace" font-size="17">manifest.json</text>
+ <text x="365" y="233" fill="#b8c6d6" font-family="Consolas, monospace" font-size="17">project.json</text>
+ <text x="365" y="258" fill="#b8c6d6" font-family="Consolas, monospace" font-size="17">terrain/</text>
+ <text x="365" y="283" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="15">Keep every declared layer.</text>
+<rect x="664" y="100" width="304" height="201" rx="12" fill="#202834" stroke="#364353"/>
+ <text x="681" y="132" fill="#ffc45b" font-family="system-ui, sans-serif" font-size="22" font-weight="700">Placements</text>
+ <text x="681" y="161" fill="#f1f4f8" font-family="Consolas, monospace" font-size="16" font-weight="500">starter-trommel.gwsmod</text>
+ <text x="681" y="208" fill="#b8c6d6" font-family="Consolas, monospace" font-size="17">manifest.json</text>
+ <text x="681" y="249" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="16" font-weight="500">Items, facilities and prefabs</text>
+ <text x="681" y="275" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="16" font-weight="500">Uses stock assets on a target map</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="312" viewBox="0 0 1000 312" role="img"><title>How a placement reaches your worksite</title><desc>Example from the Starter Trommel package.</desc>
+<rect width="1000" height="312" rx="16" fill="#151a22"/>
+<text x="32" y="46" fill="#f1f4f8" font-family="system-ui, sans-serif" font-size="29" font-weight="700">How a placement reaches your worksite</text>
+<text x="32" y="77" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="18" font-weight="500">Example from the Starter Trommel package.</text>
+<rect x="32" y="100" width="284" height="155" rx="12" fill="#202834" stroke="#364353"/><rect x="358" y="100" width="284" height="155" rx="12" fill="#202834" stroke="#364353"/><rect x="684" y="100" width="284" height="155" rx="12" fill="#202834" stroke="#364353"/>
+ <text x="50" y="134" fill="#ffc45b" font-family="system-ui, sans-serif" font-size="20" font-weight="700">1  Set the target</text>
+ <text x="50" y="172" fill="#dce7f4" font-family="Consolas, monospace" font-size="19" font-weight="500">target_map: main-map-v2</text>
+ <text x="50" y="204" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="16" font-weight="500">Match the map’s exact slug.</text>
+ <text x="376" y="134" fill="#ffc45b" font-family="system-ui, sans-serif" font-size="20" font-weight="700">2  Place the stock asset</text>
+ <text x="376" y="172" fill="#dce7f4" font-family="Consolas, monospace" font-size="19" font-weight="500">mobile-trommel</text>
+ <text x="376" y="205" fill="#dce7f4" font-family="Consolas, monospace" font-size="19" font-weight="500">[-208, 0, 54]</text>
+ <text x="376" y="232" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="15" font-weight="500">Position in map metres [X, Y, Z]</text>
+ <text x="702" y="134" fill="#ffc45b" font-family="system-ui, sans-serif" font-size="20" font-weight="700">3  Select it in Play</text>
+ <text x="702" y="172" fill="#f1f4f8" font-family="system-ui, sans-serif" font-size="18" font-weight="500">Map → MAIN MAP v2</text>
+ <text x="702" y="205" fill="#f1f4f8" font-family="system-ui, sans-serif" font-size="16" font-weight="500">Session mods → Starter Trommel</text>
+ <text x="702" y="232" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="16" font-weight="500">Open an empty solo slot.</text>
+ <path d="M326 177h22l-7-7m7 7-7 7m311-7h22l-7-7m7 7-7 7" fill="none" stroke="#ffc45b" stroke-width="2"/>
+ <text x="32" y="285" fill="#b8c6d6" font-family="system-ui, sans-serif" font-size="18" font-weight="500">The launcher builds a map variant that references the stock machine.</text>
+</svg>

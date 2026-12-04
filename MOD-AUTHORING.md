@@ -2,6 +2,13 @@
 
 [Download and import a starter package for any category](README.md#download-starter-packages).
 
+Start by importing the unedited starter for your category and testing it in a disposable save. That gives you a working example to compare against when you change the model, terrain or placements.
+
+- **Build a driveable loader** → [export the WL-19 mesh parts](#model-export), then [validate and buy it in-game](#validate-a-vehicle-from-the-command-line).
+- **Build a terrain or a new worksite** → [start from a complete map export](#maps), then [test the terrain and player spawn](#check-a-custom-map-in-game).
+- **Place assets that already exist in the game** → [build a placement package](#items-production-facilities-and-prefabs), then select it on its target map.
+- **Build or run a stand-alone utility** → [package a script or tool](#scripts--tools).
+
 ## Contents
 
 - [Developer tools](#developer-tools)
@@ -75,6 +82,10 @@ The checker validates package structure and checksums. Confirm prefab availabili
 
 ## File formats at a glance
 
+![Contents of the real Starter Loader, Starter Worksite and Starter Trommel archives. The vehicle has a manifest, model and thumbnail. The map has a manifest, project and terrain folder. The placement pack has a manifest.](docs/guide-images/starter-archives.svg)
+
+Open the starter archive in a ZIP reader and compare the first level with the diagram. Place `manifest.json` directly inside the archive. An extra project folder around the files will cause import to fail.
+
 | Category | Import format | Required contents |
 | --- | --- | --- |
 | Vehicles | `.gwsvehicle` ZIP | Root `manifest.json`, root `model.glb`, optional `thumbnail.png` and named `audio/*.wav` |
@@ -126,11 +137,19 @@ The size and hash above are placeholders. The packer fills them with the byte co
 
 The shared 0.1.4.8 runtime uses WL-19 geometry and joint bindings. Export a binary glTF 2.0 file with exactly these 14 nodes, in this exact order in both the glTF node array and default scene:
 
+![WL-19 node order in two rows. All 14 nodes are at the same level.](docs/guide-images/wl19-node-order.svg)
+
 ```text
 wheel_4, door, wheel_2, front, a2, p2, p1, a1, h2, h3, wheel_1, body, ground, wheel_3
 ```
 
+![Colour-coded render of the actual Starter Loader. Callouts identify the bucket a2, lift arms a1, cab door door, rear chassis body, wheel_1 to wheel_4 and front chassis front.](docs/guide-images/starter-vehicle-parts.png)
+
+To inspect this geometry yourself, extract `model.glb` from [Starter Loader](examples/starters/starter-loader.gwsvehicle?raw=1). In Blender, choose **File → Import → glTF 2.0** and select it. Click a mesh name in the Outliner to see which part it controls.
+
 Each node must be a root with its own triangle mesh and no children. Keep the four wheel centres and the origins for the door, articulation, boom, bucket and rams aligned with the corresponding WL-19 joints. The packer validates structure and naming. Check joint positions, articulation and the full lift, curl and dump range in the game. Embed the single binary buffer and all textures. The GLB limit is 128 MiB.
+
+In Blender's Outliner, check that the required meshes are siblings. If a wheel or hydraulic part sits underneath an armature, empty or another mesh, resolve the hierarchy before export and preserve the part's transform and alignment. Check the exported GLB and run the packer even if the model looks right in the viewport. The converter orders the roots for the runtime.
 
 The source packer is [`pack_vehicle`](Vehicle%20Mod%20Loader/vehicle_package.py) in `Vehicle Mod Loader/vehicle_package.py`. From the repo root, start Python with the module directory on the import path:
 
@@ -178,11 +197,15 @@ my-map.groundwork-simulator-map
 
 This is an export layout from `main-map-v2`. Terrain layers use binary `.f32` or `.u8` entries. The exporter defines the full entry list and writes the root `manifest.json`, including `entries`, `counts` and `contentHash`. The placement adapter reads `entities` and `spawns` from `project.json` and `originX`, `originZ`, `widthM` and `lengthM` from manifest `dimensions`.
 
-Import an exported `.groundwork-simulator-map` archive. Its root `manifest.json` must have `format` set to `groundwork-simulator-map`, numeric `formatVersion` set to `1`, a display `name` and a unique `slug`. Keep the export's project data, terrain entries and content hash intact. To target the map with a placement package, the map also needs its normal `project.json` entity lists and manifest dimensions. Enable it and choose **Launch map game**, then select it in the launcher. The optional legacy map menu uses **New Game**.
+Import an exported `.groundwork-simulator-map` archive. Its root `manifest.json` must have `format` set to `groundwork-simulator-map`, numeric `formatVersion` set to `1`, a display `name` and a unique `slug`. Keep the export's project data, terrain entries and content hash intact. To target the map with a placement package, the map also needs its normal `project.json` entity lists and manifest dimensions. In **Play**, select the imported map from **Map**, choose an empty slot and click **Play map solo**. The optional legacy map menu uses **New Game**.
 
 ## Items, Production Facilities and Prefabs
 
 Each uses a `.gwsmod` ZIP with a root `manifest.json`. Use the exact category label below. Include `format: "groundwork-mod"`, numeric `version: 1`, a stable unique `mod_id`, `name`, `target_map` and `placements`. Set `target_map` to the map's exact slug. The stock target is `main-map-v2`. Enable other targets under **Maps**.
+
+![The Starter Trommel manifest targets main-map-v2 and places mobile-trommel at minus 208, zero, 54 metres. In Play, choose MAIN MAP v2, tick Starter Trommel and use an empty slot.](docs/guide-images/placement-workflow.svg)
+
+Use the slug from the map manifest in `target_map`. Use the map's display name in the launcher's **Map** selector. If a package appears in **Mods** but is missing from **Session mods**, check its target slug against the selected map.
 
 ### Complete package example
 
@@ -233,7 +256,7 @@ Include 1–512 placements. Each needs a stock `asset_id` and a numeric `positio
 - **Production Facilities** accepts `mobile-trommel` and `small-conveyor` for stock working equipment. [Starter Trommel example](examples/Starter%20Trommel.manifest.json)
 - **Prefabs** accepts stock prop `assetId` values present in the target map, such as `village-house` on `main-map-v2`. One package can place several props. Each can optionally specify a positive `scale` up to 8. [Starter Site Cabin example](examples/Starter%20Site%20Cabin.manifest.json)
 
-Enable the packages, choose **Launch map game**, then select their target map in the launcher. The adapter creates a new variant using stock meshes and behaviour. Custom models and production logic need a separate game runtime integration.
+In **Play**, choose the target map, tick the packages under **Session mods**, then launch into an empty slot. The adapter creates a new variant using stock meshes and behaviour. Custom models and production logic need a separate game runtime integration.
 
 ## Scripts / Tools
 
@@ -259,6 +282,12 @@ For a library-only tool archive, the same root manifest layout is used with thes
 4. Import into the launcher. Check the displayed name and category, then disable and enable the entry once. Restart the launcher and check that the setting persists. If distributing the file, repeat this with the file downloaded from the release.
 5. Playtest with a compatible runtime in a separate save. A successful import verifies the package contract. The game still needs to load the map or resolve the model and spawn the vehicle.
 
+Use the earliest failing step to narrow down what to inspect:
+
+- **The checker rejects the file.** Run the matching `requirements` command and inspect the archive root, manifest values and declared checksums.
+- **The launcher accepts it but it is missing from the session.** Check the category, enabled state and **Session mods**. For placements, confirm the target slug.
+- **The session opens but the result is wrong.** Check the vehicle in **Machine Dealer**, or visit the authored map spawn or placement coordinates. For a vehicle that appears but moves incorrectly, check its node alignment and motion in-game.
+
 ### Validate a vehicle from the command line
 
 Run this from the repository root after building the helper:
@@ -275,7 +304,7 @@ The WL-19 profile provides the physical rig, control limits and mount points. Th
 
 - Check that the manifest and project agree on the map name, slug, point grid and origin. The normal vertex layers use `pointsX × pointsZ` samples. A `.f32` vertex layer uses four little-endian bytes per sample. The version 1 `material-surface.u8` used by Starter Worksite is 16 byte layers of `cellsX × cellsZ` each.
 - The map content hash is SHA-256 over the uncompressed bytes of each entry in archive order, excluding `manifest.json`. Preserve archive order or regenerate the hash after rebuilding the package.
-- Choose the map in the launcher's **Launch map game** dialog. Verify you can reach gameplay, see the authored terrain and move around the spawn. Save and confirm the save slot shows your map's name. Test any stock asset references against the target game build.
+- Select the map in **Play** and open an empty slot. Verify you can reach gameplay, see the authored terrain and move around the spawn. Save and confirm the save slot shows your map's name. Test any stock asset references against the target game build.
 - After enabling placements, check the **Worksite Mods** variant in a new world. A layout in `project.json` establishes where the stock object spawns. Interact with facilities in-game to check the working area, access and clearance.
 
 See [install steps and common errors](docs/INSTALLING-MODS.md) for the launcher workflow.
