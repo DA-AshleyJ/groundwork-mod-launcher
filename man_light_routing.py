@@ -11,8 +11,14 @@ CONTROL_FLAG = 0x806
 LAMP_RECORD = Struct("<Q9f4B")
 LAMP_KINDS = {"Headlight": 0, "WorkLight": 1, "RearLight": 2, "Beacon": 3}
 LED_FIRST = 0x4D414E05
-LED_RIGHT_FIRST = LED_FIRST + 2
-LED_COUNT = 4
+GRILLE_CELLS = 6
+GRILLE_CELL_PITCH_M = 0.021
+GRILLE_CELL_DEPTH_M = (0.001, 0.0004, -0.0002, -0.0009, -0.0017, -0.0025)
+GRILLE_OPTIC_RISE_M = 0.005
+# The centre of the rendered beacon glow is above its light origin.
+GRILLE_GLOW_CENTRE_M = -0.018
+LED_RIGHT_FIRST = LED_FIRST + 1 + GRILLE_CELLS
+LED_COUNT = 2 * (1 + GRILLE_CELLS)
 FLASH_TICKS_PER_SECOND = 16
 
 
@@ -22,30 +28,45 @@ def private_lamp_records(layout):
     end = layout.index(b"    ],", start)
     text = layout[start:end].decode("ascii")
     records = []
-    beacons = 0
-    for record in re.finditer(r"^        \(\s*\n(.*?)^        \),", text, re.MULTILINE | re.DOTALL):
+    warning_records = {}
+    entries = re.finditer(r"^        \(\s*\n(.*?)^        \),", text, re.MULTILINE | re.DOTALL)
+    for index, record in enumerate(entries, start=1):
         fields = dict(re.findall(r"^[ \t]*(\w+):[ \t]*(.*),[ \t]*\r?$", record[1], re.MULTILINE))
         identity = int(fields["id"])
         kind = LAMP_KINDS[fields["kind"]]
-        if identity != len(records) + 1 or fields["mount"] != "Chassis" or fields["operation"] != "On":
+        if identity != index or fields["mount"] != "Chassis" or fields["operation"] != "On":
             raise ValueError("Unexpected MAN light fixture layout")
         if fields["hide_fixture"] not in {"true", "false"}:
             raise ValueError("Invalid MAN light fixture visibility")
         position = [float(component) for component in fields["position_m"].strip("()").split(",")]
         rotation = [float(component) for component in fields["rotation_degrees"].strip("()").split(",")]
         photometry = [float(fields[name]) for name in ("intensity_lm", "range_m", "beam_degrees")]
-        is_beacon = kind == LAMP_KINDS["Beacon"]
-        if is_beacon:
-            # The package orders the roof and grille in left, then right pairs.
-            if identity != 5 + beacons:
-                raise ValueError("Unexpected MAN warning LED order")
-            identity = LED_FIRST + beacons
-        beacons += is_beacon
-        records.append(LAMP_RECORD.pack(identity, *position, *rotation, *photometry,
-                                        0, kind, 0, fields["hide_fixture"] == "true" and not is_beacon))
-    if len(records) != 11 or beacons != LED_COUNT:
-        raise ValueError("Expected all eleven MAN lights and four visible beacon emitters")
-    return b"".join(records)
+        if kind != LAMP_KINDS["Beacon"]:
+            records.append(LAMP_RECORD.pack(identity, *position, *rotation, *photometry,
+                                            0, kind, 0, fields["hide_fixture"] == "true"))
+            continue
+        # The package orders the roof pair before the grille pair. Assign
+        # each grille module the phase of the roof beacon on the same side.
+        x, y, z = position
+        roof_id = LED_FIRST if x > 0 else LED_RIGHT_FIRST
+        if identity in (7, 8) and 1.4 < y < 1.6:
+            direction = 1 if x > 0 else -1
+            for cell, depth in enumerate(GRILLE_CELL_DEPTH_M):
+                offset = direction * (cell - (GRILLE_CELLS - 1) / 2) * GRILLE_CELL_PITCH_M
+                led = roof_id + 1 + cell
+                # Match the curved lens and centre the small native optic,
+                # whose mesh rises from its fixture anchor.
+                warning_records[led] = LAMP_RECORD.pack(led, x + offset, y - GRILLE_OPTIC_RISE_M, z + depth, *rotation,
+                                                       110.0, 4.0, 60.0, 0, kind, 0, False)
+        elif identity in (5, 6) and y > 3.0:
+            warning_records[roof_id] = LAMP_RECORD.pack(roof_id, *position, *rotation,
+                                                       2000.0, *photometry[1:], 0, kind, 0, False)
+        else:
+            raise ValueError("Unexpected MAN warning LED order")
+    warning_ids = list(range(LED_FIRST, LED_FIRST + LED_COUNT))
+    if len(records) != 7 or sorted(warning_records) != warning_ids:
+        raise ValueError("Expected both MAN roof beacons and two six-cell grille flashers")
+    return b"".join(records + [warning_records[led] for led in warning_ids])
 
 
 def patch_man_led_strobes(jump, stub):
@@ -59,6 +80,15 @@ def patch_man_led_strobes(jump, stub):
             jb {stock}
             cmp qword ptr [rbp + 0x2a0], {LED_FIRST + LED_COUNT}
             jae {stock}
+        """
+
+    def grille_check(stock):
+        return f"""
+            {led_check(stock)}
+            cmp qword ptr [rbp + 0x2a0], {LED_FIRST}
+            je {stock}
+            cmp qword ptr [rbp + 0x2a0], {LED_RIGHT_FIRST}
+            je {stock}
         """
 
     gate = 0x144744494
@@ -91,6 +121,39 @@ def patch_man_led_strobes(jump, stub):
         jmp {gate + 8}
     """, gate)
     jump(gate, bytes.fromhex("0f57c0f30fc2c301"), waveform)
+
+    # Replace the stock roof-beacon spill offset. Centre the rendered
+    # glow on the reflector, with depth supplied by the fixture table.
+    emitter = 0x1447458A2
+    glow_centre, = unpack("<I", pack("<f", GRILLE_GLOW_CENTRE_M))
+    grille_emitter = stub(f"""
+        {grille_check("stock")}
+        movd xmm3, eax
+        mov eax, {glow_centre}
+        movd xmm1, eax
+        movd eax, xmm3
+    stock:
+        xorps xmm3, xmm3
+        movlhps xmm3, xmm1
+        jmp {emitter + 6}
+    """, emitter)
+    jump(emitter, bytes.fromhex("0f57db0f16d9"), grille_emitter)
+
+    # Set the optical scale where the renderer writes both the local and
+    # global mesh transforms. It rebuilds the scale after fixture setup.
+    transform = 0x1447469B0
+    cell_scale = [unpack("<I", pack("<f", value))[0] for value in (0.11, 0.13, 0.08)]
+    grille_cells = stub(f"""
+        {grille_check("stock")}
+        mov dword ptr [rbp + 0x310], {cell_scale[0]}
+        mov dword ptr [rbp + 0x314], {cell_scale[1]}
+        mov dword ptr [rbp + 0x318], {cell_scale[2]}
+    stock:
+        movsd xmm0, qword ptr [rbp + 0x310]
+        movss xmm1, dword ptr [rbp + 0x318]
+        jmp {transform + 16}
+    """, transform)
+    jump(transform, bytes.fromhex("f20f108510030000f30f108d18030000"), grille_cells)
 
     # Retain the amber light material and steady mounting direction. The
     # three native rotation paths serve the beam, lens and reflected light.

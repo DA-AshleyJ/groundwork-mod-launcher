@@ -14,11 +14,11 @@ from unicorn.x86_const import (
     UC_X86_REG_RAX, UC_X86_REG_RBP, UC_X86_REG_RBX, UC_X86_REG_RCX,
     UC_X86_REG_RDI, UC_X86_REG_RDX, UC_X86_REG_RIP, UC_X86_REG_RSI, UC_X86_REG_R8, UC_X86_REG_R9,
     UC_X86_REG_R12, UC_X86_REG_R14, UC_X86_REG_R15, UC_X86_REG_RSP,
-    UC_X86_REG_XMM0, UC_X86_REG_XMM3, UC_X86_REG_XMM11, UC_X86_REG_XMM15,
+    UC_X86_REG_XMM0, UC_X86_REG_XMM1, UC_X86_REG_XMM3, UC_X86_REG_XMM11, UC_X86_REG_XMM15,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from man_light_routing import LAMP_RECORD, LED_FIRST, private_lamp_records
+from man_light_routing import GRILLE_CELLS, LAMP_RECORD, LED_COUNT, LED_FIRST, LED_RIGHT_FIRST, private_lamp_records
 from pto_gameplay_gate import SIGNATURE as PTO_GAMEPLAY_SIGNATURE, SITES as PTO_GAMEPLAY_SITES, VIEW_OFFSET
 from verify_man_body_sales import verify_trailer_fleet
 
@@ -146,12 +146,12 @@ def verify_man_lamps():
     identity = b"hooklift-probe-truck"
     configured = private_lamp_records((image_path.parent / "assets/vehicle-lights.ron").read_bytes())
     beacons = [fixture for fixture in LAMP_RECORD.iter_unpack(configured) if fixture[-3] == 3]
-    assert len(beacons) == 4 and all(fixture[-1] == 0 for fixture in beacons)
+    assert len(beacons) == LED_COUNT and all(fixture[-1] == 0 for fixture in beacons)
     beacon_slice = b"".join(LAMP_RECORD.pack(*fixture) for fixture in beacons)
     for mode, expected in ((0, b"OFF"), (3, b"BEACONS")):
         cpu, _ = run(0x144759e80, [return_address], {
             UC_X86_REG_RCX: mode, UC_X86_REG_RDX: stock_config, UC_X86_REG_R8: len(beacons),
-        }, [(stock_config, beacon_slice)])
+        }, [(stock_config, beacon_slice)], instruction_limit=1024)
         assert image_data(cpu.reg_read(UC_X86_REG_RAX), cpu.reg_read(UC_X86_REG_RDX)) == expected
     # The engine normalises recognised vehicle names when loading the RON.
     # Reproduce that catalogue without an entry for the private MAN identity.
@@ -190,7 +190,7 @@ def verify_man_lamps():
                 assert image_data(pointer, len(configured)) == configured
             else:
                 assert pointer == stock_config
-            assert cpu.reg_read(UC_X86_REG_RDX) == (11 if is_man else 6)
+            assert cpu.reg_read(UC_X86_REG_RDX) == (len(configured) // LAMP_RECORD.size if is_man else 6)
     print("MAN lamp rendering and input select its own fixtures; stock K440 retains its lights")
     verify_man_led_strobes(beacons)
 
@@ -198,12 +198,37 @@ def verify_man_lamps():
 def verify_man_led_strobes(beacons):
     frame = scratch + 0x3000
     clock = scratch + 0x9000
-    assert [record[0] for record in beacons] == list(range(LED_FIRST, LED_FIRST + 4))
+    assert [record[0] for record in beacons] == list(range(LED_FIRST, LED_FIRST + LED_COUNT))
+    for roof in (0, 1 + GRILLE_CELLS):
+        beacon = beacons[roof]
+        cells = beacons[roof + 1:roof + 1 + GRILLE_CELLS]
+        assert abs(abs(beacon[1]) - 0.82728) < 1e-5 and abs(beacon[2] - 3.077) < 1e-5
+        assert all(abs(abs(b[1] - a[1]) - 0.021) < 1e-6 for a, b in zip(cells, cells[1:]))
+        assert all(beacon[1] * cell[1] > 0 and abs(cell[2] - 1.465) < 1e-5 for cell in cells)
+        assert abs(abs((cells[0][1] + cells[-1][1]) / 2) - 0.55) < 1e-5
+        assert all(a[3] > b[3] for a, b in zip(cells, cells[1:]))
+    for identity in (5, LED_FIRST, LED_FIRST + 1, LED_RIGHT_FIRST, LED_RIGHT_FIRST + GRILLE_CELLS):
+        grille = identity not in (5, LED_FIRST, LED_RIGHT_FIRST)
+        fixture = [(frame + 0x2a0, pack("<Q", identity)), (frame + 0x2cd, b"\x03")]
+        stock_offset, = unpack("<Q", pack("<ff", 0.04993, 0.04013))
+        cpu, _ = run(0x1447458a2, [0x1447458a8], {
+            UC_X86_REG_RBP: frame, UC_X86_REG_RAX: 3, UC_X86_REG_XMM1: stock_offset,
+        }, fixture)
+        y, z = unpack("<ff", pack("<Q", cpu.reg_read(UC_X86_REG_XMM3) >> 64))
+        assert abs(y - (-0.018 if grille else 0.04993)) < 1e-6
+        assert abs(z - (0.0 if grille else 0.04013)) < 1e-6
+        assert cpu.reg_read(UC_X86_REG_RAX) == 3
+        cpu, _ = run(0x1447469b0, [0x1447469c0], {UC_X86_REG_RBP: frame}, [
+            *fixture,
+            (frame + 0x310, pack("<fff", 1.0, 1.0, 1.0)),
+        ])
+        expected = (0.11, 0.13, 0.08) if grille else (1.0, 1.0, 1.0)
+        assert bytes(cpu.mem_read(frame + 0x310, 12)) == pack("<fff", *expected)
     enabled = unpack("<I", pack("<f", 0.75))[0]
     full_intensity = unpack("<I", pack("<f", 2600.0))[0]
-    for index in range(4):
+    for index in range(LED_COUNT):
         for tick in range(16):
-            phase = (tick + (8 if index >= 2 else 0)) % 16
+            phase = (tick + (8 if beacons[index][0] >= LED_RIGHT_FIRST else 0)) % 16
             emitting = phase in (0, 1, 3, 4)
             values = [
                 (frame + 0x2a0, LAMP_RECORD.pack(*beacons[index])),
