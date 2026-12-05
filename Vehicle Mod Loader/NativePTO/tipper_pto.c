@@ -11,6 +11,7 @@
 #include <wctype.h>
 #include "tipper_pto_panel.h"
 #include "tipper_pto_motion.h"
+#include "pto_rpm.h"
 
 #define PTO_STATUS_MESSAGE (WM_APP + 0x298)
 enum { NO_KEY = 0, INVALID_KEY = -1, NUMPAD_ENTER = VK_RETURN + 0x100,
@@ -37,6 +38,7 @@ static struct {
     float air_bar, oil_bar, oil_celsius;
     float engine_rpm_floor;
     unsigned reported_dash_rpm, reported_audio_rpm;
+    unsigned driver;
     enum Direction direction;
     BOOL pto;
     BOOL ready, panel_was_visible;
@@ -45,6 +47,7 @@ static struct {
 static HHOOK input_hook;
 static HWND input_window;
 static volatile LONG input_events;
+static BYTE captured_key[NUMPAD_ENTER + 1];
 
 static struct {
     float position;
@@ -64,6 +67,7 @@ typedef struct {
 
 static volatile LONG64 hitch_valid_until;
 static volatile LONG64 loading_valid_until;
+static volatile LONG handoff_epoch;
 
 BOOL pto_panel_attachment_is_current(void) {
     const ULONGLONG deadline = (ULONGLONG)InterlockedCompareExchange64(&hitch_valid_until, 0, 0);
@@ -202,34 +206,52 @@ static LRESULT CALLBACK read_input(int code, WPARAM action, LPARAM message) {
     if (code >= 0 && action == PM_REMOVE) {
         MSG *event = (MSG *)message;
         if (event->message == PTO_STATUS_MESSAGE && event->hwnd == input_window) {
-            PtoReading reading = {
-                (unsigned)(event->wParam & 1023), (unsigned)((event->wParam >> 10) & 255),
-                (unsigned)((event->wParam >> 18) & 255), (unsigned)((event->wParam >> 26) & 255),
-                (int)(event->lParam & 3) - 1, (event->lParam & 4) != 0,
-                (enum PtoPayloadUnit)((event->lParam >> 4) & 3), 0.0f, (event->lParam & 64) != 0
-            };
-            const DWORD payload_bits = (DWORD)((UINT_PTR)event->lParam >> 32);
-            memcpy(&reading.payload, &payload_bits, sizeof reading.payload);
-            const BOOL visible = (event->lParam & 8) != 0 &&
-                (reading.cargo_only ? pto_panel_loading_is_current() : pto_panel_attachment_is_current());
-            pto_panel_update(input_window, &reading, visible, &config.panel, &config.bindings);
+            const LONG epoch = (LONG)(((UINT_PTR)event->lParam >> 7) & 0x1ffffff);
+            if (epoch == (InterlockedCompareExchange(&handoff_epoch, 0, 0) & 0x1ffffff)) {
+                PtoReading reading = {
+                    .angle_tenths = (unsigned)(event->wParam & 1023),
+                    .air_tenths = (unsigned)((event->wParam >> 10) & 255),
+                    .oil_bar = (unsigned)((event->wParam >> 18) & 255),
+                    .oil_celsius = (unsigned)((event->wParam >> 26) & 255),
+                    .direction = (int)(event->lParam & 3) - 1,
+                    .pto = (event->lParam & 4) != 0,
+                    .payload_unit = (enum PtoPayloadUnit)((event->lParam >> 4) & 3),
+                    .cargo_only = (event->lParam & 64) != 0,
+                };
+                const DWORD payload_bits = (DWORD)((UINT_PTR)event->lParam >> 32);
+                memcpy(&reading.payload, &payload_bits, sizeof reading.payload);
+                const BOOL visible = (event->lParam & 8) != 0 &&
+                    (reading.cargo_only ? pto_panel_loading_is_current() : pto_panel_attachment_is_current());
+                pto_panel_update(input_window, &reading, visible, &config.panel, &config.bindings);
+            }
             event->message = WM_NULL;
         }
         if (event->hwnd == input_window &&
-#ifdef TIPPER_STANDALONE
-            pto_panel_attachment_is_current() &&
-#endif
             (event->message == WM_KEYDOWN || event->message == WM_KEYUP)) {
             const int base = event_key(event);
-            const int key = (GetKeyState(VK_CONTROL) & 0x8000) ? base | CTRL_KEY : base;
-            for (int binding = 0; binding < ACTION_COUNT; ++binding) {
-                if (key == NO_KEY || (config.keys[binding][0] != key && config.keys[binding][1] != key))
-                    continue;
-                if (event->message == WM_KEYDOWN && !(event->lParam & (1L << 30)))
-                    InterlockedOr(&input_events, 1L << binding);
-                // Only configured keys are reserved in the private preview.
-                event->message = WM_NULL;
-                break;
+            if (base > 0 && base < (int)_countof(captured_key)) {
+                const BOOL fresh = event->message == WM_KEYDOWN && !(event->lParam & (1L << 30));
+                if (fresh) captured_key[base] = FALSE;
+                if (captured_key[base]) {
+                    if (event->message == WM_KEYUP) captured_key[base] = FALSE;
+                    event->message = WM_NULL;
+                } else if (fresh && GetForegroundWindow() == input_window
+#ifdef TIPPER_STANDALONE
+                           && pto_panel_attachment_is_current()
+#endif
+#ifdef GROUNDWORK_UNIFIED_PTO
+                           && !pto_hooklift_is_current()
+#endif
+                ) {
+                    const int key = (GetKeyState(VK_CONTROL) & 0x8000) ? base | CTRL_KEY : base;
+                    for (int binding = 0; binding < ACTION_COUNT; ++binding) {
+                        if (config.keys[binding][0] != key && config.keys[binding][1] != key) continue;
+                        captured_key[base] = TRUE;
+                        InterlockedOr(&input_events, 1L << binding);
+                        event->message = WM_NULL;
+                        break;
+                    }
+                }
             }
         }
     }
@@ -287,7 +309,8 @@ static void update_gauges(double now, float dt, BOOL visible, BOOL cargo_only,
         memcpy(&payload_bits, &payload, sizeof payload_bits);
         const UINT_PTR flags = (UINT_PTR)(controller.direction + 1 + (controller.pto ? 4 : 0) +
                                          (visible ? 8 : 0)) | ((UINT_PTR)payload_unit << 4)
-                              | (cargo_only ? 64 : 0);
+                              | (cargo_only ? 64 : 0)
+                              | ((UINT_PTR)(InterlockedCompareExchange(&handoff_epoch, 0, 0) & 0x1ffffff) << 7);
         PostMessageW(input_window, PTO_STATUS_MESSAGE,
                      angle | (air << 10) | (oil << 18) | (temperature << 26),
                      (LPARAM)(flags | ((UINT_PTR)payload_bits << 32)));
@@ -300,10 +323,16 @@ static void update_engine(PtoEngine *engine, float dt) {
     const float target = !controller.pto ? 0 :
         (float)(controller.direction == RAISE ? config.raise_rpm :
                 controller.direction == LOWER ? config.lower_rpm : config.hold_rpm);
-    const float difference = target - controller.engine_rpm_floor;
-    const float limit = dt * (difference > 0 ? 850.0f : 650.0f);
-    controller.engine_rpm_floor += difference > limit ? limit : difference < -limit ? -limit : difference;
+    controller.engine_rpm_floor = pto_rpm_step(controller.engine_rpm_floor, target, dt);
     engine->floor = controller.engine_rpm_floor;
+}
+
+static void release_controls(PtoEngine *engine) {
+    controller.direction = HOLD;
+    controller.pto = FALSE;
+    controller.engine_rpm_floor = 0;
+    engine->floor = 0;
+    InterlockedExchange(&input_events, 0);
 }
 
 static void report_engine(const PtoEngine *engine) {
@@ -338,7 +367,7 @@ static float update_pto(float native_phase, PtoEngine *engine,
     }
 
     const double elapsed = now - controller.last_tick;
-    const float dt = (float)(elapsed < 0.1 ? elapsed : 0.1);
+    float dt = (float)(elapsed < 0.1 ? elapsed : 0.1);
     controller.last_tick = now;
     DWORD foreground_pid = 0;
     const HWND foreground = GetForegroundWindow();
@@ -346,43 +375,46 @@ static float update_pto(float native_phase, PtoEngine *engine,
     const BOOL focused = foreground_pid == GetCurrentProcessId();
 #ifdef TIPPER_STANDALONE
     /* The native bridge supplies an attachment hash only in the supported tipper path. */
-    const BOOL hitched = engine->attached_hash && engine->attached_hash == engine->driver_hash;
+    const unsigned driver = engine->driver_hash;
+    const BOOL hitched = driver && engine->attached_hash == driver;
 #else
+    const unsigned driver = 1;
     const BOOL hitched = TRUE;
 #endif
-    const BOOL cargo_only = focused && !hitched && loading &&
+#ifdef GROUNDWORK_UNIFIED_PTO
+    const BOOL hooklift_active = pto_hooklift_is_current();
+#else
+    const BOOL hooklift_active = FALSE;
+#endif
+    const BOOL controls_active = focused && hitched && !hooklift_active;
+    const BOOL cargo_only = focused && !hitched && !hooklift_active && loading &&
         payload_unit == PTO_PAYLOAD_CUBIC_METRES && _finite((double)payload) && payload >= 0.0f;
+    const unsigned next_driver = controls_active ? driver : 0;
+    if (next_driver != controller.driver || (controls_active && !pto_panel_attachment_is_current())) {
+        InterlockedIncrement(&handoff_epoch);
+        InterlockedExchange64(&hitch_valid_until, 0);
+        release_controls(engine);
+        controller.driver = next_driver;
+        controller.last_panel = now - 1;
+        dt = 0;
+    }
     InterlockedExchange64(&hitch_valid_until,
-                         hitched && focused ? (LONG64)(GetTickCount64() + HITCH_SAMPLE_LIFETIME_MS) : 0);
+                         controls_active ? (LONG64)(GetTickCount64() + HITCH_SAMPLE_LIFETIME_MS) : 0);
     InterlockedExchange64(&loading_valid_until,
                          cargo_only ? (LONG64)(GetTickCount64() + HITCH_SAMPLE_LIFETIME_MS) : 0);
-    if (!input_hook && focused && (hitched || cargo_only)) {
+    if (!input_hook && (controls_active || cargo_only)) {
         input_window = foreground;
         input_hook = SetWindowsHookExW(WH_GETMESSAGE, read_input, NULL, input_thread);
         if (input_hook) reported.position = -1;
     }
-    if (!hitched) {
-        controller.direction = HOLD;
-        controller.pto = FALSE;
-        controller.engine_rpm_floor = 0;
-        engine->floor = 0;
-        InterlockedExchange(&input_events, 0);
+    if (!controls_active) {
+        release_controls(engine);
         update_gauges(now, dt, cargo_only, cargo_only,
                       cargo_only ? payload_unit : PTO_PAYLOAD_UNAVAILABLE,
                       cargo_only ? payload : 0.0f);
         report(now);
         return 1 - controller.position;
     }
-    if (!focused) {
-        controller.direction = HOLD;
-        controller.pto = FALSE;
-        InterlockedExchange(&input_events, 0);
-        update_engine(engine, dt);
-        update_gauges(now, dt, FALSE, FALSE, PTO_PAYLOAD_UNAVAILABLE, 0.0f);
-        report(now);
-        return 1 - controller.position;
-    }
-
     const LONG pressed = InterlockedExchange(&input_events, 0);
     if (pressed & (1L << TOGGLE_PANEL)) config.show_panel = !config.show_panel;
     if (pressed & (1L << TOGGLE_PTO)) {

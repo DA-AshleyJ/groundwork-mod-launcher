@@ -4,11 +4,13 @@ from hashlib import sha256
 
 OFFER_SLOTS = (28, 24, 17, 12, 8, 7, 5, 4, 3, 2)
 TIPPER_DEALER_ID = 0xFE
+MAN_DEALER_ID = 2
+MAN_BODY_DEALER_IDS = {"man-tipper-body": 0xfd, "man-flatbed-body": 0xfc}
 RELEASE_LOADER_IDS = {"volvo-l120h": 28}
 RELEASE_DEALER_IDS = RELEASE_LOADER_IDS | {"uk-aggregate-tipper": TIPPER_DEALER_ID}
 
 
-def loader_offers(mod_ids):
+def loader_offers(mod_ids, *, man=False):
     """Reserve published IDs before allocating slots to local loaders."""
     ordered = sorted(mod_ids)
     if len(set(ordered)) != len(ordered):
@@ -16,7 +18,7 @@ def loader_offers(mod_ids):
     reserved = set(RELEASE_LOADER_IDS.values())
     if len(reserved) != len(RELEASE_LOADER_IDS) or not reserved.issubset(OFFER_SLOTS):
         raise ValueError("Release loader IDs must use distinct supported dealer slots")
-    available = [slot for slot in OFFER_SLOTS if slot not in reserved]
+    available = [slot for slot in OFFER_SLOTS if slot not in reserved and (not man or slot != MAN_DEALER_ID)]
     if sum(mod_id not in RELEASE_LOADER_IDS for mod_id in ordered) > len(available):
         raise ValueError(f"Enable at most {len(available)} loaders without reserved dealer IDs")
     slots = iter(available)

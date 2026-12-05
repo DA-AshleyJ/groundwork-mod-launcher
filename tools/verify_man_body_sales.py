@@ -1,0 +1,86 @@
+"""Regression cases for the emitted Groundwork dealer fleet routes."""
+
+from struct import pack, unpack
+
+from unicorn.x86_const import (
+    UC_X86_REG_RAX, UC_X86_REG_RBP, UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9,
+)
+
+
+def verify_trailer_fleet(run, scratch):
+    world = scratch + 0x2000
+    array = scratch + 0x7000
+    frame = scratch + 0x11000
+    fleet = (
+        (1, b"runtime-aggregate-tipper-9", 2, 0xFE),
+        (0, b"runtime-low-loader-0", 2, 0xFD),
+        (0, b"runtime-low-loader-A", 2, 0xFC),
+        (0, b"runtime-low-loader-b", 2, 0xFD),
+        (0, b"runtime-low-loader-2", 1, 0),
+        (1, b"runtime-platform-trailer-0", 2, 0),
+        (1, b"runtime-aggregate-tipper-X", 2, 0),
+    )
+    records = bytearray(0x238 * len(fleet))
+    writes = [(world + 0x29F0, pack("<QQ", array, len(fleet)))]
+    for index, (physics_kind, identity, _, _) in enumerate(fleet):
+        pointer = scratch + 0x6000 + index * 0x40
+        offset = index * 0x238
+        records[offset + 0x48:offset + 0x58] = pack("<QQ", pointer, len(identity))
+        records[offset + 0x230] = physics_kind
+        writes.append((pointer, identity))
+    writes.append((array, bytes(records)))
+
+    for index, (_, identity, category, kind) in enumerate(fleet):
+        cpu, _ = run(
+            0x144C992D2, [scratch + 0x1F000],
+            {UC_X86_REG_RCX: world, UC_X86_REG_R8: index}, writes,
+        )
+        assert cpu.reg_read(UC_X86_REG_RAX) == category, f"Wrong product category for {identity!r}"
+        assert cpu.reg_read(UC_X86_REG_RDX) == kind, f"Wrong dealer kind for {identity!r}"
+
+        selection = scratch + 0x14000
+        returned = scratch + 0x16C00
+        cpu, _ = run(
+            0x144C99440, [scratch + 0x1F000],
+            {UC_X86_REG_RCX: selection, UC_X86_REG_RDX: world,
+             UC_X86_REG_R8: returned, UC_X86_REG_R9: 1},
+            writes + [(scratch + 0x828, pack("<Q", index))],
+        )
+        selected = bytes(cpu.mem_read(selection, 0x1A))
+        native_kind, selected_index, selected_hash = unpack("<QQQ", selected[:24])
+        expected_hash = 0xCBF29CE484222325
+        for byte in identity:
+            expected_hash = ((expected_hash ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+        assert (native_kind, selected_index, selected_hash) == (1, index, expected_hash)
+        assert selected[24:] == bytes((category, kind))
+        for correct in (True, False):
+            confirmed = selected[:24] if correct else pack("<QQQ", 1, index, selected_hash ^ 1)
+            _, stop = run(
+                0x1473CE300, [0x1473CE35A, 0x1473CE422],
+                {UC_X86_REG_RCX: world, UC_X86_REG_RDX: selection},
+                writes + [(selection, confirmed)],
+            )
+            assert (stop == 0x1473CE35A) == correct, f"Sale hash validation changed for {identity!r}"
+
+        for candidate in (0, 0xFC, 0xFD, 0xFE):
+            _, stop = run(
+                0x144C4C990, [0x144C4C948, 0x144C4C9B8], {UC_X86_REG_RBP: frame},
+                [(frame + 0x358, bytes((category, kind))),
+                 (frame + 0x758, pack("<I", 2)),
+                 (frame + 0x798, bytes((candidate,))),
+                 (frame + 0x7D0, b"\x02")],
+            )
+            matched = stop == 0x144C4C9B8
+            assert matched == (category == 2 and candidate == kind), (
+                f"Wrong sale row under card {candidate:#x} for {identity!r}"
+            )
+
+    for category, kind, expected in ((2, 0xFD, 2), (2, 0xFC, 1), (2, 0xFE, 1),
+                                     (2, 0, 2), (1, 0, 1), (3, 0, 0)):
+        cpu, _ = run(
+            0x144B87010, [scratch + 0x1F000],
+            {UC_X86_REG_RCX: world, UC_X86_REG_RDX: category, UC_X86_REG_R8: kind}, writes,
+            instruction_limit=768,
+        )
+        assert cpu.reg_read(UC_X86_REG_RAX) == expected, f"Wrong owned count for {category}:{kind:#x}"
+    print("Verified distinct owned counts and sale rows for MAN bodies, the UK tipper and stock trailers")

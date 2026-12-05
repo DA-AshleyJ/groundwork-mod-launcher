@@ -4,6 +4,7 @@ import hashlib
 import struct
 import sys
 import json
+import re
 import wave
 
 sys.path.insert(0, str(Path(__file__).parent / "modtools"))
@@ -102,7 +103,7 @@ def make_audio_pack(audio_path, destination):
     for filename, clip in clips.items():
         (destination / filename).write_bytes(clip)
 
-def build(input_path, output_path, render_only=False, probe=False, validate_only=False, clone=False, json_probe=False, measure=None, audio=False, *, additive=False):
+def build(input_path, output_path, render_only=False, probe=False, validate_only=False, clone=False, json_probe=False, measure=None, audio=False, *, additive=False, model_sidecars=None):
     data = bytearray(input_path.read_bytes())
     layout = BUILD_LAYOUTS.get(hashlib.sha256(data).hexdigest())
     if layout is None:
@@ -155,6 +156,19 @@ def build(input_path, output_path, render_only=False, probe=False, validate_only
                         tests.append(f"cmp byte ptr [{path}+{pos+i}], {c};jne {next_test}")
             tests.append(f"jmp {destination}\n{next_test}:")
         return "\n".join(tests)
+
+    model_select = ""
+    model_paths = ""
+    model_path_bytes = 0
+    for index, (key, filename) in enumerate((model_sidecars or {}).items()):
+        if key not in model_keys or not re.fullmatch(r"[a-z0-9-]+\.pak", filename):
+            raise ValueError("Expected a configured model key and a local asset package name")
+        model_select += key_tests(f"mesh_file_test_{index}_", f"select_mesh_file_{index}", (key,)) + "\n"
+        model_select += f"jmp after_mesh_file_{index}\nselect_mesh_file_{index}:\n"
+        model_select += f"lea rcx, [rip + mesh_file_{index}]\njmp open_file\nafter_mesh_file_{index}:\n"
+        path = ("assets\\" + filename).encode("utf-16-le") + bytes(2)
+        model_path_bytes += len(path)
+        model_paths += f"mesh_file_{index}:\n.byte {','.join(map(str, path))}\n"
 
     audio_keys = tuple(LOADER_AUDIO) if audio else ()
     audio_select = ""
@@ -380,10 +394,12 @@ def build(input_path, output_path, render_only=False, probe=False, validate_only
         mov [rsp+0x50], r8
         mov [rsp+0x58], r9
         {audio_select}
+        {model_select}
         lea rcx, [rip + disk_path]
         {"jmp open_file" if audio else ""}
         {audio_labels}
-        {"audio_file: mov byte ptr [rsp+0x75], 1; open_file:" if audio else ""}
+        {"audio_file: mov byte ptr [rsp+0x75], 1" if audio else ""}
+    open_file:
         mov edx, 0x80000000
         mov r8d, 1
         xor r9d, r9d
@@ -534,12 +550,13 @@ def build(input_path, output_path, render_only=False, probe=False, validate_only
         .byte {','.join(str(b) for b in LOCAL_PATH.encode('utf-16-le')+bytes(2))}
         {".byte " + ",".join(map(str, alias_literals)) if audio else ""}
         {stock_literals}
+        {model_paths}
     """
     machine = bytes(assembler.asm(stub, va)[0])
     patch_entry = machine.index(bytes.fromhex("48 83 ec 78"))
     async_entry = machine.index(bytes.fromhex("0f 1f 80 78 56 34 12"))
     async_unwind_start = machine.index(bytes.fromhex("48 81 ec 88 00 00 00"), async_entry)
-    code_end = len(machine) - len(LOCAL_PATH.encode("utf-16-le")) - 2 - int(audio) - len(alias_literals) - stock_size
+    code_end = len(machine) - len(LOCAL_PATH.encode("utf-16-le")) - 2 - int(audio) - len(alias_literals) - stock_size - model_path_bytes
     async_end = code_end
     addrel = struct.pack("<i", section - read_rva - 5)
     if not render_only:

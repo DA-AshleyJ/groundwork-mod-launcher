@@ -33,6 +33,7 @@ sys.path.insert(0, str(PROJECT))
 import build_volvo_override as backend
 from vehicle_package import pack_vehicle, read_package
 from vehicle_tipper import PTO, TIPPER, build_seed, read_addon, seed_fingerprint, validate_cargo_pair
+from vehicle_man import MAN, STARTER_MAP, build_man, runtime_assets, save_profile as man_profile, seed_controls, seed_starter
 
 SOURCE_TO_DISK = {source: filename for filename, source in backend.LOADER_AUDIO.values()}
 REQUIRED_FILES = (
@@ -319,15 +320,125 @@ SHARED_EXE = "Groundwork Shared Vehicle Mods.exe"
 SHARED_SEED = PROJECT / "rea-backends" / "Per-machine-playtest" / "Volvo Additive Live Displays.exe"
 
 
+def enabled_dealer_vehicles(packages, artwork):
+    from build_shared_vehicle_dealer import EnabledVehicle
+
+    enabled = []
+    for package, _ in packages:
+        thumbnail = package.thumbnail
+        if thumbnail is None and package.mod_id == "volvo-l120h":
+            thumbnail = (artwork / "volvo-l120h-dealer.png").read_bytes()
+        enabled.append(EnabledVehicle(package.mod_id, package.name, package.model, thumbnail))
+    return enabled
+
+
+def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=None,
+                        profile_name=None, builder_fingerprint=None):
+    from build_shared_vehicle_dealer import build
+    from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DEALER_ID, TIPPER_DEALER_ID, loader_offers
+
+    ordered = sorted(vehicles, key=lambda entry: entry[0].mod_id)
+    offers = loader_offers((package.mod_id for package, _ in ordered), man=True)
+    profile = man_profile(profile_name, offers, tipper=tipper is not None)
+    files = runtime_assets(addon, stock)
+    files["save-profile.txt"] = profile.encode("ascii")
+    art_folder = Path(getattr(sys, "_MEIPASS", PROJECT / "docs/mod-screenshots"))
+    enabled = enabled_dealer_vehicles(ordered, art_folder)
+    man_art = (art_folder / "man-hooklift-dealer.png").read_bytes()
+    body_art = {key: (art_folder / (key.removesuffix("-body") + "-dealer.png")).read_bytes()
+                for key in MAN_BODY_DEALER_IDS}
+    pto_folder = Path(getattr(sys, "_MEIPASS", HERE / "NativePTO"))
+    files["GroundworkPTO.dll"] = (pto_folder / "GroundworkPTO.dll").read_bytes()
+    files.pop("GroundworkHookliftPTO.dll", None)
+    addons = {MAN: addon}
+    if tipper:
+        from compose_man_tipper import compose
+
+        validate_cargo_pair(tipper, pto)
+        addons.update({TIPPER: tipper, PTO: pto})
+        files.update({
+            "assets/tipper-preview.pak": tipper.payloads["tipper-preview.pak"],
+            "Tipper PTO.ini": pto.payloads["Tipper PTO.ini"],
+        })
+    starter_map = STARTER_MAP in files and profile_name is None and not ordered and tipper is None
+    if not starter_map:
+        files.pop(STARTER_MAP, None)
+    inputs = {
+        "game_version": "0.1.4.8",
+        "save_profile": profile,
+        "map_profile": profile_name,
+        "stock_exe_sha256": backend.STEAM_0148,
+        "stock_pack_stamp": list(pack_stamp(stock / "assets" / "assets.pak")),
+        "builder_sha256": builder_fingerprint or digest(Path(__file__)),
+        "addon_sha256": {mod_id: {name: sha256(data).hexdigest() for name, data in package.payloads.items()}
+                         for mod_id, package in addons.items()},
+        "pto_sha256": sha256(files["GroundworkPTO.dll"]).hexdigest(),
+        "mods": [{"id": MAN, "name": addon.metadata["name"]}] + [
+            {"id": package.mod_id, "name": package.name, "package_sha256": checksum}
+            for package, checksum in ordered],
+        "dealer_ids": offers | {MAN: MAN_DEALER_ID} | MAN_BODY_DEALER_IDS | ({TIPPER: TIPPER_DEALER_ID} if tipper else {}),
+        "man_thumbnail_sha256": sha256(man_art).hexdigest(),
+        "body_thumbnail_sha256": {key: sha256(image).hexdigest() for key, image in body_art.items()},
+        "thumbnail_sha256": {mod.mod_id: sha256(mod.thumbnail).hexdigest()
+                             for mod in enabled if mod.thumbnail is not None},
+        "requires_menu": True,
+        "starter_map": starter_map,
+    }
+    identity = sha256(json.dumps(inputs, sort_keys=True).encode("utf-8")).hexdigest()[:24]
+    target = library / identity
+    if not target.exists():
+        library.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=library, prefix=".man-staging-") as temporary:
+            stage = Path(temporary) / "shared"
+            stage.mkdir()
+            for file in REQUIRED_FILES:
+                shutil.copy2(stock / file, stage / file)
+            shutil.copytree(stock / "shaders", stage / "shaders", copy_function=copy_asset)
+            shutil.copytree(stock / "assets", stage / "assets", copy_function=copy_asset,
+                            ignore=stock_asset_ignore)
+            for name, data in files.items():
+                destination = stage / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(data)
+            seed = Path(temporary) / "man.exe"
+            build_man(stock / "game.exe", addon, seed, profile.encode("ascii"), unified_pto=tipper is None)
+            if tipper:
+                uk_seed = Path(temporary) / "tipper.exe"
+                combined = Path(temporary) / "combined.exe"
+                build_seed(stock / "game.exe", tipper, uk_seed)
+                compose(stock / "game.exe", seed, uk_seed, combined)
+                seed = combined
+            build(seed, stage / SHARED_EXE, enabled, tipper=tipper is not None,
+                  man_seed=digest(seed), man_art=man_art, body_art=body_art)
+            receipt = inputs | {"runtime_sha256": digest(stage / SHARED_EXE)}
+            (stage / "shared.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+            try:
+                stage.rename(target)
+            except FileExistsError:
+                if not target.is_dir():
+                    raise
+    receipt = json.loads((target / "shared.json").read_text(encoding="utf-8"))
+    if (any(receipt.get(key) != value for key, value in inputs.items())
+            or receipt["runtime_sha256"] != digest(target / SHARED_EXE)
+            or any(digest(target / name) != sha256(data).hexdigest()
+                   for name, data in files.items() if name not in ("Hooklift PTO.ini", "Tipper PTO.ini"))):
+        raise ValueError("The prepared MAN runtime changed on disk.")
+    saves = Path(os.environ["APPDATA"])
+    seed_controls(saves, profile)
+    if starter_map:
+        seed_starter(saves, addon, profile, target)
+    return target
+
+
 def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
                    builder_fingerprint=None, profile_name=None):
     """Stage one 0.1.4.8 runtime with this exact selection of packages."""
-    from build_shared_vehicle_dealer import EnabledVehicle, INPUT_SHA256, OFFER_SLOTS, build, map_profile
+    from build_shared_vehicle_dealer import INPUT_SHA256, OFFER_SLOTS, build, map_profile
     from vehicle_dealer_ids import TIPPER_DEALER_ID, runtime_save_profile, loader_offers
 
     profile = map_profile(profile_name) if profile_name is not None else None
     packages = tuple(packages)
-    if not packages or len(packages) > len(OFFER_SLOTS) + 2:
+    if not packages or len(packages) > len(OFFER_SLOTS) + 3:
         raise ValueError("Choose supported vehicle packages and their dependencies.")
     stock = stock_files(game)
     if digest(stock / "game.exe") != backend.STEAM_0148:
@@ -345,8 +456,12 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
             vehicles.append((read_package(path), digest(path)))
     tipper = addons.get(TIPPER)
     pto = addons.get(PTO)
+    man = addons.get(MAN)
     if tipper and not pto:
         raise ValueError("Enable Groundwork PTO. It is required by the UK Aggregate Tipper.")
+    if man:
+        return prepare_man_session(man, stock, library, vehicles, tipper=tipper, pto=pto,
+                                   profile_name=profile_name, builder_fingerprint=builder_fingerprint)
     if pto and not tipper:
         raise ValueError("Groundwork PTO is a dependency of the UK Aggregate Tipper.")
     if len(vehicles) > len(OFFER_SLOTS) or (not vehicles and not tipper):
@@ -363,15 +478,8 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
         addon_files = {"assets/tipper-preview.pak": tipper.payloads["tipper-preview.pak"], **pto.payloads}
         addon_files["steam_appid.txt"] = b"5306540\r\n"
 
-    volvo_art = SHARED_SEED.with_name("Volvo L120H Dealer.png")
-    enabled = [
-        EnabledVehicle(
-            package.mod_id, package.name, package.model,
-            package.thumbnail if package.thumbnail is not None else
-            volvo_art.read_bytes() if package.mod_id == "volvo-l120h" and volvo_art.is_file() else None,
-        )
-        for package, _ in verified
-    ]
+    artwork = Path(getattr(sys, "_MEIPASS", PROJECT / "docs/mod-screenshots"))
+    enabled = enabled_dealer_vehicles(verified, artwork)
     offers = loader_offers(mod.mod_id for mod in enabled)
     save_profile = runtime_save_profile(profile_name, offers, tipper)
     inputs = {

@@ -1,0 +1,184 @@
+/* Exercise the native exports without installing a Windows input hook or playing audio. */
+#define WIN32_LEAN_AND_MEAN
+#include <assert.h>
+#include <windows.h>
+#include <mmsystem.h>
+
+static BOOL fixture_focused = TRUE, hooklift_visible;
+static MSG queued;
+
+static HWND WINAPI fixture_foreground(void) {
+    return fixture_focused ? (HWND)(UINT_PTR)1 : NULL;
+}
+
+static DWORD WINAPI fixture_thread(HWND window, LPDWORD process) {
+    *process = window ? GetCurrentProcessId() : 0;
+    return window ? 1 : 0;
+}
+
+static HHOOK WINAPI fixture_hook(int id, HOOKPROC proc, HINSTANCE module, DWORD thread) {
+    (void)id; (void)proc; (void)module; (void)thread;
+    return (HHOOK)(UINT_PTR)1;
+}
+
+static LRESULT WINAPI fixture_next(HHOOK hook, int code, WPARAM action, LPARAM message) {
+    (void)hook; (void)code; (void)action; (void)message;
+    return 0;
+}
+
+static BOOL WINAPI fixture_post(HWND window, UINT code, WPARAM action, LPARAM message) {
+    queued = (MSG){ .hwnd = window, .message = code, .wParam = action, .lParam = message };
+    return TRUE;
+}
+
+static BOOL WINAPI fixture_sound(LPCWSTR file, HMODULE module, DWORD mode) {
+    (void)file; (void)module; (void)mode;
+    return TRUE;
+}
+
+static SHORT WINAPI fixture_key_state(int key) {
+    (void)key;
+    return 0;
+}
+
+#define TIPPER_STANDALONE
+#define GROUNDWORK_UNIFIED_PTO
+#define GetForegroundWindow fixture_foreground
+#define GetWindowThreadProcessId fixture_thread
+#define SetWindowsHookExW fixture_hook
+#define CallNextHookEx fixture_next
+#define PostMessageW fixture_post
+#define PlaySoundW fixture_sound
+#define GetKeyState fixture_key_state
+#include "tipper_pto.c"
+#include "hooklift_pto_panel_host.c"
+
+void pto_panel_update(HWND owner, const PtoReading *reading, BOOL visible,
+                      const PtoPanelSettings *settings, const PtoBindings *bindings) {
+    (void)owner; (void)reading; (void)visible; (void)settings; (void)bindings;
+}
+
+void pto_panel_update_hooklift(HWND owner, const PtoReading *reading, BOOL visible) {
+    (void)owner; (void)reading;
+    hooklift_visible = visible;
+}
+
+void pto_panel_hooklift_prompt(const wchar_t *value) { (void)value; }
+void pto_panel_hooklift_controls(const wchar_t *title, const wchar_t *arm, const wchar_t *idle) {
+    (void)title; (void)arm; (void)idle;
+}
+void pto_panel_hooklift_keys(const wchar_t *connect, const wchar_t *cargo) { (void)connect; (void)cargo; }
+void pto_panel_hooklift_actions(const wchar_t *connect, const wchar_t *release, const wchar_t *cargo) {
+    (void)connect; (void)release; (void)cargo;
+}
+
+static void uk_handoffs(void) {
+    PtoEngine engine = { .driver_hash = 7, .attached_hash = 7 };
+    GroundworkTipperPhaseWithEngine(1, &engine);
+    assert(pto_panel_attachment_is_current());
+    config.keys[START_LOWER][0] = 'K';
+    MSG event = { .hwnd = input_window, .message = WM_KEYUP, .wParam = 'K' };
+    read_input(0, PM_REMOVE, (LPARAM)&event);
+    assert(event.message == WM_KEYUP);
+    event.message = WM_KEYDOWN;
+    read_input(0, PM_REMOVE, (LPARAM)&event);
+    assert(event.message == WM_NULL && captured_key['K']);
+
+    input_events = (1L << TOGGLE_PTO) | (1L << START_RAISE);
+    controller.last_tick -= .05;
+    GroundworkTipperPhaseWithEngine(1, &engine);
+    assert(controller.pto && controller.direction == RAISE && engine.floor > 0);
+    const float position = controller.position;
+
+    engine.driver_hash = engine.attached_hash = 9;
+    input_events = (1L << TOGGLE_PTO) | (1L << START_LOWER);
+    GroundworkTipperPhaseWithEngine(1, &engine);
+    assert(pto_panel_attachment_is_current());
+    assert(!controller.pto && controller.direction == HOLD && engine.floor == 0);
+    assert(controller.position == position && input_events == 0);
+    event.message = WM_KEYUP;
+    read_input(0, PM_REMOVE, (LPARAM)&event);
+    assert(event.message == WM_NULL && !captured_key['K']);
+
+    engine.floor = 900;
+    input_events = 1L << TOGGLE_PTO;
+    InterlockedExchange64(&hitch_valid_until, 1);
+    GroundworkTipperPhaseWithEngine(1, &engine);
+    assert(!controller.pto && engine.floor == 0 && input_events == 0);
+
+    fixture_focused = FALSE;
+    controller.engine_rpm_floor = engine.floor = 1100;
+    controller.direction = LOWER;
+    GroundworkTipperPhaseWithEngine(1, &engine);
+    assert(!pto_panel_attachment_is_current() && controller.direction == HOLD && engine.floor == 0);
+    fixture_focused = TRUE;
+}
+
+static void man_handoff(void) {
+    unsigned char world[0x3178] = {0}, machine[0x620] = {0};
+    const unsigned char *fleet = machine;
+    const char *spawn = "hooklift-probe-truck";
+    const uint64_t one = 1, length = (uint64_t)strlen(spawn);
+    float engine[0x28c / sizeof(float)] = {0};
+    memcpy(world + 0x2e48, &fleet, sizeof fleet);
+    memcpy(world + 0x2e50, &one, sizeof one);
+    memcpy(machine + 8, &spawn, sizeof spawn);
+    memcpy(machine + 16, &length, sizeof length);
+    machine[0x616] = 9;
+    wcscpy_s(profile_ini, _countof(profile_ini), L"fixture");
+    strcpy_s(profile_spawn, _countof(profile_spawn), spawn);
+
+    GroundworkHookliftPtoView(1, 20, 0, world, engine);
+    assert(pto_hooklift_is_current() && !hooklift_visible && engine[0] == 0);
+    GroundworkHookliftPtoView(2, 20, -1, world, engine);
+    assert(queued.message == PTO_PANEL_MESSAGE);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(hooklift_visible);
+    rpm_sample_time = GetTickCount64() - 100;
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    assert(engine[0] > 0 && hydraulic_playing);
+
+    PtoEngine uk_engine = { .driver_hash = 7, .attached_hash = 7 };
+    input_events = 1L << TOGGLE_PTO;
+    GroundworkTipperPhaseWithEngine(1, &uk_engine);
+    assert(!pto_panel_attachment_is_current() && !controller.pto && input_events == 0);
+
+    GroundworkHookliftPtoView(1, 21, 0, world, engine);
+    assert(pto_hooklift_is_current() && engine[0] == 0 && !hydraulic_playing);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(!hooklift_visible);
+
+    rpm_floor = engine[0] = 1100;
+    fixture_focused = FALSE;
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    assert(!pto_hooklift_is_current() && engine[0] == 0 && !hydraulic_playing);
+    fixture_focused = TRUE;
+    machine[0x616] = 10;
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    assert(!pto_hooklift_is_current() && engine[0] == 0);
+}
+
+int main(void) {
+    uk_handoffs();
+    man_handoff();
+    const char *const flatbeds[] = { "runtime-low-loader-1", "runtime-low-loader-A", "runtime-low-loader-Z" };
+    unsigned capabilities = 0;
+    assert(!wcscmp(body_profile("runtime-low-loader-0", 20, &capabilities), L"runtime-low-loader-0"));
+    assert(capabilities == (PTO_BODY_TIP | PTO_BODY_TAILGATE));
+    for (unsigned i = 0; i < _countof(flatbeds); ++i) {
+        assert(!wcscmp(body_profile(flatbeds[i], 20, &capabilities), L"runtime-low-loader-1"));
+        assert(capabilities == PTO_BODY_SECURE);
+        assert(!body_profile(flatbeds[i], 19, &capabilities));
+    }
+    assert(!body_profile("runtime-low-loader-2", 20, &capabilities));
+    assert(!body_profile("runtime-low-loader-21", 21, &capabilities));
+    assert(!body_profile("runtime-low-loader-a", 20, &capabilities));
+    assert(!body_profile("runtime-low-loadee-A", 20, &capabilities));
+    wchar_t key[32] = L"U";
+    read_key("low-loader-cargo-toggle: Key(KeyR),", "low-loader-cargo-toggle", key, L"Equipment");
+    assert(!wcscmp(key, L"R"));
+    read_key("low-loader-cargo-toggle: None,", "low-loader-cargo-toggle", key, L"Equipment");
+    assert(!wcscmp(key, L"Equipment"));
+    puts("PASS: shared PTO rejects queued commands on handoff and resets power before restoring drive");
+    return 0;
+}

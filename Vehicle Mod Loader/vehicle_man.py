@@ -1,0 +1,260 @@
+"""Build and validate the local MAN hooklift release for Groundwork 0.1.4.8."""
+
+from argparse import ArgumentParser
+from dataclasses import dataclass
+from hashlib import file_digest, sha256
+import json
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
+
+
+MAN = "man-hooklift"
+ROLE = "man-hooklift"
+STOCK_SHA256 = "c16d7b048c2492c731de1aa2f9dfa5c05ec05dbfb58a4da1aab1987f1b050d7c"
+RELEASE_SHA256 = "7574312182d48be145ab15dfe3a1f8eb2bbcd8d8020b7b479700132d1efca12a"
+PORTABLE_RELEASE_SHA256 = "c87ee8187c25f68a463e41f281cf6b49992fee38d925a6bc7ff25f63ee0a429b"
+MAX_ARCHIVE = 140 * 1024**2
+STARTER_MAP = "assets/maps/main-map.groundwork-simulator-map"
+PATCHED_ASSETS = (
+    "assets/cabin-cameras.ron", "assets/seated-workers.ron", "assets/trailer-lights.json",
+    "assets/vehicle-lights.ron", "assets/rigs/low-loader.rig.ron",
+)
+SOURCE_ASSETS = (
+    *PATCHED_ASSETS, "assets/man-carrier.pak", "assets/volvo-assets.pak", STARTER_MAP,
+    "GroundworkHookliftPTO.dll", "Hooklift PTO.ini", "hooklift-hook-positions.bin",
+    "hooklift-hydraulic.wav", "man-cargo-runtime.dll", "steam_appid.txt",
+)
+CHECKPOINT = "slot-10.groundwork-simulator"
+MEMBERS = (*SOURCE_ASSETS, "patch.json", "patch-data.bin", "starter/" + CHECKPOINT,
+           "starter/cargo.dat", "starter/slots.ron")
+PORTABLE_MEMBERS = (*[name for name in SOURCE_ASSETS if name not in
+                      (*PATCHED_ASSETS, STARTER_MAP, "GroundworkHookliftPTO.dll")],
+                    "patch.json", "patch-data.bin")
+
+
+def manifest():
+    return {"format": "groundwork-mod", "version": 1, "mod_id": MAN,
+            "name": "MAN TGS Hooklift", "category": "Vehicles", "runtime_role": ROLE, "requires": []}
+
+
+@dataclass(frozen=True)
+class ManAddon:
+    metadata: dict
+    payloads: dict
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def save_profile(map_profile=None, loader_ids=(), *, tipper=False):
+    selection = (MAN, map_profile, sorted(loader_ids))
+    if tipper:
+        selection += ("uk-aggregate-tipper",)
+    identity = json.dumps(selection, separators=(",", ":"))
+    return "gws-map-" + sha256(identity.encode("ascii")).hexdigest()[:12]
+
+
+def seed_starter(root, addon, profile, runtime):
+    import os
+
+    folder = root / profile / profile / "data/saves/slots"
+    folder.mkdir(parents=True, exist_ok=True)
+    save = folder / CHECKPOINT
+    if save.exists():
+        return
+    data = addon.payloads["starter/" + CHECKPOINT]
+    cargo = folder / (CHECKPOINT + ".tipper-cargo-" + sha256(data).hexdigest() + ".dat")
+    launch_map = runtime / "assets/maps/main-map.groundwork-simulator-map"
+    index, count = re.subn(r'(?m)^(\s*map_package: )".*?",$', lambda match: match[1] +
+                           json.dumps(str(launch_map)) + ",",
+                           addon.payloads["starter/slots.ron"].decode("utf-8"))
+    if count != 1:
+        raise ValueError("Unexpected MAN starter map entry.")
+    with TemporaryDirectory(dir=folder, prefix=".man-starter-") as temporary:
+        pending = Path(temporary) / "write"
+        for dest, contents in ((cargo, addon.payloads["starter/cargo.dat"]),
+                               (folder / "slots.ron", index.encode("utf-8")), (save, data)):
+            if dest.exists():
+                continue
+            pending.write_bytes(contents)
+            try:
+                os.rename(pending, dest)
+            except FileExistsError:
+                continue
+
+
+def seed_controls(root, profile):
+    source = root / "groundwork-simulator/groundwork-simulator/config/settings.ron"
+    target = root / profile / profile / "config/settings.ron"
+    if target.exists() or not source.is_file():
+        return
+    text = source.read_text(encoding="utf-8")
+    for block, bindings in (
+        ("keyboard_mouse", {"low-loader-hitch-toggle": "Key(KeyG)",
+                            "low-loader-loading-toggle": "Key(KeyJ)",
+                            "low-loader-sideboards-toggle": "Key(KeyY)"}),
+        ("xbox_controller", {"low-loader-sideboards-toggle": "Button(RightThumb)"}),
+    ):
+        def replace(match):
+            rows = match["rows"].rstrip()
+            for action, binding in bindings.items():
+                label = "r#" + action + ": "
+                line = re.compile(r"(?m)^([ \t]*)" + re.escape(label) + r"[^\r\n]+$")
+                if line.search(rows):
+                    rows = line.sub(lambda existing: existing[1] + label + binding + ",", rows, count=1)
+                else:
+                    rows += "\n" + match["indent"] + "    " + label + binding + ","
+            return match["indent"] + block + ": {" + rows + "\n" + match["indent"] + "},"
+
+        text, count = re.subn(r"(?m)^(?P<indent>[ \t]*)" + block + r": \{(?P<rows>[^{}]*)\},$",
+                              replace, text)
+        if count != 1:
+            raise ValueError("The MAN controls could not be copied from Groundwork settings.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with target.open("x", encoding="utf-8") as output:
+            output.write(text)
+    except FileExistsError:
+        pass
+
+
+def read_man(path):
+    path = Path(path)
+    if path.stat().st_size > MAX_ARCHIVE:
+        raise ValueError("The MAN archive exceeds its size limit.")
+    checksum = digest(path)
+    if checksum == RELEASE_SHA256:
+        members = MEMBERS
+    elif checksum == PORTABLE_RELEASE_SHA256:
+        members = PORTABLE_MEMBERS
+    else:
+        raise ValueError("The MAN archive does not match a verified release.")
+    try:
+        with ZipFile(path) as archive:
+            if sorted(archive.namelist()) != sorted(("manifest.json", *members)):
+                raise ValueError("Unexpected files in the MAN package.")
+            if archive.getinfo("manifest.json").file_size > 4096 or json.loads(archive.read("manifest.json")) != manifest():
+                raise ValueError("Invalid MAN manifest.")
+            if any(not 0 < archive.getinfo(member).file_size <= 64 * 1024**2 for member in members):
+                raise ValueError("Invalid MAN package member size.")
+            return ManAddon(manifest(), {member: archive.read(member) for member in members})
+    except (BadZipFile, KeyError, RuntimeError) as error:
+        raise ValueError("Invalid MAN archive.") from error
+
+
+def make_patch(stock, modified, source_profile):
+    if len(modified) <= len(stock):
+        raise ValueError("The MAN build must extend its checked base.")
+    if len(source_profile) != 20 or modified.count(source_profile) != 2:
+        raise ValueError("Expected the two isolated MAN save profile references.")
+    records = []
+    patch = bytearray()
+    for start in range(0, len(stock), 4096):
+        old = stock[start:start + 4096]
+        new = modified[start:start + len(old)]
+        if new == old:
+            continue
+        first = next(i for i, (a, b) in enumerate(zip(old, new)) if a != b)
+        last = len(old) - next(i for i, (a, b) in enumerate(zip(reversed(old), reversed(new))) if a != b)
+        records.append((start + first, len(patch), last - first))
+        patch.extend(new[first:last])
+    append_at = len(patch)
+    patch.extend(modified[len(stock):])
+    recipe = {"stock_sha256": STOCK_SHA256, "target_sha256": sha256(modified).hexdigest(),
+              "profile": source_profile.decode("ascii"), "replace": records, "append_at": append_at}
+    return recipe, patch
+
+
+def restore_segments(base, literals, segments):
+    parts = {"base": memoryview(base), "data": memoryview(literals)}
+    return b"".join(parts[kind][start:start + size] for kind, start, size in segments)
+
+
+def asset_base(data, transform):
+    if transform == "json":
+        data = (json.dumps(json.loads(data), indent=2) + "\n").encode("utf-8")
+    if transform in ("json", "crlf"):
+        data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    return data
+
+
+def runtime_assets(addon, stock):
+    assets = {name: addon.payloads[name] for name in SOURCE_ASSETS if name in addon.payloads}
+    recipe = json.loads(addon.payloads["patch.json"])
+    for name, patch in recipe.get("assets", {}).items():
+        if name not in PATCHED_ASSETS:
+            raise ValueError("Unexpected MAN asset patch.")
+        base = (stock / name).read_bytes()
+        if sha256(base).hexdigest() != patch["stock_sha256"]:
+            raise ValueError(f"The local {name} has changed. Verify the compatible Groundwork folder.")
+        data = restore_segments(asset_base(base, patch["transform"]), addon.payloads["patch-data.bin"], patch["parts"])
+        if sha256(data).hexdigest() != patch["target_sha256"]:
+            raise ValueError(f"The reconstructed MAN {name} did not pass verification.")
+        assets[name] = data
+    return assets
+
+
+def build_man(stock, addon, target, profile, *, unified_pto=False):
+    recipe = json.loads(addon.payloads["patch.json"])
+    data = addon.payloads["patch-data.bin"]
+    original = stock.read_bytes()
+    if recipe["stock_sha256"] != STOCK_SHA256 or sha256(original).hexdigest() != STOCK_SHA256:
+        raise ValueError("MAN Hooklift requires the verified Groundwork 0.1.4.8 executable.")
+    image = bytearray(original)
+    for start, index, size in recipe["replace"]:
+        image[start:start + size] = data[index:index + size]
+    if "append" in recipe:
+        image.extend(restore_segments(original, data, recipe["append"]))
+    else:
+        image.extend(data[recipe["append_at"]:])
+    if sha256(image).hexdigest() != recipe["target_sha256"]:
+        raise ValueError("The reconstructed MAN runtime failed verification.")
+    previous = recipe["profile"].encode("ascii")
+    if len(profile) != len(previous) or image.count(previous) != 2:
+        raise ValueError("Unexpected MAN save profile.")
+    if unified_pto:
+        old_name = b"GroundworkHookliftPTO.dll\0"
+        if image.count(old_name) != 1:
+            raise ValueError("Unexpected MAN PTO import.")
+        image = image.replace(old_name, b"GroundworkPTO.dll".ljust(len(old_name), b"\0"))
+    with target.open("xb") as output:
+        output.write(image.replace(previous, profile))
+
+
+def package(stock, runtime, slots, output):
+    original = stock.read_bytes()
+    if sha256(original).hexdigest() != STOCK_SHA256:
+        raise ValueError("Select the checked Groundwork 0.1.4.8 base.")
+    executable = (runtime / "game.exe").read_bytes()
+    profile = (runtime / "save-profile.txt").read_bytes().strip()
+    receipt = json.loads((runtime / "man-cargo-lifecycle.json").read_text(encoding="ascii"))
+    if (receipt["exe_sha256"] != sha256(executable).hexdigest()
+            or receipt["dll_sha256"] != digest(runtime / "man-cargo-runtime.dll")
+            or receipt["fill_pack_sha256"] != digest(runtime / "assets/volvo-assets.pak")
+            or receipt["carrier_pack_sha256"] != digest(runtime / "assets/man-carrier.pak")
+            or receipt["cargo_fill_texture"] != "Aggregate Dirt.png"):
+        raise ValueError("Expected the checked textured-fill MAN runtime.")
+    recipe, patch = make_patch(original, executable, profile)
+    checkpoint = (slots / CHECKPOINT).read_bytes()
+    sidecar = slots / (CHECKPOINT + ".tipper-cargo-" + sha256(checkpoint).hexdigest() + ".dat")
+    with ZipFile(output, "x", ZIP_DEFLATED, compresslevel=4) as archive:
+        archive.writestr("manifest.json", json.dumps(manifest(), indent=2) + "\n")
+        archive.writestr("patch.json", json.dumps(recipe, separators=(",", ":")))
+        archive.writestr("patch-data.bin", patch)
+        for member in SOURCE_ASSETS:
+            archive.write(runtime / member, member)
+        archive.writestr("starter/" + CHECKPOINT, checkpoint)
+        archive.write(sidecar, "starter/cargo.dat")
+        archive.write(slots / "slots.ron", "starter/slots.ron")
+    print(digest(output))
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    for name in ("stock", "runtime", "slots", "output"):
+        parser.add_argument(name, type=Path)
+    package(**vars(parser.parse_args()))

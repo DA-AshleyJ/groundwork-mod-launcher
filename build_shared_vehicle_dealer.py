@@ -7,7 +7,8 @@ from struct import iter_unpack, pack, pack_into, unpack_from
 
 from build_volvo_additive_probe import assemble
 from build_volvo_override import STEAM_0148_INDEX_CALLS, aligned, pefile
-from vehicle_dealer_ids import OFFER_SLOTS, runtime_save_profile, loader_offers
+from man_body_dealer_fleet import patch_trailer_fleet
+from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DEALER_ID, OFFER_SLOTS, runtime_save_profile, loader_offers
 
 
 INPUT_SHA256 = "1d9af76cfa431bcac7af652fec4f59ca5d39a5e071b3caaa6dde8a1d7309d28d"
@@ -16,6 +17,9 @@ ROW_SIZE = 56
 ROW_COUNT = 40
 STOCK_INDEX = 9
 STOCK_KIND = 15
+MAN_BASE_KIND = 9
+MAN_BASE_ROW = 18
+MAN_SPAWN = b"hooklift-probe-truck"
 PROFILE = b"groundwork-mods-test"
 
 
@@ -39,29 +43,33 @@ def map_profile(value):
     return value.encode("ascii")
 
 
-def build(source, target, enabled, *, tipper=False, profile_name=None):
+def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=None, man_art=None,
+          body_art=None):
     row_count = ROW_COUNT + int(tipper)
     mods = sorted(enabled, key=lambda mod: mod.mod_id)
-    if not 1 <= len(mods) <= len(OFFER_SLOTS):
+    if not (mods or man_seed) or len(mods) > len(OFFER_SLOTS):
         raise ValueError(f"Enable between 1 and {len(OFFER_SLOTS)} vehicle packages")
-    dealer_ids = loader_offers(mod.mod_id for mod in mods)
+    dealer_ids = loader_offers((mod.mod_id for mod in mods), man=man_seed is not None)
     if sum(len(mod.model) for mod in mods) > 512 * 1024 * 1024:
         raise ValueError("The enabled vehicle models exceed 512 MiB in total")
     if len(PROFILE) != len(b"groundwork-vlv-probe"):
         raise ValueError("The isolated profile must have the native profile length")
+    allowed_inputs = {man_seed} if man_seed is not None else (TIPPER_INPUT_SHA256 if tipper else {INPUT_SHA256})
     with source.open("rb") as stream:
-        if file_digest(stream, "sha256").hexdigest() not in (TIPPER_INPUT_SHA256 if tipper else {INPUT_SHA256}):
+        if file_digest(stream, "sha256").hexdigest() not in allowed_inputs:
             raise ValueError("This probe requires the verified 0.1.4.8 live-display build")
     image = bytearray(source.read_bytes())
     pe = pefile.PE(data=image, fast_load=True)
     optional = pe.OPTIONAL_HEADER
     base = optional.ImageBase
     tail = pe.sections[-1]
-    flags = next(section for section in pe.sections if section.Name.rstrip(b"\0") == (b".ptodata" if tipper else b".cabdata"))
-    if tail.Name.rstrip(b"\0") != (b".tipshop" if tipper else b".lcdrpm") or tail.PointerToRawData + tail.SizeOfRawData != len(image):
+    flags_section = b".ptodata" if tipper else (b".manptoi" if man_seed is not None else b".cabdata")
+    tail_section = b".tipshop" if tipper else (b".manpad" if man_seed is not None else b".lcdrpm")
+    flags = next(section for section in pe.sections if section.Name.rstrip(b"\0") == flags_section)
+    if tail.Name.rstrip(b"\0") != tail_section or tail.PointerToRawData + tail.SizeOfRawData != len(image):
         raise ValueError("Unexpected private PE layout")
-    flag_offset = 0x40 if tipper else 0x18
-    allowed_sizes = (flag_offset, 0x180) if tipper else (flag_offset,)
+    flag_offset = 0x40 if tipper else (0x3b8 if man_seed is not None else 0x18)
+    allowed_sizes = (flag_offset, 0x180) if tipper else ((0x3b6,) if man_seed is not None else (flag_offset,))
     if (flags.Misc_VirtualSize not in allowed_sizes or flags.SizeOfRawData <= flag_offset
             or pe.get_data(flags.VirtualAddress + flag_offset, 1) != b"\0"):
         raise ValueError("No reserved writable byte for the delivery tag")
@@ -109,6 +117,10 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         need(address, original)
         replacement = b"\xe9" + pack("<i", target - address - 5)
         write(address, replacement.ljust(len(original), b"\x90"))
+
+    def redirect_call(address, old_target, new_target):
+        need(address, b"\xe8" + pack("<i", old_target - address - 5))
+        write(address, b"\xe8" + pack("<i", new_target - address - 5))
 
     def rip_ref(site, register_bytes, old_target, new_target):
         need(site, register_bytes + pack("<i", old_target - site - 7))
@@ -160,7 +172,15 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         return "\n".join(checks)
 
     entries = [(dealer_ids[mod.mod_id], mod) for mod in mods]
+    if man_seed:
+        entries.append((MAN_DEALER_ID, EnabledVehicle("man-hooklift", "MAN TGS Hooklift", b"", man_art)))
     offer_mask = sum(1 << kind for kind, _ in entries)
+    bodies = []
+    if man_seed:
+        for i, (key, kind) in enumerate(MAN_BODY_DEALER_IDS.items()):
+            label = ("MAN Hooklift Tipper Body", "MAN Hooklift Flatbed Body")[i]
+            bodies.append((len(entries), kind, label.encode("ascii"), f"runtime-low-loader-{i}".encode("ascii"), 0x90+i))
+            entries.append((kind, EnabledVehicle(key, label, b"", body_art[key] if body_art else None)))
     thumbnails = []
     for index, (kind, mod) in enumerate(entries):
         artwork = mod.thumbnail
@@ -172,7 +192,8 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         thumbnails.append((index, kind, image_slug, artwork))
     if profile_name is not None:
         map_profile(profile_name)
-    profile = append(runtime_save_profile(profile_name, dealer_ids, tipper).encode("ascii"))
+    if man_seed is None:
+        profile = append(runtime_save_profile(profile_name, dealer_ids, tipper).encode("ascii"))
     table_site = 0x144C16AD3
     table_address = table_site + 7 + unpack_from("<i", read(table_site, 7), 3)[0] if tipper else CATALOGUE
     stock = read(table_address, ROW_SIZE * row_count)
@@ -181,14 +202,22 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         raise ValueError("Unexpected WL-19 catalogue record")
     offers = bytearray()
     for kind, mod in entries:
-        desc = f"{mod.name} · Articulated wheel loader".encode("utf-8")
-        offer = bytearray(row)
+        man = kind == MAN_DEALER_ID and man_seed is not None
+        body_offer = kind in MAN_BODY_DEALER_IDS.values()
+        template = 22 if body_offer else MAN_BASE_ROW if man else STOCK_INDEX
+        desc = ("Detachable hooklift body" if body_offer else
+                "Hooklift truck" if man else f"{mod.name} · Articulated wheel loader").encode("utf-8")
+        model_row = stock[template * ROW_SIZE:(template + 1) * ROW_SIZE]
+        if man and model_row[52:54] != bytes([0, MAN_BASE_KIND]):
+            raise ValueError("Unexpected DT-88 catalogue record")
+        offer = bytearray(model_row)
         pack_into("<QQ", offer, 16, append(desc), len(desc))
         offer[53] = kind
         offers.extend(offer)
     # The late texture binding pass scans two catalogue rows per iteration.
     # Keep its second comparison in bounds when the final row is unpaired.
-    padding = bytes(52) + b"\xff\xff" + bytes(2) if (row_count + len(mods)) % 2 else b""
+    count = row_count + len(entries)
+    padding = bytes(52) + b"\xff\xff" + bytes(2) if count % 2 else b""
     catalogue = append(stock + offers + padding, 8)
     for site, register, index in (
         (0x144C16AD3, b"\x48\x8d\x15", 0),
@@ -197,7 +226,6 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
     ):
         offset = index * ROW_SIZE
         rip_ref(site, register, table_address + offset, catalogue + offset)
-    count = row_count + len(mods)
     immediate(0x144C16B5B, -(row_count + 1) * ROW_SIZE, -(count + 1) * ROW_SIZE)
     immediate(0x144C16BAB, -(row_count + 1) * ROW_SIZE, -(count + 1) * ROW_SIZE)
     immediate(0x144C16C14, row_count * ROW_SIZE, count * ROW_SIZE)
@@ -208,6 +236,8 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
     checks = []
     refs = {}
     for index, (kind, _) in enumerate(entries):
+        if kind in MAN_BODY_DEALER_IDS.values():
+            continue
         refs[f"row_{index}"] = catalogue + (row_count + index) * ROW_SIZE
         checks.append(f"""
             cmp dl, {kind}
@@ -253,7 +283,10 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
 
         names, slugs = [], []
         for index, kind, image_slug, _ in thumbnails:
+            category = 2 if kind in MAN_BODY_DEALER_IDS.values() else 0
             names.append(f"""
+                cmp cl, {category}
+                jne slug_next_{index}
                 cmp dl, {kind}
                 jne slug_next_{index}
                 lea rax, [rip + image_slug_{index}]
@@ -267,8 +300,6 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         art_fallback = (f"jmp {art_site + 5 + unpack_from('<i', art_before, 1)[0]}" if tipper else
                         "mov eax, edx; mov edx, 0xa; jmp 0x144c3ebe7")
         jump(art_site, art_before, stub(f"""
-            test cl, cl
-            jne stock
             {"".join(names)}
         stock:
             {art_fallback}
@@ -277,6 +308,8 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
 
     preview_rows = []
     for index, kind, _, _ in thumbnails:
+        if kind in MAN_BODY_DEALER_IDS.values():
+            continue
         preview_rows.append(f"""
             cmp ebx, {kind}
             jne preview_next_{index}
@@ -303,6 +336,8 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
     label = 0x147874690
     names, literals = [], []
     for index, (kind, mod) in enumerate(entries):
+        if kind in MAN_BODY_DEALER_IDS.values():
+            continue
         name = mod.name.encode("utf-8")
         names.append(f"""
             cmp cl, {kind}
@@ -319,12 +354,141 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         jmp 0x147874696
     """ + "\n".join(literals)))
 
+    if bodies:
+        from man_body_identity import install_body_identity_matches
+
+        install_body_identity_matches(pe, jump, stub)
+
+        def fallback(site, length, stock):
+            original = read(site, length)
+            if original[:1] == b"\xe9":
+                return original, f"jmp {site + 5 + unpack_from('<i', original, 1)[0]}"
+            return original, stock
+
+        def option(site, length, alternatives, finish, stock, frame=False, refs=None, setup=""):
+            original, old = fallback(site, length, stock)
+            cases = []
+            for index, (test, action) in enumerate(alternatives):
+                cases.append(f"{test}\njne body_next_{index}\n{action}\n{finish}\nbody_next_{index}:")
+            jump(site, original, stub_with_refs(setup + "\n".join(cases) + "\n" + old, refs or {},
+                                                site if frame else None))
+
+        body_names = {f"body_title_{i}": append(name) for i, (_, _, name, _, _) in enumerate(bodies)}
+        truck_name = b"MAN TGS Hooklift"
+        title_refs = body_names | {"truck_title": append(truck_name)}
+        title_cases = "\n".join(f"""
+            cmp dl, {kind}
+            jne title_next_{i}
+            lea rax, [rip + body_title_{i}]
+            mov edx, {len(name)}
+            ret
+        title_next_{i}:
+        """ for i, (_, kind, name, _, _) in enumerate(bodies))
+        for title in (0x144C3EA80, 0x144C3E930):
+            original, previous = fallback(title, 7, f"mov eax, edx; mov edx, 10; jmp {title + 7}")
+            jump(title, original, stub_with_refs(f"""
+                test cl, cl
+                jne trailer_title
+                cmp dl, {MAN_DEALER_ID}
+                jne original_title
+                lea rax, [rip + truck_title]
+                mov edx, {len(truck_name)}
+                ret
+            trailer_title:
+                cmp cl, 2
+                jne original_title
+                {title_cases}
+            original_title:
+                {previous}
+            """, title_refs))
+
+        # The lookup and title ABI takes the category in CL and the card kind in DL.
+        for site, payloads, stock_code in (
+            (0x144C3EE80, [(i, kind, catalogue + (row_count + index) * ROW_SIZE)
+                           for i, (index, kind, _, _, _) in enumerate(bodies)],
+             "cmp cl, 0x15; ja 0x144c3eeac; jmp 0x144c3ee85"),
+        ):
+            original, previous = fallback(site, 5, stock_code)
+            refs = {f"body_row_{i}": address for i, _, address in payloads}
+            cases = "\n".join(f"""
+                cmp dl, {kind}
+                jne row_next_{i}
+                lea rax, [rip + body_row_{i}]
+                ret
+            row_next_{i}:
+            """ for i, kind, _ in payloads)
+            jump(site, original, stub_with_refs(f"cmp cl, 2; jne stock\n{cases}\nstock:\n{previous}", refs))
+
+        # Patch only the trailer routes. Machine and UK trailer selections
+        # still pass through their original handlers.
+        trailer_routes = (
+            (0x144B1BBB0, 12, "bl", "rax", "edx", 0x144B1BCBF, 0x14A0DDCC2),
+            (0x144C16FE1, 12, "bl", "rax", "edx", 0x144C170DB, 0x14A0DCC62),
+            (0x144C17F31, 12, "cl", "rdi", "esi", 0x144C1801E, 0x14A0DDCC2),
+            (0x144C4DF90, 13, "byte ptr [rbp + 0x798]", "r8", "r9d", 0x144C4DF9D, 0x14A0DDCC2),
+        )
+        for site, size, selector, ptr, length, resume, stock_name in trailer_routes:
+            if read(site, 1) != b"\xe9":
+                stock_name = site + size + unpack_from("<i", read(site, size), size - 4)[0]
+            option(site, size, [
+                (f"cmp {selector}, {kind}", f"lea {ptr}, [rip + body_title_{i}]; mov {length}, {len(name)}")
+                for i, (_, kind, name, _, _) in enumerate(bodies)
+            ], f"jmp {resume}", f"lea {ptr}, [rip + stock_title]; mov {length}, 8; jmp {resume}",
+                frame=True, refs=body_names | ({"stock_title": stock_name} if read(site, 1) != b"\xe9" else {}))
+
+        # The immediate cards and both late texture paths must agree on the row.
+        for site, length, selector, reg, resume, setup in (
+            (0x144C16D47, 5, "bl", "eax", 0x144C16D6C, ""),
+            (0x144C5016B, 5, "byte ptr [rbp + 0x798]", "edx", 0x144C50190, ""),
+            (0x143B55510, 6, "byte ptr [r9 + 1]", "r9d", 0x143B55563, ""),
+            (0x143B5552B, 6, "byte ptr [r9 + 0x227]", "r9d", 0x143B555B1,
+             "mov r9, qword ptr [rbp + 0x38]\n"),
+        ):
+            option(site, length, [(f"cmp {selector}, {kind}", f"mov {reg}, {row_count + index}")
+                                  for index, kind, _, _, _ in bodies], f"jmp {resume}",
+                   f"mov {reg}, 22; jmp {resume}", frame=True, setup=setup)
+
+        submit = 0x144C3750F
+        original, previous = fallback(submit, 6, "mov byte ptr [rdi + 0x11f0], cl; jmp 0x144c37515")
+        selections = "\n".join(f"""
+            cmp byte ptr [rbp + 0x19d7], {kind}
+            jne selection_next_{i}
+            mov byte ptr [rdi + 0x11f0], {token}
+            jmp 0x144c37515
+        selection_next_{i}:
+        """ for i, (_, kind, _, _, token) in enumerate(bodies))
+        jump(submit, original, stub(f"cmp cl, 1; jne stock\n{selections}\nstock:\n{previous}", submit))
+
+        from build_man_body_orders import install_man_body_orders
+
+        install_man_body_orders(append=append, stub=stub, stub_with_refs=stub_with_refs,
+                                jump=jump, redirect_call=redirect_call)
+
+        pose = 0x147503A98
+        stock_specs = 0x14B353078
+        original, previous = fallback(pose, 7, "jmp custom_specs")
+        tests = "\n".join(f"cmp bl, {token}\nje hooklift_body" for _, _, _, _, token in bodies)
+        jump(pose, original, stub_with_refs(f"""
+            {tests}
+            {previous}
+        hooklift_body:
+            xor ebx, ebx
+        custom_specs:
+            lea rax, [rip + specs]
+            jmp 0x147503a9f
+        """, {"specs": stock_specs}, pose))
+
+    if man_seed or tipper:
+        patch_trailer_fleet(jump, stub, compare, man=bool(man_seed), tipper=tipper)
+
     # The UI clears a pending delivery when its expected spawn ID appears
     # in the fleet. Both native formatters use the same fleet index and
     # format string, so supply the mod slug to the UI formatter as well.
     pending = 0x144B89A4B
     tags, literals = [], []
     for index, (kind, mod) in enumerate(entries):
+        if man_seed and (kind == MAN_DEALER_ID or kind in MAN_BODY_DEALER_IDS.values()):
+            continue
         slug = mod.mod_id.encode("ascii")
         tags.append(f"""
             cmp r9b, {kind}
@@ -335,19 +499,56 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         pending_next_{index}:
         """)
         literals.append(literal(f"pending_tag_{index}", slug))
-    jump(pending, bytes.fromhex("48894424284889542430"), stub("".join(tags) + """
+    man_format = append(bytes([len(MAN_SPAWN)]) + MAN_SPAWN + b"\0") if man_seed else None
+    man_pending = f"""
+        cmp r9b, {MAN_DEALER_ID}
+        jne normal_pending
+        lea rdx, [rip + man_format]
+        xor r8d, r8d
+        jmp 0x144b89a8d
+    normal_pending:
+    """ if man_seed else ""
+    jump(pending, bytes.fromhex("48894424284889542430"), stub_with_refs(man_pending + "".join(tags) + """
     store:
         mov qword ptr [rsp + 0x28], rax
         mov qword ptr [rsp + 0x30], rdx
         jmp 0x144b89a55
-    """ + "\n".join(literals), pending))
+    """ + "\n".join(literals), {"man_format": man_format} if man_seed else {}, pending))
 
     deliver = 0x147507798
-    active_tests = "\n".join(f"cmp bl, {kind}\nje registered" for kind, _ in entries)
+    active_tests = "\n".join(f"cmp bl, {kind}\nje registered" for kind in dealer_ids.values())
+    man_delivery = f"""
+        cmp bl, {MAN_DEALER_ID}
+        jne normal_delivery
+        mov r10, qword ptr [rbp + 0x3290]
+        mov r8, qword ptr [r10 + 0x2e50]
+        mov r10, qword ptr [r10 + 0x2e48]
+    fleet:
+        test r8, r8
+        jz new_man
+        cmp byte ptr [r10 + 0x616], {MAN_BASE_KIND}
+        jne next_machine
+        cmp qword ptr [r10 + 0x10], {len(MAN_SPAWN)}
+        jne next_machine
+        mov r9, qword ptr [r10 + 8]
+        {compare("r9", MAN_SPAWN, "next_machine")}
+        mov byte ptr [r11], 0xff
+        jmp 0x14750845a
+    next_machine:
+        add r10, 0x620
+        dec r8
+        jmp fleet
+    new_man:
+        mov byte ptr [r11], bl
+        mov bl, {MAN_BASE_KIND}
+        jmp stock
+    normal_delivery:
+    """ if man_seed else ""
     jump(deliver, bytes.fromhex("8a98c8110000"), stub_with_refs(f"""
         mov bl, byte ptr [rax + 0x11c8]
         lea r11, [rip + delivery_tag]
         mov byte ptr [r11], 0
+        {man_delivery}
         {active_tests}
         jmp stock
     registered:
@@ -357,9 +558,27 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         jmp 0x14750779e
     """, {"delivery_tag": flag}, deliver))
 
+    if man_seed:
+        duplicate = b"YOU ALREADY OWN A MAN TGS HOOKLIFT"
+        failure = append(bytes([len(duplicate)]) + duplicate + b"\0")
+        duplicate_notice = 0x14750847d
+        jump(duplicate_notice, bytes.fromhex("488d15d225d703"), stub_with_refs("""
+            lea r11, [rip + delivery_tag]
+            cmp byte ptr [r11], 0xff
+            jne fleet_limit
+            mov byte ptr [r11], 0
+            lea rdx, [rip + failure]
+            jmp 0x147508484
+        fleet_limit:
+            lea rdx, [rip + stock_error]
+            jmp 0x147508484
+        """, {"delivery_tag": flag, "failure": failure, "stock_error": 0x14b27aa56}, duplicate_notice))
+
     constructor = 0x147331640
     tags, literals = [], []
     for index, (kind, mod) in enumerate(entries):
+        if man_seed and (kind == MAN_DEALER_ID or kind in MAN_BODY_DEALER_IDS.values()):
+            continue
         slug = mod.mod_id.encode("ascii")
         tags.append(f"""
             cmp edx, {kind}
@@ -370,21 +589,31 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         tag_next_{index}:
         """)
         literals.append(literal(f"tag_{index}", slug))
+    man_constructor = f"""
+        cmp edx, {MAN_DEALER_ID}
+        jne normal_constructor
+        lea rdx, [rip + man_format]
+        lea rcx, [rbp + 0x6a0]
+        xor r8d, r8d
+        jmp 0x14733168c
+    normal_constructor:
+    """ if man_seed else ""
+    constructor_refs = {"delivery_tag": flag} | ({"man_format": man_format} if man_seed else {})
     jump(constructor, bytes.fromhex("48898d0808000048898510080000"), stub_with_refs("""
         lea r11, [rip + delivery_tag]
         movzx edx, byte ptr [r11]
         mov byte ptr [r11], 0
-    """ + "".join(tags) + """
+    """ + man_constructor + "".join(tags) + """
     store:
         mov qword ptr [rbp + 0x808], rcx
         mov qword ptr [rbp + 0x810], rax
         jmp 0x14733164e
-    """ + "\n".join(literals), {"delivery_tag": flag}, constructor))
+    """ + "\n".join(literals), constructor_refs, constructor))
 
     model_keys = [f"models/m{index:04d}.glb".encode("ascii") for index in range(len(mods))]
     prefix = b"runtime-spawn-"
     matches, literals = [], []
-    for index, (_, mod) in enumerate(entries):
+    for index, mod in enumerate(mods):
         suffix = b"-" + mod.mod_id.encode("ascii")
         following = f"model_next_{index}"
         matches.append(f"""
@@ -417,10 +646,16 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         """)
     resolver = 0x144A82DB0
     previous = read(resolver, 8)
-    if tipper:
+    if tipper and man_seed is None:
         if previous != bytes.fromhex("4157415641554154"):
             raise ValueError("Expected the stock model resolver")
         stock_resolver = stub(f"push r15; push r14; push r13; push r12; jmp {resolver + len(previous)}")
+    elif man_seed is not None:
+        if previous[:1] != b"\xe9" or previous[5:] != b"\x90" * 3:
+            raise ValueError("Expected the MAN model selector")
+        stock_resolver = resolver + 5 + unpack_from("<i", previous, 1)[0]
+        if pe.get_section_by_rva(stock_resolver - base).Name.rstrip(b"\0") != b".volvo":
+            raise ValueError("The MAN model selector must stay in its original section")
     else:
         if previous[:1] != b"\xe9" or previous[5:] != b"\x90" * 3:
             raise ValueError("Expected the per-machine model selector")
@@ -446,13 +681,14 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         {"".join(literals)}
     """))
 
-    for site in (0x144DAA2B5, 0x144DAA2CC):
-        old = read(site, 7)
-        if old[:3] != b"\x48\x8d\x15":
-            raise ValueError("Unexpected project profile reference")
-        old_profile = site + 7 + unpack_from("<i", old, 3)[0]
-        need(old_profile, b"groundwork-tipper-v1" if tipper else b"groundwork-vlv-probe")
-        rip_ref(site, old[:3], old_profile, profile)
+    if man_seed is None:
+        for site in (0x144DAA2B5, 0x144DAA2CC):
+            old = read(site, 7)
+            if old[:3] != b"\x48\x8d\x15":
+                raise ValueError("Unexpected project profile reference")
+            old_profile = site + 7 + unpack_from("<i", old, 3)[0]
+            need(old_profile, b"groundwork-tipper-v1" if tipper else b"groundwork-vlv-probe")
+            rip_ref(site, old[:3], old_profile, profile)
 
     def call_target(site):
         instruction = read(site, 5)
@@ -466,7 +702,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
 
     old_index, = {call_target(base + site) for site in STEAM_0148_INDEX_CALLS}
     assets = [(key, b"models/wl-19.glb", mod.model)
-              for key, (_, mod) in zip(model_keys, entries, strict=True)]
+              for key, mod in zip(model_keys, mods, strict=True)]
     assets.extend((b"ui/store-cards/" + slug + b".png",
                    b"ui/store-cards/wl-19.png", image)
                   for _, _, slug, image in thumbnails)
@@ -702,7 +938,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
 
     original_relocations = pe.get_data(relocation_directory.VirtualAddress, relocation_directory.Size)
     pages = {}
-    for index in range(row_count + len(mods)):
+    for index in range(count):
         for offset in (0, 16):
             rva = catalogue - base + index * ROW_SIZE + offset
             page = rva & ~0xFFF

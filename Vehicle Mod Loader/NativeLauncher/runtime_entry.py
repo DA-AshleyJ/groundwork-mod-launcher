@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 import vehicle_runtime
+from vehicle_man import save_profile as man_save_profile
 from vehicle_tipper import read_addon
 
 
@@ -18,6 +19,7 @@ def main():
     parser.add_argument("--profile")
     parser.add_argument("--save-profile-only", action="store_true")
     parser.add_argument("--has-tipper", action="store_true")
+    parser.add_argument("--has-man", action="store_true")
     parser.add_argument("packages", type=Path, nargs="*")
     args = parser.parse_args()
     if args.validate:
@@ -29,6 +31,9 @@ def main():
         print(json.dumps(metadata, ensure_ascii=True))
         return
     if args.save_profile_only:
+        if args.has_man:
+            print(man_save_profile(args.profile, (str(item) for item in args.packages), tipper=args.has_tipper))
+            return
         from vehicle_dealer_ids import loader_offers, runtime_save_profile
         print(runtime_save_profile(args.profile, loader_offers(str(item) for item in args.packages), args.has_tipper))
         return

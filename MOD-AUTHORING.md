@@ -176,7 +176,17 @@ The runtime allocates published IDs first and excludes those slots from local lo
 
 ### Native package dependency example
 
-The published UK Aggregate Tipper is a specialised `.gwsmod` vehicle backed by the platform trailer physics in Steam 0.1.4.8. Its root manifest declares `runtime_role: "aggregate-tipper"` and `requires: ["groundwork-pto"]`. The separately installed PTO archive declares `runtime_role: "aggregate-tipper-pto"` and supplies the verified PTO module. The [tipper package reader](Vehicle%20Mod%20Loader/vehicle_tipper.py) defines the exact files and their hashes. Native runtime roles are currently limited to these two package types.
+The UK Aggregate Tipper uses platform trailer physics in Steam 0.1.4.8. Its `.gwsmod` manifest declares `runtime_role: "aggregate-tipper"` and `requires: ["groundwork-pto"]`. The MAN TGS Hooklift uses `runtime_role: "man-hooklift"` for its separate native adapter. When both vehicles share a session, the runtime builder stages one Groundwork PTO library. The [package reader](Vehicle%20Mod%20Loader/vehicle_tipper.py) checks the manifest, files and hashes for the supported native packages.
+
+#### PTO profiles
+
+A native adapter owns input routing, the physical attachment check and the actions it can execute. The PTO library reads the active adapter and displays its available controls. A profile controls captions and settings for an existing adapter.
+
+- Use [Hooklift PTO.ini](Vehicle%20Mod%20Loader/NativePTO/Hooklift%20PTO.ini) for the MAN. Both `[Platforms]` and `[BodyCapabilities]` use the native body spawn ID as their key. Capability bits are `1` for tipping, `2` for a tailgate and `4` for cargo securement. The MAN tipper supports `3` and the flatbed supports `4`. The profile can narrow those capabilities, and they are shown on a seated body. While a body is in transit, the panel keeps the arm controls. It exposes release when the native adapter reports the body fully lowered.
+- `[Controls]` holds the MAN captions and the corresponding keyboard action IDs. `ConnectAction` and `CargoAction` look up the active save profile's keyboard assignments. Use the IDs the native adapter already routes. The **Equipment → PTO ON/OFF** selections and held left stick come from the native Control Dial adapter.
+- Use [Tipper PTO.ini](Vehicle%20Mod%20Loader/NativePTO/Tipper%20PTO.ini) for the UK trailer. `[Keys]` configures the supported actions on the hitched TT-66. `[Panel]` controls placement and layout. Each adapter's `[Engine]` accepts raise, hold and lower RPM targets from 600 to 1,800. Relaunch to apply profile changes.
+
+To add a supported native vehicle or body, implement its adapter and provide a profile with matching IDs and actions. Keep the selected control group separate from its mapped keys or axes so a group can later be replaced without carrying buffered movement to the next vehicle.
 
 ## Maps
 

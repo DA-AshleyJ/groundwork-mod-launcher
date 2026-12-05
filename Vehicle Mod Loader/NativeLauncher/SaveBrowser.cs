@@ -39,7 +39,7 @@ namespace GroundworkLauncher {
             if (legacy) return "groundwork-map-mods0";
             string profile = null;
             if (stagedMap) {
-                string stock = Path.Combine(settings.Game, "assets", "maps", "main-map.groundwork-simulator-map");
+                string stock = Path.Combine(CompatibleGame(settings), "assets", "maps", "main-map.groundwork-simulator-map");
                 string selected = map == null ? stock : map.File;
                 var overlays = placements.OrderBy(p => p.Category, StringComparer.Ordinal).ThenBy(p => p.Id, StringComparer.Ordinal);
                 profile = MapSaveProfile(stock, selected, overlays, vehicles);
@@ -48,8 +48,10 @@ namespace GroundworkLauncher {
             var args = new List<string> {"--project", Project, "--save-profile-only"};
             if (profile != null) args.AddRange(new[] {"--profile", profile});
             if (vehicles.Any(mod => mod.RuntimeRole == "aggregate-tipper")) args.Add("--has-tipper");
+            if (vehicles.Any(mod => mod.RuntimeRole == "man-hooklift")) args.Add("--has-man");
             args.Add("--");
-            args.AddRange(vehicles.Where(mod => mod.Category == "Vehicles" && mod.RuntimeRole != "aggregate-tipper")
+            args.AddRange(vehicles.Where(mod => mod.Category == "Vehicles" &&
+                mod.RuntimeRole != "aggregate-tipper" && mod.RuntimeRole != "man-hooklift")
                 .Select(mod => mod.Id));
             return CallBuilder(args.ToArray());
         }
@@ -128,6 +130,11 @@ namespace GroundworkLauncher {
         LauncherSelector SlotSelector(Worksite site, List<Mod> vehicles) {
             if (site.Kind == WorksiteKind.Legacy) return null;
             return UsesMapRuntime(site) ? mapSlot : vehicles.Count > 0 ? saveSlot : stockSlot;
+        }
+
+        int SelectedSoloSlot(LauncherSelector selector) {
+            if (selector == null || selector.SelectedIndex < 0) return -1;
+            return selector == stockSlot ? selector.SelectedIndex : selector.SelectedIndex + 1;
         }
 
         void PreloadSaves(bool refresh = false) {
@@ -211,10 +218,20 @@ namespace GroundworkLauncher {
             if (worksites == null || sessionHint == null) return;
             var site = worksites[launchTarget.SelectedIndex];
             var selector = SlotSelector(site, VehiclesFor(site));
-            int index = selector == null ? -1 : selector == stockSlot ? selector.SelectedIndex - 1 : selector.SelectedIndex;
-            var row = loadedSlots != null && index >= 0 ? loadedSlots[index] : null;
-            sessionHint.Text = row != null && row.Exists ? SaveTiming(row) : loadingSaveLabels ? "Reading saves…" :
-                site.Kind == WorksiteKind.Legacy ? "Choose a map in Groundwork." : "Slot and difficulty apply to solo play.";
+            int slot = SelectedSoloSlot(selector);
+            if (launch != null)
+                launch.Text = site.Kind == WorksiteKind.Legacy ? "Open map menu" : slot == 0 ? "Open game menu" : "Play solo";
+            var row = loadedSlots != null && slot > 0 ? loadedSlots[slot - 1] : null;
+            bool existing = row != null && row.Exists;
+            int savedDifficulty = existing ? Array.IndexOf(Difficulties, row.Difficulty) : -1;
+            int newDifficulty = UsesMapRuntime(site) ? worksiteDifficulty : stockDifficulty;
+            mapDifficulty.SetChoices(Difficulties, savedDifficulty >= 0 ? savedDifficulty : newDifficulty);
+            mapDifficulty.Enabled = slot > 0 && !existing && !loadingSaveLabels;
+            sessionHint.Text = loadingSaveLabels ? "Reading saves…" :
+                site.Kind == WorksiteKind.Legacy ? "Choose a map in Groundwork." :
+                slot == 0 ? "Game menu opens Groundwork without choosing a save." :
+                existing ? SaveTiming(row) + "  ·  Uses saved difficulty" :
+                "Play solo opens this slot. Online co-op opens the game menu.";
         }
 
         void RenderRecentSaves(List<SaveSummary> rows, string emptyMessage) {

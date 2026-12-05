@@ -37,5 +37,22 @@ $resources += foreach ($id in $dealer) {
 ) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
 & $csc "@$rsp"
 if ($LASTEXITCODE -ne 0) { throw "The native launcher did not compile." }
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --collect-binaries keystone --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+$ptoBuild = Join-Path $build "PTO"
+New-Item -ItemType Directory -Path $ptoBuild -Force | Out-Null
+$ptoArguments = @($ptoBuild)
+if (-not $env:VCToolsInstallDir) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio/Installer/vswhere.exe"
+    if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) { throw "Install the Visual Studio C++ x64 build tools." }
+    $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+    if (-not $installation) { throw "Install the Visual Studio C++ x64 build tools." }
+    $ptoArguments += Join-Path $installation "VC/Auxiliary/Build/vcvars64.bat"
+}
+& (Join-Path $launcher "NativePTO/build_groundwork_pto.cmd") @ptoArguments
+if ($LASTEXITCODE -ne 0) { throw "Groundwork PTO did not compile." }
+$pto = Join-Path $ptoBuild "GroundworkPTO.dll"
+$manArtwork = Join-Path $artwork "man-hooklift-dealer.png"
+$tipperArtwork = Join-Path $artwork "man-tipper-dealer.png"
+$flatbedArtwork = Join-Path $artwork "man-flatbed-dealer.png"
+$volvoArtwork = Join-Path $artwork "volvo-l120h-dealer.png"
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }

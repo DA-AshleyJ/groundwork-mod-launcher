@@ -7,7 +7,37 @@
 #include <wchar.h>
 
 enum { WIDTH = 356, HEIGHT = 197, GAUGE_HEIGHT = 56, PAYLOAD_HEIGHT = 38,
-       LOADING_WIDTH = 294, LOADING_HEIGHT = 83 };
+       LOADING_WIDTH = 294, LOADING_HEIGHT = 83, HOOKLIFT_HEIGHT = 270 };
+
+static wchar_t hooklift_prompt[160];
+static wchar_t hooklift_title[64] = L"Hooklift PTO";
+static wchar_t hooklift_arm[128] = L"Left stick: left to lower, right to load";
+static wchar_t hooklift_idle[128] = L"Equipment: PTO ON to control the arm";
+static wchar_t hooklift_connect_key[32] = L"G", hooklift_cargo_key[32] = L"U";
+static wchar_t hooklift_connect_label[64] = L"Connect body";
+static wchar_t hooklift_release_label[64] = L"Release body";
+static wchar_t hooklift_cargo_label[64] = L"Secure / release cargo";
+
+void pto_panel_hooklift_actions(const wchar_t *connect, const wchar_t *release, const wchar_t *cargo) {
+    wcscpy_s(hooklift_connect_label, _countof(hooklift_connect_label), connect);
+    wcscpy_s(hooklift_release_label, _countof(hooklift_release_label), release);
+    wcscpy_s(hooklift_cargo_label, _countof(hooklift_cargo_label), cargo);
+}
+
+void pto_panel_hooklift_keys(const wchar_t *connect, const wchar_t *cargo) {
+    wcscpy_s(hooklift_connect_key, _countof(hooklift_connect_key), connect);
+    wcscpy_s(hooklift_cargo_key, _countof(hooklift_cargo_key), cargo);
+}
+
+void pto_panel_hooklift_controls(const wchar_t *title, const wchar_t *arm, const wchar_t *idle) {
+    wcscpy_s(hooklift_title, _countof(hooklift_title), title);
+    wcscpy_s(hooklift_arm, _countof(hooklift_arm), arm);
+    wcscpy_s(hooklift_idle, _countof(hooklift_idle), idle);
+}
+
+void pto_panel_hooklift_prompt(const wchar_t *prompt) {
+    wcsncpy_s(hooklift_prompt, _countof(hooklift_prompt), prompt, _TRUNCATE);
+}
 
 static const wchar_t panel_class[] = L"GroundworkTipperPtoPanel";
 static const COLORREF transparent = RGB(255, 0, 255);
@@ -23,18 +53,20 @@ static const COLORREF track = RGB(50, 58, 50);
 static struct {
     HWND window, owner;
     PtoReading reading;
-    BOOL visible;
+    BOOL visible, hooklift;
     PtoPanelSettings settings;
     PtoBindings bindings;
 } panel;
 
 static int panel_height(void) {
+    if (panel.hooklift) return HOOKLIFT_HEIGHT;
     if (panel.reading.cargo_only) return LOADING_HEIGHT;
     return HEIGHT - (panel.settings.compact ? GAUGE_HEIGHT : 0) +
         (panel.reading.payload_unit != PTO_PAYLOAD_UNAVAILABLE ? PAYLOAD_HEIGHT : 0);
 }
 
 static int panel_width(void) {
+    if (panel.hooklift) return 320;
     return panel.reading.cargo_only ? LOADING_WIDTH : WIDTH;
 }
 
@@ -157,6 +189,38 @@ static void paint_controls(HDC dc, HFONT title, HFONT small, HFONT value_font, H
     paint_bindings(dc, footer, small, value_font);
 }
 
+static void paint_hooklift(HDC dc, HFONT title, HFONT small, HFONT value_font) {
+    const BOOL enabled = panel.reading.pto;
+    label(dc, hooklift_title, (RECT){14, 8, 305, 32}, title, ink, DT_LEFT);
+    rounded(dc, 14, 39, 292, 32, 7, enabled ? yellow : well, border);
+    label(dc, enabled ? L"PTO ON" : L"PTO OFF", (RECT){24, 43, 295, 68},
+          value_font, enabled ? panel_colour : ink, DT_LEFT);
+    wchar_t travel[40];
+    swprintf_s(travel, _countof(travel), L"ARM TRAVEL     %u%%", panel.reading.angle_tenths / 10);
+    label(dc, travel, (RECT){14, 79, 228, 100}, small, muted, DT_LEFT);
+    label(dc, panel.reading.direction > 0 ? L"LOWER" : panel.reading.direction < 0 ? L"LOAD" : L"HOLD",
+          (RECT){226, 79, 306, 100}, small, yellow, DT_RIGHT);
+    meter(dc, 14, 106, 292, 5, panel.reading.angle_tenths / 1000.0, yellow);
+    label(dc, enabled ? hooklift_arm : hooklift_idle, (RECT){14, 119, 306, 151},
+          small, muted, DT_LEFT | DT_WORDBREAK);
+    const struct { unsigned action; const wchar_t *key, *text; } rows[] = {
+        {PTO_BODY_CONNECT, hooklift_connect_key, hooklift_connect_label},
+        {PTO_BODY_RELEASE, hooklift_connect_key, hooklift_release_label},
+        {PTO_BODY_TIP, NULL, L"Equipment: Tip body"},
+        {PTO_BODY_TAILGATE, NULL, L"Equipment: Toggle tailgate"},
+        {PTO_BODY_SECURE, hooklift_cargo_key, hooklift_cargo_label},
+    };
+    int top = 158;
+    for (unsigned i = 0; i < _countof(rows); ++i) {
+        if (!(panel.reading.hooklift_actions & rows[i].action)) continue;
+        if (rows[i].key)
+            label(dc, rows[i].key, (RECT){14, top, 64, top+22}, small, yellow, DT_LEFT | DT_END_ELLIPSIS);
+        label(dc, rows[i].text, (RECT){rows[i].key ? 70 : 14, top, 306, top+22}, small, ink, DT_LEFT);
+        top += 24;
+    }
+    label(dc, hooklift_prompt, (RECT){14, 244, 306, 266}, small, yellow, DT_LEFT);
+}
+
 static void paint_panel(HWND window) {
     RECT rect;
     GetClientRect(window, &rect);
@@ -193,7 +257,9 @@ static void paint_panel(HWND window) {
     HFONT large = CreateFontW(-27, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                               0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
     rounded(dc, 1, 1, panel_width()-2, panel_height()-2, 13, panel_colour, border);
-    if (panel.reading.cargo_only)
+    if (panel.hooklift)
+        paint_hooklift(dc, strong, small, number);
+    else if (panel.reading.cargo_only)
         paint_loading(dc, small, large);
     else
         paint_controls(dc, strong, small, number, large);
@@ -213,6 +279,9 @@ static void paint_panel(HWND window) {
 
 static void position_panel(void) {
     const BOOL current = panel.reading.cargo_only ? pto_panel_loading_is_current()
+#ifdef GROUNDWORK_UNIFIED_PTO
+                         : panel.hooklift ? pto_hooklift_is_current()
+#endif
                                                  : pto_panel_attachment_is_current();
     if (!panel.visible || !current ||
         GetForegroundWindow() != panel.owner || IsIconic(panel.owner)) {
@@ -256,8 +325,8 @@ static LRESULT CALLBACK panel_message(HWND window, UINT message, WPARAM wparam, 
     return DefWindowProcW(window, message, wparam, lparam);
 }
 
-void pto_panel_update(HWND owner, const PtoReading *reading, BOOL visible,
-                      const PtoPanelSettings *settings, const PtoBindings *bindings) {
+static void update_panel(HWND owner, const PtoReading *reading, BOOL visible,
+                         const PtoPanelSettings *settings, const PtoBindings *bindings, BOOL hooklift) {
     if (!panel.window) {
         HINSTANCE module = GetModuleHandleW(NULL);
         WNDCLASSW description = {0};
@@ -274,8 +343,26 @@ void pto_panel_update(HWND owner, const PtoReading *reading, BOOL visible,
     panel.owner = owner;
     panel.reading = *reading;
     panel.visible = visible;
+    panel.hooklift = hooklift;
     panel.settings = *settings;
     panel.bindings = *bindings;
     position_panel();
     if (IsWindowVisible(panel.window)) paint_panel(panel.window);
+}
+
+void pto_panel_update(HWND owner, const PtoReading *reading, BOOL visible,
+                      const PtoPanelSettings *settings, const PtoBindings *bindings) {
+#ifdef GROUNDWORK_UNIFIED_PTO
+    if (pto_hooklift_is_current() || (!visible && panel.hooklift)) return;
+#endif
+    update_panel(owner, reading, visible, settings, bindings, FALSE);
+}
+
+void pto_panel_update_hooklift(HWND owner, const PtoReading *reading, BOOL visible) {
+#ifdef GROUNDWORK_UNIFIED_PTO
+    if ((visible && !pto_hooklift_is_current()) || (!visible && !panel.hooklift)) return;
+#endif
+    const PtoPanelSettings settings = {TOP_LEFT, 100, 16, 52, TRUE};
+    const PtoBindings bindings = {0};
+    update_panel(owner, reading, visible, &settings, &bindings, TRUE);
 }

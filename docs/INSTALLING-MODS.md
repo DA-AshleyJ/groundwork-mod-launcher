@@ -89,10 +89,12 @@ The result covers these two stock-based vehicle mods on the stock map. Vehicles 
 ## Play online
 
 1. On each PC, enable the same packages. In **Play**, pick the same worksite type and, for a custom session, the same map.
-2. Choose **Online co-op…**. Compare the setup code with the host. It covers the installed game executable and selected package files. It is separate from the lobby code.
-3. Choose **Open game menu**, then **Multiplayer (Beta)** in Groundwork. The host chooses **Host Game**, sets lobby access and selects an existing save slot. Guests choose **Join by Code** and enter the lobby code provided by the host.
+2. Choose **Online co-op…**. The host shares the setup code and selects **Open to host**. Guests paste that code into **Host setup code** to enable **Open to join**. The code checks the staged executable, worksite, supported mod runtime files and selected packages. For stock co-op, choose **Open game menu**.
+3. In Groundwork, choose **Multiplayer (Beta)**. The host chooses **Host Game**, sets lobby access and selects an existing save slot. Guests choose **Join by Code** and enter the separate lobby code provided by the host.
 
 The slot picker in the launcher is for solo sessions. Guests join the hosted worksite through the lobby. In a 0.1.4.8 test with the Volvo L120H, UK Aggregate Tipper and Groundwork PTO enabled, the host saved and reopened the same slot. The second client on the same PC and Steam login was rejected during lobby authorisation with HTTP 400 (session became full while joining), although the host showed one player. Joining from a second PC and Steam account remains unverified.
+
+MAN bulk cargo is disabled in multiplayer. Use an empty MAN body for a co-op hooklift test.
 
 ## Use the tipper and its PTO together
 
@@ -115,7 +117,11 @@ The current Groundwork PTO package includes the Full and Compact layouts. You ca
 
 The Compact example shows the Numpad bindings. Your panel lists its configured keys along the bottom.
 
-Launch your tipper session once. Close the game and edit `Tipper PTO.ini` beside `Groundwork Shared Vehicle Mods.exe` in that session's folder under `Shared Runtimes`, beside the launcher. Each prepared session stores its own settings.
+Launch your tipper session once. Close the game and edit `Tipper PTO.ini` beside `Groundwork Shared Vehicle Mods.exe` in that session's folder under `%LOCALAPPDATA%\GroundworkLauncher\Vehicle Runtimes`. Each prepared session stores its own settings.
+
+The MAN TGS Hooklift, UK Aggregate Tipper and Volvo L120H can share a session on the checked 0.1.4.8 build. Groundwork PTO follows the active vehicle and supported attachment. In the MAN, choose **Equipment → PTO ON** to open the panel and move the arm with the left stick. Choose **PTO OFF** through the Control Dial to close the panel and return the stick to steering. The UK trailer uses the configured keyboard controls when hitched to a TT-66. The Volvo keeps its loader controls.
+
+For MAN body names, captions and capabilities, edit `Hooklift PTO.ini` in that session's folder. See the [PTO profile reference](../MOD-AUTHORING.md#pto-profiles).
 
 ```ini
 [Panel]
