@@ -1,7 +1,7 @@
 """Select the dealer MAN's lamp layout in the native beacon and work-light paths."""
 
 import re
-from struct import Struct
+from struct import Struct, pack, unpack
 
 
 FIXTURES = 0x1447339f0
@@ -10,6 +10,10 @@ CUSTOM_KIND = 0xff
 CONTROL_FLAG = 0x806
 LAMP_RECORD = Struct("<Q9f4B")
 LAMP_KINDS = {"Headlight": 0, "WorkLight": 1, "RearLight": 2, "Beacon": 3}
+LED_FIRST = 0x4D414E05
+LED_RIGHT_FIRST = LED_FIRST + 2
+LED_COUNT = 4
+FLASH_TICKS_PER_SECOND = 16
 
 
 def private_lamp_records(layout):
@@ -31,12 +35,98 @@ def private_lamp_records(layout):
         rotation = [float(component) for component in fields["rotation_degrees"].strip("()").split(",")]
         photometry = [float(fields[name]) for name in ("intensity_lm", "range_m", "beam_degrees")]
         is_beacon = kind == LAMP_KINDS["Beacon"]
+        if is_beacon:
+            # The package orders the roof and grille in left, then right pairs.
+            if identity != 5 + beacons:
+                raise ValueError("Unexpected MAN warning LED order")
+            identity = LED_FIRST + beacons
         beacons += is_beacon
         records.append(LAMP_RECORD.pack(identity, *position, *rotation, *photometry,
                                         0, kind, 0, fields["hide_fixture"] == "true" and not is_beacon))
-    if len(records) != 11 or beacons != 4:
+    if len(records) != 11 or beacons != LED_COUNT:
         raise ValueError("Expected all eleven MAN lights and four visible beacon emitters")
     return b"".join(records)
+
+
+def patch_man_led_strobes(jump, stub):
+    # The render pass copies each fixture to its stack. Its intensity feeds
+    # the lens glow and the scene light, and the pass reads it each frame.
+    def led_check(stock):
+        return f"""
+            cmp byte ptr [rbp + 0x2cd], 3
+            jne {stock}
+            cmp qword ptr [rbp + 0x2a0], {LED_FIRST}
+            jb {stock}
+            cmp qword ptr [rbp + 0x2a0], {LED_FIRST + LED_COUNT}
+            jae {stock}
+        """
+
+    gate = 0x144744494
+    ticks, = unpack("<I", pack("<f", FLASH_TICKS_PER_SECOND))
+    waveform = stub(f"""
+        {led_check("preserve")}
+        mov rcx, qword ptr [rbp + 0x668]
+        movss xmm0, dword ptr [rcx + 0x5c]
+        mov ecx, {ticks}
+        movd xmm1, ecx
+        mulss xmm0, xmm1
+        cvttss2si ecx, xmm0
+        cmp qword ptr [rbp + 0x2a0], {LED_RIGHT_FIRST}
+        jb phase
+        xor ecx, {FLASH_TICKS_PER_SECOND // 2}
+    phase:
+        and ecx, {FLASH_TICKS_PER_SECOND - 1}
+        cmp ecx, 2
+        jb preserve
+        sub ecx, 3
+        cmp ecx, 2
+        jb preserve
+        xorps xmm3, xmm3
+        xorps xmm11, xmm11
+        mov dword ptr [rbp + 0x81c], 0
+        mov dword ptr [rbp + 0x2c0], 0
+    preserve:
+        xorps xmm0, xmm0
+        cmpltss xmm0, xmm3
+        jmp {gate + 8}
+    """, gate)
+    jump(gate, bytes.fromhex("0f57c0f30fc2c301"), waveform)
+
+    # Retain the amber light material and steady mounting direction. The
+    # three native rotation paths serve the beam, lens and reflected light.
+    beam = 0x1447445D4
+    steady_beam = stub(f"""
+        {led_check("stock")}
+        xorps xmm15, xmm15
+        jmp {beam + 13}
+    stock:
+        mov rcx, qword ptr [rbp + 0x668]
+        movss xmm15, dword ptr [rcx + 0x5c]
+        jmp {beam + 13}
+    """, beam)
+    jump(beam, bytes.fromhex("488b8d68060000f3440f10795c"), steady_beam)
+
+    lens = 0x144745A63
+    steady_lens = stub(f"""
+        {led_check("stock")}
+        jmp 0x144745cf2
+    stock:
+        cmp byte ptr [rbp + 0x7b8], 3
+        jne 0x144745cf2
+        jmp {lens + 13}
+    """, lens)
+    jump(lens, bytes.fromhex("80bdb8070000030f8582020000"), steady_lens)
+
+    spill = 0x1447468D6
+    steady_spill = stub(f"""
+        {led_check("stock")}
+        jmp 0x1447469b0
+    stock:
+        cmp al, 3
+        jne 0x1447469b0
+        jmp {spill + 8}
+    """, spill)
+    jump(spill, bytes.fromhex("3c030f85d2000000"), steady_spill)
 
 
 def patch_man_lights(*, append, jump, stub, stub_with_refs, redirect_call, compare,
@@ -58,6 +148,7 @@ def patch_man_lights(*, append, jump, stub, stub_with_refs, redirect_call, compa
         jmp 0x144733a08
     """, {"man_fixtures": table}, selector)
     jump(selector, bytes.fromhex("b8080000004885c9"), lookup)
+    patch_man_led_strobes(jump, stub)
 
     def machine_check(record, failure):
         return f"""

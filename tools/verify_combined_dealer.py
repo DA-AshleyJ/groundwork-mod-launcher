@@ -13,11 +13,12 @@ from unicorn import Uc, UC_ARCH_X86, UC_MODE_64, UC_HOOK_CODE, UC_HOOK_MEM_UNMAP
 from unicorn.x86_const import (
     UC_X86_REG_RAX, UC_X86_REG_RBP, UC_X86_REG_RBX, UC_X86_REG_RCX,
     UC_X86_REG_RDI, UC_X86_REG_RDX, UC_X86_REG_RIP, UC_X86_REG_RSI, UC_X86_REG_R8, UC_X86_REG_R9,
-    UC_X86_REG_R12, UC_X86_REG_R14, UC_X86_REG_R15, UC_X86_REG_RSP, UC_X86_REG_XMM0,
+    UC_X86_REG_R12, UC_X86_REG_R14, UC_X86_REG_R15, UC_X86_REG_RSP,
+    UC_X86_REG_XMM0, UC_X86_REG_XMM3, UC_X86_REG_XMM11, UC_X86_REG_XMM15,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from man_light_routing import LAMP_RECORD, private_lamp_records
+from man_light_routing import LAMP_RECORD, LED_FIRST, private_lamp_records
 from verify_man_body_sales import verify_trailer_fleet
 
 
@@ -184,6 +185,51 @@ def verify_man_lamps():
                 assert pointer == stock_config
             assert cpu.reg_read(UC_X86_REG_RDX) == (11 if is_man else 6)
     print("MAN lamp rendering and input select its own fixtures; stock K440 retains its lights")
+    verify_man_led_strobes(beacons)
+
+
+def verify_man_led_strobes(beacons):
+    frame = scratch + 0x3000
+    clock = scratch + 0x9000
+    assert [record[0] for record in beacons] == list(range(LED_FIRST, LED_FIRST + 4))
+    enabled = unpack("<I", pack("<f", 0.75))[0]
+    full_intensity = unpack("<I", pack("<f", 2600.0))[0]
+    for index in range(4):
+        for tick in range(16):
+            phase = (tick + (8 if index >= 2 else 0)) % 16
+            emitting = phase in (0, 1, 3, 4)
+            values = [
+                (frame + 0x2a0, LAMP_RECORD.pack(*beacons[index])),
+                (frame + 0x668, pack("<Q", clock)),
+                (frame + 0x81c, pack("<I", enabled)),
+                (clock + 0x5c, pack("<f", 23.0 + (tick + 0.5) / 16)),
+            ]
+            raw_intensity = pack("<f", beacons[index][7])
+            for native_enabled in (0, enabled):
+                cpu, _ = run(0x144744494, [0x14474449c], {
+                    UC_X86_REG_RBP: frame, UC_X86_REG_XMM3: native_enabled,
+                    UC_X86_REG_XMM11: full_intensity,
+                }, values)
+                assert cpu.reg_read(UC_X86_REG_XMM3) == (native_enabled if emitting else 0)
+                assert cpu.mem_read(frame + 0x2c0, 4) == (raw_intensity if emitting else bytes(4))
+    stock = [(frame + 0x2a0, pack("<Q", 5)), (frame + 0x2cd, bytes([3])),
+             (frame + 0x668, pack("<Q", clock)), (clock + 0x5c, pack("<f", 23.5))]
+    cpu, _ = run(0x144744494, [0x14474449c], {
+        UC_X86_REG_RBP: frame, UC_X86_REG_XMM3: enabled, UC_X86_REG_XMM11: full_intensity,
+    }, stock)
+    assert cpu.reg_read(UC_X86_REG_XMM3) == enabled
+    assert cpu.reg_read(UC_X86_REG_XMM11) == full_intensity
+    for light_data, steady in ((beacons[0], True), ((5, *beacons[0][1:]), False)):
+        values = [(frame + 0x2a0, LAMP_RECORD.pack(*light_data)),
+                  (frame + 0x7b8, bytes([3])), (frame + 0x668, pack("<Q", clock)),
+                  (clock + 0x5c, pack("<f", 23.5))]
+        cpu, _ = run(0x1447445d4, [0x1447445e1], {UC_X86_REG_RBP: frame}, values)
+        timestamp = unpack("<I", pack("<f", 23.5))[0]
+        assert cpu.reg_read(UC_X86_REG_XMM15) == (0 if steady else timestamp)
+        for site, end in ((0x144745a63, 0x144745cf2 if steady else 0x144745a70),
+                          (0x1447468d6, 0x1447469b0 if steady else 0x1447468de)):
+            run(site, [end], {UC_X86_REG_RBP: frame, UC_X86_REG_RAX: 3}, values)
+    print("MAN roof and grille LEDs share two flashes per side and alternate, with stock beacons unchanged")
 
 
 catalogue_site = 0x144c16ad3
