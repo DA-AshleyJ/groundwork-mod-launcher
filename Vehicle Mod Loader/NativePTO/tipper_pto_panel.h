@@ -32,6 +32,9 @@ BOOL pto_panel_attachment_is_current(void);
 BOOL pto_panel_loading_is_current(void);
 #ifdef GROUNDWORK_UNIFIED_PTO
 BOOL pto_hooklift_is_current(void);
+BOOL pto_gameplay_is_current(void);
+#else
+static inline BOOL pto_gameplay_is_current(void) { return TRUE; }
 #endif
 
 void pto_panel_update(HWND owner, const PtoReading *reading, BOOL visible,

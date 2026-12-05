@@ -19,6 +19,7 @@ from unicorn.x86_const import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from man_light_routing import LAMP_RECORD, LED_FIRST, private_lamp_records
+from pto_gameplay_gate import SIGNATURE as PTO_GAMEPLAY_SIGNATURE, SITES as PTO_GAMEPLAY_SITES, VIEW_OFFSET
 from verify_man_body_sales import verify_trailer_fleet
 
 
@@ -41,8 +42,6 @@ def run(site, stops, registers=None, writes=(), external_calls=None,
     cpu.reg_write(UC_X86_REG_RSP, scratch + 0x800)
     for register, value in (registers or {}).items():
         cpu.reg_write(register, value)
-    for address, data in writes:
-        cpu.mem_write(address, data)
     reached = []
     native_call_base = scratch + 0x1e000
     mock_addresses = {native_call_base + i * 16: callback
@@ -77,6 +76,14 @@ def run(site, stops, registers=None, writes=(), external_calls=None,
 
     cpu.hook_add(UC_HOOK_MEM_UNMAPPED, map_image)
     cpu.hook_add(UC_HOOK_CODE, stop_at)
+    mapped_pages = set()
+    for address, data in writes:
+        if base <= address < limit:
+            for page in range(address & ~0xfff, (address + len(data) + 4095) & ~0xfff, 4096):
+                if page not in mapped_pages:
+                    map_image(cpu, None, page, 4096, None, None)
+                    mapped_pages.add(page)
+        cpu.mem_write(address, data)
     cpu.emu_start(site, 0, count=instruction_limit)
     if len(reached) != 1:
         raise AssertionError(f"Missing expected continuation at entry {site:#x}")
@@ -612,3 +619,21 @@ verify_trailer_fleet(run, scratch)
 verify_man_pickup()
 if image_data(0x144733a00, 1) == b"\xe9":
     verify_man_lamps()
+
+gameplay_views = [
+    base + part.VirtualAddress + VIEW_OFFSET for part in image.sections
+    if part.Name.rstrip(b"\0") in (b".ptodata", b".manptoi")
+    and image.get_data(part.VirtualAddress + VIEW_OFFSET, 8) == PTO_GAMEPLAY_SIGNATURE
+]
+if gameplay_views:
+    view, = gameplay_views
+    frame = scratch + 0x3000
+    for branch, original, active in PTO_GAMEPLAY_SITES:
+        stop = base + branch + len(original)
+        cpu, _ = run(base + branch, [stop], {UC_X86_REG_RBX: frame, UC_X86_REG_RBP: frame,
+                                             UC_X86_REG_RSI: 0x1234},
+                     [(view + 8, pack("<II", 1 - active, 12))])
+        assert bytes(cpu.mem_read(view + 8, 8)) == pack("<II", active, 13)
+        if active:
+            assert bytes(cpu.mem_read(frame + 0x25f0, 8)) == pack("<Q", 0x1234)
+    print("The Control Dial publishes gameplay and menu state while preserving its native branches")

@@ -6,6 +6,9 @@
 
 static BOOL fixture_focused = TRUE, hooklift_visible;
 static MSG queued;
+static ULONGLONG fixture_tick = 1000;
+
+static ULONGLONG WINAPI fixture_get_tick(void) { return fixture_tick; }
 
 static HWND WINAPI fixture_foreground(void) {
     return fixture_focused ? (HWND)(UINT_PTR)1 : NULL;
@@ -50,8 +53,16 @@ static SHORT WINAPI fixture_key_state(int key) {
 #define PostMessageW fixture_post
 #define PlaySoundW fixture_sound
 #define GetKeyState fixture_key_state
+#define GetTickCount64 fixture_get_tick
 #include "tipper_pto.c"
 #include "hooklift_pto_panel_host.c"
+
+static PtoGameplayView fixture_gameplay;
+
+static void fixture_set_gameplay(BOOL active) {
+    fixture_gameplay.active = (DWORD)active;
+    ++fixture_gameplay.sequence;
+}
 
 void pto_panel_update(HWND owner, const PtoReading *reading, BOOL visible,
                       const PtoPanelSettings *settings, const PtoBindings *bindings) {
@@ -112,6 +123,16 @@ static void uk_handoffs(void) {
     GroundworkTipperPhaseWithEngine(1, &engine);
     assert(!pto_panel_attachment_is_current() && controller.direction == HOLD && engine.floor == 0);
     fixture_focused = TRUE;
+
+    fixture_set_gameplay(FALSE);
+    GroundworkTipperPhaseWithCargoView(1, &engine, 1.5f, TRUE);
+    event.message = WM_KEYDOWN;
+    read_input(0, PM_REMOVE, (LPARAM)&event);
+    assert(event.message == WM_KEYDOWN && input_events == 0);
+    assert(!pto_panel_attachment_is_current() && !pto_panel_loading_is_current());
+    fixture_set_gameplay(TRUE);
+    GroundworkTipperPhaseWithEngine(1, &engine);
+    assert(pto_panel_attachment_is_current());
 }
 
 static void man_handoff(void) {
@@ -137,6 +158,23 @@ static void man_handoff(void) {
     rpm_sample_time = GetTickCount64() - 100;
     GroundworkHookliftPtoView(2, 21, -1, world, engine);
     assert(engine[0] > 0 && hydraulic_playing);
+
+    MSG late_panel = queued;
+    fixture_set_gameplay(FALSE);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&late_panel);
+    assert(!hooklift_visible);
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    assert(!pto_hooklift_is_current() && engine[0] == 0 && !hydraulic_playing);
+    fixture_set_gameplay(TRUE);
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(hooklift_visible);
+
+    // The app can leave the simulation without another export call.
+    fixture_tick += GAMEPLAY_SAMPLE_MS + 1;
+    assert(!pto_gameplay_is_current() && pto_hooklift_is_current());
+    fixture_set_gameplay(TRUE);
+    assert(pto_gameplay_is_current());
 
     PtoEngine uk_engine = { .driver_hash = 7, .attached_hash = 7 };
     input_events = 1L << TOGGLE_PTO;
@@ -197,6 +235,9 @@ static void flatbed_candidates(void) {
 }
 
 int main(void) {
+    gameplay_view = &fixture_gameplay;
+    assert(!pto_gameplay_is_current());
+    fixture_set_gameplay(TRUE);
     uk_handoffs();
     man_handoff();
     flatbed_candidates();
@@ -218,6 +259,6 @@ int main(void) {
     assert(!wcscmp(key, L"R"));
     read_key("low-loader-cargo-toggle: None,", "low-loader-cargo-toggle", key, L"Equipment");
     assert(!wcscmp(key, L"Equipment"));
-    puts("PASS: shared PTO rejects queued commands on handoff and resets power before restoring drive");
+    puts("PASS: shared PTO hides in menus and rejects stale commands during the handoff");
     return 0;
 }

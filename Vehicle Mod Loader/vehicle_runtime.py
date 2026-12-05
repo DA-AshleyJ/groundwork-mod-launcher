@@ -33,6 +33,7 @@ sys.path.insert(0, str(PROJECT))
 import build_volvo_override as backend
 from vehicle_package import pack_vehicle, read_package
 from vehicle_tipper import PTO, TIPPER, build_seed, read_addon, seed_fingerprint, validate_cargo_pair
+from pto_gameplay_gate import patch_pto_gameplay_gate
 from vehicle_man import MAN, STARTER_MAP, build_man, runtime_assets, save_profile as man_profile, seed_controls, seed_starter
 
 SOURCE_TO_DISK = {source: filename for filename, source in backend.LOADER_AUDIO.values()}
@@ -415,6 +416,7 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
                 seed = combined
             build(seed, stage / SHARED_EXE, enabled, tipper=tipper is not None,
                   man_seed=digest(seed), man_art=man_art, body_art=body_art, man_lights=man_lights)
+            patch_pto_gameplay_gate(stage / SHARED_EXE)
             receipt = inputs | {"runtime_sha256": digest(stage / SHARED_EXE)}
             (stage / "shared.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
             try:
@@ -483,6 +485,8 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
     if tipper:
         validate_cargo_pair(tipper, pto)
         addon_files.update({"assets/tipper-preview.pak": tipper.payloads["tipper-preview.pak"], **pto.payloads})
+        pto_folder = Path(getattr(sys, "_MEIPASS", HERE / "NativePTO"))
+        addon_files["GroundworkTipperPTO.dll"] = (pto_folder / "GroundworkPTO.dll").read_bytes()
 
     artwork = Path(getattr(sys, "_MEIPASS", PROJECT / "docs/mod-screenshots"))
     enabled = enabled_dealer_vehicles(verified, artwork)
@@ -500,6 +504,7 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
         "template_sha256": seed_fingerprint(tipper) if tipper else INPUT_SHA256 if use_live_display else backend.STEAM_0148,
         "addon_sha256": {mod_id: {name: sha256(data).hexdigest() for name, data in addon.payloads.items()}
                          for mod_id, addon in addons.items()},
+        "pto_sha256": sha256(addon_files["GroundworkTipperPTO.dll"]).hexdigest() if tipper else None,
         "builder_sha256": builder_fingerprint or digest(PROJECT / "build_shared_vehicle_dealer.py"),
         "mods": [{"id": package.mod_id, "name": package.name, "package_sha256": checksum}
                  for package, checksum in verified],
@@ -543,6 +548,7 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
                 build(seed, executable, enabled, tipper=True, profile_name=profile_name)
             else:
                 build_seed(stock_executable, tipper, executable, profile=profile)
+            patch_pto_gameplay_gate(executable)
         else:
             build(source_executable, executable, enabled, profile_name=profile_name)
         for name, data in addon_files.items():

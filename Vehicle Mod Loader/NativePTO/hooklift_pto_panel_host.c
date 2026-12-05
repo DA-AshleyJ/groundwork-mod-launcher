@@ -9,7 +9,7 @@
 #include <mmsystem.h>
 #include "pto_rpm.h"
 
-enum { PTO_PANEL_MESSAGE = WM_APP + 0x2d1, PANEL_SAMPLE_MS = 350 };
+enum { PTO_PANEL_MESSAGE = WM_APP + 0x2d1, PANEL_SAMPLE_MS = 350, PANEL_REFRESH_MS = 150 };
 
 static HHOOK window_hook;
 static HWND game_window;
@@ -24,7 +24,7 @@ static float hook_samples[4096][4];
 static unsigned hook_count;
 static unsigned candidate_hash;
 static unsigned body_actions, previous_body_actions;
-static ULONGLONG rpm_sample_time;
+static ULONGLONG rpm_sample_time, last_panel_post;
 static float rpm_floor;
 static wchar_t profile_ini[MAX_PATH], profile_title[64], arm_instructions[128], idle_instructions[128];
 static char profile_spawn[64], connect_action[64], cargo_action[64];
@@ -294,7 +294,8 @@ static LRESULT CALLBACK read_panel_message(int code, WPARAM action, LPARAM messa
                 .hooklift_actions = (unsigned)(event->lParam >> 12),
             };
             pto_panel_hooklift_prompt(prompt);
-            pto_panel_update_hooklift(game_window, &reading, event->wParam == 2);
+            pto_panel_update_hooklift(game_window, &reading,
+                                      event->wParam == 2 && pto_gameplay_is_current() && pto_hooklift_is_current());
             event->message = WM_NULL;
         }
     }
@@ -307,7 +308,9 @@ __declspec(dllexport) void GroundworkHookliftPtoView(unsigned status, unsigned t
     const HWND foreground = GetForegroundWindow();
     DWORD process = 0;
     const DWORD thread = GetWindowThreadProcessId(foreground, &process);
-    if (!status || !profile_matches(world) || process != GetCurrentProcessId()) status = 0;
+    const BOOL was_current = pto_hooklift_is_current();
+    if (!status || process != GetCurrentProcessId() || !pto_gameplay_is_current() ||
+        !profile_matches(world)) status = 0;
     const ULONGLONG now = GetTickCount64();
     if (status == 2) {
         const float dt = rpm_sample_time ? fminf((float)(now-rpm_sample_time) * .001f, .1f) : 0;
@@ -334,7 +337,9 @@ __declspec(dllexport) void GroundworkHookliftPtoView(unsigned status, unsigned t
         window_hook = SetWindowsHookExW(WH_GETMESSAGE, read_panel_message, NULL, thread);
         if (!window_hook) return;
     }
-    if (status == previous_status && travel == previous_travel && direction == previous_direction &&
+    const BOOL refresh = status == 2 && now - last_panel_post >= PANEL_REFRESH_MS;
+    if (!refresh && (!status || was_current) && status == previous_status &&
+        travel == previous_travel && direction == previous_direction &&
         body_actions == previous_body_actions &&
         !wcscmp(prompt, previous_prompt)) return;
     wcscpy_s(previous_prompt, _countof(previous_prompt), prompt);
@@ -342,6 +347,7 @@ __declspec(dllexport) void GroundworkHookliftPtoView(unsigned status, unsigned t
     previous_travel = travel;
     previous_direction = direction;
     previous_body_actions = body_actions;
-    PostMessageW(game_window, PTO_PANEL_MESSAGE, status,
-                 (LPARAM)((travel & 1023u) | ((unsigned)(direction + 1) << 10) | (body_actions << 12)));
+    if (PostMessageW(game_window, PTO_PANEL_MESSAGE, status,
+                     (LPARAM)((travel & 1023u) | ((unsigned)(direction + 1) << 10) | (body_actions << 12))))
+        last_panel_post = now;
 }

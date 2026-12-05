@@ -69,6 +69,54 @@ static volatile LONG64 hitch_valid_until;
 static volatile LONG64 loading_valid_until;
 static volatile LONG handoff_epoch;
 
+#ifdef GROUNDWORK_UNIFIED_PTO
+enum { GAMEPLAY_SAMPLE_MS = 300, GAMEPLAY_VIEW_OFFSET = 0x3e0 };
+typedef struct {
+    char signature[8];
+    volatile DWORD active, sequence;
+} PtoGameplayView;
+
+static const PtoGameplayView *gameplay_view;
+static INIT_ONCE gameplay_view_init = INIT_ONCE_STATIC_INIT;
+static volatile LONG64 last_gameplay_sample;
+
+static BOOL CALLBACK locate_gameplay_view(PINIT_ONCE once, PVOID argument, PVOID *context) {
+    (void)once;
+    (void)argument;
+    (void)context;
+    const unsigned char *image = (const unsigned char *)GetModuleHandleW(NULL);
+    if (!image) return TRUE;
+    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)image;
+    const IMAGE_NT_HEADERS64 *pe = (const IMAGE_NT_HEADERS64 *)(image + dos->e_lfanew);
+    const IMAGE_SECTION_HEADER *section = IMAGE_FIRST_SECTION(pe);
+    for (WORD index = 0; index < pe->FileHeader.NumberOfSections; ++index) {
+        if (memcmp(section[index].Name, ".ptodata", 8) && memcmp(section[index].Name, ".manptoi", 8)) continue;
+        if (section[index].Misc.VirtualSize < GAMEPLAY_VIEW_OFFSET + sizeof(PtoGameplayView)) break;
+        const PtoGameplayView *view =
+            (const PtoGameplayView *)(image + section[index].VirtualAddress + GAMEPLAY_VIEW_OFFSET);
+        if (!memcmp(view->signature, "PTOGAME1", sizeof view->signature)) gameplay_view = view;
+        break;
+    }
+    return TRUE;
+}
+
+BOOL pto_gameplay_is_current(void) {
+    InitOnceExecuteOnce(&gameplay_view_init, locate_gameplay_view, NULL, NULL);
+    if (!gameplay_view) return FALSE;
+    for (;;) {
+        const LONG64 last = InterlockedCompareExchange64(&last_gameplay_sample, 0, 0);
+        const DWORD sequence = gameplay_view->sequence;
+        if (!sequence) return FALSE;
+        const DWORD now = (DWORD)GetTickCount64();
+        if (sequence == (DWORD)((ULONGLONG)last >> 32))
+            return gameplay_view->active == 1 && now - (DWORD)last <= GAMEPLAY_SAMPLE_MS;
+        const LONG64 sample = (LONG64)(((ULONGLONG)sequence << 32) | now);
+        if (InterlockedCompareExchange64(&last_gameplay_sample, sample, last) == last)
+            return gameplay_view->active == 1;
+    }
+}
+#endif
+
 BOOL pto_panel_attachment_is_current(void) {
     const ULONGLONG deadline = (ULONGLONG)InterlockedCompareExchange64(&hitch_valid_until, 0, 0);
     return deadline != 0 && GetTickCount64() < deadline;
@@ -220,7 +268,7 @@ static LRESULT CALLBACK read_input(int code, WPARAM action, LPARAM message) {
                 };
                 const DWORD payload_bits = (DWORD)((UINT_PTR)event->lParam >> 32);
                 memcpy(&reading.payload, &payload_bits, sizeof reading.payload);
-                const BOOL visible = (event->lParam & 8) != 0 &&
+                const BOOL visible = (event->lParam & 8) != 0 && pto_gameplay_is_current() &&
                     (reading.cargo_only ? pto_panel_loading_is_current() : pto_panel_attachment_is_current());
                 pto_panel_update(input_window, &reading, visible, &config.panel, &config.bindings);
             }
@@ -235,7 +283,7 @@ static LRESULT CALLBACK read_input(int code, WPARAM action, LPARAM message) {
                 if (captured_key[base]) {
                     if (event->message == WM_KEYUP) captured_key[base] = FALSE;
                     event->message = WM_NULL;
-                } else if (fresh && GetForegroundWindow() == input_window
+                } else if (fresh && GetForegroundWindow() == input_window && pto_gameplay_is_current()
 #ifdef TIPPER_STANDALONE
                            && pto_panel_attachment_is_current()
 #endif
@@ -372,7 +420,7 @@ static float update_pto(float native_phase, PtoEngine *engine,
     DWORD foreground_pid = 0;
     const HWND foreground = GetForegroundWindow();
     const DWORD input_thread = GetWindowThreadProcessId(foreground, &foreground_pid);
-    const BOOL focused = foreground_pid == GetCurrentProcessId();
+    const BOOL focused = foreground_pid == GetCurrentProcessId() && pto_gameplay_is_current();
 #ifdef TIPPER_STANDALONE
     /* The native bridge supplies an attachment hash only in the supported tipper path. */
     const unsigned driver = engine->driver_hash;

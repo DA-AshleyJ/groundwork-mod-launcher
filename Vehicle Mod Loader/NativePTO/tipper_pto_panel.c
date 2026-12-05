@@ -277,14 +277,25 @@ static void paint_panel(HWND window) {
     DeleteDC(dc);
 }
 
+static void close_panel(void) {
+    if (!panel.window) return;
+    const HWND window = panel.window;
+    panel.window = NULL;
+    panel.visible = FALSE;
+    DestroyWindow(window);
+}
+
 static void position_panel(void) {
     const BOOL current = panel.reading.cargo_only ? pto_panel_loading_is_current()
 #ifdef GROUNDWORK_UNIFIED_PTO
                          : panel.hooklift ? pto_hooklift_is_current()
 #endif
                                                  : pto_panel_attachment_is_current();
-    if (!panel.visible || !current ||
-        GetForegroundWindow() != panel.owner || IsIconic(panel.owner)) {
+    if (!panel.visible || !current || !pto_gameplay_is_current()) {
+        close_panel();
+        return;
+    }
+    if (GetForegroundWindow() != panel.owner || IsIconic(panel.owner)) {
         if (IsWindowVisible(panel.window)) ShowWindow(panel.window, SW_HIDE);
         return;
     }
@@ -321,12 +332,19 @@ static LRESULT CALLBACK panel_message(HWND window, UINT message, WPARAM wparam, 
         case WM_NCHITTEST: return HTTRANSPARENT;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
         case WM_TIMER: position_panel(); return 0;
+        case WM_NCDESTROY:
+            if (panel.window == window) panel.window = NULL;
+            break;
     }
     return DefWindowProcW(window, message, wparam, lparam);
 }
 
 static void update_panel(HWND owner, const PtoReading *reading, BOOL visible,
                          const PtoPanelSettings *settings, const PtoBindings *bindings, BOOL hooklift) {
+    if (!visible || !pto_gameplay_is_current()) {
+        close_panel();
+        return;
+    }
     if (!panel.window) {
         HINSTANCE module = GetModuleHandleW(NULL);
         WNDCLASSW description = {0};
