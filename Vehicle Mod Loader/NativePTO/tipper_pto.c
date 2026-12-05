@@ -74,6 +74,7 @@ enum { GAMEPLAY_SAMPLE_MS = 300, GAMEPLAY_VIEW_OFFSET = 0x3e0 };
 typedef struct {
     char signature[8];
     volatile DWORD active, sequence;
+    volatile BYTE journal_open;
 } PtoGameplayView;
 
 static const PtoGameplayView *gameplay_view;
@@ -94,7 +95,7 @@ static BOOL CALLBACK locate_gameplay_view(PINIT_ONCE once, PVOID argument, PVOID
         if (section[index].Misc.VirtualSize < GAMEPLAY_VIEW_OFFSET + sizeof(PtoGameplayView)) break;
         const PtoGameplayView *view =
             (const PtoGameplayView *)(image + section[index].VirtualAddress + GAMEPLAY_VIEW_OFFSET);
-        if (!memcmp(view->signature, "PTOGAME1", sizeof view->signature)) gameplay_view = view;
+        if (!memcmp(view->signature, "PTOGAME2", sizeof view->signature)) gameplay_view = view;
         break;
     }
     return TRUE;
@@ -109,10 +110,11 @@ BOOL pto_gameplay_is_current(void) {
         if (!sequence) return FALSE;
         const DWORD now = (DWORD)GetTickCount64();
         if (sequence == (DWORD)((ULONGLONG)last >> 32))
-            return gameplay_view->active == 1 && now - (DWORD)last <= GAMEPLAY_SAMPLE_MS;
+            return gameplay_view->active == 1 && !gameplay_view->journal_open &&
+                now - (DWORD)last <= GAMEPLAY_SAMPLE_MS;
         const LONG64 sample = (LONG64)(((ULONGLONG)sequence << 32) | now);
         if (InterlockedCompareExchange64(&last_gameplay_sample, sample, last) == last)
-            return gameplay_view->active == 1;
+            return gameplay_view->active == 1 && !gameplay_view->journal_open;
     }
 }
 #endif

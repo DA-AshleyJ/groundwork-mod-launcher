@@ -238,6 +238,13 @@ int main(void) {
     gameplay_view = &fixture_gameplay;
     assert(!pto_gameplay_is_current());
     fixture_set_gameplay(TRUE);
+    assert(pto_gameplay_is_current());
+    fixture_gameplay.journal_open = TRUE;
+    fixture_set_gameplay(TRUE);
+    assert(!pto_gameplay_is_current());
+    assert(!pto_gameplay_is_current());
+    fixture_gameplay.journal_open = FALSE;
+    assert(pto_gameplay_is_current());
     uk_handoffs();
     man_handoff();
     flatbed_candidates();
