@@ -341,6 +341,11 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
     offers = loader_offers((package.mod_id for package, _ in ordered), man=True)
     profile = man_profile(profile_name, offers, tipper=tipper is not None)
     files = runtime_assets(addon, stock)
+    man_lights = None
+    if json.loads(addon.payloads["patch.json"]).get("man_lights") is True:
+        from man_light_routing import private_lamp_records
+
+        man_lights = private_lamp_records(files["assets/vehicle-lights.ron"])
     files["save-profile.txt"] = profile.encode("ascii")
     art_folder = Path(getattr(sys, "_MEIPASS", PROJECT / "docs/mod-screenshots"))
     enabled = enabled_dealer_vehicles(ordered, art_folder)
@@ -409,7 +414,7 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
                 compose(stock / "game.exe", seed, uk_seed, combined)
                 seed = combined
             build(seed, stage / SHARED_EXE, enabled, tipper=tipper is not None,
-                  man_seed=digest(seed), man_art=man_art, body_art=body_art)
+                  man_seed=digest(seed), man_art=man_art, body_art=body_art, man_lights=man_lights)
             receipt = inputs | {"runtime_sha256": digest(stage / SHARED_EXE)}
             (stage / "shared.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
             try:

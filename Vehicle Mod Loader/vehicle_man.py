@@ -15,6 +15,7 @@ ROLE = "man-hooklift"
 STOCK_SHA256 = "c16d7b048c2492c731de1aa2f9dfa5c05ec05dbfb58a4da1aab1987f1b050d7c"
 RELEASE_SHA256 = "7574312182d48be145ab15dfe3a1f8eb2bbcd8d8020b7b479700132d1efca12a"
 PORTABLE_RELEASE_SHA256 = "c87ee8187c25f68a463e41f281cf6b49992fee38d925a6bc7ff25f63ee0a429b"
+PORTABLE_LED_SHA256 = "07eb0f06273c93a31b4ee7cadf01924f1f91eaf727548f9c004bc17b4b84d359"
 MAX_ARCHIVE = 140 * 1024**2
 STARTER_MAP = "assets/maps/main-map.groundwork-simulator-map"
 PATCHED_ASSETS = (
@@ -129,7 +130,7 @@ def read_man(path):
     checksum = digest(path)
     if checksum == RELEASE_SHA256:
         members = MEMBERS
-    elif checksum == PORTABLE_RELEASE_SHA256:
+    elif checksum in (PORTABLE_RELEASE_SHA256, PORTABLE_LED_SHA256):
         members = PORTABLE_MEMBERS
     else:
         raise ValueError("The MAN archive does not match a verified release.")

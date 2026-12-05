@@ -7,8 +7,10 @@ from struct import iter_unpack, pack, pack_into, unpack_from
 
 from build_volvo_additive_probe import CLOUD_APP_ENABLED, CLOUD_APP_IAT, STOCK_PROFILE, assemble
 from build_volvo_override import STEAM_0148, STEAM_0148_INDEX_CALLS, aligned, pefile
+from build_man_body_orders import UK_TIPPER_TOKEN, install_man_body_orders, patch_pending_trailer_ids
 from man_body_dealer_fleet import patch_man_machine_fleet, patch_trailer_fleet
-from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DEALER_ID, OFFER_SLOTS, runtime_save_profile, loader_offers
+from man_pickup_admission import patch_man_pickup
+from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DEALER_ID, OFFER_SLOTS, TIPPER_DEALER_ID, runtime_save_profile, loader_offers
 
 
 INPUT_SHA256 = "1d9af76cfa431bcac7af652fec4f59ca5d39a5e071b3caaa6dde8a1d7309d28d"
@@ -48,7 +50,7 @@ def map_profile(value):
 
 
 def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=None, man_art=None,
-          body_art=None):
+          body_art=None, man_lights=False):
     row_count = ROW_COUNT + int(tipper)
     mods = sorted(enabled, key=lambda mod: mod.mod_id)
     if not (mods or man_seed) or len(mods) > len(OFFER_SLOTS):
@@ -466,18 +468,33 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
                                   for index, kind, _, _, _ in bodies], f"jmp {resume}",
                    f"mov {reg}, 22; jmp {resume}", frame=True, setup=setup)
 
-        submit = 0x144C3750F
-        original, previous = fallback(submit, 6, "mov byte ptr [rdi + 0x11f0], cl; jmp 0x144c37515")
-        selections = "\n".join(f"""
-            cmp byte ptr [rbp + 0x19d7], {kind}
-            jne selection_next_{i}
-            mov byte ptr [rdi + 0x11f0], {token}
-            jmp 0x144c37515
-        selection_next_{i}:
-        """ for i, (_, kind, _, _, token) in enumerate(bodies))
-        jump(submit, original, stub(f"cmp cl, 1; jne stock\n{selections}\nstock:\n{previous}", submit))
-
-        from build_man_body_orders import install_man_body_orders
+        for submit, expected, category, selection, order, stock_value in (
+            (0x144C3750F, "888ff0110000", "byte ptr [rbp + 0x19d6]",
+             "byte ptr [rbp + 0x19d7]", "rdi", "cl"),
+            (0x144C37FA0, "8881f0110000", "r12b", "bl", "rcx", "al"),
+        ):
+            resume = submit + 6
+            original, previous = fallback(
+                submit, 6, f"mov byte ptr [{order} + 0x11f0], {stock_value}; jmp {resume}")
+            if original[0] != 0xe9:
+                need(submit, bytes.fromhex(expected))
+            trailer_tokens = [(kind, token) for _, kind, _, _, token in bodies]
+            if tipper:
+                trailer_tokens.append((TIPPER_DEALER_ID, UK_TIPPER_TOKEN))
+            selections = "\n".join(f"""
+                cmp {selection}, {kind}
+                jne selection_next_{i}
+                mov byte ptr [{order} + 0x11f0], {token}
+                jmp {resume}
+            selection_next_{i}:
+            """ for i, (kind, token) in enumerate(trailer_tokens))
+            jump(submit, original, stub(f"""
+                cmp {category}, 2
+                jne stock
+                {selections}
+            stock:
+                {previous}
+            """, submit))
 
         pe.parse_data_directories(directories=[1])
         heap_imports = {symbol.name: symbol.address for library in pe.DIRECTORY_ENTRY_IMPORT
@@ -494,7 +511,8 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
 
         install_man_body_orders(append=append, stub=stub, stub_with_refs=stub_with_refs,
                                 jump=jump, redirect_call=redirect_call, register_frame=register_checkout_frame,
-                                get_process_heap=heap_imports[b"GetProcessHeap"], heap_free=heap_imports[b"HeapFree"])
+                                get_process_heap=heap_imports[b"GetProcessHeap"], heap_free=heap_imports[b"HeapFree"],
+                                uk_tipper=tipper)
 
         pose = 0x147503A98
         stock_specs = 0x14B353078
@@ -510,11 +528,27 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
             jmp 0x147503a9f
         """, {"specs": stock_specs}, pose))
 
+    if tipper and not man_seed:
+        patch_pending_trailer_ids(jump, stub_with_refs, uk_tipper=True)
+        hire = 0x144C37FA0
+        jump(hire, bytes.fromhex("8881f0110000"), stub(f"""
+            cmp r12b, 2
+            jne stock
+            cmp bl, {TIPPER_DEALER_ID}
+            jne stock
+            mov byte ptr [rcx + 0x11f0], {UK_TIPPER_TOKEN}
+            jmp {hire + 6}
+        stock:
+            mov byte ptr [rcx + 0x11f0], al
+            jmp {hire + 6}
+        """, hire))
+
     if man_seed or tipper:
         patch_trailer_fleet(jump, stub, compare, man=bool(man_seed), tipper=tipper)
     if man_seed:
         patch_man_machine_fleet(jump, stub, compare, spawn_id=MAN_SPAWN,
                                dealer_kind=MAN_DEALER_ID, native_kind=MAN_BASE_KIND)
+        patch_man_pickup(jump, stub_with_refs, compare, spawn_id=MAN_SPAWN, native_kind=MAN_BASE_KIND)
 
     # The UI clears a pending delivery when its expected spawn ID appears
     # in the fleet. Both native formatters use the same fleet index and
@@ -734,6 +768,16 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
         {literal("man_model", man_model) if man_seed else ""}
         {"".join(literals)}
     """))
+
+    if man_lights:
+        if man_seed is None:
+            raise ValueError("The MAN lamp layout requires the MAN carrier.")
+        from man_light_routing import patch_man_lights
+
+        patch_man_lights(append=append, jump=jump, stub=stub, stub_with_refs=stub_with_refs,
+                         redirect_call=redirect_call, compare=compare, fixtures=man_lights,
+                         models=tuple(model for model, _ in MAN_MODEL_ALIASES),
+                         spawn_id=MAN_SPAWN, native_kind=MAN_BASE_KIND)
 
     if man_seed is None:
         for site in (0x144DAA2B5, 0x144DAA2CC):

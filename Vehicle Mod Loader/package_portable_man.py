@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from pefile import PE
+from struct import unpack_from
 
 from vehicle_man import (
     PATCHED_ASSETS, PORTABLE_MEMBERS, STOCK_SHA256, asset_base, digest, manifest,
@@ -134,22 +135,43 @@ def asset_patch(name, stock, target, literals):
     }
 
 
-def package(stock_folder, authoring_package, output):
+def package(stock_folder, authoring_package, output, lighting=None):
     stock = (stock_folder / "game.exe").read_bytes()
     if sha256(stock).hexdigest() != STOCK_SHA256:
         raise ValueError("Select the checked Groundwork 0.1.4.8 Steam folder.")
     addon = read_man(authoring_package)
-    literals = bytearray()
-    recipe = executable_patch(json.loads(addon.payloads["patch.json"]), stock,
-                              addon.payloads["patch-data.bin"], literals)
-    recipe["assets"] = {name: asset_patch(name, (stock_folder / name).read_bytes(),
-                                          addon.payloads[name], literals) for name in PATCHED_ASSETS}
+    recipe = json.loads(addon.payloads["patch.json"])
+    if "append" in recipe:
+        literals = bytearray(addon.payloads["patch-data.bin"])
+    else:
+        literals = bytearray()
+        recipe = executable_patch(recipe, stock, addon.payloads["patch-data.bin"], literals)
+        recipe["assets"] = {name: asset_patch(name, (stock_folder / name).read_bytes(),
+                                              addon.payloads[name], literals) for name in PATCHED_ASSETS}
     payloads = {
         **{name: addon.payloads[name] for name in PORTABLE_MEMBERS if name not in ("patch.json", "patch-data.bin")},
+    }
+    if lighting:
+        name = "assets/vehicle-lights.ron"
+        stock_lamps = (stock_folder / name).read_bytes()
+        lamps = (lighting / "vehicle-lights.ron").read_bytes()
+        anchor = b'    "hooklift-probe-truck": ['
+        start = lamps.index(anchor)
+        end = lamps.index(b"    ],\n", start) + len(b"    ],\n")
+        if lamps[:start] + lamps[end:] != stock_lamps or lamps.count(anchor) != 1:
+            raise ValueError("Keep the stock lamp layouts intact and add one MAN layout.")
+        carrier = (lighting / "man-carrier.pak").read_bytes()
+        if (len(carrier) < 36 or unpack_from("<8sII", carrier) != (b"VOLVO001", 16, len(carrier) - 16)
+                or unpack_from("<4sII", carrier, 16) != (b"glTF", 2, len(carrier) - 16)):
+            raise ValueError("The MAN carrier lighting pack has an invalid GLB header.")
+        recipe["assets"][name] = asset_patch(name, stock_lamps, lamps, literals)
+        recipe["man_lights"] = True
+        payloads["assets/man-carrier.pak"] = carrier
+    payloads.update({
         "patch.json": json.dumps(recipe, separators=(",", ":")).encode("utf-8"),
         "patch-data.bin": literals,
         "manifest.json": json.dumps(manifest(), indent=2).encode("utf-8") + b"\n",
-    }
+    })
     with ZipFile(output, "x") as archive:
         for name in sorted(payloads):
             archive.writestr(ZipInfo(name), payloads[name], compress_type=ZIP_DEFLATED, compresslevel=4)
@@ -160,4 +182,5 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     for name in ("stock_folder", "authoring_package", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--lighting", type=Path)
     package(**vars(parser.parse_args()))

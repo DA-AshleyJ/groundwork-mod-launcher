@@ -1,19 +1,61 @@
 """Add distinct, persistent purchase IDs for the two MAN body classes."""
 
 from man_body_identity import BODY_ID_PREFIX as PREFIX, BODY_SUFFIXES as SUFFIXES
-from vehicle_dealer_ids import MAN_BODY_DEALER_IDS
+from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, TIPPER_DEALER_ID
 
 
 TIPPER_KIND = MAN_BODY_DEALER_IDS["man-tipper-body"]
 FLATBED_KIND = MAN_BODY_DEALER_IDS["man-flatbed-body"]
 TIPPER_TOKEN = 0x90
 FLATBED_TOKEN = 0x91
+UK_TIPPER_TOKEN = 0x81
 ALLOCATOR = 0x147899900
 FORMAT = 0x140078540
 
 
+def patch_pending_trailer_ids(jump, stub_with_refs, *, man_tipper_id=None, uk_tipper=False):
+    site = 0x144b89a00
+    choices = ""
+    refs = {}
+    if man_tipper_id is not None:
+        refs["tipper_id"] = man_tipper_id
+        choices += f"""
+            cmp r9b, {TIPPER_KIND}
+            jne check_flatbed
+            lea rdx, [rip + tipper_id]
+            xor r8d, r8d
+            jmp {FORMAT}
+        check_flatbed:
+            cmp r9b, {FLATBED_KIND}
+            jne check_uk
+            mov r8d, {FLATBED_TOKEN}
+            jmp allocate
+        check_uk:
+        """
+    if uk_tipper:
+        choices += f"""
+            cmp r9b, {TIPPER_DEALER_ID}
+            jne stock
+            mov r8d, {UK_TIPPER_TOKEN}
+            jmp allocate
+        """
+    jump(site, bytes.fromhex("4883ec584180f804"), stub_with_refs(f"""
+        cmp r8b, 2
+        jne stock
+        {choices}
+    stock:
+        sub rsp, 0x58
+        cmp r8b, 4
+        jmp {site + 8}
+    allocate:
+        lea r9, [rdx + 0x2878]
+        add rdx, 0x29e8
+        jmp {ALLOCATOR}
+    """, refs))
+
+
 def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call,
-                            register_frame, get_process_heap, heap_free):
+                            register_frame, get_process_heap, heap_free, uk_tipper):
     # Keep the native collision search, which checks live trailers and
     # the saved string index. Only the ID generator changes for MAN bodies.
     flatbed_ids = tuple(
@@ -82,27 +124,7 @@ def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call
             jmp {continuation}
         """, site))
 
-    pending = 0x144b89a00
-    jump(pending, bytes.fromhex("4883ec584180f804"), stub_with_refs(f"""
-        cmp r8b, 2
-        jne stock
-        cmp r9b, {TIPPER_KIND}
-        je tipper
-        cmp r9b, {FLATBED_KIND}
-        jne stock
-        mov r8d, {FLATBED_TOKEN}
-        lea r9, [rdx + 0x2878]
-        add rdx, 0x29e8
-        jmp {ALLOCATOR}
-    tipper:
-        lea rdx, [rip + tipper_id]
-        xor r8d, r8d
-        jmp {FORMAT}
-    stock:
-        sub rsp, 0x58
-        cmp r8b, 4
-        jmp {pending + 8}
-    """, {"tipper_id": tipper_id}))
+    patch_pending_trailer_ids(jump, stub_with_refs, man_tipper_id=tipper_id, uk_tipper=uk_tipper)
     delivery = stub_with_refs(f"""
         cmp r8b, {TIPPER_TOKEN}
         jne native_allocator

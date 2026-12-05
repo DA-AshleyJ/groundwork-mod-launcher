@@ -12,9 +12,12 @@ import pefile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_64, UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED
 from unicorn.x86_const import (
     UC_X86_REG_RAX, UC_X86_REG_RBP, UC_X86_REG_RBX, UC_X86_REG_RCX,
-    UC_X86_REG_RDI, UC_X86_REG_RDX, UC_X86_REG_RIP, UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RSP,
+    UC_X86_REG_RDI, UC_X86_REG_RDX, UC_X86_REG_RIP, UC_X86_REG_RSI, UC_X86_REG_R8, UC_X86_REG_R9,
+    UC_X86_REG_R12, UC_X86_REG_R14, UC_X86_REG_R15, UC_X86_REG_RSP, UC_X86_REG_XMM0,
 )
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from man_light_routing import LAMP_RECORD, private_lamp_records
 from verify_man_body_sales import verify_trailer_fleet
 
 
@@ -91,6 +94,98 @@ def literal(cpu):
     return result[:-1]
 
 
+def verify_man_pickup():
+    frame, fleet, body = scratch + 0x3000, scratch + 0xc000, scratch + 0x14000
+    name, owner = scratch + 0x15000, scratch + 0x15100
+    settings = [
+        (frame + 0x6b40, pack("<Q", fleet)),
+        (frame + 0x6b10, pack("<Q", 1)),
+        (frame + 0x1a0, pack("<Q", 1)),
+        (fleet + 0x616, b"\x09"),
+        (body + 0x48, pack("<QQ", name, 20)),
+        (body + 0x230, b"\x00"),
+    ]
+    for site, enter, wait in (
+        (0x147380b57, 0x147380c32, 0x147380b6f),
+        (0x14789b535, 0x14789b542, 0x14789b5b0),
+    ):
+        for body_id, owner_id, coupled, mode, gap, advance in (
+            (b"runtime-low-loader-0", b"hooklift-probe-truck", 1, 5, .89, True),
+            (b"runtime-low-loader-A", b"hooklift-probe-truck", 1, 5, 1.26, True),
+            (b"runtime-low-loader-1", b"hooklift-probe-truck", 1, 5, 2.01, False),
+            (b"runtime-low-loader-0", b"hooklift-probe-truck", 0, 5, .89, False),
+            (b"runtime-low-loader-0", b"hooklift-probe-truck", 1, 4, .89, False),
+            (b"runtime-low-loader-0", b"runtime-spawn-8-k440", 1, 5, .89, False),
+            (b"runtime-low-loader-2", b"hooklift-probe-truck", 1, 5, .89, False),
+            (b"runtime-low-loader-2", b"hooklift-probe-truck", 1, 5, .59, True),
+        ):
+            _, reached = run(site, [enter, wait], {
+                UC_X86_REG_RBP: frame, UC_X86_REG_R12: fleet, UC_X86_REG_RDI: body,
+                UC_X86_REG_R15: body, UC_X86_REG_XMM0: unpack("<I", pack("<f", gap))[0],
+            }, settings + [
+                (body, pack("<QQ", coupled, 0)),
+                (body + 0x232, bytes([mode])),
+                (name, body_id), (owner, owner_id),
+                (fleet + 8, pack("<QQ", owner, len(owner_id))),
+            ])
+            assert (reached == enter) == advance, (site, body_id, owner_id, mode, gap)
+    print("Both MAN loading steps accept the reported offset and preserve stock trailer limits")
+
+
+def verify_man_lamps():
+    fixture_map = scratch + 0x1b000
+    stock_config = scratch + 0x1d000
+    identity = b"hooklift-probe-truck"
+    configured = private_lamp_records((image_path.parent / "assets/vehicle-lights.ron").read_bytes())
+    beacons = [fixture for fixture in LAMP_RECORD.iter_unpack(configured) if fixture[-3] == 3]
+    assert len(beacons) == 4 and all(fixture[-1] == 0 for fixture in beacons)
+    beacon_slice = b"".join(LAMP_RECORD.pack(*fixture) for fixture in beacons)
+    for mode, expected in ((0, b"OFF"), (3, b"BEACONS")):
+        cpu, _ = run(0x144759e80, [return_address], {
+            UC_X86_REG_RCX: mode, UC_X86_REG_RDX: stock_config, UC_X86_REG_R8: len(beacons),
+        }, [(stock_config, beacon_slice)])
+        assert image_data(cpu.reg_read(UC_X86_REG_RAX), cpu.reg_read(UC_X86_REG_RDX)) == expected
+    # The engine normalises recognised vehicle names when loading the RON.
+    # Reproduce that catalogue without an entry for the private MAN identity.
+    text_pointer = fixture_map + 0x300
+    setup = [
+        (fixture_map + 0x21a, pack("<H", 1)),
+        (text_pointer, b"k440"),
+        (fixture_map + 8, pack("<QQQ", 4, text_pointer, 4)),
+        (fixture_map + 0x118, pack("<QQ", stock_config, 6)),
+    ]
+    frame, world = scratch + 0x3000, scratch + 0xc000
+    record, name, model = scratch + 0x11000, scratch + 0x12000, scratch + 0x13000
+    for is_man, path in (
+        (True, b"models/manhl.glb"),
+        (True, b"models/manhl.bc7.glb"),
+        (False, b"models/dt-88.glb"),
+        (False, b"models/dt-88.bc7.glb"),
+    ):
+        spawn = identity if is_man else b"runtime-spawn-8-k440"
+        values = setup + [
+            (model, path), (frame + 0x7f0, pack("<Q", model)),
+            (frame + 0x730, pack("<Q", world)),
+            (frame + 0x806, bytes([is_man])),
+            (world + 0x2e48, pack("<QQ", record, 1)),
+            (record + 8, pack("<QQ", name, len(spawn))),
+            (name, spawn),
+        ]
+        registers = {UC_X86_REG_RCX: fixture_map, UC_X86_REG_RDX: 0, UC_X86_REG_R8: 9,
+                     UC_X86_REG_RBP: frame, UC_X86_REG_R15: len(path),
+                     UC_X86_REG_R12: 0, UC_X86_REG_R14: world, UC_X86_REG_RSI: 0}
+        for site in (0x14474041b, 0x14474a419, 0x1446d6c73, 0x144b07662):
+            cpu, _ = run(site, [site + 5], registers, values,
+                         native_calls={0x1493f790c: rust_compare}, instruction_limit=1000)
+            pointer = cpu.reg_read(UC_X86_REG_RAX)
+            if is_man:
+                assert image_data(pointer, len(configured)) == configured
+            else:
+                assert pointer == stock_config
+            assert cpu.reg_read(UC_X86_REG_RDX) == (11 if is_man else 6)
+    print("MAN lamp rendering and input select its own fixtures; stock K440 retains its lights")
+
+
 catalogue_site = 0x144c16ad3
 catalogue_rva = catalogue_site+7+unpack("<i", image_data(catalogue_site+3, 4))[0]-base
 catalogue_size, = unpack("<I", image_data(0x144c16c14, 4))
@@ -107,8 +202,11 @@ for kind, token, expected, photo in (
     frame, order = scratch + 0x3000, scratch + 0x8000
     cpu, _ = run(0x144c3750f, [0x144c37515],
                  {UC_X86_REG_RCX: 1, UC_X86_REG_RBP: frame, UC_X86_REG_RDI: order},
-                 [(frame + 0x19d7, bytes([kind]))])
+                 [(frame + 0x19d6, bytes([2, kind]))])
     assert cpu.mem_read(order+0x11f0, 1) == bytes([token]), f"Wrong purchase subtype for {kind:#x}"
+    cpu, _ = run(0x144c37fa0, [0x144c37fa6],
+                 {UC_X86_REG_RCX: order, UC_X86_REG_R12: 2, UC_X86_REG_RBX: kind, UC_X86_REG_RAX: 0})
+    assert cpu.mem_read(order+0x11f0, 1) == bytes([token]), f"Wrong hire subtype for {kind:#x}"
 
     if kind == 0xfd:
         cpu, _ = run(0x144b89a00, [formatter],
@@ -142,8 +240,16 @@ assert cpu.reg_read(UC_X86_REG_RBX) == 1, "UK Aggregate Tipper physics fallback 
 for kind, token in ((0xfe, 0x81), (0, 1)):
     cpu, _ = run(0x144c3750f, [0x144c37515],
                  {UC_X86_REG_RCX: 1, UC_X86_REG_RBP: frame, UC_X86_REG_RDI: order},
-                 [(frame + 0x19d7, bytes([kind]))])
+                 [(frame + 0x19d6, bytes([2, kind]))])
     assert cpu.mem_read(order + 0x11f0, 1) == bytes([token]), f"Purchase changed for subtype {kind:#x}"
+
+cpu, _ = run(0x144c37fa0, [0x144c37fa6],
+             {UC_X86_REG_RCX: order, UC_X86_REG_R12: 2, UC_X86_REG_RBX: 0xfe, UC_X86_REG_RAX: 1})
+assert cpu.mem_read(order + 0x11f0, 1) == b"\x81", "UK Aggregate Tipper hire lost its subtype"
+
+cpu, _ = run(0x144c37fa0, [0x144c37fa6],
+             {UC_X86_REG_RCX: order, UC_X86_REG_R12: 2, UC_X86_REG_RBX: 0, UC_X86_REG_RAX: 0})
+assert cpu.mem_read(order + 0x11f0, 1) == b"\0", "The stock low-loader hire was redirected"
 
 # Exercise native collision searches for both pending and delivered IDs.
 world_pointer = scratch + 0xa000
@@ -157,15 +263,23 @@ iat = {imp.name: imp.address for dll in image.DIRECTORY_ENTRY_IMPORT for imp in 
 def body_fixtures(identities):
     values = [(world + 0x29f0, pack("<QQ", body_record, len(identities)))]
     for i, identity in enumerate(identities):
-        address = body_id + 24 * i
+        address = body_id + 40 * i
         values += [(body_record + i * 0x238 + 0x48, pack("<QQ", address, len(identity))),
                    (address, identity)]
     return values
 
 
 def rust_format(cpu):
-    assert cpu.reg_read(UC_X86_REG_R8) == 0
-    value = literal(cpu)
+    arguments = cpu.reg_read(UC_X86_REG_R8)
+    if arguments:
+        slug_arg, _, ordinal_arg, _ = unpack("<QQQQ", cpu.mem_read(arguments, 32))
+        slug_address, slug_length = unpack("<QQ", cpu.mem_read(slug_arg, 16))
+        assert 0 < slug_length < 32
+        slug = image_data(slug_address, slug_length)
+        ordinal, = unpack("<Q", cpu.mem_read(ordinal_arg, 8))
+        value = b"runtime-" + slug + b"-" + str(ordinal).encode("ascii")
+    else:
+        value = literal(cpu)
     result = cpu.reg_read(UC_X86_REG_RCX)
     temporary = scratch + 0x10000
     cpu.mem_write(temporary, value)
@@ -174,22 +288,31 @@ def rust_format(cpu):
 
 def rust_compare(cpu):
     count = cpu.reg_read(UC_X86_REG_R8)
-    left = bytes(cpu.mem_read(cpu.reg_read(UC_X86_REG_RCX), count))
-    right = bytes(cpu.mem_read(cpu.reg_read(UC_X86_REG_RDX), count))
+    def read(register):
+        address = cpu.reg_read(register)
+        if base <= address < limit:
+            return image_data(address, count)
+        return bytes(cpu.mem_read(address, count))
+
+    left, right = read(UC_X86_REG_RCX), read(UC_X86_REG_RDX)
     cpu.reg_write(UC_X86_REG_RAX, ((left > right) - (left < right)) & 0xffff_ffff)
 
 
-for kind, token, other, legacy, first, second in (
-    (0xfc, 0x91, b"runtime-low-loader-0", b"runtime-low-loader-1",
-     b"runtime-low-loader-A", b"runtime-low-loader-B"),
+for kind, token, cases in (
+    (0xfc, 0x91, (
+        ((), b"runtime-low-loader-1"),
+        ((b"runtime-low-loader-0", b"runtime-low-loader-2", b"runtime-platform-trailer-0"), b"runtime-low-loader-1"),
+        ((b"runtime-low-loader-0", b"runtime-low-loader-1", b"runtime-platform-trailer-0"), b"runtime-low-loader-A"),
+        ((b"runtime-low-loader-0", b"runtime-low-loader-1", b"runtime-low-loader-A"), b"runtime-low-loader-B"),
+        ((b"runtime-low-loader-0", b"runtime-low-loader-A", b"runtime-low-loader-B"), b"runtime-low-loader-1"),
+    )),
+    (0xfe, 0x81, (
+        ((), b"runtime-aggregate-tipper-0"),
+        ((b"runtime-platform-trailer-0", b"runtime-low-loader-0"), b"runtime-aggregate-tipper-2"),
+        ((b"runtime-aggregate-tipper-0",), b"runtime-aggregate-tipper-1"),
+    )),
 ):
-    for owned, expected in (
-        ((), legacy),
-        ((other, b"runtime-low-loader-2", b"runtime-platform-trailer-0"), legacy),
-        ((other, legacy, b"runtime-platform-trailer-0"), first),
-        ((other, legacy, first), second),
-        ((other, first, second), legacy),
-    ):
+    for owned, expected in cases:
         pending_registers = {UC_X86_REG_RCX: order, UC_X86_REG_RDX: world,
                              UC_X86_REG_R8: 2, UC_X86_REG_R9: kind}
         delivery_registers = {UC_X86_REG_RCX: order, UC_X86_REG_RDX: world + 0x29e8,
@@ -205,7 +328,7 @@ for kind, token, other, legacy, first, second in (
             )
             _, address, count = unpack("<QQQ", cpu.mem_read(order, 24))
             assert bytes(cpu.mem_read(address, count)) == expected
-    print(f"{kind:#x} preserves legacy and allocates two distinct additional body IDs in both routes")
+    print(f"{kind:#x} predicts the same persistent ID at checkout and delivery")
 
 for kind, category, existing, rejected in (
     (0xfd, 2, (), False),
@@ -440,3 +563,6 @@ for key in (b"models/dt-88.glb", b"models/dt-88.bc7.glb"):
     assert cpu.reg_read(UC_X86_REG_R8) == key_address
 print("Only the purchased MAN uses the MAN carrier pack. The K440 uses the stock model.")
 verify_trailer_fleet(run, scratch)
+verify_man_pickup()
+if image_data(0x144733a00, 1) == b"\xe9":
+    verify_man_lamps()
