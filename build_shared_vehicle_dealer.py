@@ -1,12 +1,12 @@
 """Compile the enabled WL-19-compatible packages into one isolated 0.1.4.8 runtime."""
 
 from dataclasses import dataclass
-from hashlib import file_digest
+from hashlib import sha256
 import re
 from struct import iter_unpack, pack, pack_into, unpack_from
 
-from build_volvo_additive_probe import assemble
-from build_volvo_override import STEAM_0148_INDEX_CALLS, aligned, pefile
+from build_volvo_additive_probe import CLOUD_APP_ENABLED, CLOUD_APP_IAT, STOCK_PROFILE, assemble
+from build_volvo_override import STEAM_0148, STEAM_0148_INDEX_CALLS, aligned, pefile
 from vehicle_dealer_ids import OFFER_SLOTS, runtime_save_profile, loader_offers
 
 
@@ -49,26 +49,39 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         raise ValueError("The enabled vehicle models exceed 512 MiB in total")
     if len(PROFILE) != len(b"groundwork-vlv-probe"):
         raise ValueError("The isolated profile must have the native profile length")
-    with source.open("rb") as stream:
-        if file_digest(stream, "sha256").hexdigest() not in (TIPPER_INPUT_SHA256 if tipper else {INPUT_SHA256}):
-            raise ValueError("This probe requires the verified 0.1.4.8 live-display build")
     image = bytearray(source.read_bytes())
+    source_hash = sha256(image).hexdigest()
+    if source_hash not in (TIPPER_INPUT_SHA256 if tipper else {INPUT_SHA256, STEAM_0148}):
+        raise ValueError("Shared vehicles require the verified Steam 0.1.4.8 build")
+    from_stock = source_hash == STEAM_0148
     pe = pefile.PE(data=image, fast_load=True)
     optional = pe.OPTIONAL_HEADER
     base = optional.ImageBase
     tail = pe.sections[-1]
-    flags = next(section for section in pe.sections if section.Name.rstrip(b"\0") == (b".ptodata" if tipper else b".cabdata"))
-    if tail.Name.rstrip(b"\0") != (b".tipshop" if tipper else b".lcdrpm") or tail.PointerToRawData + tail.SizeOfRawData != len(image):
-        raise ValueError("Unexpected private PE layout")
-    flag_offset = 0x40 if tipper else 0x18
-    allowed_sizes = (flag_offset, 0x180) if tipper else (flag_offset,)
-    if (flags.Misc_VirtualSize not in allowed_sizes or flags.SizeOfRawData <= flag_offset
-            or pe.get_data(flags.VirtualAddress + flag_offset, 1) != b"\0"):
-        raise ValueError("No reserved writable byte for the delivery tag")
-    flag = base + flags.VirtualAddress + flag_offset
-    pack_into("<I", image, flags.get_field_absolute_offset("Misc_VirtualSize"), max(flags.Misc_VirtualSize, flag_offset + 1))
-
-    origin = base + tail.VirtualAddress + tail.SizeOfRawData
+    if from_stock:
+        section_header = tail.get_file_offset() + 40
+        if (section_header + 80 > min(section.PointerToRawData for section in pe.sections)
+                or any(image[section_header:section_header + 80])):
+            raise ValueError("No free section headers in the checked Steam executable")
+        data_rva = aligned(max(section.VirtualAddress + max(section.SizeOfRawData, section.Misc_VirtualSize)
+                               for section in pe.sections), optional.SectionAlignment)
+        data_offset = aligned(len(image), optional.FileAlignment)
+        code_rva = data_rva + optional.SectionAlignment
+        code_offset = data_offset + optional.FileAlignment
+        flag = base + data_rva
+        origin = base + code_rva
+    else:
+        flags = next(section for section in pe.sections if section.Name.rstrip(b"\0") == (b".ptodata" if tipper else b".cabdata"))
+        if tail.Name.rstrip(b"\0") != (b".tipshop" if tipper else b".lcdrpm") or tail.PointerToRawData + tail.SizeOfRawData != len(image):
+            raise ValueError("Unexpected private PE layout")
+        flag_offset = 0x40 if tipper else 0x18
+        allowed_sizes = (flag_offset, 0x180) if tipper else (flag_offset,)
+        if (flags.Misc_VirtualSize not in allowed_sizes or flags.SizeOfRawData <= flag_offset
+                or pe.get_data(flags.VirtualAddress + flag_offset, 1) != b"\0"):
+            raise ValueError("No reserved writable byte for the delivery tag")
+        flag = base + flags.VirtualAddress + flag_offset
+        pack_into("<I", image, flags.get_field_absolute_offset("Misc_VirtualSize"), max(flags.Misc_VirtualSize, flag_offset + 1))
+        origin = base + tail.VirtualAddress + tail.SizeOfRawData
     body = bytearray()
     unwind_directory = optional.DATA_DIRECTORY[3]
     relocation_directory = optional.DATA_DIRECTORY[5]
@@ -417,7 +430,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         """)
     resolver = 0x144A82DB0
     previous = read(resolver, 8)
-    if tipper:
+    if tipper or from_stock:
         if previous != bytes.fromhex("4157415641554154"):
             raise ValueError("Expected the stock model resolver")
         stock_resolver = stub(f"push r15; push r14; push r13; push r12; jmp {resolver + len(previous)}")
@@ -451,8 +464,13 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
         if old[:3] != b"\x48\x8d\x15":
             raise ValueError("Unexpected project profile reference")
         old_profile = site + 7 + unpack_from("<i", old, 3)[0]
-        need(old_profile, b"groundwork-tipper-v1" if tipper else b"groundwork-vlv-probe")
+        expected = STOCK_PROFILE if from_stock else b"groundwork-tipper-v1" if tipper else b"groundwork-vlv-probe"
+        need(old_profile, expected)
         rip_ref(site, old[:3], old_profile, profile)
+    if from_stock:
+        # A staged runtime must use its isolated local profile without Steam Cloud.
+        need(base + CLOUD_APP_ENABLED, b"\xff\x25" + pack("<i", CLOUD_APP_IAT - CLOUD_APP_ENABLED - 6))
+        write(base + CLOUD_APP_ENABLED, bytes.fromhex("31c0c3909090"))
 
     def call_target(site):
         instruction = read(site, 5)
@@ -716,16 +734,34 @@ def build(source, target, enabled, *, tipper=False, profile_name=None):
     relocation_data = original_relocations + appended_relocations
     reloc_table = append(relocation_data, 4)
 
-    used_size = tail.SizeOfRawData + len(body)
-    raw_size = aligned(used_size, optional.FileAlignment)
-    pack_into("<I", image, tail.get_field_absolute_offset("Misc_VirtualSize"), used_size)
-    pack_into("<I", image, tail.get_field_absolute_offset("SizeOfRawData"), raw_size)
-    pack_into("<I", image, optional.get_field_absolute_offset("SizeOfImage"),
-              aligned(tail.VirtualAddress + used_size, optional.SectionAlignment))
-    pack_into("<I", image, optional.get_field_absolute_offset("SizeOfCode"),
-              optional.SizeOfCode + raw_size - tail.SizeOfRawData)
+    if from_stock:
+        code_size = aligned(len(body), optional.FileAlignment)
+        for header, name, virtual_size, rva, size, offset, mode in (
+            (section_header, b".gwdata", 1, data_rva, optional.FileAlignment, data_offset, 0xC0000040),
+            (section_header + 40, b".gwmods", len(body), code_rva, code_size, code_offset, 0x60000020),
+        ):
+            pack_into("<8sIIIIIIHHI", image, header, name, virtual_size, rva, size, offset, 0, 0, 0, 0, mode)
+        pack_into("<H", image, pe.FILE_HEADER.get_field_absolute_offset("NumberOfSections"), len(pe.sections) + 2)
+        pack_into("<I", image, optional.get_field_absolute_offset("SizeOfImage"),
+                  aligned(code_rva + len(body), optional.SectionAlignment))
+        pack_into("<I", image, optional.get_field_absolute_offset("SizeOfCode"), optional.SizeOfCode + code_size)
+        pack_into("<I", image, optional.get_field_absolute_offset("SizeOfInitializedData"),
+                  optional.SizeOfInitializedData + optional.FileAlignment)
+        pack_into("<I", image, optional.get_field_absolute_offset("CheckSum"), 0)
+        pack_into("<II", image, optional.DATA_DIRECTORY[4].get_file_offset(), 0, 0)
+        image.extend(bytes(code_offset - len(image)))
+        image.extend(body.ljust(code_size, b"\0"))
+    else:
+        used_size = tail.SizeOfRawData + len(body)
+        raw_size = aligned(used_size, optional.FileAlignment)
+        pack_into("<I", image, tail.get_field_absolute_offset("Misc_VirtualSize"), used_size)
+        pack_into("<I", image, tail.get_field_absolute_offset("SizeOfRawData"), raw_size)
+        pack_into("<I", image, optional.get_field_absolute_offset("SizeOfImage"),
+                  aligned(tail.VirtualAddress + used_size, optional.SectionAlignment))
+        pack_into("<I", image, optional.get_field_absolute_offset("SizeOfCode"),
+                  optional.SizeOfCode + raw_size - tail.SizeOfRawData)
+        image.extend(body.ljust(raw_size - tail.SizeOfRawData, b"\0"))
     pack_into("<II", image, unwind_directory.get_file_offset(), unwind_table - base, len(unwind_data))
     pack_into("<II", image, relocation_directory.get_file_offset(), reloc_table - base, len(relocation_data))
-    image.extend(body.ljust(raw_size - tail.SizeOfRawData, b"\0"))
     with target.open("xb") as stream:
         stream.write(image)
