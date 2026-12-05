@@ -617,7 +617,7 @@ namespace GroundworkLauncher {
                         sessionPackages.Items.Add(new SessionRow(DescribeMod(package)), true);
                 } else {
                     if (site.Map != null) sessionPackages.Items.Add(new SessionRow(DescribeMod(site.Map)), true);
-                    foreach (var package in AvailablePlacements(site).Concat(AvailableVehicles())) {
+                    foreach (var package in AvailablePlacements(site).Concat(AvailableVehicles()).Concat(AvailableDialMods())) {
                         int index = sessionPackages.Items.Add(new SessionRow(DescribeMod(package), package),
                             IsSessionSelected(package));
                         if (current != null && current.Package != null && Store.Key(current.Package) == Store.Key(package))

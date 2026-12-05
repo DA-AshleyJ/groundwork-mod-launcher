@@ -41,6 +41,7 @@ namespace GroundworkLauncher {
         }
     }
     internal sealed partial class Store {
+        internal const string ControlDialRole = "control-dial";
         public static readonly string[] Categories = {"Scripts / Tools", "Maps", "Vehicles",
             "Items", "Production Facilities", "Prefabs"};
         public static readonly string[] Sizes = {"1024x700", "1280x800", "1600x900", "1920x1080"};
@@ -177,7 +178,7 @@ namespace GroundworkLauncher {
         }
         static bool GameMod(Mod mod) {
             return mod.Category == "Vehicles" || mod.Category == "Maps" || !String.IsNullOrEmpty(mod.MapTarget) ||
-                mod.RuntimeRole == "aggregate-tipper-pto";
+                mod.RuntimeRole == "aggregate-tipper-pto" || mod.RuntimeRole == ControlDialRole;
         }
         static bool SameFile(string left, string right) {
             return String.Equals(left, right, StringComparison.OrdinalIgnoreCase);
@@ -418,6 +419,41 @@ namespace GroundworkLauncher {
             string executable = Path.Combine(directory, "Groundwork Shared Vehicle Mods.exe");
             if (!File.Exists(executable)) throw new IOException("The prepared vehicle executable was not produced.");
             return executable;
+        }
+
+        public string PrepareControlDial(Settings settings, string executable, Mod dial, bool stock) {
+            string source = stock ? CompatibleGame(settings) : Path.GetDirectoryName(executable);
+            if (stock) executable = Path.Combine(source, "game.exe");
+            string stamp = Hash(executable).Substring(0, 16) + "-" +
+                Hash(dial.File).Substring(0, 16) + "-" + Hash(Builder).Substring(0, 16);
+            string folder = stock ? Path.Combine(Home, "Control Dial Runtimes", stamp) : source;
+            string filename = stock ? "game.exe" : "Control Dial " + stamp + ".exe";
+            string output = Path.Combine(folder, filename);
+            if (File.Exists(output)) return output;
+
+            Directory.CreateDirectory(stock ? Path.GetDirectoryName(folder) : folder);
+            string temporary = stock ? folder + "." + Guid.NewGuid().ToString("N") :
+                Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp.exe");
+            try {
+                if (stock) {
+                    Directory.CreateDirectory(temporary);
+                    StageMapFiles(source, temporary);
+                    string appId = Path.Combine(temporary, "steam_appid.txt");
+                    if (!File.Exists(appId)) File.WriteAllText(appId, "5306540\r\n");
+                }
+                CallBuilder("--project", Project, "--control-dial", dial.File, executable,
+                    stock ? Path.Combine(temporary, filename) : temporary);
+                try {
+                    if (stock) Directory.Move(temporary, folder);
+                    else File.Move(temporary, output);
+                } catch (IOException) {
+                    if (!File.Exists(output)) throw;
+                }
+                return output;
+            } finally {
+                if (stock && Directory.Exists(temporary)) Directory.Delete(temporary, true);
+                else if (File.Exists(temporary)) File.Delete(temporary);
+            }
         }
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool CreateHardLink(string newFile, string existingFile, IntPtr unused);
@@ -726,6 +762,8 @@ namespace GroundworkLauncher {
         }
         void ShowVehicleSession() {
             var selected = SessionVehicles();
+            var dial = DialFor(worksites[launchTarget.SelectedIndex]);
+            if (dial != null) selected.Add(dial);
             bool stock = selected.Count == 0;
             using (var dialog = new Form { Text = "Selected session", StartPosition = FormStartPosition.CenterParent,
                 BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(535, 368), Padding = new Padding(18),
@@ -735,7 +773,7 @@ namespace GroundworkLauncher {
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                layout.Controls.Add(TextLabel(stock ? "Stock game" : "Vehicle session · Slot " + (saveSlot.SelectedIndex + 1),
+                layout.Controls.Add(TextLabel(stock ? "Stock game" : "Session packages",
                     17, Ink, FontStyle.Bold), 0, 0);
                 var status = TextLabel(stock ? "Stock vehicles and saves are available." :
                     selected.Count + (selected.Count == 1 ? " selected package" : " selected packages"), 10, Fade);
@@ -749,6 +787,7 @@ namespace GroundworkLauncher {
                 foreach (var mod in selected.OrderBy(mod => mod.Category == "Vehicles" ? 0 : 1)
                         .ThenBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase))
                     list.Items.Add(new ListViewItem(new[] {mod.Name,
+                        mod.RuntimeRole == Store.ControlDialRole ? "Interface" :
                         mod.RuntimeRole == "aggregate-tipper-pto" ? "Required tool" : "Vehicle"}));
                 var warning = TextLabel("No mods selected for this launch.", 10, Fade);
                 warning.Anchor = AnchorStyles.None;
@@ -768,7 +807,7 @@ namespace GroundworkLauncher {
             }
         }
         static bool InGame(Mod mod) { return mod.Category == "Vehicles" || WorldMod(mod) ||
-            mod.RuntimeRole == "aggregate-tipper-pto"; }
+            mod.RuntimeRole == "aggregate-tipper-pto" || mod.RuntimeRole == Store.ControlDialRole; }
         static bool WorldMod(Mod mod) { return mod.Category == "Maps" || !String.IsNullOrEmpty(mod.MapTarget); }
         static bool RunnableTool(Mod mod) {
             if (mod.Category != "Scripts / Tools") return false;
@@ -843,6 +882,15 @@ namespace GroundworkLauncher {
             return worksite.Kind == WorksiteKind.Legacy ? new List<Mod>() : SessionVehicles();
         }
 
+        IEnumerable<Mod> AvailableDialMods() {
+            return settings.Mods.Where(mod => mod.RuntimeRole == Store.ControlDialRole);
+        }
+
+        Mod DialFor(Worksite worksite) {
+            return worksite.Kind == WorksiteKind.Legacy ? null :
+                AvailableDialMods().FirstOrDefault(IsSessionSelected);
+        }
+
         IEnumerable<Mod> AvailablePlacements(Worksite worksite) {
             if (String.IsNullOrEmpty(worksite.Slug)) return Enumerable.Empty<Mod>();
             return settings.Mods.Where(mod => mod.MapTarget == worksite.Slug)
@@ -866,6 +914,8 @@ namespace GroundworkLauncher {
         string[] SessionPackageNames(Worksite worksite, List<Mod> vehicles) {
             var names = MapPackagesFor(worksite).Concat(vehicles.OrderBy(mod => mod.Category == "Vehicles" ? 0 : 1)
                 .ThenBy(mod => mod.Name)).Select(DescribeMod).ToList();
+            var dial = DialFor(worksite);
+            if (dial != null) names.Add(DescribeMod(dial));
             if (names.Count == 0) names.Add("No mods selected");
             if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto())) names.Add("Groundwork PTO required");
             return names.ToArray();
@@ -936,6 +986,8 @@ namespace GroundworkLauncher {
                 detailBody.Text += "\r\n\r\nTarget map: " + mod.MapTarget;
             if (mod != null && mod.RuntimeRole == "aggregate-tipper-pto")
                 detailBody.Text = "Required by the UK Aggregate Tipper. Enable it for shared vehicle sessions.";
+            if (mod != null && mod.RuntimeRole == Store.ControlDialRole)
+                detailBody.Text = "Refreshed dial icons, smoother highlights and steadier stick selection in Groundwork 0.1.4.8.";
             if (mod != null && (mod.Requires ?? new string[0]).Contains("groundwork-pto")) {
                 var dependency = Pto();
                 detailBody.Text += "\r\nRequires Groundwork PTO: " +
@@ -954,7 +1006,7 @@ namespace GroundworkLauncher {
             bool mapSession = UsesMapRuntime(worksite);
             bool plainStock = !legacy && !mapSession && vehicles.Count == 0;
             bool hasSoloSlot = !legacy;
-            session.Enabled = !busy && (mapSession || legacy || vehicles.Count > 0);
+            session.Enabled = !busy && (mapSession || legacy || vehicles.Count > 0 || DialFor(worksite) != null);
             onlinePlay.Enabled = !busy && !legacy;
             launch.Enabled = !busy;
             saveSlot.Visible = !mapSession && !legacy && !plainStock;
@@ -999,7 +1051,8 @@ namespace GroundworkLauncher {
             return vehicles;
         }
         static string DescribeMod(Mod mod) {
-            string kind = mod.RuntimeRole == "aggregate-tipper-pto" ? "Required tool" : mod.Category;
+            string kind = mod.RuntimeRole == Store.ControlDialRole ? "Interface" :
+                mod.RuntimeRole == "aggregate-tipper-pto" ? "Required tool" : mod.Category;
             return mod.Name + "  ·  " + kind;
         }
         static bool RequiresPto(Mod mod) {
@@ -1026,6 +1079,7 @@ namespace GroundworkLauncher {
                 if (dependency != null && dependency != mod) dependency.Enabled = previousDependency;
                 footer.Text = error.Message;
             }
+            if (mod.RuntimeRole == Store.ControlDialRole) sessionSelections.Remove(Store.Key(mod));
             RefreshRows();
         }
         async Task RefreshLibrary(bool migrate) {
@@ -1118,6 +1172,7 @@ namespace GroundworkLauncher {
             bool legacy = worksite.Kind == WorksiteKind.Legacy;
             if (online && legacy) return;
             var vehicles = VehiclesFor(worksite);
+            var dial = DialFor(worksite);
             var maps = MapPackagesFor(worksite);
             var placements = maps.Where(mod => !String.IsNullOrEmpty(mod.MapTarget)).ToList();
             bool mapSession = UsesMapRuntime(worksite);
@@ -1132,6 +1187,7 @@ namespace GroundworkLauncher {
                 if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto()))
                     throw new InvalidOperationException("Enable Groundwork PTO for the UK Aggregate Tipper.");
                 var packages = maps.Concat(vehicles).ToList();
+                if (dial != null) packages.Add(dial);
                 if (packages.Any(mod => !File.Exists(mod.File)))
                     throw new IOException("A selected package is missing. Refresh the Mods folder before launching.");
                 if (Process.GetProcesses().Any(process => process.MainWindowTitle == "Groundwork Simulator"))
@@ -1144,6 +1200,8 @@ namespace GroundworkLauncher {
                     ? store.PrepareMaps(settings, maps.Where(mod => mod.Category == "Maps").ToList(), placements)
                     : mapSession ? store.PrepareCurrentMap(settings, worksite.Map, placements, vehicles)
                     : vehicles.Count > 0 ? store.PrepareVehicles(settings, vehicles) : Path.Combine(settings.Game, "game.exe"));
+                if (dial != null) path = await Task.Run(() =>
+                    store.PrepareControlDial(settings, path, dial, !mapSession && vehicles.Count == 0));
                 if (online && !await ReviewOnlineSetup(path, packages)) {
                     footer.Text = "Online launch cancelled.";
                     return;

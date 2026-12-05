@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 from vehicle_man import MAN, read_man
+from control_dial import MOD_ID as DIAL, read_manifest as read_dial
 
 TIPPER = "uk-aggregate-tipper"
 PTO = "groundwork-pto"
@@ -99,6 +100,8 @@ def read_addon(path):
                 header = json.loads(read_member(archive, "manifest.json", 4096))
                 if isinstance(header, dict) and header.get("mod_id") == MAN:
                     return read_man(path)
+                if isinstance(header, dict) and header.get("mod_id") == DIAL:
+                    return Addon(read_dial(path), {})
         except (BadZipFile, KeyError, NotImplementedError, RuntimeError) as error:
             raise ValueError("Invalid add-on archive.") from error
     if path.stat().st_size > 8 * 1024 * 1024:

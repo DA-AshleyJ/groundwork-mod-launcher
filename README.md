@@ -54,6 +54,7 @@ Mod repositories: [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-b
   <img src="docs/mod-screenshots/volvo-l120h.jpg" alt="Volvo L120H with its bucket raised beside the haul road in Groundwork Simulator" width="680">
 
 - [UK Aggregate Tipper v2](downloads/uk-aggregate-tipper.gwsmod?raw=1) and its required [Groundwork PTO](downloads/groundwork-pto.gwsmod?raw=1). The Steam 0.1.4.8 cargo preview adds a rising soil layer, excavator fill readout and staged tipping. Import both after rebuilding the launcher helper. See the [controls and preview limits](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together). The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
+- [Groundwork Control Dial](downloads/groundwork-control-dial.gwsmod?raw=1) adds rounded icons, smoother highlights and steadier stick selection. Import it under **Scripts / Tools** in the current launcher. It supports stock, map and vehicle sessions on Groundwork 0.1.4.8.
 
   <img src="docs/mod-screenshots/uk-aggregate-tipper.jpg" alt="UK Aggregate Tipper hitched to a truck with its tipper bed raised in Groundwork Simulator" width="680">
 

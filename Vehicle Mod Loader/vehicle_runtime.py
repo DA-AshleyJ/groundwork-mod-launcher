@@ -32,7 +32,7 @@ LAUNCH_EXE = "Groundwork Vehicle Mod.exe"
 sys.path.insert(0, str(PROJECT))
 import build_volvo_override as backend
 from vehicle_package import pack_vehicle, read_package
-from vehicle_tipper import PTO, TIPPER, build_seed, read_addon, seed_fingerprint, validate_cargo_pair
+from vehicle_tipper import DIAL, PTO, TIPPER, build_seed, read_addon, seed_fingerprint, validate_cargo_pair
 from pto_gameplay_gate import patch_pto_gameplay_gate
 from vehicle_man import MAN, STARTER_MAP, build_man, runtime_assets, save_profile as man_profile, seed_controls, seed_starter
 
@@ -456,6 +456,8 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
         if path.suffix.casefold() == ".gwsmod":
             addon = read_addon(path)
             mod_id = addon.metadata["mod_id"]
+            if mod_id == DIAL:
+                raise ValueError("Apply the Control Dial after preparing the game runtime.")
             if mod_id in addons:
                 raise ValueError(f"Duplicate add-on: {mod_id}")
             addons[mod_id] = addon

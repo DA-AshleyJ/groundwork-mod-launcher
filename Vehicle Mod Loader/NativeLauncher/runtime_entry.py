@@ -8,6 +8,7 @@ import sys
 import vehicle_runtime
 from vehicle_man import save_profile as man_save_profile
 from vehicle_tipper import read_addon
+from control_dial import build_dial, read_manifest as read_dial
 
 
 def main():
@@ -20,12 +21,18 @@ def main():
     parser.add_argument("--game", type=Path)
     parser.add_argument("--library", type=Path)
     parser.add_argument("--validate", type=Path)
+    parser.add_argument("--control-dial", type=Path, nargs=3, metavar=("PACKAGE", "SOURCE", "OUTPUT"))
     parser.add_argument("--profile")
     parser.add_argument("--save-profile-only", action="store_true")
     parser.add_argument("--has-tipper", action="store_true")
     parser.add_argument("--has-man", action="store_true")
     parser.add_argument("packages", type=Path, nargs="*")
     args = parser.parse_args()
+    if args.control_dial:
+        package, source, output = args.control_dial
+        read_dial(package)
+        build_dial(source, output)
+        return
     if args.validate:
         if args.validate.suffix.casefold() == ".gwsmod":
             metadata = read_addon(args.validate).metadata
