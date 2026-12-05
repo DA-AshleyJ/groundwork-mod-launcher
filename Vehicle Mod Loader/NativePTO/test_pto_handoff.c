@@ -158,9 +158,48 @@ static void man_handoff(void) {
     assert(!pto_hooklift_is_current() && engine[0] == 0);
 }
 
+static void flatbed_candidates(void) {
+    unsigned char world[0x3178] = {0}, machine[0x620] = {0}, bodies[4][0x238] = {0};
+    const unsigned char *fleet = machine, *body_vector = bodies[0];
+    const char *const identities[] = {
+        "runtime-low-loader-1", "runtime-low-loader-B",
+        "runtime-low-loader-C", "runtime-low-loader-2",
+    };
+    const float x_positions[] = {1.0f, 1.7f, 0.6f, 0.1f};
+    const uint64_t one = 1, count = _countof(identities), length = 20;
+    const float w = 1.0f, y = -1.755f, z = -4.43f;
+    memcpy(world + 0x2e48, &fleet, sizeof fleet);
+    memcpy(world + 0x2e50, &one, sizeof one);
+    memcpy(world + 0x29f0, &body_vector, sizeof body_vector);
+    memcpy(world + 0x29f8, &count, sizeof count);
+    for (unsigned i = 0; i < _countof(bodies); ++i) {
+        memcpy(bodies[i] + 0x48, &identities[i], sizeof identities[i]);
+        memcpy(bodies[i] + 0x50, &length, sizeof length);
+        memcpy(bodies[i] + 0x184, &w, sizeof w);
+        memcpy(bodies[i] + 0x188, &x_positions[i], sizeof x_positions[i]);
+        memcpy(bodies[i] + 0x18c, &y, sizeof y);
+        memcpy(bodies[i] + 0x190, &z, sizeof z);
+    }
+    hook_count = 2;
+    hook_samples[1][0] = 1.0f;
+    body_prompt(world, 0);
+    unsigned nearest = 2166136261u;
+    for (const char *c = identities[2]; *c; ++c)
+        nearest = (nearest ^ (unsigned char)*c) * 16777619u;
+    assert(candidate_hash == nearest && body_actions == PTO_BODY_CONNECT);
+    assert(wcsstr(prompt, L"Connect Flatbed"));
+
+    memcpy(bodies[1], &one, sizeof one);
+    bodies[1][0x232] = 2;
+    body_prompt(world, 0);
+    assert(!candidate_hash && body_actions == PTO_BODY_SECURE);
+    assert(!wcscmp(prompt, L"Flatbed connected"));
+}
+
 int main(void) {
     uk_handoffs();
     man_handoff();
+    flatbed_candidates();
     const char *const flatbeds[] = { "runtime-low-loader-1", "runtime-low-loader-A", "runtime-low-loader-Z" };
     unsigned capabilities = 0;
     assert(!wcscmp(body_profile("runtime-low-loader-0", 20, &capabilities), L"runtime-low-loader-0"));

@@ -11,6 +11,7 @@ Start by importing the unedited starter for your category and testing it in a di
 
 ## Contents
 
+- [Build and import in the launcher](#build-and-import-in-the-launcher)
 - [Developer tools](#developer-tools)
   - [Convert source assets](#convert-source-assets)
   - [Convert spreadsheet placements](#convert-spreadsheet-placements)
@@ -29,13 +30,31 @@ Start by importing the unedited starter for your category and testing it in a di
   - [Validate a vehicle from the command line](#validate-a-vehicle-from-the-command-line)
   - [Check a custom map in-game](#check-a-custom-map-in-game)
 
+## Build and import in the launcher
+
+Open **Mods → Build mod…**. Choose the source type, browse to your file or folder, and click **Build and import**. The launcher checks the source, builds the package and adds it to your Mods library. New game mods start enabled. An update with the same ID keeps its previous enabled state. The source stays in your project folder.
+
+![Mods library after building Loader Workshop, Starter Worksite and Starter Trommel. The Status column shows that all three are enabled.](docs/guide-images/developer-installed-mods.png)
+
+**Choose what you are building**
+
+- **Vehicle model (GLB)** → choose an exported GLB with the 14 named [WL-19 mesh roots](#model-export). Check the proposed display name and ID. The packer orders the roots automatically and writes the manifest and checksums.
+- **Map export folder** → choose the folder that directly contains `manifest.json`, `project.json` and the terrain files. The builder recalculates the export content hash. If you already have a complete `.groundwork-simulator-map` archive, import it directly.
+- **Placement or tool manifest (JSON)** → choose your [placement manifest](#complete-package-example) for an item, facility or prefab, or a Scripts / Tools manifest. To run a stand-alone script, use **Import mods** under **Scripts / Tools**.
+
+After a successful build, use **Show file** on the library row to locate the distributable package. Switch to **Play** to choose the map and review **Session mods**. Use an empty slot for a new test. For existing saves, restore their map and package selection before opening them.
+
+The Windows launcher bundles the packer. Check the [game build and vehicle runtime prerequisites](README.md#runtime-support) before playtesting. The CLI examples below cover batch builds and optional payloads such as audio and dealer artwork.
+
+For a first build, download the [Starter Trommel manifest](examples/Starter%20Trommel.manifest.json?raw=1). Pick **Placement or tool manifest (JSON)**, select the file and build it. Then choose **MAIN MAP v2** under **Play** and check **Starter Trommel** under **Session mods**.
+
 ## Developer tools
 
 Run these examples from the repository root with Python 3.14. The packager uses the standard library. Omit `-o` to check packager inputs without writing anything. Use `--help` on any command for its inputs and flags.
 
 ```powershell
 python tools/modkit.py requirements vehicle
-python tools/modkit.py pack-vehicle loader.glb --name "My Loader" --id my-loader --thumbnail thumbnail.png --audio audio -o my-loader.gwsvehicle
+python tools/modkit.py pack-vehicle loader.glb --normalise --name "My Loader" --id my-loader --thumbnail thumbnail.png --audio audio -o my-loader.gwsvehicle
 python tools/modkit.py pack-map map-export-folder -o my-quarry.groundwork-simulator-map
 python tools/modkit.py pack-mod manifest.json -o my-placements.gwsmod
 python tools/modkit.py check my-loader.gwsvehicle my-quarry.groundwork-simulator-map my-placements.gwsmod
@@ -135,6 +154,8 @@ The size and hash above are placeholders. The packer fills them with the byte co
 
 ### Model export
 
+![Build mod dialog with Vehicle model (GLB) selected, showing the source, display name, stable ID and Build and import button.](docs/guide-images/developer-build-vehicle.png)
+
 The shared 0.1.4.8 runtime uses WL-19 geometry and joint bindings. Export a binary glTF 2.0 file with exactly these 14 nodes, in this exact order in both the glTF node array and default scene:
 
 ![WL-19 node order in two rows. All 14 nodes are at the same level.](docs/guide-images/wl19-node-order.svg)
@@ -150,6 +171,10 @@ To inspect this geometry yourself, extract `model.glb` from [Starter Loader](exa
 Each node must be a root with its own triangle mesh and no children. Keep the four wheel centres and the origins for the door, articulation, boom, bucket and rams aligned with the corresponding WL-19 joints. The packer validates structure and naming. Check joint positions, articulation and the full lift, curl and dump range in the game. Embed the single binary buffer and all textures. The GLB limit is 128 MiB.
 
 In Blender's Outliner, check that the required meshes are siblings. If a wheel or hydraulic part sits underneath an armature, empty or another mesh, resolve the hierarchy before export and preserve the part's transform and alignment. Check the exported GLB and run the packer even if the model looks right in the viewport. The converter orders the roots for the runtime.
+
+![Build mod displaying the error Expected a binary glTF 2.0 file for an incomplete source. The dialog remains open so the author can choose a corrected export.](docs/guide-images/developer-model-error.png)
+
+For that error, export **glTF Binary (.glb)** in Blender and select the new file. If the builder lists missing or duplicate nodes, match the reported names to the [order diagram above](#model-export), fix the Outliner hierarchy or naming and export again.
 
 The source packer is [`pack_vehicle`](Vehicle%20Mod%20Loader/vehicle_package.py) in `Vehicle Mod Loader/vehicle_package.py`. From the repo root, start Python with the module directory on the import path:
 
@@ -190,6 +215,8 @@ To add a supported native vehicle or body, implement its adapter and provide a p
 
 ## Maps
 
+![Build mod dialog with Map export folder selected and Starter Worksite Export in the Source field. The manifest supplies the name and slug.](docs/guide-images/developer-build-map.png)
+
 ### Archive layout
 
 ```text
@@ -219,6 +246,8 @@ Use the slug from the map manifest in `target_map`. Use the map's display name i
 
 ### Complete package example
 
+![Build mod dialog with Placement or tool manifest selected and Starter Trommel.manifest.json as source.](docs/guide-images/developer-build-placement.png)
+
 ```text
 starter-trommel.gwsmod
 └── manifest.json
@@ -242,20 +271,10 @@ starter-trommel.gwsmod
 }
 ```
 
-For the other world categories, use their matching sample manifests below. To build an example from the repository root in Windows PowerShell or PowerShell 7, run:
+For the other world categories, use their matching sample manifests below. Select the JSON file in **Mods → Build mod…**, or build a package from the repository root:
 
 ```powershell
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$example = (Resolve-Path 'examples/Starter Trommel.manifest.json').Path
-$output = Join-Path (Get-Location).Path 'starter-trommel.gwsmod'
-$zip = [IO.Compression.ZipFile]::Open($output, [IO.Compression.ZipArchiveMode]::Create)
-try {
-    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-        $zip, $example, 'manifest.json'
-    ) | Out-Null
-} finally {
-    $zip.Dispose()
-}
+python tools/modkit.py pack-mod "examples/Starter Trommel.manifest.json" -o starter-trommel.gwsmod
 ```
 
 Use a fresh output filename for each build. Keep `mod_id` stable across updates. IDs and target slugs use 1–64 lower-case letters, digits, underscores or hyphens, starting with a letter or digit. Positions are world coordinates. The adapter validates X and Z against the map footprint.
@@ -267,6 +286,8 @@ Include 1–512 placements. Each needs a stock `asset_id` and a numeric `positio
 - **Prefabs** accepts stock prop `assetId` values present in the target map, such as `village-house` on `main-map-v2`. One package can place several props. Each can optionally specify a positive `scale` up to 8. [Starter Site Cabin example](examples/Starter%20Site%20Cabin.manifest.json)
 
 In **Play**, choose the target map, tick the packages under **Session mods**, then launch into an empty slot. The adapter creates a new variant using stock meshes and behaviour. Custom models and production logic need a separate game runtime integration.
+
+![Play on MAIN MAP v2 with Starter Trommel checked in Session mods and an empty save slot selected.](docs/guide-images/developer-placement-in-play.png)
 
 ## Scripts / Tools
 

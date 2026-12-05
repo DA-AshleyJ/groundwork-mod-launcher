@@ -233,6 +233,7 @@ static void body_prompt(const unsigned char *world, unsigned travel) {
         GetPrivateProfileStringW(L"Platforms", key, supported == PTO_BODY_SECURE ? L"Flatbed" : L"Tipper",
                                  name, _countof(name), profile_ini);
         if (read_u64(body) == 1 && read_u64(body + 8) == active) {
+            candidate_hash = 0;
             const BOOL stowed = body[0x232] == 2 && body[0x230] == 0;
             const BOOL grounded = body[0x232] == 4 && body[0x230] == 0 &&
                                   read_float(body + 0x1e4) == 1.f;

@@ -149,6 +149,8 @@ namespace GroundworkLauncher {
                 WrapContents = false, Margin = new Padding(0, 3, 0, 5) };
             import = Action("Import mods", true);
             import.Click += async delegate { await ImportMods(); };
+            authorMod = Action("Build mod…");
+            authorMod.Click += async delegate { await BuildAndImportMod(); };
             openMods = Action("Open folder");
             openMods.Click += delegate {
                 try { Process.Start("explorer.exe", "\"" + store.EnsureModsFolder(settings) + "\""); }
@@ -156,7 +158,7 @@ namespace GroundworkLauncher {
             };
             refreshMods = Action("Refresh");
             refreshMods.Click += async delegate { await RefreshLibrary(false); };
-            libraryToolbar.Controls.AddRange(new Control[] {import, openMods, refreshMods});
+            libraryToolbar.Controls.AddRange(new Control[] {import, authorMod, openMods, refreshMods});
             library.Controls.Add(libraryToolbar, 0, 2);
 
             var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,

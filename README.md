@@ -26,14 +26,14 @@ The library shows installed, enabled, disabled and on-demand or stored counts. *
 
 ## Runtime support
 
-- Vehicles use the tested 0.1.4.8 Steam build. Loader-only sessions use the matching local Volvo Additive Live Displays.exe template. The helper expects this template in rea-backends/Per-machine-playtest. The expected hash lives in build_shared_vehicle_dealer.py. The template and its artwork are external inputs.
+- Vehicles use the tested Steam 0.1.4.8 build. The launcher builds an isolated runtime from your local Steam copy and assigns dealer entries to the packages selected for the session. A verified private live-display template is optional for packages that request `volvo-full-dash`. Without it, those packages use the stock WL-19 instrumentation.
 - Maps and world placements run on the tested 0.1.4.8 Steam build. Choose the map in the launcher. To reopen existing legacy worlds, follow the [legacy map setup guide](docs/INSTALLING-MODS.md#map-game-folder-0147). Put the original Menu Map Selector 0.3.2 build data for 0.1.4.7 in Vehicle Mod Loader/NativeLauncher/MapPatch. The expected filenames are menu-patch-data.json and menu-payload.bin. The launcher stages and verifies a separate executable, then configures an isolated map save profile.
 - Enable placement packages before choosing their target map in the launcher. On 0.1.4.8 each map, placement and vehicle combination has its own mod save.
 - A copied stock-map save can run with stock vehicles in 0.1.4.8. The Volvo L120H falls back to the WL-19 and the UK Aggregate Tipper falls back to the Platform Trailer. [Tested vehicle save compatibility](docs/INSTALLING-MODS.md#play-a-copied-save-with-stock-vehicles)
 
 ## Author a mod
 
-The [developer tools](MOD-AUTHORING.md#developer-tools) convert source models, images, heightmaps and audio, package mods, and check archives before import. The [format reference](MOD-AUTHORING.md#file-formats-at-a-glance) lists the required files, vehicle nodes and supported asset IDs.
+Use [**Mods → Build mod…**](MOD-AUTHORING.md#build-and-import-in-the-launcher) to build and import a vehicle GLB, extracted map export or placement manifest. The [CLI developer tools](MOD-AUTHORING.md#developer-tools) also support batch packaging, asset conversion and optional payloads. The [format reference](MOD-AUTHORING.md#file-formats-at-a-glance) lists the required files, vehicle nodes and supported asset IDs.
 
 ## Download mods
 

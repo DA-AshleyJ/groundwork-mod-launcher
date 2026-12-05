@@ -679,7 +679,7 @@ namespace GroundworkLauncher {
         string category = "All mods";
         readonly Dictionary<string, Button> navigation = new Dictionary<string, Button>();
         DataGridView grid;
-        Button launch, import, toggle, tool, configure, openMods, refreshMods, issuesButton, session;
+        Button launch, import, authorMod, toggle, tool, configure, openMods, refreshMods, issuesButton, session;
         Label title, subtitle, detailTitle, detailKind, detailBody, detailStatus, footer;
         List<string> issues = new List<string>();
         CoverImage preview;
@@ -975,7 +975,7 @@ namespace GroundworkLauncher {
                 " disabled  ·  " + (installed - active - disabled) + " tools / stored";
             issuesButton.Visible = issues.Count > 0;
             issuesButton.Text = issues.Count + (issues.Count == 1 ? " folder issue" : " folder issues");
-            toggle.Enabled = tool.Enabled = import.Enabled = configure.Enabled =
+            toggle.Enabled = tool.Enabled = import.Enabled = authorMod.Enabled = configure.Enabled =
                 openMods.Enabled = refreshMods.Enabled = issuesButton.Enabled = !busy;
         }
         Mod Pto() {
@@ -1047,7 +1047,9 @@ namespace GroundworkLauncher {
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
                 paths = picker.FileNames;
             }
-            string target = category;
+            await ImportFiles(paths, category);
+        }
+        async Task ImportFiles(string[] paths, string target) {
             busy = true; footer.Text = "Validating and copying packages…"; ShowDetail();
             var previous = settings.Mods.ToList();
             var pending = settings.PendingImports;

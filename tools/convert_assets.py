@@ -57,9 +57,13 @@ def normalise_glb(data):
         except ValueError:
             # The node array can already be correct while the root order differs.
             pass
-    if len(document["scenes"]) != 1 or any(node.get("children") for node in nodes):
+    scenes = document.get("scenes")
+    if (not isinstance(scenes, list) or len(scenes) != 1 or not isinstance(scenes[0], dict)
+            or any(node.get("children") for node in nodes)):
         raise ValueError("Use a single scene with 14 unparented mesh roots")
-    if sorted(document["scenes"][0]["nodes"]) != list(range(len(WL19_PARTS))):
+    roots = scenes[0].get("nodes")
+    if (not isinstance(roots, list) or any(type(index) is not int for index in roots)
+            or sorted(roots) != list(range(len(WL19_PARTS)))):
         raise ValueError("All 14 WL-19 parts must be roots of the exported scene")
     if (document.get("animations") or document.get("skins") or document.get("extensions")
             or document["scenes"][0].get("extensions") or any(node.get("extensions") for node in nodes)):

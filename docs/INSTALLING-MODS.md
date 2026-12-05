@@ -15,7 +15,7 @@ Open **Launcher settings** in the top-right corner.
 1. Beside **Steam game folder**, click **Browse** and select the folder that directly contains `game.exe`. In Steam, right-click Groundwork Simulator and choose **Manage → Browse local files** to find it.
 2. Click **Save settings**. The launcher creates the `Mods` folder inside the game folder.
 
-The tested Steam build for maps, placements and vehicles is 0.1.4.8. Loader-only sessions also need [the shared runtime template](../README.md#runtime-support). Fill in the [legacy folder](#map-game-folder-0147) only if you use a separate 0.1.4.7 copy.
+The tested Steam build for maps, placements and vehicles is 0.1.4.8. Vehicle sessions build their runtime from that Steam installation. Fill in the [legacy folder](#map-game-folder-0147) only if you use a separate 0.1.4.7 copy.
 
 Example layout on Windows:
 
@@ -150,6 +150,6 @@ Edit `[Keys]` to change the bindings. PTO defaults to `P` or `NUMPAD0`. The pane
 | The game rejects a selected map | Check the Steam build, the map export's terrain entries, byte counts and checksum. Launch a fresh map or placement combination from the launcher. |
 | A placement variant fails to build | Check `target_map`, enable the target if it is custom, and confirm that every asset ID and X/Z position is valid for that map. |
 | Windows cannot create or write Mods | Check that the configured game directory is writable by your Windows account. The game can also be installed through Steam in a writable library. |
-| Launch says the shared template is missing | Follow the exact compatibility paths in the README. A matching game build and the verified local runtime template are separate prerequisites. |
+| Launch says the shared-loader runtime template is missing or changed | Extract the full [current Windows launcher release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest), including the bundled builder. It builds the runtime from the checked Steam 0.1.4.8 installation. |
 
 The [mod authoring guide](../MOD-AUTHORING.md) documents package fields, exact model names and pre-release checks.

@@ -33,6 +33,7 @@ $resources += foreach ($id in $dealer) {
     ('"' + (Join-Path $native "Launcher.cs") + '"'),
     ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
     ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
+    ('"' + (Join-Path $native "Authoring.cs") + '"'),
     ('"' + (Join-Path $native "MapPlacements.cs") + '"')
 ) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
 & $csc "@$rsp"
@@ -54,5 +55,5 @@ $manArtwork = Join-Path $artwork "man-hooklift-dealer.png"
 $tipperArtwork = Join-Path $artwork "man-tipper-dealer.png"
 $flatbedArtwork = Join-Path $artwork "man-flatbed-dealer.png"
 $volvoArtwork = Join-Path $artwork "volvo-l120h-dealer.png"
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }
