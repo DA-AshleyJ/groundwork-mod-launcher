@@ -7,7 +7,7 @@ from struct import iter_unpack, pack, pack_into, unpack_from
 
 from build_volvo_additive_probe import CLOUD_APP_ENABLED, CLOUD_APP_IAT, STOCK_PROFILE, assemble
 from build_volvo_override import STEAM_0148, STEAM_0148_INDEX_CALLS, aligned, pefile
-from man_body_dealer_fleet import patch_trailer_fleet
+from man_body_dealer_fleet import patch_man_machine_fleet, patch_trailer_fleet
 from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DEALER_ID, OFFER_SLOTS, runtime_save_profile, loader_offers
 
 
@@ -512,6 +512,9 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
 
     if man_seed or tipper:
         patch_trailer_fleet(jump, stub, compare, man=bool(man_seed), tipper=tipper)
+    if man_seed:
+        patch_man_machine_fleet(jump, stub, compare, spawn_id=MAN_SPAWN,
+                               dealer_kind=MAN_DEALER_ID, native_kind=MAN_BASE_KIND)
 
     # The UI clears a pending delivery when its expected spawn ID appears
     # in the fleet. Both native formatters use the same fleet index and

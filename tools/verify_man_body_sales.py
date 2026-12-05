@@ -1,9 +1,11 @@
 """Regression cases for the emitted Groundwork dealer fleet routes."""
 
-from struct import pack, unpack
+from struct import pack, pack_into, unpack
 
 from unicorn.x86_const import (
-    UC_X86_REG_RAX, UC_X86_REG_RBP, UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9,
+    UC_X86_REG_RAX, UC_X86_REG_RBP, UC_X86_REG_RCX, UC_X86_REG_RDI, UC_X86_REG_RDX,
+    UC_X86_REG_RSI, UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_R13, UC_X86_REG_R14,
+    UC_X86_REG_R15,
 )
 
 
@@ -84,3 +86,59 @@ def verify_trailer_fleet(run, scratch):
         )
         assert cpu.reg_read(UC_X86_REG_RAX) == expected, f"Wrong owned count for {category}:{kind:#x}"
     print("Verified distinct owned counts and sale rows for MAN bodies, the UK tipper and stock trailers")
+    verify_machine_fleet(run, scratch)
+
+
+def verify_machine_fleet(run, scratch):
+    world, fleet, frame = scratch + 0x2000, scratch + 0x7000, scratch + 0x11000
+    ready, exhausted = 0x144C4D0CA, 0x144C4CE3C
+    for identities in ((b"hooklift-probe-truck", b"runtime-spawn-8-k440"),
+                       (b"runtime-spawn-8-k440", b"hooklift-probe-truck"),
+                       (b"runtime-spawn-8-k440", b"runtime-spawn-9-k440")):
+        records = bytearray(len(identities) * 0x620)
+        writes = [
+            (world + 0x2E48, pack("<QQ", fleet, len(identities))),
+            (frame + 0x7B0, pack("<QQ", world, fleet + len(records))),
+        ]
+        for index, identity in enumerate(identities):
+            pointer = scratch + 0x6000 + index * 0x40
+            pack_into("<QQ", records, index * 0x620 + 8, pointer, len(identity))
+            records[index * 0x620 + 0x616] = 9
+            writes.append((pointer, identity))
+        writes.append((fleet, bytes(records)))
+
+        for kind in (2, 9):
+            indices = [index for index, identity in enumerate(identities)
+                       if (identity == b"hooklift-probe-truck") == (kind == 2)]
+            for start in range(len(identities)):
+                expected = next((index for index in indices if index >= start), None)
+                cpu, stop = run(
+                    0x144C4CFF3, [ready, exhausted],
+                    {UC_X86_REG_RBP: frame, UC_X86_REG_RDI: start, UC_X86_REG_R14: fleet + start * 0x620},
+                    writes + [(frame + 0x798, bytes((kind,)))],
+                )
+                assert (stop == ready) == (expected is not None), (identities, start, kind)
+                if expected is None:
+                    continue
+                index = cpu.reg_read(UC_X86_REG_RDI)
+                assert index == expected
+                assert cpu.reg_read(UC_X86_REG_R14) == fleet + (index + 1) * 0x620
+
+                # The existing button stores the real fleet index, even
+                # after earlier records were excluded by the card filter.
+                row = scratch + 0x16000
+                cpu, _ = run(0x144C4D1C0, [0x144C4D1CA],
+                             {UC_X86_REG_RAX: row, UC_X86_REG_RDI: index})
+                assert bytes(cpu.mem_read(row + 0x18, 1)) == b"\x28"
+                selected_index, = unpack("<Q", cpu.mem_read(row + 0x20, 8))
+                assert selected_index == expected
+
+                confirmation = scratch + 0x16400
+                cpu, _ = run(
+                    0x1475078AC, [0x1475078C1],
+                    {UC_X86_REG_R13: world, UC_X86_REG_R15: confirmation},
+                    [(confirmation + 0x18, pack("<Q", selected_index))],
+                )
+                assert cpu.reg_read(UC_X86_REG_RCX) == world
+                assert cpu.reg_read(UC_X86_REG_RDX) == expected
+    print("Verified MAN and K440 owned rows select their exact native machine sale indices")

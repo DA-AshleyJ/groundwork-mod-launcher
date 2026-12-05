@@ -138,3 +138,31 @@ def patch_trailer_fleet(jump, stub, prefix_match, *, man, tipper):
         jmp 0x144b87015
     """)
     jump(count_site, bytes.fromhex("56570fb6c2"), count)
+
+
+def patch_man_machine_fleet(jump, stub, prefix_match, *, spawn_id, dealer_kind, native_kind):
+    # Machine cards enumerate the actual fleet array and save its index in
+    # each action row. Match the MAN's durable identity before that stock
+    # machinery creates an owned row or queues a sale.
+    compare_site = 0x144C4CFF3
+    compare = stub(f"""
+        cmp byte ptr [r14 + 0x616], {native_kind}
+        jne stock_machine
+        cmp qword ptr [r14 + 0x10], {len(spawn_id)}
+        jne stock_machine
+        mov rax, qword ptr [r14 + 8]
+        test rax, rax
+        jz stock_machine
+        {prefix_match("rax", spawn_id, "stock_machine")}
+        mov eax, {dealer_kind}
+        jmp machine_card
+    stock_machine:
+        movzx eax, byte ptr [r14 + 0x616]
+    machine_card:
+        cmp al, byte ptr [rbp + 0x798]
+        movzx eax, byte ptr [rbp + 0x798]
+        lea r14, [r14 + 0x620]
+        jne 0x144c4cfe0
+        jmp 0x144c4d00a
+    """, compare_site)
+    jump(compare_site, bytes.fromhex("0fb68598070000413886160600004d8db62006000075d6"), compare)
