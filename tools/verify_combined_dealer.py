@@ -5,7 +5,7 @@ executable containing MAN, UK Aggregate Tipper and Volvo as the first argument.
 """
 
 from pathlib import Path
-from struct import pack, unpack
+from struct import iter_unpack, pack, unpack
 import sys
 
 import pefile
@@ -232,12 +232,92 @@ for kind, category, existing, rejected in (
         assert cpu.reg_read(UC_X86_REG_R8) == kind
         assert cpu.reg_read(UC_X86_REG_R9) == 45000
 
+
+def verify_flatbed_reservations(used_letters, reserved, expected):
+    node = scratch + 0x1c000
+    occupied = tuple(b"runtime-low-loader-" + bytes([suffix]) for suffix in used_letters)
+    args = (1, 0x123456789abcdef0)
+    free_sites = []
+    formatted = []
+    temporary = scratch + 0x10000
+    heap = 0x5289
+
+    def format_candidate(cpu):
+        state = cpu.reg_read(UC_X86_REG_R8)
+        if state:
+            ordinal_pointer, = unpack("<Q", cpu.mem_read(state + 0x10, 8))
+            ordinal, = unpack("<Q", cpu.mem_read(ordinal_pointer, 8))
+            value = f"runtime-low-loader-{ordinal}".encode()
+        else:
+            value = literal(cpu)
+        formatted.append(value)
+        cpu.mem_write(temporary, value)
+        cpu.mem_write(cpu.reg_read(UC_X86_REG_RCX), pack("<QQQ", len(value), temporary, len(value)))
+
+    def get_heap(cpu):
+        cpu.reg_write(UC_X86_REG_RAX, heap)
+
+    def free_candidate(cpu):
+        assert (cpu.reg_read(UC_X86_REG_RCX), cpu.reg_read(UC_X86_REG_RDX),
+                cpu.reg_read(UC_X86_REG_R8)) == (heap, 0, temporary)
+        return_pc, = unpack("<Q", cpu.mem_read(cpu.reg_read(UC_X86_REG_RSP), 8))
+        free_sites.append(return_pc)
+        cpu.reg_write(UC_X86_REG_RAX, 1)
+
+    checkout_args = {UC_X86_REG_RCX: order, UC_X86_REG_RDX: 2, UC_X86_REG_R8: 0xfc,
+                     UC_X86_REG_RBP: frame, UC_X86_REG_R9: 45000}
+    cpu, continuation = run(
+        0x144c373ce, [0x144c373d3, 0x144b1b7e0], checkout_args,
+        [(frame + 0x19d8, pack("<Q", world_pointer)), (world_pointer, pack("<Q", world)),
+         (world + 0x2878, pack("<QQ", node, 0)), (node + 0x112, pack("<H", 1)),
+         (node + 0x10, pack("<QQ", node + 0x200, len(reserved))), (node + 0x200, reserved),
+         (scratch + 0x820, pack("<QQ", *args)), *body_fixtures(occupied)],
+        external_calls={iat[b"GetProcessHeap"]: get_heap, iat[b"HeapFree"]: free_candidate},
+        native_calls={formatter: format_candidate, 0x1493f790c: rust_compare},
+        instruction_limit=30000,
+    )
+    assert len(free_sites) == len(formatted) > 0, "Checkout leaked a temporary native ID"
+    if expected is None:
+        assert continuation == 0x144c373d3 and cpu.reg_read(UC_X86_REG_RAX) == 0
+        assert formatted[-1] == b"runtime-low-loader-27"
+    else:
+        assert continuation == 0x144b1b7e0 and formatted[-1] == expected
+        assert all(cpu.reg_read(reg) == value for reg, value in checkout_args.items())
+        assert cpu.mem_read(cpu.reg_read(UC_X86_REG_RSP) + 0x28, 16) == pack("<QQ", *args)
+
+    table = image.OPTIONAL_HEADER.DATA_DIRECTORY[3]
+    rva = free_sites[-1] - base - 1
+    unwind, = [unwind for start, end, unwind in iter_unpack(
+        "<III", image.get_data(table.VirtualAddress, table.Size)) if start <= rva < end]
+    assert image.get_data(unwind, 8) == bytes.fromhex("0104010004e20000")
+
+
+verify_flatbed_reservations(b"", b"runtime-low-loader-1", b"runtime-low-loader-A")
+verify_flatbed_reservations(b"ABCDEFGHIJKLMNOPQRSTUVWXY", b"runtime-low-loader-1", b"runtime-low-loader-Z")
+verify_flatbed_reservations(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ", b"runtime-low-loader-1", None)
+print("Flatbed checkout honours native reservations before debit and preserves the six-argument checkout ABI")
+
+
 world = scratch + 0xc000
 for offer, native in ((2, 9), (28, 15), (9, 9), (15, 15)):
     cpu, _ = run(0x147507798, [0x14750779e], {UC_X86_REG_RAX: order, UC_X86_REG_RBP: frame},
                  [(order + 0x11c8, bytes([offer])), (frame + 0x3290, pack("<Q", world)),
                   (world + 0x2e50, pack("<Q", 0))])
     assert cpu.reg_read(UC_X86_REG_RBX) & 0xff == native
+
+resolver = 0x144a82db0
+vehicle = scratch + 0x12000
+vehicle_id = scratch + 0x13000
+for identity, stop in ((b"hooklift-probe-truck", return_address),
+                       (b"runtime-spawn-8-k440", resolver + 8)):
+    cpu, _ = run(resolver, [stop],
+                 {UC_X86_REG_RCX: order, UC_X86_REG_RDX: world, UC_X86_REG_R8: 0},
+                 [(world + 0x2e48, pack("<QQ", vehicle, 1)),
+                  (vehicle + 8, pack("<QQ", vehicle_id, len(identity))),
+                  (vehicle + 0x616, b"\x09"), (vehicle_id, identity)])
+    if stop == return_address:
+        alias, length = unpack("<QQ", cpu.mem_read(order, 16))
+        assert image_data(alias, length) == b"models/manhl.glb"
 
 assert (2, 0xfe) in offer_rows and (0, 28) in offer_rows and (0, 2) in offer_rows
 print("Verified the MAN, Volvo, UK tipper and stock purchase routes in the same runtime")
@@ -251,7 +331,7 @@ if len(sys.argv) > 2:
 
 # Execute the relocated UK pack bridge through the import table. Checking only
 # the outgoing trailer kind misses a stale base-plus-offset Win32 import.
-def verify_uk_pack_bridge(short_payload):
+def verify_pack_bridge(key, filename, short_payload=False):
     calls = []
     glb = b"glTF" + pack("<II", 2, 20) + bytes(8)
     header = b"VOLVO001" + pack("<II", 16, len(glb))
@@ -267,7 +347,7 @@ def verify_uk_pack_bridge(short_payload):
             if unit == b"\0\0":
                 break
             wide.extend(unit)
-        assert wide.decode("utf-16-le").replace("\\", "/") == "assets/tipper-preview.pak"
+        assert wide.decode("utf-16-le").replace("\\", "/") == filename
         cpu.reg_write(UC_X86_REG_RAX, file_handle)
 
     def get_file_size(cpu):
@@ -322,8 +402,20 @@ def verify_uk_pack_bridge(short_payload):
     code = uk_code.get_data()
     assert code.count(entry) == 1, "Unable to identify the relocated UK file reader"
     address = base + uk_code.VirtualAddress + code.index(entry)
-    cpu, _ = run(address, [return_address], {UC_X86_REG_RCX: result},
-                 external_calls={iat[name]: tracked(name, callback) for name, callback in handlers.items()})
+    registers = {UC_X86_REG_RCX: result}
+    writes = []
+    native_calls = {}
+    if key is not None:
+        address = 0x143143ba2
+        key_address = scratch + 0x16000
+        registers |= {UC_X86_REG_R8: key_address, UC_X86_REG_R9: len(key)}
+        writes.append((key_address, key))
+        native_calls[0x14646fee0] = lambda cpu: cpu.mem_write(
+            cpu.reg_read(UC_X86_REG_RCX), bytes(24))
+    cpu, _ = run(address, [return_address if key is None else address + 5],
+                 registers, writes,
+                 external_calls={iat[name]: tracked(name, callback) for name, callback in handlers.items()},
+                 native_calls=native_calls, instruction_limit=2000)
     expected = [b"CreateFileW", b"GetFileInformationByHandleEx", b"ReadFile",
                 b"GetProcessHeap", b"HeapAlloc", b"ReadFile"]
     if short_payload:
@@ -335,7 +427,16 @@ def verify_uk_pack_bridge(short_payload):
     assert calls == expected + [b"CloseHandle"]
 
 
-verify_uk_pack_bridge(short_payload=False)
-verify_uk_pack_bridge(short_payload=True)
+verify_pack_bridge(None, "assets/tipper-preview.pak")
+verify_pack_bridge(None, "assets/tipper-preview.pak", short_payload=True)
 print("The UK tipper reads its pack through the relocated Win32 imports and cleans up a short read")
+for key in (b"models/manhl.glb", b"models/manhl.bc7.glb"):
+    verify_pack_bridge(key, "assets/man-carrier.pak")
+for key in (b"models/dt-88.glb", b"models/dt-88.bc7.glb"):
+    key_address = scratch + 0x16000
+    cpu, _ = run(0x143143ba2, [0x14646fee0],
+                 {UC_X86_REG_R8: key_address, UC_X86_REG_R9: len(key)},
+                 [(key_address, key)])
+    assert cpu.reg_read(UC_X86_REG_R8) == key_address
+print("Only the purchased MAN uses the MAN carrier pack. The K440 uses the stock model.")
 verify_trailer_fleet(run, scratch)

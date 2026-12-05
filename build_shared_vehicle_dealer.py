@@ -20,6 +20,10 @@ STOCK_KIND = 15
 MAN_BASE_KIND = 9
 MAN_BASE_ROW = 18
 MAN_SPAWN = b"hooklift-probe-truck"
+MAN_MODEL_ALIASES = (
+    (b"models/manhl.glb", b"models/dt-88.glb"),
+    (b"models/manhl.bc7.glb", b"models/dt-88.bc7.glb"),
+)
 PROFILE = b"groundwork-mods-test"
 
 
@@ -475,8 +479,22 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
 
         from build_man_body_orders import install_man_body_orders
 
+        pe.parse_data_directories(directories=[1])
+        heap_imports = {symbol.name: symbol.address for library in pe.DIRECTORY_ENTRY_IMPORT
+                        for symbol in library.imports}
+
+        def register_checkout_frame(address, allocation):
+            prologue = bytes((0x48, 0x83, 0xec, allocation))
+            if body[address - origin:address - origin + len(prologue)] != prologue:
+                raise ValueError("Unexpected MAN checkout preflight prologue")
+            end = origin + len(body)
+            alloc_small = (((allocation - 8) // 8) << 4) | 2
+            unwind = append(bytes((1, 4, 1, 0, 4, alloc_small, 0, 0)), 4)
+            functions.append((address - base, end - base, unwind - base))
+
         install_man_body_orders(append=append, stub=stub, stub_with_refs=stub_with_refs,
-                                jump=jump, redirect_call=redirect_call)
+                                jump=jump, redirect_call=redirect_call, register_frame=register_checkout_frame,
+                                get_process_heap=heap_imports[b"GetProcessHeap"], heap_free=heap_imports[b"HeapFree"])
 
         pose = 0x147503A98
         stock_specs = 0x14B353078
@@ -675,11 +693,29 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
             raise ValueError("Expected the per-machine model selector")
         stock_resolver = resolver + 5 + unpack_from("<i", previous, 1)[0] + 0x400
         need(stock_resolver, bytes.fromhex("4157415641554154"))
+    man_model = MAN_MODEL_ALIASES[0][0]
+    man_selector = f"""
+        cmp byte ptr [r9 + 0x616], {MAN_BASE_KIND}
+        jne wheel_loader
+        cmp qword ptr [r9 + 0x10], {len(MAN_SPAWN)}
+        jne stock
+        mov r10, qword ptr [r9 + 8]
+        test r10, r10
+        jz stock
+        {compare("r10", MAN_SPAWN, "stock")}
+        lea rax, [rip + man_model]
+        mov qword ptr [rcx], rax
+        mov qword ptr [rcx + 8], {len(man_model)}
+        mov dword ptr [rcx + 16], 0x3f800000
+        ret
+    wheel_loader:
+    """ if man_seed else ""
     jump(resolver, previous, stub(f"""
         cmp r8, qword ptr [rdx + 0x2e50]
         jae stock
         imul r9, r8, 0x620
         add r9, qword ptr [rdx + 0x2e48]
+        {man_selector}
         cmp byte ptr [r9 + 0x616], {STOCK_KIND}
         jne stock
         mov rax, qword ptr [r9 + 0x10]
@@ -692,6 +728,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
         {"".join(matches)}
     stock:
         jmp {stock_resolver}
+        {literal("man_model", man_model) if man_seed else ""}
         {"".join(literals)}
     """))
 
@@ -725,8 +762,11 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     assets.extend((b"ui/store-cards/" + slug + b".png",
                    b"ui/store-cards/wl-19.png", image)
                   for _, _, slug, image in thumbnails)
+    index_aliases = [(key, stock_key) for key, stock_key, _ in assets]
+    if man_seed:
+        index_aliases.extend(MAN_MODEL_ALIASES)
     dispatch, stock_keys = [], []
-    for index, (key, stock_key, _) in enumerate(assets):
+    for index, (key, stock_key) in enumerate(index_aliases):
         if len(key) != len(stock_key):
             raise ValueError("Shared asset alias changed the native key length")
         label = f"stock_key_{index}"
@@ -748,6 +788,25 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
 
     decoder = 0x143143BA2
     original_decoder = call_target(decoder)
+    man_decode, man_keys = [], []
+    if man_seed:
+        # The legacy MAN seed replaced DT-88 assets globally. Only the
+        # explicit MAN alias may reach that override in the shared runtime.
+        stock_decoder = 0x14646FEE0
+        need(stock_decoder, bytes.fromhex("5541574156415541545657534881ec68"))
+        for index, (key, stock_key) in enumerate(MAN_MODEL_ALIASES):
+            man_decode.append(f"""
+                cmp r9, {len(key)}
+                jne man_skip_{index}
+                {compare("r8", key, f"man_check_stock_{index}")}
+                lea r8, [rip + man_decode_key_{index}]
+                jmp {original_decoder}
+            man_check_stock_{index}:
+                {compare("r8", stock_key, f"man_skip_{index}")}
+                jmp {stock_decoder}
+            man_skip_{index}:
+            """)
+            man_keys.append(literal(f"man_decode_key_{index}", stock_key))
     pe.parse_data_directories(directories=[1])
     imports = {entry.name.decode("ascii"): entry.address for dll in pe.DIRECTORY_ENTRY_IMPORT
                for entry in dll.imports if entry.name}
@@ -765,8 +824,9 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
             jmp materialise
         decode_next_{index}:
         """)
-    begin = stub_with_refs("".join(loaders) + f"""
+    begin = stub_with_refs("".join(man_decode + loaders) + f"""
         jmp {original_decoder}
+        {"\n".join(man_keys)}
     materialise:
         sub rsp, 0x68
         mov [rsp + 0x28], rcx

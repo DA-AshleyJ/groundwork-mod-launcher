@@ -12,7 +12,8 @@ ALLOCATOR = 0x147899900
 FORMAT = 0x140078540
 
 
-def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call):
+def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call,
+                            register_frame, get_process_heap, heap_free):
     # Keep the native collision search, which checks live trailers and
     # the saved string index. Only the ID generator changes for MAN bodies.
     flatbed_ids = tuple(
@@ -113,9 +114,70 @@ def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call
     """, {"tipper_id": tipper_id})
     redirect_call(0x147503a92, ALLOCATOR, delivery)
 
-    # Apply the capacity check before the native checkout can debit the
-    # player. A reused slot after a sale is still checked by the allocator.
+    # Apply the capacity check before the native checkout can debit the player.
+    # The native allocator checks a second reservation tree. When it exists,
+    # preflight through that same allocator and release the temporary String.
     gate = 0x144b1b7e0
+    prefix = "\n".join(
+        f"cmp dword ptr [r10 + {offset}], {int.from_bytes(PREFIX[offset:offset+4], 'little')}; jne cleanup"
+        for offset in (0, 4, 8, 12)
+    )
+    reservation_check = stub_with_refs(f"""
+        sub rsp, 0x78
+        mov qword ptr [rsp + 0x48], rcx
+        mov qword ptr [rsp + 0x50], rdx
+        mov qword ptr [rsp + 0x58], r8
+        mov qword ptr [rsp + 0x60], r9
+        lea rcx, [rsp + 0x30]
+        lea rdx, [r10 + 0x29e8]
+        mov r8d, {FLATBED_TOKEN}
+        lea r9, [r10 + 0x2878]
+        call {ALLOCATOR}
+        mov byte ptr [rsp + 0x68], 0
+        cmp qword ptr [rsp + 0x40], {len(PREFIX) + 1}
+        jne cleanup
+        mov r10, qword ptr [rsp + 0x38]
+        {prefix}
+        mov eax, dword ptr [r10 + 16]
+        cmp eax, {int.from_bytes(PREFIX[16:] + b"1", "little")}
+        je accepted
+        sub eax, {int.from_bytes(PREFIX[16:] + b"A", "little")}
+        test eax, 0x00ffffff
+        jne cleanup
+        shr eax, 24
+        cmp eax, {class_size - 2}
+        ja cleanup
+    accepted:
+        mov byte ptr [rsp + 0x68], 1
+    cleanup:
+        cmp qword ptr [rsp + 0x30], 0
+        je result
+        lea rax, [rip + get_heap]
+        call qword ptr [rax]
+        mov rcx, rax
+        xor edx, edx
+        mov r8, qword ptr [rsp + 0x38]
+        lea rax, [rip + free_heap]
+        call qword ptr [rax]
+    result:
+        xor eax, eax
+        cmp byte ptr [rsp + 0x68], 0
+        je finish
+        mov rcx, qword ptr [rsp + 0x48]
+        mov rdx, qword ptr [rsp + 0x50]
+        mov r8, qword ptr [rsp + 0x58]
+        mov r9, qword ptr [rsp + 0x60]
+        mov rax, qword ptr [rsp + 0xa0]
+        mov qword ptr [rsp + 0x20], rax
+        mov rax, qword ptr [rsp + 0xa8]
+        mov qword ptr [rsp + 0x28], rax
+        call {gate}
+    finish:
+        add rsp, 0x78
+        ret
+    """, {"get_heap": get_process_heap, "free_heap": heap_free})
+    register_frame(reservation_check, 0x78)
+
     code = stub(f"""
         cmp dl, 2
         jne stock
@@ -180,6 +242,13 @@ def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call
         ret
     checkout:
         mov r9, qword ptr [rsp + 8]
+        cmp r8b, {FLATBED_KIND}
+        jne stock
+        mov r10, qword ptr [rbp + 0x19d8]
+        mov r10, qword ptr [r10]
+        cmp qword ptr [r10 + 0x2878], 0
+        je stock
+        jmp {reservation_check}
     stock:
         jmp {gate}
     """)
