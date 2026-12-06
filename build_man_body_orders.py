@@ -1,19 +1,21 @@
 """Add distinct, persistent purchase IDs for the two MAN body classes."""
 
 from man_body_identity import BODY_ID_PREFIX as PREFIX, BODY_SUFFIXES as SUFFIXES
-from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, TIPPER_DEALER_ID
+from man_wagon_drag import DRAWBAR_ID
+from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DRAWBAR_DEALER_ID, TIPPER_DEALER_ID
 
 
 TIPPER_KIND = MAN_BODY_DEALER_IDS["man-tipper-body"]
 FLATBED_KIND = MAN_BODY_DEALER_IDS["man-flatbed-body"]
 TIPPER_TOKEN = 0x90
 FLATBED_TOKEN = 0x91
+DRAWBAR_TOKEN = 0x92
 UK_TIPPER_TOKEN = 0x81
 ALLOCATOR = 0x147899900
 FORMAT = 0x140078540
 
 
-def patch_pending_trailer_ids(jump, stub_with_refs, *, man_tipper_id=None, uk_tipper=False):
+def patch_pending_trailer_ids(jump, stub_with_refs, *, man_tipper_id=None, drawbar_id=None, uk_tipper=False):
     site = 0x144b89a00
     choices = ""
     refs = {}
@@ -27,9 +29,19 @@ def patch_pending_trailer_ids(jump, stub_with_refs, *, man_tipper_id=None, uk_ti
             jmp {FORMAT}
         check_flatbed:
             cmp r9b, {FLATBED_KIND}
-            jne check_uk
+            jne check_drawbar
             mov r8d, {FLATBED_TOKEN}
             jmp allocate
+        check_drawbar:
+        """
+    if drawbar_id is not None:
+        refs["drawbar_id"] = drawbar_id
+        choices += f"""
+            cmp r9b, {MAN_DRAWBAR_DEALER_ID}
+            jne check_uk
+            lea rdx, [rip + drawbar_id]
+            xor r8d, r8d
+            jmp {FORMAT}
         check_uk:
         """
     if uk_tipper:
@@ -54,8 +66,75 @@ def patch_pending_trailer_ids(jump, stub_with_refs, *, man_tipper_id=None, uk_ti
     """, refs))
 
 
-def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call,
-                            register_frame, get_process_heap, heap_free, uk_tipper):
+def drawbar_admission(stub_with_refs, register_frame, compare, *, get_process_heap, heap_free):
+    """Check both delivered and reserved native IDs before charging for a drawbar."""
+    check = stub_with_refs(f"""
+        sub rsp, 0x58
+        lea rdx, [rcx + 0x29e8]
+        lea r9, [rcx + 0x2878]
+        lea rcx, [rsp + 0x30]
+        mov r8d, {DRAWBAR_TOKEN}
+        call {ALLOCATOR}
+        mov byte ptr [rsp + 0x48], 0
+        cmp qword ptr [rsp + 0x40], {len(DRAWBAR_ID)}
+        jne free_candidate
+        mov r10, qword ptr [rsp + 0x38]
+        test r10, r10
+        jz free_candidate
+        {compare("r10", DRAWBAR_ID, "free_candidate")}
+        mov byte ptr [rsp + 0x48], 1
+    free_candidate:
+        cmp qword ptr [rsp + 0x30], 0
+        je result
+        lea rax, [rip + get_heap]
+        call qword ptr [rax]
+        mov rcx, rax
+        xor edx, edx
+        mov r8, qword ptr [rsp + 0x38]
+        lea rax, [rip + free_heap]
+        call qword ptr [rax]
+    result:
+        movzx eax, byte ptr [rsp + 0x48]
+        add rsp, 0x58
+        ret
+    """, {"get_heap": get_process_heap, "free_heap": heap_free})
+    register_frame(check, 0x58)
+    return check
+
+
+def guarded_drawbar_order(stub, register_frame, *, check, native_action):
+    guarded = stub(f"""
+        sub rsp, 0x58
+        mov qword ptr [rsp + 0x30], rcx
+        mov qword ptr [rsp + 0x38], rdx
+        mov qword ptr [rsp + 0x40], r8
+        mov qword ptr [rsp + 0x48], r9
+        mov rcx, qword ptr [rbp + 0x19d8]
+        test rcx, rcx
+        jz unavailable
+        mov rcx, qword ptr [rcx]
+        test rcx, rcx
+        jz unavailable
+        call {check}
+        test al, al
+        jz unavailable
+        mov rcx, qword ptr [rsp + 0x30]
+        mov rdx, qword ptr [rsp + 0x38]
+        mov r8, qword ptr [rsp + 0x40]
+        mov r9, qword ptr [rsp + 0x48]
+        add rsp, 0x58
+        jmp {native_action}
+    unavailable:
+        xor eax, eax
+        add rsp, 0x58
+        ret
+    """)
+    register_frame(guarded, 0x58)
+    return guarded
+
+
+def install_man_body_orders(*, append, stub, stub_with_refs, compare, jump, redirect_call,
+                            register_frame, get_process_heap, heap_free, uk_tipper, drawbar=False):
     # Keep the native collision search, which checks live trailers and
     # the saved string index. Only the ID generator changes for MAN bodies.
     flatbed_ids = tuple(
@@ -68,8 +147,20 @@ def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call
     # The legacy bulk-fill receiver binds a single world-level tipper.
     # Multiple flatbeds use the game's per-body secured vehicle records.
     tipper_id = append(bytes([len(PREFIX) + 1]) + PREFIX + b"0\0")
+    drawbar_id = append(bytes([len(DRAWBAR_ID)]) + DRAWBAR_ID + b"\0") if drawbar else None
+    drawbar_selector = """
+        cmp byte ptr [rsp + 0x118], 2
+        jne flatbed_id
+        cmp qword ptr [rsp + 0x28], 0
+        jne stock
+        lea rdx, [rip + drawbar_id]
+        xor r8d, r8d
+        jmp stock
+    flatbed_id:
+    """ if drawbar else ""
     calls = (0x1478999ff, 0x147899c25, 0x147899d0b)
     selector = stub_with_refs(f"""
+        {drawbar_selector}
         cmp byte ptr [rsp + 0x118], 0
         jz stock
         mov rax, qword ptr [rsp + 0x28]
@@ -81,15 +172,24 @@ def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call
         xor r8d, r8d
     stock:
         jmp {FORMAT}
-    """, {"ids": id_table})
+    """, {"ids": id_table} | ({"drawbar_id": drawbar_id} if drawbar else {}))
     for site in calls:
         redirect_call(site, FORMAT, selector)
 
     # The native allocator owns its caller-provided home area. The
     # formatter call sees this byte and the candidate ordinal one word up.
     setup = 0x147899913
+    drawbar_setup = f"""
+        cmp r8b, {DRAWBAR_TOKEN}
+        jne check_flatbed
+        mov byte ptr [rsp + 0x110], 2
+        mov r8d, 1
+        jmp stock
+    check_flatbed:
+    """ if drawbar else ""
     jump(setup, bytes.fromhex("488b4208 4889442428"), stub(f"""
         mov byte ptr [rsp + 0x110], 0
+        {drawbar_setup}
         cmp r8b, {FLATBED_TOKEN}
         jne stock
         mov byte ptr [rsp + 0x110], 1
@@ -124,8 +224,18 @@ def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call
             jmp {continuation}
         """, site))
 
-    patch_pending_trailer_ids(jump, stub_with_refs, man_tipper_id=tipper_id, uk_tipper=uk_tipper)
+    patch_pending_trailer_ids(jump, stub_with_refs, man_tipper_id=tipper_id,
+                              drawbar_id=drawbar_id, uk_tipper=uk_tipper)
+    drawbar_delivery = f"""
+        cmp r8b, {DRAWBAR_TOKEN}
+        jne check_tipper
+        lea rdx, [rip + drawbar_id]
+        xor r8d, r8d
+        jmp {FORMAT}
+    check_tipper:
+    """ if drawbar else ""
     delivery = stub_with_refs(f"""
+        {drawbar_delivery}
         cmp r8b, {TIPPER_TOKEN}
         jne native_allocator
         lea rdx, [rip + tipper_id]
@@ -133,7 +243,7 @@ def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call
         jmp {FORMAT}
     native_allocator:
         jmp {ALLOCATOR}
-    """, {"tipper_id": tipper_id})
+    """, {"tipper_id": tipper_id} | ({"drawbar_id": drawbar_id} if drawbar else {}))
     redirect_call(0x147503a92, ALLOCATOR, delivery)
 
     # Apply the capacity check before the native checkout can debit the player.
@@ -200,9 +310,28 @@ def install_man_body_orders(*, append, stub, stub_with_refs, jump, redirect_call
     """, {"get_heap": get_process_heap, "free_heap": heap_free})
     register_frame(reservation_check, 0x78)
 
+    buy_drawbar = ""
+    if drawbar:
+        check = drawbar_admission(stub_with_refs, register_frame, compare,
+                                  get_process_heap=get_process_heap, heap_free=heap_free)
+        buy = guarded_drawbar_order(stub, register_frame, check=check, native_action=gate)
+        buy_drawbar = f"cmp r8b, {MAN_DRAWBAR_DEALER_ID}; je {buy}"
+        hire = 0x144B161F0
+        hire_drawbar = guarded_drawbar_order(stub, register_frame, check=check, native_action=hire)
+        hire_gate = stub(f"""
+            cmp r9b, 2
+            jne stock
+            cmp byte ptr [rsp + 0x28], {MAN_DRAWBAR_DEALER_ID}
+            je {hire_drawbar}
+        stock:
+            jmp {hire}
+        """)
+        redirect_call(0x144C3707B, hire, hire_gate)
+
     code = stub(f"""
         cmp dl, 2
         jne stock
+        {buy_drawbar}
         cmp r8b, {TIPPER_KIND}
         je start
         cmp r8b, {FLATBED_KIND}

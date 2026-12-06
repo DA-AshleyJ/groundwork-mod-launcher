@@ -22,6 +22,7 @@ namespace GroundworkLauncher {
         public string RuntimeRole { get; set; }
         public string[] Requires { get; set; }
         public string File { get; set; }
+        public string ContentSha256 { get; set; }
         public bool Enabled { get; set; }
         public long FileLength { get; set; }
         public long LastWriteUtcTicks { get; set; }
@@ -250,13 +251,18 @@ namespace GroundworkLauncher {
         Mod Inspect(string source, string selectedCategory, Mod previous = null) {
             string extension = Path.GetExtension(source).ToLowerInvariant();
             string category = selectedCategory, name = Path.GetFileNameWithoutExtension(source), id = "", target = "", role = "";
+            string contentSha256 = null;
             string[] required = new string[0];
+            bool protectedPackage = (extension == ".gwsmod" || extension == ".gwsvehicle") && ProtectedPackage(source);
             if (extension == ".gwsvehicle") {
                 var output = CallBuilder("--project", Project, "--validate", source);
                 var data = Json.Deserialize<Dictionary<string, object>>(output);
                 category = "Vehicles"; name = Field(data, "name", ""); id = Field(data, "mod_id", "");
+                contentSha256 = Field(data, "content_sha256", null);
             } else if (extension == ".groundwork-simulator-map" || extension == ".gwsmod") {
-                var manifest = Manifest(source);
+                var manifest = protectedPackage
+                    ? Json.Deserialize<Dictionary<string, object>>(CallBuilder("--project", Project, "--validate", source))
+                    : Manifest(source);
                 if (extension == ".groundwork-simulator-map") {
                     if (Field(manifest, "format", "") != "groundwork-simulator-map" || !VersionOne(manifest, "formatVersion"))
                         throw new InvalidDataException("This map needs the version 1 Groundwork map format.");
@@ -270,10 +276,12 @@ namespace GroundworkLauncher {
                     id = Field(manifest, "mod_id", "");
                     role = Field(manifest, "runtime_role", "");
                     if (role.Length != 0) {
-                        var checkedAddon = Json.Deserialize<Dictionary<string, object>>(CallBuilder("--project", Project, "--validate", source));
+                        var checkedAddon = protectedPackage ? manifest :
+                            Json.Deserialize<Dictionary<string, object>>(CallBuilder("--project", Project, "--validate", source));
                         category = Field(checkedAddon, "category", "");
                         id = Field(checkedAddon, "mod_id", "");
                         role = Field(checkedAddon, "runtime_role", "");
+                        contentSha256 = Field(checkedAddon, "content_sha256", null);
                         required = ((System.Collections.IList)checkedAddon["requires"]).Cast<string>().ToArray();
                     } else {
                         if (!Categories.Contains(category) || category == "Maps" || category == "Vehicles")
@@ -301,7 +309,21 @@ namespace GroundworkLauncher {
                 name.Length < 1 || name.Length > 120 || name.Any(Char.IsControl))
                 throw new InvalidDataException("The mod needs a valid ID and display name.");
             return new Mod { Id = id, Name = name, File = source, Category = category, MapTarget = target,
-                RuntimeRole = role, Requires = required };
+                RuntimeRole = role, Requires = required, ContentSha256 = contentSha256 };
+        }
+
+        static bool ProtectedPackage(string path) {
+            byte[] magic = Encoding.ASCII.GetBytes("GWSEAL01");
+            using (var file = File.OpenRead(path)) {
+                foreach (byte value in magic)
+                    if (file.ReadByte() != value) return false;
+                return true;
+            }
+        }
+
+        static string ContentHash(Mod mod) {
+            return !String.IsNullOrEmpty(mod.ContentSha256) && Regex.IsMatch(mod.ContentSha256, @"\A[0-9a-f]{64}\z")
+                ? mod.ContentSha256 : Hash(mod.File);
         }
         public Mod Import(string source, string selectedCategory, Settings settings, Mod previous = null) {
             string folder = EnsureModsFolder(settings);
@@ -380,7 +402,7 @@ namespace GroundworkLauncher {
                     string file = Path.Combine(root, name);
                     if (File.Exists(file)) identity.Add(name + "=" + Hash(file));
                 }
-                identity.AddRange(mods.Select(mod => Key(mod) + "=" + Hash(mod.File)));
+                identity.AddRange(mods.Select(mod => Key(mod) + "=" + ContentHash(mod)));
             }
             using (var sha = SHA256.Create())
                 return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(String.Join("\n", identity))), 0, 8);
@@ -409,10 +431,13 @@ namespace GroundworkLauncher {
                 return output.Result.Trim();
             }
         }
-        public string PrepareVehicles(Settings settings, List<Mod> vehicles, string profile = null) {
-            var args = new List<string> {"--project", Project, "--game", CompatibleGame(settings),
+        public string PrepareVehicles(Settings settings, List<Mod> vehicles, string profile = null, Mod dial = null) {
+            string game = CompatibleGame(settings, allowSteam01410: true);
+            var args = new List<string> {"--project", Project, "--game", game,
                 "--library", Path.Combine(Home, "Vehicle Runtimes")};
             if (profile != null) args.AddRange(new [] { "--profile", profile });
+            if (dial != null && Hash(Path.Combine(game, "game.exe")) == Steam01410)
+                args.AddRange(new [] { "--dial-package", dial.File });
             args.Add("--");
             args.AddRange(vehicles.Select(mod => mod.File));
             string directory = CallBuilder(args.ToArray());
@@ -422,10 +447,18 @@ namespace GroundworkLauncher {
         }
 
         public string PrepareControlDial(Settings settings, string executable, Mod dial, bool stock) {
-            string source = stock ? CompatibleGame(settings) : Path.GetDirectoryName(executable);
+            string source = stock ? CompatibleGame(settings, allowSteam01410: true) : Path.GetDirectoryName(executable);
             if (stock) executable = Path.Combine(source, "game.exe");
+            if (ProtectedPackage(dial.File))
+                CallBuilder("--project", Project, "--validate", dial.File);
+            string receipt = Path.Combine(source, "shared.json");
+            if (!stock && File.Exists(receipt)) {
+                var runtime = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(receipt));
+                if (String.Equals(Field(runtime, "control_dial_sha256", ""), ContentHash(dial), StringComparison.Ordinal))
+                    return executable;
+            }
             string stamp = Hash(executable).Substring(0, 16) + "-" +
-                Hash(dial.File).Substring(0, 16) + "-" + Hash(Builder).Substring(0, 16);
+                ContentHash(dial).Substring(0, 16) + "-" + Hash(Builder).Substring(0, 16);
             string folder = stock ? Path.Combine(Home, "Control Dial Runtimes", stamp) : source;
             string filename = stock ? "game.exe" : "Control Dial " + stamp + ".exe";
             string output = Path.Combine(folder, filename);
@@ -502,36 +535,45 @@ namespace GroundworkLauncher {
             return stagedExe;
         }
         const string Steam0148 = "c16d7b048c2492c731de1aa2f9dfa5c05ec05dbfb58a4da1aab1987f1b050d7c";
-        public string CompatibleGame(Settings settings) {
+        const string Steam01410 = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f";
+        public string CompatibleGame(Settings settings, bool allowSteam01410 = false) {
             string selected = Path.GetFullPath(settings.Game);
             string executable = Path.Combine(selected, "game.exe");
-            if (File.Exists(executable) && Hash(executable) == Steam0148) return selected;
+            if (File.Exists(executable)) {
+                string fingerprint = Hash(executable);
+                if (fingerprint == Steam0148 || (allowSteam01410 && fingerprint == Steam01410)) return selected;
+            }
             string compatibility = Path.Combine(Home, "groundwork-0148.path");
             if (File.Exists(compatibility)) {
                 string checkedCopy = Path.GetFullPath(File.ReadAllText(compatibility).Trim());
                 string candidate = Path.Combine(checkedCopy, "game.exe");
                 if (File.Exists(candidate) && Hash(candidate) == Steam0148) return checkedCopy;
             }
-            throw new InvalidOperationException("This mod session requires the verified Groundwork 0.1.4.8 build.");
+            throw new InvalidOperationException(allowSteam01410
+                ? "This mod session requires the verified Groundwork 0.1.4.8 or 0.1.4.10 build."
+                : "This mod session requires the verified Groundwork 0.1.4.8 build.");
         }
-        public string PrepareCurrentMap(Settings settings, Mod map, List<Mod> placements, List<Mod> vehicles = null) {
-            string source = CompatibleGame(settings);
+        public string PrepareCurrentMap(Settings settings, Mod map, List<Mod> placements, List<Mod> vehicles = null, Mod dial = null) {
+            vehicles = vehicles ?? new List<Mod>();
+            string source = CompatibleGame(settings, allowSteam01410: true);
             string exe = Path.Combine(source, "game.exe");
             string stock = Path.Combine(source, "assets", "maps", "main-map.groundwork-simulator-map");
             if (!File.Exists(exe) || !File.Exists(stock))
                 throw new IOException("The Steam game folder needs game.exe and its stock map.");
-            if (Hash(exe) != Steam0148)
-                throw new InvalidOperationException("Map sessions require the supported Steam 0.1.4.8 executable.");
+            string fingerprint = Hash(exe);
+            bool steam01410 = fingerprint == Steam01410;
+            if (fingerprint != Steam0148 && !steam01410)
+                throw new InvalidOperationException("The selected map session needs a supported Steam executable.");
+            string gameVersion = steam01410 ? "0.1.4.10" : "0.1.4.8";
             string selected = map == null ? stock : map.File;
             string slug = MapPlacements.Slug(selected);
             var overlays = placements.Where(item => item.MapTarget == slug)
                 .OrderBy(item => item.Category, StringComparer.Ordinal).ThenBy(item => item.Id, StringComparer.Ordinal).ToList();
             if (map == null && overlays.Count == 0)
                 throw new InvalidOperationException("Enable a placement package for the stock map.");
-            vehicles = vehicles ?? new List<Mod>();
-            string profile = MapSaveProfile(stock, selected, overlays, vehicles);
-            string vehicleRuntime = vehicles.Count == 0 ? null : PrepareVehicles(settings, vehicles, profile);
-            string workspace = Path.Combine(Home, "Map Sessions", "0.1.4.8");
+            string profile = MapSaveProfile(stock, selected, overlays, vehicles, steam01410);
+            string vehicleRuntime = vehicles.Count == 0 ? null : PrepareVehicles(settings, vehicles, profile, dial);
+            string workspace = Path.Combine(Home, "Map Sessions", gameVersion);
             Directory.CreateDirectory(workspace);
             string runtimeId = vehicleRuntime == null ? null : Path.GetFileName(Path.GetDirectoryName(vehicleRuntime));
             string final = Path.Combine(workspace, runtimeId == null ? profile : profile + "-" + runtimeId);
@@ -547,10 +589,14 @@ namespace GroundworkLauncher {
                     if (!CreateHardLink(stagedExe, vehicleRuntime, IntPtr.Zero)) File.Copy(vehicleRuntime, stagedExe);
                 } else {
                     StageMapFiles(source, stage);
-                    File.Copy(exe, stagedExe);
-                    if (Hash(stagedExe) != Steam0148)
-                        throw new InvalidDataException("Steam updated game.exe during staging. Try again when the update finishes.");
-                    IsolateCurrentMapProfile(stagedExe, profile);
+                    if (steam01410) {
+                        CallBuilder("--project", Project, "--isolate-map", exe, stagedExe, "--profile", profile);
+                    } else {
+                        File.Copy(exe, stagedExe);
+                        if (Hash(stagedExe) != Steam0148)
+                            throw new InvalidDataException("Steam updated game.exe during staging. Try again when the update finishes.");
+                        IsolateCurrentMapProfile(stagedExe, profile);
+                    }
                 }
                 string mapFolder = Path.Combine(stage, "assets", "maps");
                 string launchMap = Path.Combine(mapFolder, Path.GetFileName(stock));
@@ -558,9 +604,11 @@ namespace GroundworkLauncher {
                     string variantFolder = Path.Combine(stage, "Placement Build");
                     Directory.CreateDirectory(variantFolder);
                     MapPlacements.Build(stock, selected, overlays, variantFolder);
-                    selected = Directory.GetFiles(variantFolder, "*.groundwork-simulator-map").Single();
-                }
-                File.Copy(selected, launchMap, true);
+                    string generated = Directory.GetFiles(variantFolder, "*.groundwork-simulator-map").Single();
+                    if (File.Exists(launchMap)) File.Replace(generated, launchMap, null);
+                    else File.Move(generated, launchMap);
+                    Directory.Delete(variantFolder);
+                } else File.Copy(selected, launchMap, true);
                 try { Directory.Move(stage, final); }
                 catch (IOException) {
                     if (!File.Exists(output) || !File.Exists(Path.Combine(final, "assets", "maps", Path.GetFileName(stock)))) throw;
@@ -571,10 +619,10 @@ namespace GroundworkLauncher {
             }
         }
 
-        static string MapSaveProfile(string stock, string selected, IEnumerable<Mod> overlays, IEnumerable<Mod> vehicles) {
+        static string MapSaveProfile(string stock, string selected, IEnumerable<Mod> overlays, IEnumerable<Mod> vehicles, bool steam01410) {
             var fingerprints = overlays.Concat(vehicles.OrderBy(item => item.Id, StringComparer.Ordinal))
-                .Select(item => item.Category + ":" + item.Id + ":" + Hash(item.File));
-            string definition = String.Join("|", new[] { "steam-0148-map-v1", Hash(stock), Hash(selected) }.Concat(fingerprints));
+                .Select(item => item.Category + ":" + item.Id + ":" + ContentHash(item));
+            string definition = String.Join("|", new[] { steam01410 ? "steam-01410-map-v1" : "steam-0148-map-v1", Hash(stock), Hash(selected) }.Concat(fingerprints));
             using (var sha = SHA256.Create()) {
                 var identity = sha.ComputeHash(Encoding.UTF8.GetBytes(definition));
                 return "gws-map-" + BitConverter.ToString(identity, 0, 6).Replace("-", "").ToLowerInvariant();
@@ -613,6 +661,71 @@ namespace GroundworkLauncher {
                     Path.GetFileName(path) == "hooklift-hydraulic.wav")
                     File.Copy(path, Path.Combine(stage, Path.GetFileName(path)));
             }
+        }
+
+        public string PrepareQuarryPlacementCopy(string runtime, string checkpoint, out int slot) {
+            runtime = Path.GetFullPath(runtime);
+            checkpoint = Path.GetFullPath(checkpoint);
+            var name = Regex.Match(Path.GetFileName(checkpoint), @"\Aslot-(0[1-9]|10)\.groundwork-simulator\z");
+            if (!name.Success || !File.Exists(checkpoint))
+                throw new InvalidDataException("Choose an existing numbered Groundwork save.");
+            slot = Int32.Parse(name.Groups[1].Value);
+            string source = Path.GetDirectoryName(runtime);
+            string map = Path.Combine(source, "assets", "maps", "main-map.groundwork-simulator-map");
+            string profile;
+            using (var sha = SHA256.Create()) {
+                var key = sha.ComputeHash(Encoding.UTF8.GetBytes("quarry-office-copy|" + checkpoint.ToUpperInvariant()));
+                profile = "gws-map-" + BitConverter.ToString(key, 0, 6).Replace("-", "").ToLowerInvariant();
+            }
+            string profileRoot = Path.Combine(saves, profile, profile, "data", "saves", "slots");
+            string targetSave = Path.Combine(profileRoot, Path.GetFileName(checkpoint));
+            string placements = Path.ChangeExtension(targetSave, ".quick-placements.json");
+            if (!File.Exists(placements)) placements = Path.ChangeExtension(checkpoint, ".placements.json");
+            if (!File.Exists(placements))
+                throw new FileNotFoundException("Add the quarry office JSON beside this save.", placements);
+            string placementChecksum = Hash(placements);
+            string identity = Hash(runtime).Substring(0, 16) + "-" + placementChecksum.Substring(0, 16);
+            string library = Path.Combine(Home, "Placement Sessions", profile);
+            string output = Path.Combine(library, identity);
+            string executable = Path.Combine(output, "game.exe");
+            string mapChecksum = Hash(map);
+            if (!File.Exists(executable)) {
+                Directory.CreateDirectory(library);
+                string stage = Path.Combine(library, Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(stage);
+                try {
+                    StageMapFiles(source, stage);
+                    string stagedMap = Path.Combine(stage, "assets", "maps", Path.GetFileName(map));
+                    if (Hash(stagedMap) != mapChecksum)
+                        throw new InvalidDataException("The original worksite changed during staging.");
+                    CallBuilder("--project", Project, "--quarry-placement-runtime", runtime,
+                        Path.Combine(stage, "game.exe"), stagedMap, placements, "--profile", profile);
+                    if (Hash(placements) != placementChecksum)
+                        throw new InvalidDataException("Placements changed during staging. Launch the copy again.");
+                    File.WriteAllText(Path.Combine(stage, "save-profile.txt"), profile, new UTF8Encoding(false));
+                    Directory.Move(stage, output);
+                } finally {
+                    if (Directory.Exists(stage)) Directory.Delete(stage, true);
+                }
+            }
+            if (Hash(Path.Combine(output, "assets", "maps", Path.GetFileName(map))) != mapChecksum)
+                throw new InvalidDataException("The quarry placement session has a different map on disk.");
+            if (!File.Exists(targetSave)) {
+                Directory.CreateDirectory(profileRoot);
+                string payloadPattern = Path.GetFileName(checkpoint) + ".tipper-cargo-*.dat";
+                foreach (string file in Directory.GetFiles(Path.GetDirectoryName(checkpoint), payloadPattern)) {
+                    string target = Path.Combine(profileRoot, Path.GetFileName(file));
+                    if (!File.Exists(target)) File.Copy(file, target);
+                }
+                string pending = targetSave + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try {
+                    File.Copy(checkpoint, pending);
+                    File.Move(pending, targetSave);
+                } finally {
+                    if (File.Exists(pending)) File.Delete(pending);
+                }
+            }
+            return executable;
         }
 
         static void IsolateMapProfile(string executable) {
@@ -1198,8 +1311,8 @@ namespace GroundworkLauncher {
                     throw new InvalidOperationException("Choose a save slot before starting solo play.");
                 string path = await Task.Run(() => legacy
                     ? store.PrepareMaps(settings, maps.Where(mod => mod.Category == "Maps").ToList(), placements)
-                    : mapSession ? store.PrepareCurrentMap(settings, worksite.Map, placements, vehicles)
-                    : vehicles.Count > 0 ? store.PrepareVehicles(settings, vehicles) : Path.Combine(settings.Game, "game.exe"));
+                    : mapSession ? store.PrepareCurrentMap(settings, worksite.Map, placements, vehicles, dial)
+                    : vehicles.Count > 0 ? store.PrepareVehicles(settings, vehicles, dial: dial) : Path.Combine(settings.Game, "game.exe"));
                 if (dial != null) path = await Task.Run(() =>
                     store.PrepareControlDial(settings, path, dial, !mapSession && vehicles.Count == 0));
                 if (online && !await ReviewOnlineSetup(path, packages)) {
@@ -1407,7 +1520,26 @@ namespace GroundworkLauncher {
             int enabled = 1;
             DwmSetWindowAttribute(Handle, 20, ref enabled, sizeof(int));
         }
-        [STAThread] static void Main() {
+        [STAThread] static void Main(string[] args) {
+            if (args.Length != 0 && (args[0] == "--placement-copy" || args[0] == "--prepare-placement-copy")) {
+                try {
+                    if (args.Length != 3)
+                        throw new ArgumentException("Supply the fleet runtime executable and the numbered save to copy.");
+                    int slot;
+                    string executable = new Store().PrepareQuarryPlacementCopy(args[1], args[2], out slot);
+                    if (args[0] == "--placement-copy") {
+                        Process.Start(new ProcessStartInfo(executable,
+                            "--no-menu --slot " + slot + " --difficulty easy --window-size 1280x800") {
+                                WorkingDirectory = Path.GetDirectoryName(executable), UseShellExecute = false
+                            });
+                    }
+                    Console.WriteLine(executable);
+                } catch (Exception error) {
+                    Console.Error.WriteLine(error.Message);
+                    Environment.ExitCode = 1;
+                }
+                return;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new Launcher());

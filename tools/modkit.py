@@ -340,7 +340,7 @@ def pack_mod(args):
 
 def vehicle(args):
     missing = []
-    for path in (args.model, args.thumbnail):
+    for path in (args.model, args.thumbnail, args.rig):
         if path is not None and not path.is_file():
             missing.append(str(path))
     if args.audio and not args.audio.is_dir():
@@ -351,7 +351,7 @@ def vehicle(args):
         ignored = sorted(path.name for path in args.audio.iterdir() if path.name.casefold() not in recognised)
         if ignored:
             print("Skipped unrecognised audio directory entries: " + ", ".join(ignored), file=sys.stderr)
-    options = dict(mod_id=args.id, runtime=args.runtime, audio_dir=args.audio, thumbnail_path=args.thumbnail)
+    options = dict(mod_id=args.id, runtime=args.runtime, audio_dir=args.audio, thumbnail_path=args.thumbnail, rig_path=args.rig)
     if args.normalise:
         from convert_assets import normalise_glb
         from vehicle_package import _bounded_file, MAX_MODEL
@@ -442,7 +442,7 @@ def main(argv=None):
     release_ids = commands.add_parser("check-vehicle-ids", help="verify release dealer IDs and print package hashes")
     release_ids.add_argument("paths", type=Path, nargs="+")
     for command, description in (
-        ("pack-vehicle", "validate WL-19 model, thumbnail and audio"),
+        ("pack-vehicle", "validate vehicle model, rig, thumbnail and audio"),
         ("pack-map", "validate or package a map export folder or ZIP"),
         ("pack-mod", "validate or pack a JSON placement or tool manifest"),
         ("pack-placements", "build a placement package from CSV"),
@@ -457,6 +457,7 @@ def main(argv=None):
             action.add_argument("--normalise", action="store_true", help="put GLB parts in WL-19 order before validation")
             action.add_argument("--audio", type=Path)
             action.add_argument("--thumbnail", type=Path)
+            action.add_argument("--rig", type=Path)
             action.add_argument("--runtime", choices=sorted(RUNTIMES), default="wl19")
         elif command == "pack-placements":
             action.add_argument("--category", choices=ASSETS, required=True)

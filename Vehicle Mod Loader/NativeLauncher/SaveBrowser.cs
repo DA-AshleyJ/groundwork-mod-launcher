@@ -38,14 +38,25 @@ namespace GroundworkLauncher {
                 List<Mod> placements, List<Mod> vehicles) {
             if (legacy) return "groundwork-map-mods0";
             string profile = null;
+            string source = stagedMap || vehicles.Count > 0
+                ? CompatibleGame(settings, allowSteam01410: true) : null;
+            bool steam01410 = source != null && Hash(Path.Combine(source, "game.exe")) == Steam01410;
             if (stagedMap) {
-                string stock = Path.Combine(CompatibleGame(settings), "assets", "maps", "main-map.groundwork-simulator-map");
+                string stock = Path.Combine(source, "assets", "maps", "main-map.groundwork-simulator-map");
                 string selected = map == null ? stock : map.File;
-                var overlays = placements.OrderBy(p => p.Category, StringComparer.Ordinal).ThenBy(p => p.Id, StringComparer.Ordinal);
-                profile = MapSaveProfile(stock, selected, overlays, vehicles);
+                string slug = MapPlacements.Slug(selected);
+                var overlays = placements.Where(p => p.MapTarget == slug)
+                    .OrderBy(p => p.Category, StringComparer.Ordinal).ThenBy(p => p.Id, StringComparer.Ordinal);
+                profile = MapSaveProfile(stock, selected, overlays, vehicles, steam01410);
             }
             if (vehicles.Count == 0) return profile ?? "groundwork-simulator";
             var args = new List<string> {"--project", Project, "--save-profile-only"};
+            if (steam01410) {
+                if (profile != null) return profile;
+                args.AddRange(new[] {"--steam-01410-fleet-profile", "--"});
+                args.AddRange(vehicles.Select(mod => mod.Id));
+                return CallBuilder(args.ToArray());
+            }
             if (profile != null) args.AddRange(new[] {"--profile", profile});
             if (vehicles.Any(mod => mod.RuntimeRole == "aggregate-tipper")) args.Add("--has-tipper");
             if (vehicles.Any(mod => mod.RuntimeRole == "man-hooklift")) args.Add("--has-man");
@@ -223,6 +234,7 @@ namespace GroundworkLauncher {
                 launch.Text = site.Kind == WorksiteKind.Legacy ? "Open map menu" : slot == 0 ? "Open game menu" : "Play solo";
             var row = loadedSlots != null && slot > 0 ? loadedSlots[slot - 1] : null;
             bool existing = row != null && row.Exists;
+            bool placementVariant = AvailablePlacements(site).Any(IsSessionSelected);
             int savedDifficulty = existing ? Array.IndexOf(Difficulties, row.Difficulty) : -1;
             int newDifficulty = UsesMapRuntime(site) ? worksiteDifficulty : stockDifficulty;
             mapDifficulty.SetChoices(Difficulties, savedDifficulty >= 0 ? savedDifficulty : newDifficulty);
@@ -230,6 +242,7 @@ namespace GroundworkLauncher {
             sessionHint.Text = loadingSaveLabels ? "Reading saves…" :
                 site.Kind == WorksiteKind.Legacy ? "Choose a map in Groundwork." :
                 slot == 0 ? "Game menu opens Groundwork without choosing a save." :
+                placementVariant && !existing ? "Placement mods create a map variant with its own saves." :
                 existing ? SaveTiming(row) + "  ·  Uses saved difficulty" :
                 "Play solo opens this slot. Online co-op opens the game menu.";
         }

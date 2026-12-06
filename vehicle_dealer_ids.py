@@ -6,6 +6,7 @@ OFFER_SLOTS = (28, 24, 17, 12, 8, 7, 5, 4, 3, 2)
 TIPPER_DEALER_ID = 0xFE
 MAN_DEALER_ID = 2
 MAN_BODY_DEALER_IDS = {"man-tipper-body": 0xfd, "man-flatbed-body": 0xfc}
+MAN_DRAWBAR_DEALER_ID = 0xFB
 RELEASE_LOADER_IDS = {"volvo-l120h": 28}
 RELEASE_DEALER_IDS = RELEASE_LOADER_IDS | {"uk-aggregate-tipper": TIPPER_DEALER_ID}
 

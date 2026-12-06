@@ -7,10 +7,14 @@ from struct import iter_unpack, pack, pack_into, unpack_from
 
 from build_volvo_additive_probe import CLOUD_APP_ENABLED, CLOUD_APP_IAT, STOCK_PROFILE, assemble
 from build_volvo_override import STEAM_0148, STEAM_0148_INDEX_CALLS, aligned, pefile
-from build_man_body_orders import UK_TIPPER_TOKEN, install_man_body_orders, patch_pending_trailer_ids
+from build_man_body_orders import DRAWBAR_TOKEN, UK_TIPPER_TOKEN, install_man_body_orders, patch_pending_trailer_ids
 from man_body_dealer_fleet import patch_man_machine_fleet, patch_trailer_fleet
 from man_pickup_admission import patch_man_pickup
-from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DEALER_ID, OFFER_SLOTS, TIPPER_DEALER_ID, runtime_save_profile, loader_offers
+from vehicle_dealer_ids import (
+    MAN_BODY_DEALER_IDS, MAN_DEALER_ID, MAN_DRAWBAR_DEALER_ID, OFFER_SLOTS, TIPPER_DEALER_ID,
+    loader_offers, runtime_save_profile,
+)
+from man_wagon_drag import DRAWBAR_ID as DRAWBAR_SPAWN
 
 
 INPUT_SHA256 = "1d9af76cfa431bcac7af652fec4f59ca5d39a5e071b3caaa6dde8a1d7309d28d"
@@ -50,8 +54,12 @@ def map_profile(value):
 
 
 def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=None, man_art=None,
-          body_art=None, man_lights=False):
+          body_art=None, man_lights=False, man_drawbar=False, drawbar_art=None, drawbar_assets=None):
     row_count = ROW_COUNT + int(tipper)
+    if man_drawbar and not man_seed:
+        raise ValueError("The MAN drawbar requires the MAN runtime")
+    if drawbar_assets is not None and not man_drawbar:
+        raise ValueError("Drawbar assets require a distinct drawbar dealer offer")
     mods = sorted(enabled, key=lambda mod: mod.mod_id)
     if not (mods or man_seed) or len(mods) > len(OFFER_SLOTS):
         raise ValueError(f"Enable between 1 and {len(OFFER_SLOTS)} vehicle packages")
@@ -122,7 +130,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
         body.extend(data)
         return address
 
-    def stub(source_code, frame_site=None):
+    def stub(source_code, frame_site=None, *, extra_stack=None):
         address = origin + aligned(len(body), 16)
         code = assemble(source_code, address)
         append(code, 16)
@@ -130,7 +138,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
             parents = [entry for entry in functions if entry[0] <= frame_site - base < entry[1]]
             if len(parents) != 1:
                 raise ValueError(f"Expected one native frame at {frame_site:#x}")
-            aliases.append((address, len(code), parents[0]))
+            aliases.append((address, len(code), parents[0], extra_stack))
         return address
 
     def jump(address, original, target):
@@ -150,25 +158,28 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
         need(address, pack(fmt, old))
         write(address, pack(fmt, new))
 
-    def stub_with_refs(code, refs, frame_site=None):
+    def stub_with_refs(code, refs, frame_site=None, *, extra_stack=None):
         markers = {name: (0xb89392132943ca01 + i).to_bytes(8, "little")
                    for i, name in enumerate(refs)}
         trailer = "\n".join(
             f"{name}:\n.byte {','.join(map(str, marker))}"
             for name, marker in markers.items()
         )
-        address = stub(code + "\n" + trailer, frame_site)
+        address = stub(code + "\n" + trailer, frame_site, extra_stack=extra_stack)
         start = address - origin
         end = len(body)
         for name, target in refs.items():
             marker = body.index(markers[name], start, end)
             uses = 0
             for pos in range(start, end - 6):
-                # Only LEA with RIP-relative addressing can reference these labels.
-                if body[pos] >> 4 != 4 or body[pos + 1] != 0x8d or body[pos + 2] & 0xc7 != 5:
+                if body[pos] >> 4 == 4 and body[pos + 1] == 0x8d and body[pos + 2] & 0xc7 == 5:
+                    operand, instruction_end = pos + 3, pos + 7
+                elif body[pos] == 0x88 and body[pos + 1] & 0xc7 == 5:
+                    operand, instruction_end = pos + 2, pos + 6
+                else:
                     continue
-                if pos + 7 + unpack_from("<i", body, pos + 3)[0] == marker:
-                    pack_into("<i", body, pos + 3, target - origin - pos - 7)
+                if instruction_end + unpack_from("<i", body, operand)[0] == marker:
+                    pack_into("<i", body, operand, target - origin - instruction_end)
                     uses += 1
             if uses != 1:
                 raise ValueError(f"Expected one relocation for {name}, found {uses}")
@@ -201,6 +212,11 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
             label = ("MAN Hooklift Tipper Body", "MAN Hooklift Flatbed Body")[i]
             bodies.append((len(entries), kind, label.encode("ascii"), f"runtime-low-loader-{i}".encode("ascii"), 0x90+i))
             entries.append((kind, EnabledVehicle(key, label, b"", body_art[key] if body_art else None)))
+    if man_drawbar:
+        key, kind, label = "man-hooklift-drag", MAN_DRAWBAR_DEALER_ID, "MAN Hooklift Drawbar"
+        bodies.append((len(entries), kind, label.encode("ascii"), DRAWBAR_SPAWN, DRAWBAR_TOKEN))
+        entries.append((kind, EnabledVehicle(key, label, b"", drawbar_art)))
+    trailer_offers = {kind for _, kind, _, _, _ in bodies}
     thumbnails = []
     for index, (kind, mod) in enumerate(entries):
         artwork = mod.thumbnail
@@ -223,9 +239,10 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     offers = bytearray()
     for kind, mod in entries:
         man = kind == MAN_DEALER_ID and man_seed is not None
-        body_offer = kind in MAN_BODY_DEALER_IDS.values()
+        body_offer = kind in trailer_offers
         template = 22 if body_offer else MAN_BASE_ROW if man else STOCK_INDEX
-        desc = ("Detachable hooklift body" if body_offer else
+        desc = ("Drawbar trailer for detachable hooklift bodies" if kind == MAN_DRAWBAR_DEALER_ID else
+                "Detachable hooklift body" if body_offer else
                 "Hooklift truck" if man else f"{mod.name} · Articulated wheel loader").encode("utf-8")
         model_row = stock[template * ROW_SIZE:(template + 1) * ROW_SIZE]
         if man and model_row[52:54] != bytes([0, MAN_BASE_KIND]):
@@ -256,7 +273,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     checks = []
     refs = {}
     for index, (kind, _) in enumerate(entries):
-        if kind in MAN_BODY_DEALER_IDS.values():
+        if kind in trailer_offers:
             continue
         refs[f"row_{index}"] = catalogue + (row_count + index) * ROW_SIZE
         checks.append(f"""
@@ -303,7 +320,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
 
         names, slugs = [], []
         for index, kind, image_slug, _ in thumbnails:
-            category = 2 if kind in MAN_BODY_DEALER_IDS.values() else 0
+            category = 2 if kind in trailer_offers else 0
             names.append(f"""
                 cmp cl, {category}
                 jne slug_next_{index}
@@ -328,7 +345,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
 
     preview_rows = []
     for index, kind, _, _ in thumbnails:
-        if kind in MAN_BODY_DEALER_IDS.values():
+        if kind in trailer_offers:
             continue
         preview_rows.append(f"""
             cmp ebx, {kind}
@@ -356,7 +373,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     label = 0x147874690
     names, literals = [], []
     for index, (kind, mod) in enumerate(entries):
-        if kind in MAN_BODY_DEALER_IDS.values():
+        if kind in trailer_offers:
             continue
         name = mod.name.encode("utf-8")
         names.append(f"""
@@ -509,20 +526,26 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
             unwind = append(bytes((1, 4, 1, 0, 4, alloc_small, 0, 0)), 4)
             functions.append((address - base, end - base, unwind - base))
 
-        install_man_body_orders(append=append, stub=stub, stub_with_refs=stub_with_refs,
+        install_man_body_orders(append=append, stub=stub, stub_with_refs=stub_with_refs, compare=compare,
                                 jump=jump, redirect_call=redirect_call, register_frame=register_checkout_frame,
                                 get_process_heap=heap_imports[b"GetProcessHeap"], heap_free=heap_imports[b"HeapFree"],
-                                uk_tipper=tipper)
+                                uk_tipper=tipper, drawbar=man_drawbar)
 
         pose = 0x147503A98
         stock_specs = 0x14B353078
         original, previous = fallback(pose, 7, "jmp custom_specs")
-        tests = "\n".join(f"cmp bl, {token}\nje hooklift_body" for _, _, _, _, token in bodies)
+        tests = "\n".join(f"cmp bl, {token}\nje hooklift_body"
+                          for _, _, _, _, token in bodies if token != DRAWBAR_TOKEN)
+        drawbar_pose = ""
+        if man_drawbar:
+            tests += f"\ncmp bl, {DRAWBAR_TOKEN}\nje drawbar"
+            drawbar_pose = "jmp custom_specs\ndrawbar:\nmov ebx, 1"
         jump(pose, original, stub_with_refs(f"""
             {tests}
             {previous}
         hooklift_body:
             xor ebx, ebx
+            {drawbar_pose}
         custom_specs:
             lea rax, [rip + specs]
             jmp 0x147503a9f
@@ -544,7 +567,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
         """, hire))
 
     if man_seed or tipper:
-        patch_trailer_fleet(jump, stub, compare, man=bool(man_seed), tipper=tipper)
+        patch_trailer_fleet(jump, stub, compare, man=bool(man_seed), tipper=tipper, drawbar=man_drawbar)
     if man_seed:
         patch_man_machine_fleet(jump, stub, compare, spawn_id=MAN_SPAWN,
                                dealer_kind=MAN_DEALER_ID, native_kind=MAN_BASE_KIND)
@@ -556,7 +579,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     pending = 0x144B89A4B
     tags, literals = [], []
     for index, (kind, mod) in enumerate(entries):
-        if man_seed and (kind == MAN_DEALER_ID or kind in MAN_BODY_DEALER_IDS.values()):
+        if man_seed and (kind == MAN_DEALER_ID or kind in trailer_offers):
             continue
         slug = mod.mod_id.encode("ascii")
         tags.append(f"""
@@ -646,7 +669,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     constructor = 0x147331640
     tags, literals = [], []
     for index, (kind, mod) in enumerate(entries):
-        if man_seed and (kind == MAN_DEALER_ID or kind in MAN_BODY_DEALER_IDS.values()):
+        if man_seed and (kind == MAN_DEALER_ID or kind in trailer_offers):
             continue
         slug = mod.mod_id.encode("ascii")
         tags.append(f"""
@@ -809,6 +832,10 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     assets.extend((b"ui/store-cards/" + slug + b".png",
                    b"ui/store-cards/wl-19.png", image)
                   for _, _, slug, image in thumbnails)
+    if drawbar_assets is not None:
+        from man_drag_model import DRAG_MODEL_KEY
+
+        assets.append((DRAG_MODEL_KEY, b"models/platform-trailer.glb", drawbar_assets.model))
     index_aliases = [(key, stock_key) for key, stock_key, _ in assets]
     if man_seed:
         index_aliases.extend(MAN_MODEL_ALIASES)
@@ -1055,8 +1082,43 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
             jmp {sampler_capacity + 6}
         """, sampler_capacity))
 
-    for address, length, parent in aliases:
-        unwind = append(b"\x21\0\0\0" + pack("<III", *parent), 4)
+    if drawbar_assets is not None:
+        from man_drag_calibration import patch_man_drag_calibration
+        from man_drag_lamps import patch_drag_lamps
+        from man_drag_model import patch_man_drag_model
+        from man_drag_runtime import DRAWBAR_CALIBRATION, install_drag_controls, reserve_drag_control_state
+        from man_wagon_drag import DRAWBAR_ID
+        from pto_gameplay_gate import SITES, gameplay_publish, reserve_gameplay_view
+
+        control_state = base + reserve_drag_control_state(pe, image)
+        gameplay_view = base + reserve_gameplay_view(pe, image, size=32)
+        for site_rva, expected, active in SITES:
+            site = base + site_rva
+            address = origin + aligned(len(body), 16)
+            code = gameplay_publish(address, gameplay_view, active) + expected
+            instructions = ",".join(map(str, code))
+            jump(site, expected, stub(f".byte {instructions}\njmp {site + len(expected)}", site))
+
+        def embed_drawbar(contents):
+            return append(contents, 16)
+
+        patch_man_drag_model(pe, jump, stub_with_refs, compare, drawbar_id=DRAWBAR_ID)
+        patch_man_drag_calibration(pe, jump, stub_with_refs, compare, embed_drawbar,
+                                   values=DRAWBAR_CALIBRATION, drawbar_id=DRAWBAR_ID)
+        patch_drag_lamps(pe, jump, stub_with_refs, compare, embed_drawbar, drawbar_id=DRAWBAR_ID)
+        install_drag_controls(jump, stub_with_refs, compare, embed_drawbar, read,
+                              drawbar_id=DRAWBAR_ID, track=drawbar_assets.track,
+                              control_state=control_state, gameplay_view=gameplay_view, iat=imports)
+
+    for address, length, parent, extra_stack in aliases:
+        if extra_stack:
+            prologue, allocation = extra_stack
+            if allocation % 8 or not 0 < allocation <= 0x7fff8 or not 0 < prologue < 256:
+                raise ValueError("Invalid chained unwind stack allocation")
+            info = bytes((0x21, prologue, 2, 0, prologue, 1)) + pack("<H", allocation // 8)
+        else:
+            info = b"\x21\0\0\0"
+        unwind = append(info + pack("<III", *parent), 4)
         functions.append((address - base, address + length - base, unwind - base))
     functions.sort()
     unwind_data = b"".join(pack("<III", *entry) for entry in functions)

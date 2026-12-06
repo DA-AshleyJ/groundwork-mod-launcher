@@ -31,10 +31,14 @@ LAUNCH_EXE = "Groundwork Vehicle Mod.exe"
 
 sys.path.insert(0, str(PROJECT))
 import build_volvo_override as backend
+from package_protection import package_digest
 from vehicle_package import pack_vehicle, read_package
 from vehicle_tipper import DIAL, PTO, TIPPER, build_seed, read_addon, seed_fingerprint, validate_cargo_pair
 from pto_gameplay_gate import patch_pto_gameplay_gate
-from vehicle_man import MAN, STARTER_MAP, build_man, runtime_assets, save_profile as man_profile, seed_controls, seed_starter
+from vehicle_man import (
+    MAN, STARTER_MAP, build_man, drawbar_assets, runtime_assets, save_profile as man_profile,
+    seed_controls, seed_starter,
+)
 
 SOURCE_TO_DISK = {source: filename for filename, source in backend.LOADER_AUDIO.values()}
 REQUIRED_FILES = (
@@ -336,12 +340,24 @@ def enabled_dealer_vehicles(packages, artwork):
 def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=None,
                         profile_name=None, builder_fingerprint=None):
     from build_shared_vehicle_dealer import build
-    from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DEALER_ID, TIPPER_DEALER_ID, loader_offers
+    from vehicle_dealer_ids import MAN_DRAWBAR_DEALER_ID, MAN_BODY_DEALER_IDS, MAN_DEALER_ID, TIPPER_DEALER_ID, loader_offers
 
     ordered = sorted(vehicles, key=lambda entry: entry[0].mod_id)
     offers = loader_offers((package.mod_id for package, _ in ordered), man=True)
     profile = man_profile(profile_name, offers, tipper=tipper is not None)
     files = runtime_assets(addon, stock)
+    drawbar = drawbar_assets(addon.payloads)
+    if drawbar:
+        from man_drag_runtime import CONTROL_STATE_RVA
+
+        ini = files["Hooklift PTO.ini"]
+        marker = b"[Vehicle]"
+        assert ini.count(marker) == 1
+        newline = b"\r\n" if b"\r\n" in ini else b"\n"
+        fields = (f"TrailerControlStateRva=0x{CONTROL_STATE_RVA:08X}", "TrailerHookControls=1",
+                  "TrailerCargoControls=1", "TrailerSteeringControls=1", "TrailerRadialControls=1")
+        files["Hooklift PTO.ini"] = ini.replace(
+            marker, newline.join((marker, *(key.encode("ascii") for key in fields))), 1)
     man_lights = None
     if json.loads(addon.payloads["patch.json"]).get("man_lights") is True:
         from man_light_routing import private_lamp_records
@@ -354,7 +370,7 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
     body_art = {key: (art_folder / (key.removesuffix("-body") + "-dealer.png")).read_bytes()
                 for key in MAN_BODY_DEALER_IDS}
     pto_folder = Path(getattr(sys, "_MEIPASS", HERE / "NativePTO"))
-    files["GroundworkPTO.dll"] = (pto_folder / "GroundworkPTO.dll").read_bytes()
+    files["GroundworkPTO.dll"] = drawbar.pto if drawbar else (pto_folder / "GroundworkPTO.dll").read_bytes()
     files.pop("GroundworkHookliftPTO.dll", None)
     addons = {MAN: addon}
     if tipper:
@@ -382,7 +398,9 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
         "mods": [{"id": MAN, "name": addon.metadata["name"]}] + [
             {"id": package.mod_id, "name": package.name, "package_sha256": checksum}
             for package, checksum in ordered],
-        "dealer_ids": offers | {MAN: MAN_DEALER_ID} | MAN_BODY_DEALER_IDS | ({TIPPER: TIPPER_DEALER_ID} if tipper else {}),
+        "dealer_ids": (offers | {MAN: MAN_DEALER_ID} | MAN_BODY_DEALER_IDS
+                       | ({TIPPER: TIPPER_DEALER_ID} if tipper else {})
+                       | ({"man-hooklift-drag": MAN_DRAWBAR_DEALER_ID} if drawbar else {})),
         "man_thumbnail_sha256": sha256(man_art).hexdigest(),
         "body_thumbnail_sha256": {key: sha256(image).hexdigest() for key, image in body_art.items()},
         "thumbnail_sha256": {mod.mod_id: sha256(mod.thumbnail).hexdigest()
@@ -415,8 +433,11 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
                 compose(stock / "game.exe", seed, uk_seed, combined)
                 seed = combined
             build(seed, stage / SHARED_EXE, enabled, tipper=tipper is not None,
-                  man_seed=digest(seed), man_art=man_art, body_art=body_art, man_lights=man_lights)
-            patch_pto_gameplay_gate(stage / SHARED_EXE)
+                  man_seed=digest(seed), man_art=man_art, body_art=body_art, man_lights=man_lights,
+                  man_drawbar=drawbar is not None, drawbar_art=drawbar.art if drawbar else None,
+                  drawbar_assets=drawbar)
+            if drawbar is None:
+                patch_pto_gameplay_gate(stage / SHARED_EXE, man=True)
             receipt = inputs | {"runtime_sha256": digest(stage / SHARED_EXE)}
             (stage / "shared.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
             try:
@@ -438,9 +459,10 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
 
 
 def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
-                   builder_fingerprint=None, profile_name=None):
-    """Stage one 0.1.4.8 runtime with this exact selection of packages."""
+                   builder_fingerprint=None, profile_name=None, dial_package=None):
+    """Stage a checked Steam runtime with this selection of packages."""
     from build_shared_vehicle_dealer import INPUT_SHA256, OFFER_SLOTS, build, map_profile
+    from steam_01410_layout import GAME_SHA256
     from vehicle_dealer_ids import TIPPER_DEALER_ID, runtime_save_profile, loader_offers
 
     profile = map_profile(profile_name) if profile_name is not None else None
@@ -448,10 +470,12 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
     if not packages or len(packages) > len(OFFER_SLOTS) + 3:
         raise ValueError("Choose supported vehicle packages and their dependencies.")
     stock = stock_files(game)
-    if digest(stock / "game.exe") != backend.STEAM_0148:
-        raise ValueError("Shared vehicles require the checked Steam 0.1.4.8 build.")
+    game_hash = digest(stock / "game.exe")
+    if game_hash not in {backend.STEAM_0148, GAME_SHA256}:
+        raise ValueError("Shared vehicles require the checked Steam 0.1.4.8 or 0.1.4.10 build.")
     addons = {}
     vehicles = []
+    package_hashes = {}
     for path in packages:
         if path.suffix.casefold() == ".gwsmod":
             addon = read_addon(path)
@@ -462,7 +486,35 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
                 raise ValueError(f"Duplicate add-on: {mod_id}")
             addons[mod_id] = addon
         else:
-            vehicles.append((read_package(path), digest(path)))
+            vehicle = read_package(path)
+            mod_id = vehicle.mod_id
+        if mod_id in package_hashes:
+            raise ValueError(f"Select only one package for mod ID {mod_id}.")
+        package_hashes[mod_id] = checksum = package_digest(path)
+        if path.suffix.casefold() != ".gwsmod":
+            vehicles.append((vehicle, checksum))
+    if game_hash == GAME_SHA256:
+        if dial_package is not None:
+            dial = read_addon(dial_package)
+            if dial.metadata["mod_id"] != DIAL:
+                raise ValueError("Choose the Groundwork Control Dial package.")
+            addons[DIAL] = dial
+            package_hashes[DIAL] = package_digest(dial_package)
+        sys.path.insert(0, str(HERE / "Steam01410"))
+        from fleet_runtime_01410 import prepare
+
+        frozen = getattr(sys, "_MEIPASS", None)
+        resources = Path(frozen) / "Steam01410" if frozen else HERE / "Steam01410" / "build"
+        artwork = Path(frozen) if frozen else PROJECT / "docs/mod-screenshots"
+        builder = builder_fingerprint or sha256(b"".join(
+            path.read_bytes() for path in sorted((HERE / "Steam01410").glob("*.py"))
+        )).hexdigest()
+        return prepare(stock, library, vehicles, addons, package_hashes, profile_name,
+                       resources, artwork, builder)
+    if any(v.runtime == "tt64-tractor" for v, _ in vehicles):
+        raise ValueError("The tractor runtime requires Groundwork Steam 0.1.4.10.")
+    if dial_package is not None:
+        raise ValueError("Apply the Control Dial after preparing the Steam 0.1.4.8 runtime.")
     tipper = addons.get(TIPPER)
     pto = addons.get(PTO)
     man = addons.get(MAN)

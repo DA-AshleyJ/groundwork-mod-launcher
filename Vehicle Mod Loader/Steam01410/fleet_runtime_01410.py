@@ -1,0 +1,174 @@
+"""Prepare the checked Steam fleet from packages accepted by the launcher."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+from tempfile import TemporaryDirectory
+
+from assemble_qa import assemble
+from build_playthrough_models import build, check_glb, fleet_payloads, unpack_model
+from drawbar_motion_01410 import checked_track
+from steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
+from volvo_dash_01410 import ART
+from vehicle_man import MAN, drawbar_assets
+from vehicle_tipper import DIAL, PTO, TIPPER, validate_cargo_pair
+
+UK_TIPPER_FILES = ("tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll")
+MAN_FILES = ("man_tipper_visual.dll", "man_drag_actuator.dll")
+
+
+def scania_cab_placements(stock, rig):
+    """Add model-specific placements without altering a stock tractor's entries."""
+    number = rb"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+    vector = rb"\(\s*" + number + rb"\s*,\s*" + number + rb"\s*,\s*" + number + rb"\s*\)"
+    eye = re.search(rb'"cabin"\s*:\s*(' + vector + rb')', rig)
+    if not eye:
+        raise ValueError("Scania rig is missing its driver camera position.")
+    result = {}
+    for name in ("cabin-cameras.ron", "seated-workers.ron"):
+        path = "assets/" + name
+        original = (stock / path).read_bytes()
+        native = re.search(rb'"tt-64"\s*:\s*(' + vector + rb')', original)
+        if native is None or not original.rstrip().endswith(b"}"):
+            raise ValueError(f"Unsupported TT-64 placement table in {name}.")
+        # Seated-worker entries are offsets from the game's seated pose,
+        # unlike cabin-camera entries, which are absolute vehicle coordinates.
+        value = eye[1] if name == "cabin-cameras.ron" else native[1]
+        closing = original.rindex(b"}")
+        entries = b"".join(b'    "' + key + b'": ' + value + b",\n"
+                           for key in (b"sg500", b"scania-xt-6x4")
+                           if b'"' + key + b'"' not in original)
+        result[path] = original[:closing] + entries + original[closing:]
+    return result
+
+
+def prepare(stock, library, vehicles, addons, package_hashes, profile, resources, artwork, builder):
+    from vehicle_runtime import (
+        REQUIRED_FILES, SHARED_EXE, copy_asset, digest, pack_stamp, stock_asset_ignore,
+    )
+
+    by_id = {vehicle.mod_id: vehicle for vehicle, _ in vehicles}
+    if len(by_id) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4"}:
+        raise ValueError("Select one package per supported vehicle: Volvo L120H or Scania XT 6x4.")
+    volvo = by_id.get("volvo-l120h")
+    scania = by_id.get("scania-xt-6x4")
+    man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
+    if not (man or tipper or vehicles):
+        raise ValueError("Choose a vehicle or trailer that uses Groundwork PTO.")
+    if tipper:
+        validate_cargo_pair(tipper, pto)
+    elif pto:
+        raise ValueError("Select the UK Aggregate Tipper to use its PTO package.")
+    drawbar = drawbar_assets(man.payloads) if man else None
+    live_dash = bool((volvo and volvo.runtime == "volvo-full-dash") or (scania and not volvo))
+    if man and drawbar is None:
+        raise ValueError("The MAN package needs the drawbar assets for Steam 0.1.4.10.")
+    native_files = (
+        (("GroundworkPTO.dll",) if man or tipper else ())
+        + (MAN_FILES if man else ()) + (UK_TIPPER_FILES if tipper else ())
+    )
+    if any(not (resources / name).is_file() for name in native_files):
+        raise ValueError("The launcher needs its Steam 0.1.4.10 native runtime files.")
+    man_lights = hook_track = None
+    if man:
+        man_assets = resources if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+        man_lights = (man_assets / "man-vehicle-lights.ron").read_bytes()
+        hook_track = (man_assets / "truck-hook-motion.bin").read_bytes()
+
+    if profile is None:
+        profile = fleet_save_profile(set(package_hashes) - {DIAL})
+    sidecars = {
+        "steam_appid.txt": b"5306540\r\n",
+        "save-profile.txt": profile.encode("ascii"),
+    }
+    if scania:
+        if not scania.rig:
+            raise ValueError("The Scania XT package requires its articulated tractor rig.")
+        sidecars["assets/rigs/scania-xt-6x4.rig.ron"] = scania.rig
+        sidecars.update(scania_cab_placements(stock, scania.rig))
+    if man or tipper:
+        sidecars["GroundworkPTO.dll"] = (resources / "GroundworkPTO.dll").read_bytes()
+    if tipper:
+        sidecars["Tipper PTO.ini"] = pto.payloads["Tipper PTO.ini"]
+    if man:
+        for name in ("Hooklift PTO.ini", "hooklift-hydraulic.wav"):
+            sidecars[name] = man.payloads[name]
+    inputs = {
+        "game_version": GAME_VERSION,
+        "save_profile": profile,
+        "stock_exe_sha256": GAME_SHA256,
+        "stock_pack_stamp": list(pack_stamp(stock / "assets" / "assets.pak")),
+        "builder_sha256": builder,
+        "volvo_dash_art_sha256": digest(ART) if live_dash else None,
+        "control_dial_sha256": package_hashes.get(DIAL),
+        "package_sha256": package_hashes,
+        "native_sha256": {name: digest(resources / name) for name in native_files},
+        "man_lights_sha256": sha256(man_lights).hexdigest() if man_lights else None,
+        "man_hook_motion_sha256": sha256(hook_track).hexdigest() if hook_track else None,
+        "sidecar_sha256": {name: sha256(data).hexdigest() for name, data in sidecars.items()},
+    }
+    identity = sha256(json.dumps(inputs, sort_keys=True).encode("utf-8")).hexdigest()[:24]
+    target = library / identity
+
+    def verify():
+        record = json.loads((target / "shared.json").read_text(encoding="utf-8"))
+        if (any(record.get(name) != value for name, value in inputs.items())
+                or record.get("runtime_sha256") != digest(target / SHARED_EXE)
+                or list(pack_stamp(target / "assets" / "assets.pak")) != inputs["stock_pack_stamp"]
+                or any(digest(target / name) != checksum
+                       for name, checksum in inputs["sidecar_sha256"].items())):
+            raise ValueError(f"The prepared Steam 0.1.4.10 runtime changed on disk: {target}")
+        return target
+
+    if target.exists():
+        return verify()
+
+    payloads = fleet_payloads(
+        unpack_model(man.payloads["assets/man-carrier.pak"]) if man else None,
+        check_glb(drawbar.model) if drawbar else None,
+        unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
+        check_glb(volvo.model) if volvo else None,
+        unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
+        artwork, rigged_man=True, scania=scania,
+    )
+    library.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=library) as temporary:
+        folder = Path(temporary)
+        stage = folder / "runtime"
+        stage.mkdir()
+        model_exe = folder / "models.exe"
+        build(stock / "game.exe", model_exe, profile, payloads,
+              preserve_hitches=bool(man), preserve_restraints=bool(man),
+              man_lights=man_lights, volvo_lights=bool(volvo), volvo_dash=live_dash,
+              drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None)
+        executable = stage / SHARED_EXE
+        assemble(model_exe, executable, resources, walk=bool(tipper), visual=bool(tipper),
+                 man_seat=bool(man), previews=True, pto=bool(man or tipper), man_pto=bool(man),
+                 legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
+                 hook_track=hook_track,
+                 custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania), uk_tipper=bool(tipper),
+                 consume_source=True)
+        for name in REQUIRED_FILES:
+            shutil.copy2(stock / name, stage / name)
+        shutil.copytree(stock / "assets", stage / "assets",
+                        copy_function=copy_asset, ignore=stock_asset_ignore)
+        if (stock / "shaders").is_dir():
+            shutil.copytree(stock / "shaders", stage / "shaders")
+        for name, data in sidecars.items():
+            destination = stage / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            # Stock loose assets may be hardlinked. Replace the directory
+            # entry instead of writing through to the player's Steam install.
+            private_copy = folder / "sidecar.tmp"
+            private_copy.write_bytes(data)
+            private_copy.replace(destination)
+        receipt = inputs | {"runtime_sha256": digest(executable)}
+        (stage / "shared.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
+        try:
+            stage.rename(target)
+        except FileExistsError:
+            return verify()
+    return target

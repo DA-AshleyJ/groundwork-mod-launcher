@@ -1,4 +1,4 @@
-"""Style the native Groundwork 0.1.4.8 dial and steady its controller selection."""
+"""Style the native Groundwork dial and steady its controller selection."""
 
 from math import hypot
 from struct import pack
@@ -19,10 +19,16 @@ def manifest():
 
 
 def read_manifest(path):
-    if path.stat().st_size > 4096:
+    with path.open("rb") as stream:
+        return read_manifest_archive(stream)
+
+
+def read_manifest_archive(stream):
+    if stream.seek(0, 2) > 4096:
         raise ValueError("The Control Dial package exceeds the archive size limit.")
+    stream.seek(0)
     try:
-        with ZipFile(path) as archive:
+        with ZipFile(stream) as archive:
             if archive.namelist() != ["manifest.json"]:
                 raise ValueError("The Control Dial package must contain only its manifest.")
             info = archive.getinfo("manifest.json")
@@ -46,10 +52,16 @@ SELECTOR = 0x14490BE70
 CONTROLLER_SELECT = 0x1448FC96A
 WEDGE_PIXEL = 0x144C96F3D
 NEXT_PIXEL = 0x144C96EA0
+WALK_WEDGE_ANGLE = 0x144C9592E
+WALK_WEDGE_PIXEL = 0x144C95990
+WALK_NEXT_PIXEL = 0x144C958D0
+BUILDING_HELP = 0x143C4334E
 RING_PAINT = 0x144C9582C
 RING_COMPLETE = 0x144C95BFB
 IMAGE_SIDE = 543
 SVG_IMAGE = 0x144C97990
+WEDGE_FILL = (66, 94, 112, 248)
+WEDGE_RIM = (145, 185, 205, 255)
 
 # Instruction signatures keep the new constants local to the dial. Some stock
 # constants are shared with other HUD elements and controller actions.
@@ -105,14 +117,15 @@ def dial_icon(path):
     ).encode("ascii")
 
 
-def patch_dial_icons(write, append, stub_with_refs, jump):
-    for pointer, _, size, _, path in DIAL_SVG_ICONS:
+def patch_dial_icons(write, append, stub_with_refs, jump, *, svg_image=SVG_IMAGE,
+                     svg_icons=DIAL_SVG_ICONS, generated_icons=GENERATED_DIAL_ICONS):
+    for pointer, _, size, _, path in svg_icons:
         svg = dial_icon(path)
         address = append(svg, 1)
         write(pointer + 3, pack("<i", address - pointer - 7))
         write(size + 2, pack("<I", len(svg)))
 
-    for site, original, path in GENERATED_DIAL_ICONS:
+    for site, original, path in generated_icons:
         original = bytes.fromhex(original)
         svg = dial_icon(path)
         address = append(svg, 1)
@@ -123,13 +136,13 @@ def patch_dial_icons(write, append, stub_with_refs, jump):
             movd xmm3, eax
             mov qword ptr [rsp + 0x20], rdx
             mov qword ptr [rsp + 0x28], 0
-            call {SVG_IMAGE}
+            call {svg_image}
             jmp {site + len(original)}
         """, {"artwork": address}, site)
         jump(site, original, render)
 
 
-def controller_selection():
+def controller_selection(selector=SELECTOR, resume=CONTROLLER_SELECT + 8, state_register="r14"):
     # The native selector is a leaf that preserves ECX, R8, R10 and R11.
     # It still performs all sector and availability checks. A small angular
     # margin only applies after a valid selection and never lowers the actual
@@ -138,24 +151,24 @@ def controller_selection():
         movaps xmm0, xmm6
         movd r10d, xmm0
         movd r11d, xmm1
-        call {SELECTOR}
+        call {selector}
         cmp al, 6
         je done
-        cmp byte ptr [r14 + 0x1c], 0
+        cmp byte ptr [{state_register} + 0x1c], 0
         je done
         xor r8d, r8d
-        cmp byte ptr [r14 + 0x12], 0
+        cmp byte ptr [{state_register} + 0x12], 0
         jne have_previous
         mov r8d, 4
-        cmp byte ptr [r14 + 0x1b], 0
+        cmp byte ptr [{state_register} + 0x1b], 0
         jne have_previous
         mov r8d, 3
-        cmp byte ptr [r14 + 0x19], 0
+        cmp byte ptr [{state_register} + 0x19], 0
         jne have_previous
         mov r8d, 2
-        cmp byte ptr [r14 + 0x17], 0
+        cmp byte ptr [{state_register} + 0x17], 0
         jne have_previous
-        cmp byte ptr [r14 + 0x15], 1
+        cmp byte ptr [{state_register} + 0x15], 1
         mov r8d, 5
         jne have_previous
         mov r8d, 1
@@ -174,7 +187,7 @@ def controller_selection():
         subss xmm0, xmm4
         addss xmm1, xmm3
         xorps xmm2, xmm2
-        call {SELECTOR}
+        call {selector}
         cmp al, r8b
         je done
         movd xmm0, r10d
@@ -188,39 +201,54 @@ def controller_selection():
         addss xmm0, xmm4
         subss xmm1, xmm3
         xorps xmm2, xmm2
-        call {SELECTOR}
+        call {selector}
         cmp al, r8b
         cmovne eax, ecx
     done:
-        jmp {CONTROLLER_SELECT + 8}
+        jmp {resume}
     cosine: .float 0.994521895
     sine: .float 0.104528463
     """
 
 
-def wedge_style():
+def wedge_style(*, walking=False, resume=None):
     # The native loop admits an extra pixel around the sector. Convert the
     # distance to the nearest edge to alpha so the curves stay smooth when
-    # the HUD is scaled. Keep the centre of the border opaque for contrast.
+    # the HUD is scaled. Keep white icons legible over the slate fill.
+    horizontal, vertical_squared, pixels, next_pixel = (
+        ("r12", "xmm15", "r15 + r12*4", WALK_NEXT_PIXEL) if walking else
+        ("r14", "xmm8", "rbx + r14*4", NEXT_PIXEL)
+    )
+    angular_distance = """
+        movss xmm5, dword ptr [rbp - 0x40]
+        subss xmm5, xmm0
+        movd eax, xmm5
+        and eax, 0x7fffffff
+        movd xmm5, eax
+        mulss xmm5, xmm12
+    """ if walking else "movaps xmm5, xmm2"
+    fill, rim = (int.from_bytes(bytes(colour), "little") for colour in (WEDGE_FILL, WEDGE_RIM))
     return f"""
         xorps xmm3, xmm3
-        cvtsi2ss xmm3, r14
+        cvtsi2ss xmm3, {horizontal}
         mulss xmm3, xmm3
-        addss xmm3, xmm8
+        addss xmm3, {vertical_squared}
         sqrtss xmm3, xmm3
         movaps xmm4, xmm3
         subss xmm4, dword ptr [rip + inner_radius]
         movss xmm5, dword ptr [rip + outer_radius]
         subss xmm5, xmm3
         minss xmm4, xmm5
-        movss xmm5, dword ptr [rip + half_angle]
-        subss xmm5, xmm2
+        {angular_distance}
+        subss xmm5, dword ptr [rip + half_angle]
         mulss xmm5, xmm3
-        minss xmm4, xmm5
-        mov eax, 0xd02b5486
+        xorps xmm3, xmm3
+        subss xmm3, xmm5
+        minss xmm4, xmm3
+        mov eax, {fill:#x}
         ucomiss xmm4, dword ptr [rip + rim_width]
         ja draw
-        mov eax, 0xff79c9fc
+        mov eax, {rim:#x}
         addss xmm4, dword ptr [rip + feather]
         mulss xmm4, dword ptr [rip + inverse_feather_span]
         xorps xmm5, xmm5
@@ -232,11 +260,11 @@ def wedge_style():
         and eax, 0xffffff
         or eax, edx
     draw:
-        mov dword ptr [rbx + r14*4 + 0x43c], eax
-        jmp {NEXT_PIXEL}
+        mov dword ptr [{pixels} + 0x43c], eax
+        jmp {next_pixel if resume is None else resume}
     inner_radius: .float 174.0
     outer_radius: .float 267.0
-    half_angle: .float 0.328
+    half_angle: .float {0.299 if walking else 0.306}
     rim_width: .float 2.5
     feather: .float 0.8
     inverse_feather_span: .float 0.625
@@ -253,9 +281,9 @@ def ring_pixels():
         for x in range(IMAGE_SIDE):
             distance = hypot(x - centre, y - centre)
             offset = (y * IMAGE_SIDE + x) * 4
-            if distance < 120:
-                colour = (22, 29, 36, 224) if distance < 118 else (79, 94, 106, 192)
-                alpha = round(colour[3] * min(1, 120 - distance))
+            if distance < 130:
+                colour = (22, 29, 36, 242) if distance < 128 else (79, 94, 106, 218)
+                alpha = round(colour[3] * min(1, 130 - distance))
             elif 168 < distance < 270:
                 if distance < 170 or distance > 268:
                     colour = (100, 119, 133, 225)
@@ -279,11 +307,18 @@ def patch_control_dial(read, write, append, stub, stub_with_refs, jump):
         (CONTROLLER_RADIUS, pack("<f", 0.32), 4),
         (WEDGE_INNER_RADIUS, pack("<f", 173.0), 4),
         (WEDGE_OUTER_RADIUS, pack("<f", 268.0), 4),
-        (WEDGE_HALF_ANGLE, pack("<f", 0.333), 4),
+        (WEDGE_HALF_ANGLE, pack("<f", 0.312), 4),
     )
     hooks = (
         (CONTROLLER_SELECT, bytes.fromhex("0f28c6e8fef40000"), controller_selection()),
         (WEDGE_PIXEL, bytes.fromhex("42c784b33c040000ffffffffe952ffffff"), wedge_style()),
+        (WALK_WEDGE_ANGLE, bytes.fromhex("0f28c1e85a207604"), f"""
+            movss dword ptr [rbp - 0x40], xmm1
+            movaps xmm0, xmm1
+            call 0x1493f7990
+            jmp {WALK_WEDGE_ANGLE + 8}
+        """),
+        (WALK_WEDGE_PIXEL, bytes.fromhex("43c784a73c040000ffffffffe92fffffff"), wedge_style(walking=True)),
     )
     signatures = [(site, bytes.fromhex(original)) for sites, _, _ in changes for site, original in sites]
     signatures += [(site, original) for site, original, _ in hooks]
@@ -292,6 +327,8 @@ def patch_control_dial(read, write, append, stub, stub_with_refs, jump):
     signatures += [(site, bytes.fromhex(original)) for site, original, _ in GENERATED_DIAL_ICONS]
     ring_branch = bytes.fromhex("0f846f010000")
     signatures.append((RING_PAINT, ring_branch))
+    building_help_instruction = bytes.fromhex("488d15bae94b06")
+    signatures.append((BUILDING_HELP, building_help_instruction))
     for site, original in signatures:
         if read(site, len(original)) != original:
             raise ValueError(f"Unexpected native Control Dial instructions at {site:#x}")
@@ -304,6 +341,10 @@ def patch_control_dial(read, write, append, stub, stub_with_refs, jump):
     for site, original, source in hooks:
         jump(site, original, stub(source, site))
     patch_dial_icons(write, append, stub_with_refs, jump)
+    help_lines = "PILE · SHEET PILE · CONE\nFENCE · BLOCKS · REMOVE\nRELEASE ".encode("utf-8")
+    # The native format descriptor takes the byte count and the existing view binding.
+    building_help = append(bytes((len(help_lines),)) + help_lines + b"\xc0\0", 1)
+    write(BUILDING_HELP + 3, pack("<i", building_help - BUILDING_HELP - len(building_help_instruction)))
     artwork = append(ring_pixels(), 16)
     ring = stub_with_refs(f"""
         jne {RING_PAINT + len(ring_branch)}
@@ -316,27 +357,36 @@ def patch_control_dial(read, write, append, stub, stub_with_refs, jump):
     jump(RING_PAINT, ring_branch, ring)
 
 
-def build_dial(source, target):
+def build_dial(source, target, *, patch=None):
     """Compile the dial into a new copy of a compatible game image."""
     from struct import iter_unpack, pack_into, unpack_from
 
     from build_volvo_additive_probe import assemble
     from build_volvo_override import aligned, pefile
+    from steam_01410_layout import matches_stock_or_isolated
 
     image = bytearray(source.read_bytes())
     pe = pefile.PE(data=image, fast_load=True)
+    if patch is None:
+        patch = patch_control_dial
+        if matches_stock_or_isolated(image, pe):
+            from control_dial_01410 import patch_control_dial_01410
+
+            patch = patch_control_dial_01410
     optional = pe.OPTIONAL_HEADER
     base = optional.ImageBase
     tail = pe.sections[-1]
     header = tail.get_file_offset() + 40
     raw_end = tail.PointerToRawData + tail.SizeOfRawData
     signature = optional.DATA_DIRECTORY[4]
-    if (header + 40 > optional.SizeOfHeaders or any(image[header:header + 40])
-            or raw_end > len(image)
+    can_add_section = header + 40 <= optional.SizeOfHeaders and not any(image[header:header + 40])
+    extend_tail = (not can_add_section and tail.Name.rstrip(b"\0") == b".gdealer"
+                   and tail.Characteristics == 0x60000020 and tail.Misc_VirtualSize <= tail.SizeOfRawData)
+    if (not (can_add_section or extend_tail) or raw_end > len(image)
             or (raw_end != len(image) and (signature.VirtualAddress != raw_end
                                           or raw_end + signature.Size != len(image)))):
         raise ValueError("The Control Dial could not extend this Groundwork executable.")
-    origin = base + optional.SizeOfImage
+    origin = base + (tail.VirtualAddress + tail.SizeOfRawData if extend_tail else optional.SizeOfImage)
     content = bytearray()
     exception = optional.DATA_DIRECTORY[3]
     functions = list(iter_unpack("<III", pe.get_data(exception.VirtualAddress, exception.Size)))
@@ -381,14 +431,19 @@ def build_dial(source, target):
     def jump(site, original, address):
         write(site, (b"\xe9" + pack("<i", address - site - 5)).ljust(len(original), b"\x90"))
 
-    patch_control_dial(read, write, append, stub, stub_with_refs, jump)
+    patch(read, write, append, stub, stub_with_refs, jump)
     table = b"".join(pack("<III", *entry) for entry in sorted(functions))
     table_address = append(table, 4) - base
     code_rva = origin - base
     raw_size = aligned(len(content), optional.FileAlignment)
-    pack_into("<8sIIIIIIHHI", image, header, b".gwdial", len(content), code_rva,
-              raw_size, raw_end, 0, 0, 0, 0, 0x60000020)
-    pack_into("<H", image, pe.FILE_HEADER.get_field_absolute_offset("NumberOfSections"), len(pe.sections) + 1)
+    if extend_tail:
+        pack_into("<I", image, tail.get_field_absolute_offset("Misc_VirtualSize"),
+                  tail.SizeOfRawData + len(content))
+        pack_into("<I", image, tail.get_field_absolute_offset("SizeOfRawData"), tail.SizeOfRawData + raw_size)
+    else:
+        pack_into("<8sIIIIIIHHI", image, header, b".gwdial", len(content), code_rva,
+                  raw_size, raw_end, 0, 0, 0, 0, 0x60000020)
+        pack_into("<H", image, pe.FILE_HEADER.get_field_absolute_offset("NumberOfSections"), len(pe.sections) + 1)
     for field, value in (
         ("SizeOfImage", aligned(code_rva + len(content), optional.SectionAlignment)),
         ("SizeOfCode", optional.SizeOfCode + raw_size), ("CheckSum", 0),

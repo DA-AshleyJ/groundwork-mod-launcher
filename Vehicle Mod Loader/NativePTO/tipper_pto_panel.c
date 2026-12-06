@@ -7,13 +7,15 @@
 #include <wchar.h>
 
 enum { WIDTH = 356, HEIGHT = 197, GAUGE_HEIGHT = 56, PAYLOAD_HEIGHT = 38,
-       LOADING_WIDTH = 294, LOADING_HEIGHT = 83, HOOKLIFT_HEIGHT = 270 };
+       LOADING_WIDTH = 294, LOADING_HEIGHT = 83, HOOKLIFT_ROWS_TOP = 119, HOOKLIFT_LINE_HEIGHT = 20 };
 
 static wchar_t hooklift_prompt[160];
 static wchar_t hooklift_title[64] = L"Hooklift PTO";
-static wchar_t hooklift_arm[128] = L"Left stick: left to lower, right to load";
+static wchar_t hooklift_arm[128] = HOOKLIFT_ARM_CONTROLS;
 static wchar_t hooklift_idle[128] = L"Equipment: PTO ON to control the arm";
 static wchar_t hooklift_connect_key[32] = L"G", hooklift_cargo_key[32] = L"U";
+static wchar_t hooklift_tailgate_key[64] = L"Y / R3";
+static wchar_t hooklift_drawbar_keys[64] = L"G / Equipment";
 static wchar_t hooklift_connect_label[64] = L"Connect body";
 static wchar_t hooklift_release_label[64] = L"Release body";
 static wchar_t hooklift_cargo_label[64] = L"Secure / release cargo";
@@ -24,9 +26,12 @@ void pto_panel_hooklift_actions(const wchar_t *connect, const wchar_t *release, 
     wcscpy_s(hooklift_cargo_label, _countof(hooklift_cargo_label), cargo);
 }
 
-void pto_panel_hooklift_keys(const wchar_t *connect, const wchar_t *cargo) {
+void pto_panel_hooklift_keys(const wchar_t *connect, const wchar_t *cargo, const wchar_t *tailgate) {
     wcscpy_s(hooklift_connect_key, _countof(hooklift_connect_key), connect);
     wcscpy_s(hooklift_cargo_key, _countof(hooklift_cargo_key), cargo);
+    wcscpy_s(hooklift_tailgate_key, _countof(hooklift_tailgate_key), tailgate);
+    swprintf_s(hooklift_drawbar_keys, _countof(hooklift_drawbar_keys), L"%ls%ls",
+               connect, wcscmp(connect, L"Equipment") ? L" / Equipment" : L"");
 }
 
 void pto_panel_hooklift_controls(const wchar_t *title, const wchar_t *arm, const wchar_t *idle) {
@@ -58,8 +63,58 @@ static struct {
     PtoBindings bindings;
 } panel;
 
+struct HookliftRow { const wchar_t *binding, *action; };
+
+static int hooklift_rows(const PtoReading *reading, struct HookliftRow rows[9]) {
+    const unsigned actions = reading->hooklift_actions;
+    const BOOL radial = (actions & PTO_DRAWBAR_RADIAL) != 0;
+    const BOOL trailer = reading->control_target == PTO_TRAILER;
+    int count = 0;
+    if (reading->tipper_pto || reading->drawbar_pto) {
+        rows[count++] = (struct HookliftRow){L"I / stick right",
+            reading->drawbar_pto ? L"Load the flatbed" : L"Raise the tipper"};
+        rows[count++] = (struct HookliftRow){L"K / stick left",
+            reading->drawbar_pto ? L"Lower the flatbed" : L"Lower the tipper"};
+        rows[count++] = (struct HookliftRow){L"Equipment", L"Stop PTO to return to driving"};
+        return count;
+    }
+    if (trailer) {
+        rows[count++] = (struct HookliftRow){L"I / stick right", L"Load flatbed"};
+        rows[count++] = (struct HookliftRow){L"K / stick left", L"Lower arm or flatbed"};
+        if (actions & PTO_BODY_CONNECT)
+            rows[count++] = (struct HookliftRow){radial ? L"F6 / Equipment" : L"F6", L"Connect / release flatbed"};
+        if (actions & PTO_TRAILER_STEERING)
+            rows[count++] = (struct HookliftRow){L"Equipment", L"Lock / unlock trailer steering"};
+    } else {
+        rows[count++] = (struct HookliftRow){NULL, reading->pto ? hooklift_arm : hooklift_idle};
+        if (actions & PTO_BODY_CONNECT)
+            rows[count++] = (struct HookliftRow){hooklift_connect_key, hooklift_connect_label};
+        if (actions & PTO_BODY_RELEASE)
+            rows[count++] = (struct HookliftRow){hooklift_connect_key, hooklift_release_label};
+        if (actions & PTO_BODY_TIP)
+            rows[count++] = (struct HookliftRow){L"Equipment", L"Select Bulk Tipper"};
+        if (actions & PTO_BODY_TAILGATE)
+            rows[count++] = (struct HookliftRow){hooklift_tailgate_key, L"Toggle tailgate"};
+        if (actions & PTO_DRAWBAR_HITCH)
+            rows[count++] = (struct HookliftRow){
+                radial ? hooklift_drawbar_keys : hooklift_connect_key,
+                reading->control_target == PTO_TRUCK_WITH_TRAILER
+                    ? L"Unhitch drawbar with PTO off" : L"Hitch drawbar with PTO off"};
+    }
+    if (actions & PTO_BODY_SECURE)
+        rows[count++] = (struct HookliftRow){hooklift_cargo_key, hooklift_cargo_label};
+    if (reading->pto)
+        rows[count++] = (struct HookliftRow){L"Equipment", L"PTO off to return to driving"};
+    if (hooklift_prompt[0])
+        rows[count++] = (struct HookliftRow){NULL, hooklift_prompt};
+    return count;
+}
+
 static int panel_height(void) {
-    if (panel.hooklift) return HOOKLIFT_HEIGHT;
+    if (panel.hooklift) {
+        struct HookliftRow rows[9];
+        return HOOKLIFT_ROWS_TOP + HOOKLIFT_LINE_HEIGHT * hooklift_rows(&panel.reading, rows) + 11;
+    }
     if (panel.reading.cargo_only) return LOADING_HEIGHT;
     return HEIGHT - (panel.settings.compact ? GAUGE_HEIGHT : 0) +
         (panel.reading.payload_unit != PTO_PAYLOAD_UNAVAILABLE ? PAYLOAD_HEIGHT : 0);
@@ -190,35 +245,46 @@ static void paint_controls(HDC dc, HFONT title, HFONT small, HFONT value_font, H
 }
 
 static void paint_hooklift(HDC dc, HFONT title, HFONT small, HFONT value_font) {
-    const BOOL enabled = panel.reading.pto;
-    label(dc, hooklift_title, (RECT){14, 8, 305, 32}, title, ink, DT_LEFT);
-    rounded(dc, 14, 39, 292, 32, 7, enabled ? yellow : well, border);
-    label(dc, enabled ? L"PTO ON" : L"PTO OFF", (RECT){24, 43, 295, 68},
-          value_font, enabled ? panel_colour : ink, DT_LEFT);
+    const PtoReading *reading = &panel.reading;
+    const COLORREF pto_status = reading->pto ? green : muted;
+    const BOOL trailer = reading->control_target == PTO_TRAILER;
+    const BOOL hitched = reading->control_target != PTO_TRUCK;
+    const COLORREF selected = trailer ? yellow : green;
+    label(dc, reading->drawbar_pto ? L"Drawbar PTO" : reading->tipper_pto ? L"MAN Tipper PTO" : hooklift_title,
+          (RECT){14, 8, 231, 32}, title, ink, DT_LEFT | DT_END_ELLIPSIS);
+    rounded(dc, 242, 16, 7, 7, 7, pto_status, pto_status);
+    label(dc, reading->pto ? L"PTO ON" : L"PTO OFF", (RECT){253, 8, 306, 32}, small, pto_status, DT_RIGHT);
+
+    rounded(dc, 14, 38, 292, 31, 6, well, border);
+    rounded(dc, trailer ? 114 : 18, 42, 96, 23, 5, selected, selected);
+    label(dc, L"Truck", (RECT){18, 42, 114, 65}, value_font, trailer ? muted : panel_colour, DT_CENTER);
+    if (hitched) {
+        label(dc, reading->drawbar_pto ? L"Drawbar" : L"Trailer", (RECT){114, 42, 210, 65},
+              value_font, trailer ? panel_colour : muted, DT_CENTER);
+        if (!reading->drawbar_pto)
+            label(dc, L"F7 to switch", (RECT){217, 42, 296, 65}, small, muted, DT_RIGHT);
+    }
     wchar_t travel[40];
-    swprintf_s(travel, _countof(travel), L"ARM TRAVEL     %u%%", panel.reading.angle_tenths / 10);
+    swprintf_s(travel, _countof(travel), L"%ls     %u%%",
+               reading->drawbar_pto ? L"FLATBED TRAVEL" : reading->tipper_pto ? L"TIPPER TRAVEL" : L"ARM TRAVEL",
+               reading->angle_tenths / 10);
     label(dc, travel, (RECT){14, 79, 228, 100}, small, muted, DT_LEFT);
-    label(dc, panel.reading.direction > 0 ? L"LOWER" : panel.reading.direction < 0 ? L"LOAD" : L"HOLD",
+    const wchar_t *direction = reading->direction > 0 ? L"LOWER" :
+        reading->direction < 0 ? (reading->tipper_pto ? L"RAISE" : L"LOAD") : L"HOLD";
+    label(dc, direction,
           (RECT){226, 79, 306, 100}, small, yellow, DT_RIGHT);
     meter(dc, 14, 106, 292, 5, panel.reading.angle_tenths / 1000.0, yellow);
-    label(dc, enabled ? hooklift_arm : hooklift_idle, (RECT){14, 119, 306, 151},
-          small, muted, DT_LEFT | DT_WORDBREAK);
-    const struct { unsigned action; const wchar_t *key, *text; } rows[] = {
-        {PTO_BODY_CONNECT, hooklift_connect_key, hooklift_connect_label},
-        {PTO_BODY_RELEASE, hooklift_connect_key, hooklift_release_label},
-        {PTO_BODY_TIP, NULL, L"Equipment: Tip body"},
-        {PTO_BODY_TAILGATE, NULL, L"Equipment: Toggle tailgate"},
-        {PTO_BODY_SECURE, hooklift_cargo_key, hooklift_cargo_label},
-    };
-    int top = 158;
-    for (unsigned i = 0; i < _countof(rows); ++i) {
-        if (!(panel.reading.hooklift_actions & rows[i].action)) continue;
-        if (rows[i].key)
-            label(dc, rows[i].key, (RECT){14, top, 64, top+22}, small, yellow, DT_LEFT | DT_END_ELLIPSIS);
-        label(dc, rows[i].text, (RECT){rows[i].key ? 70 : 14, top, 306, top+22}, small, ink, DT_LEFT);
-        top += 24;
+    struct HookliftRow rows[9];
+    int top = HOOKLIFT_ROWS_TOP;
+    const int count = hooklift_rows(reading, rows);
+    for (int i = 0; i < count; ++i, top += HOOKLIFT_LINE_HEIGHT) {
+        const int bottom = top + HOOKLIFT_LINE_HEIGHT;
+        const BOOL has_binding = rows[i].binding && rows[i].binding[0];
+        if (has_binding)
+            label(dc, rows[i].binding, (RECT){14, top, 117, bottom}, small, selected, DT_LEFT | DT_END_ELLIPSIS);
+        label(dc, rows[i].action, (RECT){has_binding ? 123 : 14, top, 306, bottom}, small,
+              rows[i].action == hooklift_prompt ? yellow : ink, DT_LEFT | DT_END_ELLIPSIS);
     }
-    label(dc, hooklift_prompt, (RECT){14, 244, 306, 266}, small, yellow, DT_LEFT);
 }
 
 static void paint_panel(HWND window) {

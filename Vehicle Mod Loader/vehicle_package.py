@@ -3,7 +3,7 @@
 The WL-19 runtime uses this exact baked, flat node order: wheel_4, door,
 wheel_2, front, a2, p2, p1, a1, h2, h3, wheel_1, body, ground, wheel_3.
 Each node needs its own mesh and must be a root in the default GLB scene.
-Both runtime profiles use the same model layout.
+The TT-64 tractor profile uses a hierarchy of cab, chassis and wheel anchors.
 """
 
 from dataclasses import dataclass
@@ -18,6 +18,8 @@ import wave
 import zipfile
 import zlib
 
+from package_protection import open_package
+
 
 FORMAT = "groundwork-vehicle"
 VERSION = 1
@@ -25,8 +27,10 @@ EXTENSION = ".gwsvehicle"
 MANIFEST_PATH = "manifest.json"
 MODEL_PATH = "model.glb"
 THUMBNAIL_PATH = "thumbnail.png"
+RIG_PATH = "tractor.rig.ron"
+MAX_RIG = 64 * 1024
 MAX_THUMBNAIL = 2_000_000
-RUNTIMES = frozenset(("wl19", "volvo-full-dash"))
+RUNTIMES = frozenset(("wl19", "volvo-full-dash", "tt64-tractor"))
 WL19_PARTS = ("wheel_4", "door", "wheel_2", "front", "a2", "p2", "p1", "a1", "h2", "h3",
               "wheel_1", "body", "ground", "wheel_3")
 # Authored filenames and runtime slots in build_volvo_override.LOADER_AUDIO.
@@ -50,9 +54,10 @@ MAX_MODEL = 128 * 1024 * 1024
 MAX_MODEL_JSON = 8 * 1024 * 1024
 MAX_AUDIO = 8 * 1024 * 1024
 MAX_TOTAL_AUDIO = 32 * 1024 * 1024
-MAX_ZIP = MAX_MODEL + MAX_TOTAL_AUDIO + MAX_THUMBNAIL + 1024 * 1024
+MAX_ZIP = MAX_RIG + MAX_MODEL + MAX_TOTAL_AUDIO + MAX_THUMBNAIL + 1024 * 1024
 MAX_DIRECTORY = 64 * 1024
 MEMBER_LIMITS = {MANIFEST_PATH: MAX_MANIFEST, MODEL_PATH: MAX_MODEL, THUMBNAIL_PATH: MAX_THUMBNAIL}
+MEMBER_LIMITS[RIG_PATH] = MAX_RIG
 MEMBER_LIMITS.update({f"audio/{name}": MAX_AUDIO for name in AUDIO_TARGETS})
 _WINDOWS_DEVICES = frozenset(("con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
                              *(f"lpt{i}" for i in range(1, 10))))
@@ -70,6 +75,7 @@ class VehiclePackage:
     model: bytes
     audio: dict[str, bytes]
     thumbnail: bytes | None = None
+    rig: bytes | None = None
 
 
 def _package_path(path):
@@ -122,7 +128,7 @@ def _at(items, index):
     return items[index]
 
 
-def _model_layout(data):
+def _model_layout(data, runtime="wl19"):
     if not 32 <= len(data) <= MAX_MODEL or struct.unpack_from("<4sII", data) != (b"glTF", 2, len(data)):
         raise ValueError("Expected a bounded binary glTF 2.0 model")
     json_size, kind = struct.unpack_from("<I4s", data, 12)
@@ -136,21 +142,44 @@ def _model_layout(data):
     if not isinstance(document, dict):
         raise ValueError("Invalid GLB document")
     try:
-        _model_parts(document, memoryview(data)[binary_at+8:])
+        _model_parts(document, memoryview(data)[binary_at+8:], runtime)
     except (KeyError, TypeError, IndexError, AttributeError) as error:
-        raise ValueError("Malformed WL-19 model layout") from error
+        raise ValueError("Malformed vehicle model layout") from error
 
 
-def _model_parts(document, binary):
+def _model_parts(document, binary, runtime="wl19"):
     nodes = document["nodes"]
     meshes = document["meshes"]
-    if document["asset"]["version"] != "2.0" or tuple(node["name"] for node in nodes) != WL19_PARTS:
-        raise ValueError("Model must use the exact 14-part WL-19 order documented by vehicle_package.py")
-    scene = _at(document["scenes"], document.get("scene", 0))
-    if scene["nodes"] != list(range(len(WL19_PARTS))) or any(node.get("children") for node in nodes):
-        raise ValueError("WL-19 parts must be flat roots in the default GLB scene")
-    if len(meshes) != len(WL19_PARTS) or {_integer(node["mesh"]) for node in nodes} != set(range(len(meshes))):
-        raise ValueError("WL-19 parts must each have their own mesh")
+    if document["asset"]["version"] != "2.0":
+        raise ValueError("Vehicle model must use glTF 2.0")
+    if runtime == "tt64-tractor":
+        scene = _at(document["scenes"], document.get("scene", 0))
+        required = {"Semi_Day_Cab_" + part for part in
+                    ("Chassis", "Body", "Wheels_L1", "Wheels_R1", "Wheels_L2", "Wheels_R2", "Wheels_L3", "Wheels_R3")}
+        pending = list(scene["nodes"])
+        visited = set()
+        while pending:
+            index = pending.pop()
+            node = _at(nodes, index)
+            if index in visited:
+                raise ValueError("Tractor scene repeats a node")
+            visited.add(index)
+            name = node.get("name")
+            if name in required:
+                required.remove(name)
+            if "mesh" in node:
+                _at(meshes, node["mesh"])
+            pending.extend(node.get("children", []))
+        if required or not meshes:
+            raise ValueError("Tractor scene is missing chassis, cab, wheels or geometry")
+    else:
+        if document["asset"]["version"] != "2.0" or tuple(node["name"] for node in nodes) != WL19_PARTS:
+            raise ValueError("Model must use the exact 14-part WL-19 order documented by vehicle_package.py")
+        scene = _at(document["scenes"], document.get("scene", 0))
+        if scene["nodes"] != list(range(len(WL19_PARTS))) or any(node.get("children") for node in nodes):
+            raise ValueError("WL-19 parts must be flat roots in the default GLB scene")
+        if len(meshes) != len(WL19_PARTS) or {_integer(node["mesh"]) for node in nodes} != set(range(len(meshes))):
+            raise ValueError("WL-19 parts must each have their own mesh")
     buffers = document["buffers"]
     if len(buffers) != 1 or "uri" in buffers[0]:
         raise ValueError("The model must embed its sole binary buffer")
@@ -271,15 +300,22 @@ def _thumbnail(data):
     return data
 
 
-def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None, thumbnail_path=None):
+def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None, thumbnail_path=None, rig_path=None):
     """Validate authoring inputs and assemble the files for a vehicle archive."""
     _metadata(name, mod_id, runtime)
     model = _bounded_file(model_path, MAX_MODEL)
-    _model_layout(model)
+    _model_layout(model, runtime)
     audio = _audio_sources(audio_dir)
     manifest = {"format": FORMAT, "version": VERSION, "name": name, "mod_id": mod_id, "runtime": runtime,
                 "model": _entry(MODEL_PATH, model),
                 "audio": {source:_entry(f"audio/{source}", data) for source,data in audio.items()}}
+    if runtime == "tt64-tractor":
+        if rig_path is None:
+            raise ValueError("The tractor package requires its rig")
+        rig = _bounded_file(rig_path, MAX_RIG)
+        manifest["rig"] = _entry(RIG_PATH, rig)
+    elif rig_path is not None:
+        raise ValueError("Only tractor packages accept a rig")
     artwork = _thumbnail(_bounded_file(thumbnail_path, MAX_THUMBNAIL)) if thumbnail_path is not None else None
     if artwork is not None:
         manifest["thumbnail"] = _entry(THUMBNAIL_PATH, artwork)
@@ -287,15 +323,17 @@ def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None
     files = {MANIFEST_PATH: encoded, MODEL_PATH: model}
     if artwork is not None:
         files[THUMBNAIL_PATH] = artwork
+    if "rig" in manifest:
+        files[RIG_PATH] = rig
     files.update({f"audio/{source}": data for source, data in audio.items()})
     return files
 
 
-def pack_vehicle(output_path, name, model_path, *, mod_id, runtime="wl19", audio_dir=None, thumbnail_path=None):
+def pack_vehicle(output_path, name, model_path, *, mod_id, runtime="wl19", audio_dir=None, thumbnail_path=None, rig_path=None):
     """Validate and create a new .gwsvehicle archive. Existing files are never overwritten."""
     destination = _package_path(output_path)
     files = vehicle_payloads(name, model_path, mod_id=mod_id, runtime=runtime,
-                             audio_dir=audio_dir, thumbnail_path=thumbnail_path)
+                             audio_dir=audio_dir, thumbnail_path=thumbnail_path, rig_path=rig_path)
     stream = destination.open("xb")
     try:
         with stream, zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED, compresslevel=4, allowZip64=False) as archive:
@@ -364,7 +402,7 @@ def _read_payload(archive, members, record, path):
 def read_package(path):
     """Read a validated package into memory without extracting or running anything."""
     path = _package_path(path)
-    with path.open("rb") as stream:
+    with open_package(path, MAX_ZIP) as stream:
         size = stream.seek(0, 2)
         if not 0 < size <= MAX_ZIP:
             raise ValueError("Vehicle ZIP exceeds the package limit")
@@ -403,7 +441,7 @@ def _read_archive(archive):
     members = _members(archive)
     manifest = _json(_member_data(archive, members[MANIFEST_PATH]))
     fields = {"format", "version", "name", "mod_id", "runtime", "model", "audio"}
-    if not isinstance(manifest, dict) or set(manifest) - {"thumbnail"} != fields or manifest["format"] != FORMAT:
+    if not isinstance(manifest, dict) or set(manifest) - {"thumbnail", "rig"} != fields or manifest["format"] != FORMAT:
         raise ValueError("Invalid vehicle package manifest")
     if type(manifest["version"]) is not int or manifest["version"] != VERSION:
         raise ValueError("Unsupported vehicle package version")
@@ -414,10 +452,14 @@ def _read_archive(archive):
     desired = {MANIFEST_PATH, MODEL_PATH, *(f"audio/{name}" for name in audio_records)}
     if "thumbnail" in manifest:
         desired.add(THUMBNAIL_PATH)
+    if ("rig" in manifest) != (manifest["runtime"] == "tt64-tractor"):
+        raise ValueError("Tractor runtime and rig must be supplied together")
+    if "rig" in manifest:
+        desired.add(RIG_PATH)
     if desired != members.keys():
         raise ValueError("Manifest and ZIP entries disagree")
     model = _read_payload(archive, members, manifest["model"], MODEL_PATH)
-    _model_layout(model)
+    _model_layout(model, manifest["runtime"])
     audio = {}
     for name, record in audio_records.items():
         data = _read_payload(archive, members, record, f"audio/{name}")
@@ -425,4 +467,5 @@ def _read_archive(archive):
         audio[name] = data
     artwork = _thumbnail(_read_payload(archive, members, manifest["thumbnail"], THUMBNAIL_PATH)) \
         if "thumbnail" in manifest else None
-    return VehiclePackage(manifest["name"], manifest["mod_id"], manifest["runtime"], model, audio, artwork)
+    rig = _read_payload(archive, members, manifest["rig"], RIG_PATH) if "rig" in manifest else None
+    return VehiclePackage(manifest["name"], manifest["mod_id"], manifest["runtime"], model, audio, artwork, rig)

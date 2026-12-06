@@ -1,0 +1,143 @@
+"""Drive the exact hitched MAN drawbar before native nested-cargo placement."""
+import argparse
+import json
+from pathlib import Path
+from struct import pack, pack_into, iter_unpack
+from zipfile import ZipFile
+
+from keystone import KS_ARCH_X86, KS_MODE_64, Ks
+import pefile
+
+from man_drag_hooklift import native_track_tables
+from uk_solver_01410 import append_uk_section, append_unwind_table, relative_call
+
+NESTED_PLACE = 0x7906370
+MACHINE_PLACE = 0x791CF40
+DT_NATIVE = 0x6B50
+WORLD_NATIVE = 0x6CC8
+STATE_OFFSET = 0x20
+STATE_END = STATE_OFFSET + 0xB8
+NESTED_SITES = (
+    (0x73F02CE, "488b85c86c0000488b88f8290000488b90002a0000c685d76c0000014c8b85c8680000",
+     "90488b85c86c0000488d90b0220000"),
+    (0x74001D5, "488b85c86c0000488b88f8290000488b90002a00008b85506c00008885d76c00004c8b85c8680000",
+     "90488bb5c86c00004c8bb5c0680000"),
+)
+
+
+def apply_man_drag_actuator(image, compiled, track):
+    pe = pefile.PE(data=image, fast_load=True)
+    equipment, = [item for item in pe.sections if item.Name.rstrip(b"\0") == b".gdstate"]
+    if (not equipment.Characteristics & 0x80000000 or equipment.Misc_VirtualSize < STATE_END
+            or any(pe.get_data(equipment.VirtualAddress + STATE_OFFSET + 0xA8, 16))):
+        raise ValueError("Expected the Steam 0.1.4.10 Equipment state with drawbar reservation")
+    state = equipment.VirtualAddress + STATE_OFFSET
+    for site, before, after in NESTED_SITES:
+        prefix, suffix = bytes.fromhex(before), bytes.fromhex(after)
+        expected = prefix + relative_call(site, NESTED_PLACE) + suffix
+        if pe.get_data(site - len(prefix), len(expected)) != expected:
+            raise ValueError(f"Unexpected ground trailer placement call at {site:#x}")
+    exe, = [s for s in pe.sections if s.contains_rva(NESTED_PLACE)]
+    if not exe.contains_rva(MACHINE_PLACE):
+        raise ValueError("Expected native trailer and vehicle cargo placement in .text")
+    for site, expected in ((NESTED_PLACE, "5541574156415541545657534881ec78020000"),
+                           (MACHINE_PLACE, "4157415641554154565755534881ec18020000"),
+                           (0x73EAEBE, "0f298d506b0000"),
+                           (0x7411B3A, "48898a68310000")):
+        data = bytes.fromhex(expected)
+        if pe.get_data(site, len(data)) != data:
+            raise ValueError(f"Unexpected Steam drawbar solver instructions at {site:#x}")
+
+    tail = pe.sections[-1]
+    if (tail.Name.rstrip(b"\0") not in (b".gdealer", b".gwdial")
+            or not tail.Characteristics & 0x20000000
+            or tail.PointerToRawData + tail.SizeOfRawData != len(image)):
+        raise ValueError("Apply after the Equipment menu and before appending another PE section")
+    end = tail.VirtualAddress + tail.SizeOfRawData
+    padding = -end % pe.OPTIONAL_HEADER.SectionAlignment
+    origin = end + padding
+    dll = pefile.PE(data=compiled)
+    if getattr(dll, "DIRECTORY_ENTRY_IMPORT", None) or getattr(dll, "DIRECTORY_ENTRY_BASERELOC", None):
+        raise ValueError("The drawbar actuator DLL must be import-free and position-independent")
+    step, = [symbol.address for symbol in dll.DIRECTORY_ENTRY_EXPORT.symbols
+             if symbol.name == b"ManDragStep"]
+    content = bytearray(dll.get_memory_mapped_image())
+    content.extend(bytes(-len(content) % 16))
+    table_rva = origin + len(content)
+    _, physical = native_track_tables(track)
+    content.extend(physical)
+    for row in iter_unpack("<8f", physical):
+        if not (.5 <= sum(v * v for v in row[:4]) <= 1.5
+                and all(-20 <= component <= 20 for component in row[4:7])):
+            raise ValueError("Invalid local restraint pose in drawbar motion table")
+
+    wrapper = origin + len(content)
+    asm = Ks(KS_ARCH_X86, KS_MODE_64)
+    code = bytearray(asm.asm(f"""
+        sub rsp, 0x78
+        mov [rsp+0x20], rcx
+        mov [rsp+0x28], rdx
+        mov [rsp+0x30], r8
+        mov [rsp+0x38], r9
+        mov rcx, [rbp+{WORLD_NATIVE}]
+        lea rdx, [rip+0x11111111]
+        lea r8, [rip+0x22222222]
+        movss xmm3, [rbp+{DT_NATIVE}]
+        call {origin + step}
+        mov [rsp+0x40], rax
+        mov rcx, [rsp+0x20]
+        mov rdx, [rsp+0x28]
+        mov r8, [rsp+0x30]
+        mov r9, [rsp+0x38]
+        call {NESTED_PLACE}
+        mov rcx, [rsp+0x40]
+        test rcx, rcx
+        jz native_result
+        mov [rsp+0x48], rax
+        movups [rsp+0x50], xmm0
+        mov rax, [rbp+{WORLD_NATIVE}]
+        mov rdx, [rax+0x2e50]
+        mov r8, [rax+0x2e58]
+        call {MACHINE_PLACE}
+        mov rax, [rsp+0x48]
+        movups xmm0, [rsp+0x50]
+    native_result:
+        add rsp, 0x78
+        ret
+    """, wrapper)[0])
+    if code[:4] != bytes.fromhex("4883ec78"):
+        raise ValueError("Unexpected drawbar wrapper prologue")
+    for signature, rva in ((0x11111111, state), (0x22222222, table_rva)):
+        offset = code.index(pack("<I", signature))
+        pack_into("<i", code, offset, rva - (wrapper + offset + 4))
+    content.extend(code)
+    content.extend(bytes(-len(content) % 4))
+    unwind = origin + len(content)
+    content.extend(bytes.fromhex("0104010004e20000"))
+    directory = append_unwind_table(pe, dll, content, origin,
+                                    [(wrapper, wrapper + len(code), unwind)])
+    pack_into("<II", image, *directory)
+    for site, _, _ in NESTED_SITES:
+        offset = pe.get_offset_from_rva(site)
+        image[offset:offset + 5] = relative_call(site, wrapper)
+    append_uk_section(image, pe, content, origin, padding, tail)
+    return wrapper
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    with ZipFile(args.package) as package:
+        track = json.loads(package.read("drawbar/motion.json"))
+    image = bytearray(args.candidate.read_bytes())
+    wrapper = apply_man_drag_actuator(
+        image, Path(__file__).with_name("man_drag_actuator.dll").read_bytes(), track)
+    args.output.write_bytes(image)
+    print(f"Drawbar physical actuator at {wrapper:#x}")
+
+
+if __name__ == "__main__":
+    main()

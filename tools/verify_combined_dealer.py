@@ -18,8 +18,11 @@ from unicorn.x86_const import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from build_man_body_orders import DRAWBAR_TOKEN
+from man_wagon_drag import DRAWBAR_ID
 from man_light_routing import GRILLE_CELLS, LAMP_RECORD, LED_COUNT, LED_FIRST, LED_RIGHT_FIRST, private_lamp_records
 from pto_gameplay_gate import SIGNATURE as PTO_GAMEPLAY_SIGNATURE, SITES as PTO_GAMEPLAY_SITES, VIEW_OFFSET
+from vehicle_dealer_ids import MAN_DRAWBAR_DEALER_ID
 from verify_man_body_sales import verify_trailer_fleet
 
 
@@ -273,10 +276,14 @@ for n in range(catalogue_size // 56):
     row = image.get_data(catalogue_rva+56*n, 56)
     offer_rows[(row[52], row[53])] = n
 
-for kind, token, expected, photo in (
+drawbar = (2, MAN_DRAWBAR_DEALER_ID) in offer_rows
+trailer_offers = (
     (0xfd, 0x90, b"runtime-low-loader-0", "man-tipper-dealer.png"),
     (0xfc, 0x91, b"runtime-low-loader-1", "man-flatbed-dealer.png"),
-):
+)
+if drawbar:
+    trailer_offers += ((MAN_DRAWBAR_DEALER_ID, DRAWBAR_TOKEN, DRAWBAR_ID, "man-drawbar-dealer.png"),)
+for kind, token, expected, photo in trailer_offers:
     frame, order = scratch + 0x3000, scratch + 0x8000
     cpu, _ = run(0x144c3750f, [0x144c37515],
                  {UC_X86_REG_RCX: 1, UC_X86_REG_RBP: frame, UC_X86_REG_RDI: order},
@@ -286,7 +293,7 @@ for kind, token, expected, photo in (
                  {UC_X86_REG_RCX: order, UC_X86_REG_R12: 2, UC_X86_REG_RBX: kind, UC_X86_REG_RAX: 0})
     assert cpu.mem_read(order+0x11f0, 1) == bytes([token]), f"Wrong hire subtype for {kind:#x}"
 
-    if kind == 0xfd:
+    if kind in (0xfd, MAN_DRAWBAR_DEALER_ID):
         cpu, _ = run(0x144b89a00, [formatter],
                      {UC_X86_REG_RCX: order, UC_X86_REG_R8: 2, UC_X86_REG_R9: kind})
         assert literal(cpu) == expected and cpu.reg_read(UC_X86_REG_RCX) == order
@@ -294,7 +301,8 @@ for kind, token, expected, photo in (
         assert literal(cpu) == expected and cpu.reg_read(UC_X86_REG_RCX) == order
 
     cpu, _ = run(0x147503a98, [0x147503a9f], {UC_X86_REG_RBX: token})
-    assert cpu.reg_read(UC_X86_REG_RBX) == 0, f"Wrong physics subtype for {kind:#x}"
+    physics = int(kind == MAN_DRAWBAR_DEALER_ID)
+    assert cpu.reg_read(UC_X86_REG_RBX) == physics, f"Wrong physics subtype for {kind:#x}"
     assert cpu.reg_read(UC_X86_REG_RAX) == 0x14B353078
 
     row = offer_rows[(2, kind)]
@@ -305,10 +313,13 @@ for kind, token, expected, photo in (
     cpu, _ = run(0x143b5552b, [0x143b555b1], {UC_X86_REG_RBP: frame},
                  [(frame+0x38, pack("<Q", descriptor)), (descriptor+0x227, bytes([kind]))])
     assert cpu.reg_read(UC_X86_REG_R9) == row, f"Wrong second texture binding for {kind:#x}"
-    if len(sys.argv) > 2:
+    if photo and len(sys.argv) > 2:
         embedded = (Path(sys.argv[2]) / photo).read_bytes()
         assert image.__data__.find(embedded) >= 0, f"Missing embedded thumbnail: {photo}"
-    print(f"{kind:#x} {expected.decode()}: same identity through purchase and delivery, physics subtype 0, texture row {row}")
+        cpu, _ = run(0x144C3EBE0, [return_address], {UC_X86_REG_RCX: 2, UC_X86_REG_RDX: kind})
+        assert cpu.reg_read(UC_X86_REG_RDX) == 5
+        assert image_data(cpu.reg_read(UC_X86_REG_RAX), 5).startswith(b"gwm")
+    print(f"{kind:#x} {expected.decode()}: same identity through purchase and delivery, physics subtype {physics}, texture row {row}")
 
 cpu, _ = run(0x147503a98, [0x147503a9f], {UC_X86_REG_RBX: 0x81})
 assert cpu.reg_read(UC_X86_REG_RBX) == 1, "UK Aggregate Tipper physics fallback changed"
@@ -374,6 +385,51 @@ def rust_compare(cpu):
 
     left, right = read(UC_X86_REG_RCX), read(UC_X86_REG_RDX)
     cpu.reg_write(UC_X86_REG_RAX, ((left > right) - (left < right)) & 0xffff_ffff)
+
+
+def verify_drawbar_checkout():
+    cases = (
+        ((), None, True),
+        ((b"runtime-platform-trailer-0", b"runtime-low-loader-0", b"runtime-aggregate-tipper-0"), None, True),
+        ((DRAWBAR_ID,), None, False),
+        ((), DRAWBAR_ID, False),
+        ((), b"runtime-aggregate-tipper-0", True),
+    )
+    heap = 0x238
+    node = scratch + 0x1c000
+    calls = {
+        iat[b"GetProcessHeap"]: lambda cpu: cpu.reg_write(UC_X86_REG_RAX, heap),
+        iat[b"HeapFree"]: lambda cpu: cpu.reg_write(UC_X86_REG_RAX, 1),
+    }
+    for owned, reserved, available in cases:
+        writes = [(frame + 0x19d8, pack("<Q", world_pointer)), (world_pointer, pack("<Q", world)),
+                  *body_fixtures(owned)]
+        if reserved:
+            writes += [(world + 0x2878, pack("<QQ", node, 0)), (node + 0x112, pack("<H", 1)),
+                       (node + 0x10, pack("<QQ", node + 0x200, len(reserved))), (node + 0x200, reserved)]
+        for site, native, registers, stack_args in (
+            (0x144C373CE, 0x144B1B7E0, {UC_X86_REG_RDX: 2, UC_X86_REG_R8: MAN_DRAWBAR_DEALER_ID,
+                                       UC_X86_REG_R9: 45000}, pack("<QQ", 11, 12)),
+            (0x144C3707B, 0x144B161F0, {UC_X86_REG_RDX: world, UC_X86_REG_R8: 45000, UC_X86_REG_R9: 2},
+             pack("<4Q", MAN_DRAWBAR_DEALER_ID, 13, 14, 15)),
+        ):
+            registers |= {UC_X86_REG_RCX: order, UC_X86_REG_RBP: frame}
+            cpu, continuation = run(site, [site + 5, native], registers,
+                                    writes + [(scratch + 0x820, stack_args)], external_calls=calls,
+                                    native_calls={formatter: rust_format, 0x1493f790c: rust_compare},
+                                    instruction_limit=6000)
+            assert (continuation == native) == available, (hex(site), owned, reserved, available)
+            if available:
+                for register, value in registers.items():
+                    assert cpu.reg_read(register) == value
+                assert cpu.mem_read(scratch + 0x820, len(stack_args)) == stack_args
+            else:
+                assert cpu.reg_read(UC_X86_REG_RAX) == 0
+    print("Both drawbar order routes reject existing deliveries and pending reservations before payment")
+
+
+if drawbar:
+    verify_drawbar_checkout()
 
 
 for kind, token, cases in (
@@ -640,7 +696,7 @@ for key in (b"models/dt-88.glb", b"models/dt-88.bc7.glb"):
                  [(key_address, key)])
     assert cpu.reg_read(UC_X86_REG_R8) == key_address
 print("Only the purchased MAN uses the MAN carrier pack. The K440 uses the stock model.")
-verify_trailer_fleet(run, scratch)
+verify_trailer_fleet(run, scratch, drawbar=drawbar)
 verify_man_pickup()
 if image_data(0x144733a00, 1) == b"\xe9":
     verify_man_lamps()

@@ -1,0 +1,51 @@
+"""Exercise the MAN hooklift's Equipment choice and signed stick input."""
+from struct import pack
+
+from man_drag_equipment_01410 import ENGAGE_TRUCK_HOOKLIFT, OFFER_FRAME, REQUEST_WORLD
+from man_pto_01410 import MAN_AXIS, MAN_BODY, MAN_POWER, MAN_TIP_INPUT, TARGET_HOOKLIFT
+from pto_equipment_runtime_01410 import TICK_SITE
+from verify_dealer_01410 import BASE, RAX, RBP, RDX, frame, run, world
+from verify_man_pto_01410 import R13, XMM9, actor, imports, rawbits, state, world_writes
+
+
+def choose_hooklift(mounted):
+    def window(cpu):
+        cpu.mem_write(cpu.reg_read(RDX), pack("<I", 42))
+        cpu.reg_write(RAX, 1)
+
+    callbacks = {
+        b"GetForegroundWindow": lambda cpu: cpu.reg_write(RAX, 1),
+        b"GetWindowThreadProcessId": window,
+        b"GetCurrentProcessId": lambda cpu: cpu.reg_write(RAX, 42),
+        b"GroundworkHookliftPtoView": lambda _: None,
+    }
+    writes = world_writes(owned=mounted) + [
+        (actor + 0x5e4, pack("<f", 0.0)),
+        (state + REQUEST_WORLD, pack("<QQB", world, 3, ENGAGE_TRUCK_HOOKLIFT)),
+    ]
+    calls = {}
+    for index, (name, callback) in enumerate(callbacks.items()):
+        address = frame + 0x1000 + 16 * index
+        calls[address] = callback
+        writes.append((imports[name], pack("<Q", address)))
+    cpu, _ = run(TICK_SITE, [BASE + TICK_SITE + 7], {RBP: frame}, writes, calls, limit=50000)
+    assert cpu.mem_read(state + MAN_POWER, 2) == bytes((1, TARGET_HOOKLIFT))
+    return bytes(cpu.mem_read(state, 0x120))
+
+
+for mounted in (False, True):
+    mode = choose_hooklift(mounted)
+    assert bool(int.from_bytes(mode[MAN_BODY:MAN_BODY + 8], "little")) == mounted
+    for stick in (-0.75, 0.75):
+        writes = world_writes(owned=mounted) + [
+            (actor + 0x5e4, pack("<f", 0.0)),
+            (state, mode),
+            (state + MAN_POWER + 2, b"\x01"),
+            (state + OFFER_FRAME, bytes(8)),
+            (frame + 0x5e70, pack("<4f", .25, .25, .25, stick)),
+        ]
+        cpu, _ = run(MAN_TIP_INPUT, [BASE + MAN_TIP_INPUT + 9],
+                     {RBP: frame, R13: actor, XMM9: rawbits(.4)}, writes, limit=10000)
+        assert cpu.mem_read(state + MAN_AXIS, 4) == pack("<f", -stick)
+        assert cpu.mem_read(frame + 0x5e70, 24) == bytes(24)
+print("Equipment selects the truck hooklift with or without a body. Both stick directions leave stock tipping idle.")

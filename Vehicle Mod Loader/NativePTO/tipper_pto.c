@@ -24,7 +24,7 @@ static const wchar_t *defaults[][2] = {
 };
 static struct {
     int keys[ACTION_COUNT][2];
-    BOOL show_panel, used_defaults;
+    BOOL show_panel, used_defaults, log_status;
     PtoPanelSettings panel;
     unsigned raise_rpm, hold_rpm, lower_rpm;
     PtoBindings bindings;
@@ -48,6 +48,7 @@ static HHOOK input_hook;
 static HWND input_window;
 static volatile LONG input_events;
 static BYTE captured_key[NUMPAD_ENTER + 1];
+static BOOL radial_managed;
 
 static struct {
     float position;
@@ -198,6 +199,7 @@ static void load_config(void) {
             }
     }
     config.show_panel = GetPrivateProfileIntW(L"Panel", L"Visible", 0, ini) != 0;
+    config.log_status = GetPrivateProfileIntW(L"Diagnostics", L"StatusLog", 0, ini) != 0;
     const unsigned scale = GetPrivateProfileIntW(L"Panel", L"ScalePercent", 100, ini);
     const unsigned offset_x = GetPrivateProfileIntW(L"Panel", L"OffsetX", 16, ini);
     const unsigned offset_y = GetPrivateProfileIntW(L"Panel", L"OffsetY", 16, ini);
@@ -296,6 +298,8 @@ static LRESULT CALLBACK read_input(int code, WPARAM action, LPARAM message) {
                     const int key = (GetKeyState(VK_CONTROL) & 0x8000) ? base | CTRL_KEY : base;
                     for (int binding = 0; binding < ACTION_COUNT; ++binding) {
                         if (config.keys[binding][0] != key && config.keys[binding][1] != key) continue;
+                        if (radial_managed && (!controller.pto || binding == TOGGLE_PTO ||
+                                               binding == TOGGLE_PANEL)) continue;
                         captured_key[base] = TRUE;
                         InterlockedOr(&input_events, 1L << binding);
                         event->message = WM_NULL;
@@ -316,6 +320,7 @@ static double now_seconds(void) {
 }
 
 static void report(double now) {
+    if (!config.log_status) return;
     if (controller.direction == reported.direction && controller.pto == reported.pto &&
         (controller.position == reported.position || now - controller.last_report < 0.20))
         return;
@@ -350,7 +355,8 @@ static void update_gauges(double now, float dt, BOOL visible, BOOL cargo_only,
     controller.oil_bar += (demand-controller.oil_bar) * dt * 6.0f;
     const float heat_target = controller.pto ? (lifting ? 94.0f : 63.0f) : 27.0f;
     controller.oil_celsius += (heat_target-controller.oil_celsius) * dt * 0.019f;
-    if (input_hook && (visible != controller.panel_was_visible || now-controller.last_panel >= 0.05)) {
+    if (input_hook && (visible != controller.panel_was_visible ||
+                       (visible && now-controller.last_panel >= 0.05))) {
         const WPARAM angle = (WPARAM)(controller.position * 490.0f + 0.5f);
         const WPARAM air = (WPARAM)(controller.air_bar * 10.0f + 0.5f);
         const WPARAM oil = (WPARAM)(controller.oil_bar + 0.5f);
@@ -445,6 +451,8 @@ static float update_pto(float native_phase, PtoEngine *engine,
         InterlockedExchange64(&hitch_valid_until, 0);
         release_controls(engine);
         controller.driver = next_driver;
+        if (radial_managed && controls_active && native_phase >= 0 && native_phase <= 1)
+            controller.position = 1 - native_phase;
         controller.last_panel = now - 1;
         dt = 0;
     }
@@ -510,4 +518,17 @@ __declspec(dllexport) float GroundworkTipperPhaseWithCargoVolume(float native_ph
 __declspec(dllexport) float GroundworkTipperPhaseWithCargoView(float native_phase, PtoEngine *engine,
                                                              float payload_m3, BOOL loading) {
     return update_pto(native_phase,engine,PTO_PAYLOAD_CUBIC_METRES,payload_m3,loading);
+}
+
+/* The Equipment dial owns activation in hosts which call this entry point. */
+__declspec(dllexport) unsigned GroundworkTipperRadialPto(unsigned command) {
+    radial_managed = TRUE;
+    if ((command == 1 || command == 2) && controller.driver &&
+        pto_panel_attachment_is_current() && pto_gameplay_is_current()) {
+        controller.pto = command == 1;
+        config.show_panel = controller.pto;
+        controller.direction = HOLD;
+        InterlockedExchange(&input_events, 0);
+    }
+    return controller.pto ? 1u : 0u;
 }

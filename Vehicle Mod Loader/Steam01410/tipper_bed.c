@@ -1,0 +1,266 @@
+#include "steam_01410_cargo_layout.h"
+/* Cargo stays in Groundwork's parcel simulation while the trailer carries it. */
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include "tipper_capacity.h"
+int _fltused=0;
+
+typedef struct { float x,y,z; } Vec;
+typedef struct { float x,y,z,w; } Quaternion;
+typedef struct { Vec position; Quaternion rotation; } Pose;
+enum { COLUMNS=3, ROWS=10, CELLS=COLUMNS*ROWS };
+static const float LEFT=-1.145f, RIGHT=1.145f, REAR=-3.33f, FRONT=5.51f;
+static const float CELL_X=2.29f/COLUMNS, CELL_Z=8.84f/ROWS;
+/* Loosen the visible placement of the parcels while keeping native volume and mass. */
+static const float LOOSE_LAYER_FACTOR=1.75f, MAX_LAYER_DEPTH=1.60f;
+typedef struct {
+    const unsigned char *world;
+    Pose previous;
+    int has_pose;
+    float volume, discharged;
+    unsigned settled;
+    uint64_t steps, samples;
+    float bed_phase;
+    float layer[CELLS];
+    float mound_height;
+    unsigned loading_view;
+    unsigned filled_cells;
+    Vec soil_position;
+    Quaternion soil_rotation;
+    unsigned soil_draws;
+    float drawn_soil_y;
+} Bed;
+_Static_assert(sizeof(Bed)<=0x100,"bed state");
+_Static_assert(offsetof(Bed,soil_position)==208 && offsetof(Bed,soil_rotation)==220,"soil render ABI");
+
+static uint64_t read64(const unsigned char *where) {
+    uint64_t result;
+    memcpy(&result,where,sizeof result);
+    return result;
+}
+static float absf(float x) { return x<0?-x:x; }
+static float clampf(float value,float lower,float upper) {
+    return value<lower?lower:value>upper?upper:value;
+}
+static Vec sub(Vec a,Vec b) { return (Vec){a.x-b.x,a.y-b.y,a.z-b.z}; }
+static Vec add(Vec a,Vec b) { return (Vec){a.x+b.x,a.y+b.y,a.z+b.z}; }
+static Vec rotate(Vec p,Quaternion q) {
+    Vec t={2*(q.y*p.z-q.z*p.y),2*(q.z*p.x-q.x*p.z),2*(q.x*p.y-q.y*p.x)};
+    return (Vec){p.x+q.w*t.x+q.y*t.z-q.z*t.y,
+                 p.y+q.w*t.y+q.z*t.x-q.x*t.z,
+                 p.z+q.w*t.z+q.x*t.y-q.y*t.x};
+}
+static Vec local(Vec point,Pose pose) {
+    Quaternion q=pose.rotation;
+    return rotate(sub(point,pose.position),(Quaternion){-q.x,-q.y,-q.z,q.w});
+}
+typedef struct {float sine,cosine;} Tilt;
+static Tilt bed_tilt(float phase) {
+    const float a=(1-phase)*.8552113335f, square=a*a;
+    return (Tilt){a*(1+square*(-.1666666667f+square*(.0083333333f-square*.0001984127f))),
+                  1+square*(-.5f+square*(.0416666667f-square*.0013888889f))};
+}
+static Vec around_hinge(Vec point,Tilt tilt) {
+    const float y=point.y-1.358f,z=point.z+3.352f;
+    return (Vec){point.x,1.358f+tilt.cosine*y+tilt.sine*z,
+                 -3.352f-tilt.sine*y+tilt.cosine*z};
+}
+static Vec bed_local(Vec point,Pose pose,Tilt tilt) {
+    return around_hinge(local(point,pose),(Tilt){-tilt.sine,tilt.cosine});
+}
+static Vec bed_world(Vec point,Pose pose,Tilt tilt) {
+    return add(pose.position,rotate(around_hinge(point,tilt),pose.rotation));
+}
+static void soil_pose(Bed *bed,Tilt tilt,Tilt half_tilt,float volume) {
+    /* The first bucket coats the bed. Subsequent material raises the top towards the rim. */
+    const float height=volume>.002f?1.562f+clampf(.10f+volume*.103f,0,1.62f):1.416f;
+    bed->soil_position=around_hinge((Vec){0,height,0},tilt);
+    bed->soil_rotation=(Quaternion){-half_tilt.sine,0,0,half_tilt.cosine};
+}
+static const unsigned char *find_tipper(const unsigned char *world) {
+    static const char target[]="runtime-aggregate-tipper-0";
+    const unsigned char *trailers=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_TRAILERS);
+    uint64_t count=read64(world+GW_WORLD_TRAILER_COUNT);
+    if (!trailers || count>16) return 0;
+    for (uint64_t i=0;i<count;i++) {
+        const unsigned char *record=trailers+i*GW_TRAILER_STRIDE;
+        if (read64(record+0x50)!=sizeof target-1) continue;
+        const char *id=(const char *)(uintptr_t)read64(record+0x48);
+        if (!id) continue;
+        unsigned j=0;
+        while (j<sizeof target-1 && id[j]==target[j]) ++j;
+        if (j==sizeof target-1) return record;
+    }
+    return 0;
+}
+static int in_bed(Vec local_point,float radius) {
+    return local_point.x>=LEFT-radius*.25f && local_point.x<=RIGHT+radius*.25f
+        && local_point.z>=REAR && local_point.z<=FRONT+radius*.25f;
+}
+static unsigned cell(Vec point) {
+    const unsigned column=(unsigned)clampf((point.x-LEFT)/CELL_X,0,COLUMNS-1);
+    const unsigned row=(unsigned)clampf((point.z-REAR)/CELL_Z,0,ROWS-1);
+    return row*COLUMNS+column;
+}
+static unsigned choose_cell(const float *layer,unsigned index,float load_m3) {
+    unsigned best=index;
+    const int x=(int)(index%COLUMNS),z=(int)(index/COLUMNS);
+    const float full=clampf(load_m3/TIPPER_CAPACITY_M3,0,1);
+    const float cross_slope=.29f-.20f*full, along_slope=.30f-.23f*full;
+    float best_score=layer[index]-.045f;
+    for (unsigned candidate=0;candidate<CELLS;candidate++) {
+        const float dx=absf((float)((int)(candidate%COLUMNS)-x))*CELL_X;
+        const float dz=absf((float)((int)(candidate/COLUMNS)-z))*CELL_Z;
+        const float score=layer[candidate]+cross_slope*dx+along_slope*dz;
+        if (score<best_score) {
+            best=candidate;
+            best_score=score;
+        }
+    }
+    return best;
+}
+
+static Vec spread_in_cell(Vec point,unsigned index,float radius,uint64_t parcel_index) {
+    const uint32_t pattern=(uint32_t)parcel_index*0x9e3779b9u;
+    const float lateral=((float)((pattern>>8)&255)/255.0f-.5f)*.77f;
+    const float longitudinal=((float)((pattern>>24)&255)/255.0f-.5f)*.77f;
+    point.x=clampf(LEFT+CELL_X*((float)(index%COLUMNS)+.5f+lateral),
+                   LEFT+radius*.45f,RIGHT-radius*.45f);
+    point.z=clampf(REAR+CELL_Z*((float)(index/COLUMNS)+.5f+longitudinal),
+                   REAR+.015f,FRONT-radius*.45f);
+    return point;
+}
+static int plausible(Pose pose) {
+    Quaternion q=pose.rotation;
+    float length=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;
+    return length>.99f && length<1.01f
+        && absf(pose.position.x)<10000 && absf(pose.position.y)<10000 && absf(pose.position.z)<10000;
+}
+
+__declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float phase,float dt) {
+    ++bed->steps;
+    if (bed->world!=world) {
+        bed->world=world;
+        bed->has_pose=0;
+        bed->discharged=0;
+        bed->volume=0;
+    }
+    const float last_volume=bed->volume;
+    bed->volume=0;
+    bed->settled=0;
+    bed->samples=0;
+    bed->mound_height=0;
+    bed->loading_view=0;
+    bed->filled_cells=0;
+    const unsigned char *tipper=find_tipper(world);
+    if (!tipper || !(dt>0 && dt<=.2f)) {
+        bed->has_pose=0;
+        return;
+    }
+    Pose pose;
+    memcpy(&pose.position,tipper+0x188,sizeof pose.position);
+    memcpy(&pose.rotation,tipper+0x178,sizeof pose.rotation);
+    if (!plausible(pose)) {
+        bed->has_pose=0;
+        return;
+    }
+    const uint64_t active=read64(world+GW_WORLD_ACTIVE_MACHINE), machine_count=read64(world+GW_WORLD_FLEET_COUNT);
+    const unsigned char *machines=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_FLEET);
+    if (world[GW_WORLD_ON_FOOT]==0 && machines && active<machine_count && machine_count<=512) {
+        const unsigned char *machine=machines+active*0x620;
+        Vec location;
+        memcpy(&location,machine+0x594,sizeof location);
+        const Vec distance=sub(location,pose.position);
+        bed->loading_view=machine[0x616]<=5 && distance.x*distance.x+distance.z*distance.z<=24*24;
+    }
+    if (!(phase>=0 && phase<=1)) {
+        memcpy(&phase,tipper+GW_TRAILER_BED_PHASE,sizeof phase);
+        if (!(phase>=0 && phase<=1)) phase=1;
+    }
+    const Tilt tilt=bed_tilt(phase);
+    const Tilt half_tilt=bed_tilt((1+phase)*.5f);
+    soil_pose(bed,tilt,half_tilt,0);
+    const Tilt prior_tilt=bed->has_pose?bed_tilt(bed->bed_phase):tilt;
+    const int discharge=tipper[0]==1 && phase<=.53f;
+    const int previously_sampled=bed->has_pose;
+    const Pose previous=bed->has_pose?bed->previous:pose;
+    bed->previous=pose;
+    bed->bed_phase=phase;
+    bed->has_pose=1;
+    const unsigned char *parcels=world+GW_WORLD_PARTICLES;
+    uint64_t count=read64(parcels+0x10);
+    if (!count || count>16000 || read64(parcels+0x28)!=count
+        || read64(parcels+0x58)!=count || read64(parcels+0x70)!=count
+        || read64(parcels+0x1d8)!=count) {
+        volatile float *old=bed->layer;
+        for (unsigned i=0;i<CELLS;i++) old[i]=0;
+        return;
+    }
+    Vec *positions=(Vec *)(uintptr_t)read64(parcels+8);
+    Vec *velocity=(Vec *)(uintptr_t)read64(parcels+0x20);
+    const float *volumes=(const float *)(uintptr_t)read64(parcels+0x50);
+    const float *radii=(const float *)(uintptr_t)read64(parcels+0x68);
+    const unsigned char *phases=(const unsigned char *)(uintptr_t)read64(parcels+0x1d0);
+    if (!positions || !velocity || !volumes || !radii || !phases) return;
+    bed->samples=count;
+    float layer[CELLS];
+    volatile float *fresh=layer;
+    for (unsigned i=0;i<CELLS;i++) fresh[i]=0;
+    float discharged_this_step=0;
+    for (uint64_t i=0;i<count;i++) {
+        float radius=radii[i], volume=volumes[i];
+        if (phases[i]!=0 || !(volume>.000001f && volume<=1 && radius>.005f && radius<.6f))
+            continue;
+        if (!(absf(positions[i].x)<10000 && absf(positions[i].y)<10000
+              && absf(positions[i].z)<10000 && absf(velocity[i].y)<200))
+            continue;
+        /* A released parcel remains the same native object, including every material field. */
+        const float floor=1.555f+radius;
+        const float swept=clampf(-velocity[i].y*dt+radius+.12f,.20f,.70f);
+        Vec p=bed_local(positions[i],previous,prior_tilt);
+        const int resting=absf(velocity[i].y)<.8f && !previously_sampled;
+        const float prior_surface=floor+(previously_sampled?clampf(bed->layer[cell(p)],0,MAX_LAYER_DEPTH):0);
+        if (!in_bed(p,radius) || p.y<floor-swept || (!resting && p.y>prior_surface+.26f)
+            || p.y>3.55f+radius) {
+            p=bed_local(positions[i],pose,tilt);
+            const float surface=floor+(previously_sampled?clampf(bed->layer[cell(p)],0,MAX_LAYER_DEPTH):0);
+            if (phase<.94f || !in_bed(p,radius) || p.y<floor-swept || p.y>surface+.12f)
+                continue;
+        }
+        if (discharge) {
+            p.z-=dt*(1.0f+5.0f*tilt.sine);
+            if (p.z<=-3.30f && discharged_this_step<1.5f*dt) {
+                positions[i]=bed_world((Vec){p.x,floor,-3.62f-radius},pose,tilt);
+                velocity[i]=rotate((Vec){0,-1.7f*tilt.sine,-1.7f*tilt.cosine},pose.rotation);
+                discharged_this_step+=volume;
+                continue;
+            }
+            if (p.z<-3.30f) p.z=-3.30f;
+        }
+        if (bed->volume+volume>TIPPER_CAPACITY_M3) continue;
+        p.x=clampf(p.x,LEFT+radius*.45f,RIGHT-radius*.45f);
+        p.z=clampf(p.z,REAR+.015f,FRONT-radius*.45f);
+        unsigned index=cell(p);
+        if (!discharge) {
+            const float estimated=last_volume>bed->volume?last_volume:bed->volume;
+            const unsigned spread=choose_cell(layer,index,estimated);
+            if (spread!=index || layer[index]>.02f)
+                p=spread_in_cell(p,spread,radius,i);
+            index=spread;
+        }
+        const float depth=clampf(layer[index],0,MAX_LAYER_DEPTH);
+        if (depth>bed->mound_height) bed->mound_height=depth;
+        p.y=floor+depth;
+        layer[index]+=LOOSE_LAYER_FACTOR*volume/(CELL_X*CELL_Z);
+        positions[i]=bed_world(p,pose,tilt);
+        velocity[i]=(Vec){0,0,0};
+        bed->volume+=volume;
+        ++bed->settled;
+    }
+    for (unsigned i=0;i<CELLS;i++)
+        if (layer[i]>.001f) ++bed->filled_cells;
+    memcpy(bed->layer,layer,sizeof layer);
+    bed->discharged+=discharged_this_step;
+    soil_pose(bed,tilt,half_tilt,bed->volume);
+}

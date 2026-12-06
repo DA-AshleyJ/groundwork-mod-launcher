@@ -1,0 +1,28 @@
+{
+  "mod_id": "quarry-site-office",
+  "target_map": "main-map-v2",
+  "placements": [
+    {
+      "id": "office",
+      "asset_id": "village-house",
+      "position": [-49, 0, 102],
+      "heading": 1.570796,
+      "scale": 0.62,
+      "label": "Quarry site office"
+    },
+    {
+      "id": "service-barrel",
+      "asset_id": "village-barrel",
+      "position": [-48.2, 0, 105],
+      "heading": 0,
+      "label": "Office service barrel"
+    },
+    {
+      "id": "spare-barrel",
+      "asset_id": "village-barrel",
+      "position": [-49.3, 0, 105],
+      "heading": 0.392699,
+      "label": "Office spare barrel"
+    }
+  ]
+}

@@ -1,0 +1,684 @@
+"""Build the 0.1.4.10 model-routing probe for the copied Playthrough."""
+import argparse
+import json
+from pathlib import Path
+from struct import iter_unpack, pack, pack_into, unpack_from
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+import pefile
+from keystone import KS_ARCH_X86, KS_MODE_64, Ks
+
+from authored_bodies import body_model, mounted_fit
+import legacy_dock
+import preserve_mod_hitches
+import preserve_mod_restraints as restraints
+from steam_01410_layout import GAME_SHA256, isolate_profile
+
+MODEL_RESOLVER = 0x4ab6890
+RESOLVER_STOCK = bytes.fromhex('4157415641554154')
+MACHINE_CONTEXT = bytes.fromhex('488b82582e00004939c00f836d020000488b82502e00004d69c020060000')
+MACHINE_POINTER = 0x2e50
+MACHINE_COUNT = 0x2e58
+STRIDE = 0x620
+STOCK_ENQUEUE = 0x4489900
+TRAILER_QUEUES = ((0x3b2187f, 'rsi', 0), (0x43283d5, 'rdi', -0x238))
+TAG_SITE, TAG_STOCK = 0x4489936, bytes.fromhex('44888d6d010000410fb6d9')
+TRAILER_PATH, TRAILER_STOCK = 0x4489bb0, bytes.fromhex('488d0509b2da054d8b0404')
+MOUNTED_DECK, DECK_STOCK = 0x3ae18e9, bytes.fromhex('4c8b442438440f288c24a00000000f28b42480000000')
+INDEX_SITES = (0x5945d65, 0x5945e5b, 0x64d1b50, 0x64d1dcc, 0x64d3588)
+INDEX_NATIVE = 0x64d2fb0
+DECODE_SITE = 0x3154d62
+DECODE_NATIVE = 0x64d34f0
+MEMCPY = 0x9474850
+MACHINES = (
+    (b"hooklift-probe-truck", 9, b"models/manhl.glb", b"models/dt-88.glb"),
+    (b"runtime-spawn-14-volvo-l120h", 15, b"models/l120h.glb", b"models/wl-19.glb"),
+    (b"runtime-spawn-0-scania-xt-6x4", 18, b"models/sg500.glb", b"models/tt-64.glb"),
+)
+TRAILERS = (
+    (b"runtime-platform-trailer-3", 1, 0xC1, b"models/man-drawbar-drag.glb", b"models/platform-trailer.glb"),
+    (b"runtime-aggregate-tipper-0", 1, 0x81, b"models/aggregate-tipper.glb", b"models/platform-trailer.glb"),
+    (b"runtime-low-loader-0", 0, 0xC2, b"models/man-tipper.glb", b"models/low-loader.glb"),
+    (b"runtime-low-loader-1", 0, 0xC3, b"models/man-flatbd.glb", b"models/low-loader.glb"),
+)
+DEALER_CARDS = {
+    b"ui/store-cards/gwm00.png": "man-hooklift-dealer.png",
+    b"ui/store-cards/gwm01.png": "volvo-l120h-dealer.png",
+    b"ui/store-cards/gwm02.png": "uk-aggregate-tipper-dealer.png",
+}
+STOCK_CARD = b"ui/store-cards/wl-19.png"
+SCANIA_CARD = b"ui/store-cards/gwm03.png"
+FALLBACK_UNWIND = bytes.fromhex('0108040008c006d004e002f0')
+DECODE_UNWIND = bytes.fromhex('0104010004c20000')
+
+
+def check_bytes(image, rva, expected):
+    found = image.get_data(rva, len(expected))
+    if found != expected:
+        raise ValueError(f"Unexpected stock bytes at {rva:#x}: {found.hex()} != {expected.hex()}")
+
+
+def align(size, alignment):
+    return -(-size // alignment) * alignment
+
+
+def check_glb(data):
+    if len(data) < 28 or unpack_from("<4sII", data) != (b'glTF', 2, len(data)):
+        raise ValueError("Invalid vehicle GLB")
+    size, chunk = unpack_from("<I4s", data, 12)
+    if chunk != b'JSON' or size + 20 > len(data):
+        raise ValueError("Invalid vehicle GLB metadata")
+    if not json.loads(data[20:20 + size]).get("nodes"):
+        raise ValueError("Empty vehicle GLB")
+    return data
+
+
+def unpack_model(data):
+    if len(data) < 16 or unpack_from("<8sII", data) != (b'VOLVO001', 16, len(data) - 16):
+        raise ValueError("Invalid private vehicle asset")
+    return check_glb(data[16:])
+
+
+def read_payloads(mods, uk_pack, previews=None, *, rigged_man=False, scania=None):
+    with ZipFile(mods / 'man-hooklift.gwsmod') as man:
+        carrier = unpack_model(man.read('assets/man-carrier.pak'))
+        drawbar = check_glb(man.read('drawbar/model.glb'))
+        both_bodies = unpack_model(man.read('assets/volvo-assets.pak'))
+    with ZipFile(mods / 'volvo-l120h.gwsvehicle') as volvo:
+        loader = check_glb(volvo.read('model.glb'))
+    aggregate = unpack_model(uk_pack.read_bytes())
+    return fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews,
+                          rigged_man=rigged_man, scania=scania)
+
+
+def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *, rigged_man, scania=None):
+    payloads = {
+        MACHINES[1][2]: loader,
+        TRAILERS[0][3]: drawbar,
+        TRAILERS[1][3]: aggregate,
+    }
+    payloads = {key: data for key, data in payloads.items() if data is not None}
+    if scania:
+        from scania_speed_display import set_live_speed
+
+        if scania.runtime != "tt64-tractor" or not scania.thumbnail:
+            raise ValueError("The Scania XT package requires a TT-64 tractor model and a dealer thumbnail.")
+        payloads[MACHINES[2][2]] = set_live_speed(check_glb(scania.model), enabled=loader is None)
+        payloads[SCANIA_CARD] = scania.thumbnail
+    if carrier is not None:
+        if rigged_man:
+            from man_tipper_asset_01410 import parked_hook_asset, rigged_body_model
+
+            carrier = parked_hook_asset(carrier)
+            man_tipper = rigged_body_model(both_bodies)
+        else:
+            man_tipper = body_model(both_bodies, range(10, 21))
+        payloads.update({
+            MACHINES[0][2]: carrier,
+            TRAILERS[2][3]: check_glb(man_tipper),
+            TRAILERS[3][3]: check_glb(body_model(both_bodies, (21,))),
+        })
+    if previews is not None:
+        routes = (MACHINES[0][2], MACHINES[1][2], TRAILERS[1][3])
+        for (key, name), route in zip(DEALER_CARDS.items(), routes, strict=True):
+            if route not in payloads:
+                continue
+            png = (previews / name).read_bytes()
+            if (len(png) < 45 or png[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"
+                    or not all(0 < value <= 4096 for value in unpack_from(">II", png, 16))
+                    or png[-12:] != bytes.fromhex("0000000049454e44ae426082")):
+                raise ValueError(f"Invalid authored dealer preview {name}")
+            payloads[key] = png
+    return payloads
+
+
+def compare(reg, data, fallback):
+    return "\n".join(f"cmp byte ptr [{reg}+{i}], {value}\njne {fallback}"
+                     for i, value in enumerate(data))
+
+
+def literal(label, data):
+    return f"{label}: .byte {','.join(map(str, data))}\n"
+
+
+def match_identity(record, pointer_offset, length_offset, register, ident, fallback):
+    return f"""
+        cmp qword ptr [{record}+{length_offset}], {len(ident)}
+        jne {fallback}
+        mov {register}, qword ptr [{record}+{pointer_offset}]
+        test {register}, {register}
+        jz {fallback}
+        {compare(register, ident, fallback)}
+    """
+
+
+def match_numbered(record, pointer_offset, length_offset, prefix, suffix, label, fallback):
+    lo = len(prefix) + len(suffix) + 1
+    hi = lo + 19
+    return f"""
+        mov rax, qword ptr [{record}+{length_offset}]
+        cmp rax, {lo}
+        jb {fallback}
+        cmp rax, {hi}
+        ja {fallback}
+        mov r10, qword ptr [{record}+{pointer_offset}]
+        test r10, r10
+        jz {fallback}
+        {compare('r10', prefix, fallback)}
+        lea r11, [r10+rax-{len(suffix)}]
+        {compare('r11', suffix, fallback)}
+        add r10, {len(prefix)}
+        {label}:
+        cmp byte ptr [r10], '0'
+        jb {fallback}
+        cmp byte ptr [r10], '9'
+        ja {fallback}
+        inc r10
+        cmp r10, r11
+        jb {label}
+    """
+
+
+def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_hitches=False,
+          preserve_restraints=False, man_lights=None, volvo_lights=False, drawbar_track=None,
+          volvo_dash=False):
+    # This both verifies the original Steam build hash and keeps the game in
+    # the caller-selected test profile.
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        isolated = Path(tmp) / "isolated.exe"
+        isolate_profile(stock, isolated, profile)
+        image = bytearray(isolated.read_bytes())
+
+    pe = pefile.PE(data=image, fast_load=True)
+    pe.parse_data_directories(directories=[1])
+    base = pe.OPTIONAL_HEADER.ImageBase
+    opt = pe.OPTIONAL_HEADER
+    exception = opt.DATA_DIRECTORY[3]
+    exceptions = list(iter_unpack("<III", pe.get_data(exception.VirtualAddress, exception.Size)))
+    stock_unwind = tuple(exceptions)
+    end = align(max(s.VirtualAddress + max(s.Misc_VirtualSize, s.SizeOfRawData)
+                    for s in pe.sections), opt.SectionAlignment)
+    raw_end = max(s.PointerToRawData + s.SizeOfRawData for s in pe.sections)
+    raw_offset = align(raw_end, opt.FileAlignment)
+    sec_file = pe.sections[-1].get_file_offset() + 40
+    section_count = 1 + int(volvo_dash)
+    header_end = sec_file + 40 * section_count
+    if header_end > min(s.PointerToRawData for s in pe.sections) or any(image[sec_file:header_end]):
+        raise ValueError("No unallocated PE section row")
+    state_image = b""
+    if volvo_dash:
+        from volvo_dash_01410 import initial_state, install
+
+        state_rva = end
+        state = initial_state()
+        state_size = align(len(state), opt.FileAlignment)
+        state_image = state.ljust(state_size, b"\0")
+        pack_into("<8sIIIIIIHHI", image, sec_file, b".voldash", len(state), state_rva, state_size,
+                  raw_offset, 0, 0, 0, 0, 0xc0000040)
+        pack_into("<I", image, opt.get_field_absolute_offset("SizeOfInitializedData"),
+                  opt.SizeOfInitializedData + state_size)
+        sec_file += 40
+        end += align(len(state), opt.SectionAlignment)
+        raw_offset += state_size
+    asm = Ks(KS_ARCH_X86, KS_MODE_64)
+    imports = {entry.name: entry.address for module in pe.DIRECTORY_ENTRY_IMPORT
+               for entry in module.imports if entry.name}
+    body = bytearray()
+    witness = {}
+
+    def embed(data, padding=16):
+        body.extend(bytes(-len(body) % padding))
+        rva = end + len(body)
+        body.extend(data)
+        return rva
+
+    def patch(rva, original, replacement):
+        check_bytes(pe, rva, original)
+        if len(original) != len(replacement):
+            raise ValueError("Model patch changes the native instruction footprint")
+        at = pe.get_offset_from_rva(rva)
+        image[at:at+len(original)] = replacement
+
+    def rel(op, source, target):
+        return op + pack("<i", target - source - 5)
+
+    def add_unwind(start, finish, unwind=None, hook_inside=None):
+        if hook_inside is not None:
+            parent = next(item for item in stock_unwind if item[0] <= hook_inside < item[1])
+            frame_reg = pe.get_data(parent[2], 4)[3:4]
+            unwind = b"\x21\x00\x00" + frame_reg + pack("<III", *parent)
+        if unwind:
+            exceptions.append((start, finish, embed(unwind, 4)))
+
+    def thunk(code, hook_inside=None, unwind=None, refs=None):
+        start = end + align(len(body), 16)
+        markers = {name: pack("<Q", 0xA6351602458CC000 + i)
+                   for i, name in enumerate(refs or {})}
+        code += "\n" + "\n".join(literal(name, data) for name, data in markers.items())
+        assembled = bytearray(asm.asm(code, base + start)[0])
+        for name, target in (refs or {}).items():
+            marker = assembled.index(markers[name])
+            sites = [i for i in range(marker - 6)
+                     if assembled[i] >> 4 == 4 and assembled[i+1] == 0x8d
+                     and assembled[i+2] & 0xc7 == 5
+                     and i+7+unpack_from("<i", assembled, i+3)[0] == marker]
+            if len(sites) != 1:
+                raise ValueError(f"Expected one asset relocation for {name}")
+            i = sites[0]
+            pack_into("<i", assembled, i+3, target-start-i-7)
+        if embed(assembled) != start:
+            raise ValueError("Model code placement changed")
+        add_unwind(start, start + len(assembled), unwind, hook_inside)
+        return start
+
+    if volvo_dash:
+        witness.update(install(base, state_rva, embed, patch, add_unwind))
+
+    machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
+    trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
+
+    if MACHINES[2][2] in payloads:
+        from scania_cab_binding_01410 import install as install_scania_cab, install_steering
+        from scania_hitch_01410 import install as install_scania_hitch, model_plate
+        from scania_wheelbase_01410 import install as install_scania_wheelbase
+        from scania_wheel_binding_01410 import half_track, install as install_scania_wheels
+
+        from scania_axle_physics_01410 import install as install_scania_contacts
+        from scania_shaft_binding_01410 import install as install_scania_shafts
+
+        model = payloads[MACHINES[2][2]]
+        track = half_track(model)
+        plate = model_plate(model)
+        witness["scania-wheel-centres"] = install_scania_wheels(
+            base, thunk, patch, rel, literal, wheel_half_track=track,
+        )
+        witness.update(install_scania_contacts(
+            base, pe.get_data, embed, thunk, patch, rel, match_numbered, wheel_half_track=track,
+            plate_z=plate[1],
+        ))
+        shaft_binding = install_scania_shafts(base, thunk, patch, rel, literal, model)
+        if shaft_binding is not None:
+            witness["scania-shaft-mounts"] = shaft_binding
+        witness.update(install_scania_cab(base, thunk, patch, rel, literal, match_numbered))
+        witness["scania-steering-column"] = install_steering(base, thunk, patch, rel, literal)
+        witness.update(install_scania_hitch(base, thunk, patch, rel, literal, match_numbered,
+                                           plate=plate))
+        witness.update(install_scania_wheelbase(base, thunk, patch, rel, literal, match_numbered))
+
+    if machine_routes:
+        fallback = thunk(f".byte {','.join(map(str, RESOLVER_STOCK))}\n"
+                         f"jmp {base+MODEL_RESOLVER+len(RESOLVER_STOCK)}", unwind=FALLBACK_UNWIND)
+        check_bytes(pe, MODEL_RESOLVER + 0x15, MACHINE_CONTEXT)
+        select, names = [], []
+        for n, (identity, kind, key, _) in machine_routes:
+            label = f"machine_{n+1}"
+            if n == 0:
+                match = match_identity("r9", 8, 0x10, "r10", identity, label)
+            else:
+                slug = identity.split(b"-", 3)[3]
+                match = match_numbered("r9", 8, 0x10, b"runtime-spawn-", b"-" + slug,
+                                       f"machine_{n}_id_digit", label)
+            select.append(f"""
+                cmp byte ptr [r9+0x616], {kind}
+                jne {label}
+                {match}
+                lea rax, [rip+machine_key_{n}]
+                mov [rcx], rax
+                mov qword ptr [rcx+8], {len(key)}
+                mov dword ptr [rcx+16], 0x3f800000
+                ret
+                {label}:
+            """)
+            names.append(literal(f"machine_key_{n}", key))
+        resolver = thunk(f"""
+            cmp r8, qword ptr [rdx+{MACHINE_COUNT}]
+            jae stock
+            mov r9, qword ptr [rdx+{MACHINE_POINTER}]
+            test r9, r9
+            jz stock
+            imul r10, r8, {STRIDE}
+            add r9, r10
+            {"".join(select)}
+            stock: jmp {base+fallback}
+            {" ".join(names)}
+        """)
+        patch(MODEL_RESOLVER, RESOLVER_STOCK, rel(b"\xe9", MODEL_RESOLVER, resolver).ljust(8, b"\x90"))
+        witness["resolver"] = resolver
+    if trailer_routes:
+        for site, record, off in TRAILER_QUEUES:
+            original = rel(b"\xe8", site, STOCK_ENQUEUE)
+            tail = f"jmp {base+STOCK_ENQUEUE}"
+            select = []
+            for n, (identity, kind, tag, _, _) in trailer_routes:
+                label = f"trailer_{n+1}"
+                if n == 0:
+                    match = (match_identity(record, off+0x48, off+0x50, "rax", identity, "drawbar_dealer")
+                             + f"\njmp drawbar_selected\ndrawbar_dealer:"
+                             + match_identity(record, off+0x48, off+0x50, "rax", b"man-hooklift-drag-0", label)
+                             + "\ndrawbar_selected:\n")
+                elif n == 1:
+                    match = match_numbered(record, off+0x48, off+0x50, b"runtime-aggregate-tipper-",
+                                           b"", "aggregate_id_digit", label)
+                else:
+                    match = match_identity(record, off+0x48, off+0x50, "rax", identity, label)
+                select.append(f"""
+                    cmp r9b, {kind}
+                    jne {label}
+                    {match}
+                    mov r9b, {tag}
+                    {tail}
+                    {label}:
+                """)
+            entry = thunk(f"{''.join(select)}\n{tail}")
+            # This is a callee replacement, so the original call frame and return
+            # address are left intact, including the native stack alignment.
+            patch(site, original, rel(b"\xe8", site, entry))
+            witness[f"queue-{site:x}"] = entry
+
+        tags = "".join(f"""
+            cmp r9b, {tag}
+            jne tag_{n + 1}
+            mov byte ptr [rbp+0x16d], r9b
+            mov ebx, {kind}
+            jmp {base+TAG_SITE+len(TAG_STOCK)}
+            tag_{n + 1}:
+        """ for n, (_, kind, tag, _, _) in trailer_routes)
+        tag_entry = thunk(f"""
+            {tags}
+            .byte {','.join(map(str, TAG_STOCK))}
+            jmp {base+TAG_SITE+len(TAG_STOCK)}
+        """, hook_inside=TAG_SITE)
+        patch(TAG_SITE, TAG_STOCK, rel(b"\xe9", TAG_SITE, tag_entry).ljust(len(TAG_STOCK), b"\x90"))
+        path_labels = []
+        tags = []
+        for n, (_, kind, tag, key, _) in trailer_routes:
+            tags.append(f"""
+                cmp byte ptr [rbp+0x16d], {tag}
+                jne next_{n}
+                mov byte ptr [rbp+0x16d], {kind}
+                lea r8, [rip+trailer_key_{n}]
+                mov r9d, {len(key)}
+                jmp {base+TRAILER_PATH+len(TRAILER_STOCK)}
+                next_{n}:
+            """)
+            path_labels.append(literal(f"trailer_key_{n}", key))
+        stock_table = TRAILER_PATH + 7 + unpack_from("<i", TRAILER_STOCK, 3)[0]
+        path_entry = thunk(f"""
+            {"".join(tags)}
+            lea rax, [rip+native_paths]
+            mov r8, qword ptr [r12+rax]
+            jmp {base+TRAILER_PATH+len(TRAILER_STOCK)}
+            {" ".join(path_labels)}
+        """, hook_inside=TRAILER_PATH, refs={"native_paths": stock_table})
+        patch(TRAILER_PATH, TRAILER_STOCK, rel(b"\xe9", TRAILER_PATH, path_entry).ljust(len(TRAILER_STOCK), b"\x90"))
+
+    if TRAILERS[2][3] in payloads:
+        # The named native root is otherwise drawn relative to the stock low-loader
+        # origin, roughly 9.8 m aft of the carrier. Rebind only the closed tub while
+        # the verified MAN owns it in coupled-travel mode. The detached rig keeps
+        # its authored parked pose and the native collision and save data are untouched.
+        identity, _, _, _, _ = TRAILERS[2]
+        quat, translation = mounted_fit()
+        if legacy_parked_qa:
+            if profile != "gws-map-e1410a0002af":
+                raise ValueError("The legacy visual fix is only calibrated for the copied QA profile")
+            check_bytes(pe, legacy_dock.STOCK_OWNER_POSE, legacy_dock.OWNER_POSE_BYTES)
+            legacy_entry = thunk(legacy_dock.solve(base, literal), unwind=legacy_dock.LEGACY_UNWIND)
+            orphan_route = f"""
+                cmp qword ptr [rsi], 0
+                jne root_done
+                cmp byte ptr [rsi+0x232], 0
+                jne root_done
+                cmp dword ptr [rsi+0x1e4], 0
+                jne root_done
+                {legacy_dock.gate("root_done")}
+                call {base + legacy_entry}
+                jmp root_done
+            """
+            orphan_literals = legacy_dock.gate_literals(literal)
+            witness["legacy-qa-body"] = legacy_entry
+        else:
+            orphan_route = "jmp root_done"
+            orphan_literals = ""
+        deck_entry = thunk(f"""
+            .byte {','.join(map(str, DECK_STOCK))}
+            cmp qword ptr [rsp+0xd8], 14
+            jne root_done
+            mov rax, qword ptr [rsp+0x60]
+            test rax, rax
+            jz root_done
+            {compare('rax', b'Lowboy_Trailer', 'root_done')}
+            cmp byte ptr [rsi+0x230], 0
+            jne root_done
+            {match_identity('rsi', 0x48, 0x50, 'rax', identity, 'root_done')}
+            mov r10, qword ptr [rsp+0x58]
+            test r10, r10
+            jz root_done
+            mov rax, qword ptr [rsi+8]
+            cmp rax, qword ptr [r10+{MACHINE_COUNT}]
+            jae root_done
+            mov r10, qword ptr [r10+{MACHINE_POINTER}]
+            test r10, r10
+            jz root_done
+            imul rax, rax, {STRIDE}
+            add rax, r10
+            cmp byte ptr [rax+0x616], 9
+            jne root_done
+            bt qword ptr [rax], 63
+            jc root_done
+            {match_identity('rax', 8, 0x10, 'r10', MACHINES[0][0], 'root_done')}
+            cmp qword ptr [rsi], 1
+            jne orphaned_deck
+            cmp byte ptr [rsi+0x232], 2
+            jne root_done
+            movups xmm12, xmmword ptr [rip+deck_quaternion]
+            movsd xmm6, qword ptr [rip+deck_translation_xy]
+            movss xmm9, dword ptr [rip+deck_translation_z]
+            jmp root_done
+            orphaned_deck:
+            {orphan_route}
+            root_done:
+            jmp {base+MOUNTED_DECK+len(DECK_STOCK)}
+            {literal('deck_quaternion', pack('<4f', *quat))}
+            {literal('deck_translation_xy', pack('<2f', *translation[:2]))}
+            {literal('deck_translation_z', pack('<f', translation[2]))}
+            {orphan_literals}
+        """, hook_inside=MOUNTED_DECK)
+        patch(MOUNTED_DECK, DECK_STOCK, rel(b"\xe9", MOUNTED_DECK, deck_entry).ljust(len(DECK_STOCK), b"\x90"))
+        witness["mounted-body"] = deck_entry
+    if preserve_hitches:
+        for site in preserve_mod_hitches.SITES:
+            entry = thunk(preserve_mod_hitches.code(site, base, match_identity, MACHINES[0][0],
+                                                   TRAILERS[2][0], TRAILERS[0][0]),
+                          hook_inside=site.address)
+            patch(site.address, site.original,
+                  rel(b"\xe9", site.address, entry).ljust(len(site.original), b"\x90"))
+            witness[f"keep-hitch-{site.address:x}"] = entry
+    if preserve_restraints:
+        check_bytes(pe, restraints.LOOKUP_OWNER_CALL,
+                    rel(b"\xe8", restraints.LOOKUP_OWNER_CALL, restraints.LOOKUP_OWNER))
+        lookup = thunk(restraints.lookup(base, match_identity, compare), hook_inside=restraints.LOOKUP_SITE,
+                       refs={"expected_caller": restraints.LOOKUP_OWNER_CALL+5})
+        patch(restraints.LOOKUP_SITE, restraints.LOOKUP_STOCK,
+              rel(b"\xe9", restraints.LOOKUP_SITE, lookup).ljust(len(restraints.LOOKUP_STOCK), b"\x90"))
+        bounds = thunk(restraints.bounds(base, match_identity, literal), hook_inside=restraints.BOUNDS_SITE)
+        patch(restraints.BOUNDS_SITE, restraints.BOUNDS_STOCK,
+              rel(b"\xe9", restraints.BOUNDS_SITE, bounds).ljust(len(restraints.BOUNDS_STOCK), b"\x90"))
+        witness["keep-flatbed-restraint"] = lookup
+        witness["flatbed-restraint-bounds"] = bounds
+    if man_lights is not None or volvo_lights:
+        from drawbar_lights_01410 import install as install_trailer_lights
+        from man_lights_01410 import install as install_vehicle_lights
+
+        volvo = None
+        if volvo_lights:
+            from volvo_lights_01410 import MOUNT_NAME_VECTOR, STOCK_MOUNTS, records
+
+            packed = pe.get_data(MOUNT_NAME_VECTOR, len(STOCK_MOUNTS)*16)
+            for (address, size), expected in zip(iter_unpack("<QQ", packed), STOCK_MOUNTS, strict=True):
+                if size != len(expected):
+                    raise ValueError("Unexpected native fixture mount enum")
+                check_bytes(pe, address-base, expected)
+            layout = (stock.parent / "assets" / "vehicle-lights.ron").read_bytes()
+            key = MACHINES[1][2]
+            volvo = (key, records(layout, payloads[key]))
+        man_fixtures, volvo_fixtures = install_vehicle_lights(
+            base, man_lights, MACHINES[0][2], MACHINES[0][0], embed, thunk, patch, rel,
+            compare, match_identity, volvo=volvo, match_numbered=match_numbered,
+        )
+        if man_fixtures is not None:
+            witness["man-light-fixtures"] = man_fixtures
+        if volvo_fixtures is not None:
+            witness["volvo-light-fixtures"] = volvo_fixtures
+        if man_lights is not None:
+            witness["man-trailer-lights"] = install_trailer_lights(
+                pe, TRAILERS, embed, thunk, patch, rel, literal, match_identity,
+            )
+
+    if drawbar_track is not None:
+        from drawbar_motion_01410 import install as install_drawbar_motion
+
+        witness.update(install_drawbar_motion(
+            pe, drawbar_track, embed, thunk, patch, rel, compare, match_identity,
+        ))
+
+    aliases = {key: old for _, (_, _, key, old) in machine_routes}
+    aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
+    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD) if key in payloads})
+    keys, tests = [], []
+    for n, (key, old) in enumerate(aliases.items()):
+        if len(key) != len(old):
+            raise ValueError("Asset key and native fallback must have the same byte length")
+        tests.append(f"""
+            cmp r8, {len(key)}
+            jne index_{n}
+            {compare('rdx', key, f'index_{n}')}
+            lea rdx, [rip+index_key_{n}]
+            jmp {base+INDEX_NATIVE}
+            index_{n}:
+        """)
+        keys.append(literal(f"index_key_{n}", old))
+    index = thunk(f"{''.join(tests)}\njmp {base+INDEX_NATIVE}\n{' '.join(keys)}")
+    for site in INDEX_SITES:
+        patch(site, rel(b"\xe8", site, INDEX_NATIVE), rel(b"\xe8", site, index))
+    witness["index"] = index
+
+    loaders = []
+    refs = {api.decode(): imports[api] - base for api in (b"GetProcessHeap", b"HeapAlloc")}
+    for n, (key, payload) in enumerate(payloads.items()):
+        if key == MACHINES[2][2]:
+            from scania_cab_binding_01410 import steering_mesh
+            from scania_wheel_binding_01410 import mark_model
+
+            payload = mark_model(steering_mesh(payload))
+        prefix = f"model_data_{n}"
+        refs[prefix] = embed(payload)
+        loaders.append(f"""
+            cmp r9, {len(key)}
+            jne decoder_{n}
+            {compare('r8', key, f'decoder_{n}')}
+            lea r10, [rip+{prefix}]
+            mov r11d, {len(payload)}
+            jmp materialise
+            decoder_{n}:
+        """)
+    dispatch = thunk("".join(loaders) + f"""
+        jmp {base+DECODE_NATIVE}
+        materialise:
+        sub rsp, 0x68
+        mov [rsp+0x28], rcx
+        mov [rsp+0x30], rdx
+        mov [rsp+0x38], r8
+        mov [rsp+0x40], r9
+        mov [rsp+0x48], r10
+        mov [rsp+0x50], r11
+        lea rax, [rip+GetProcessHeap]
+        call qword ptr [rax]
+        mov rcx, rax
+        xor edx, edx
+        mov r8, [rsp+0x50]
+        lea rax, [rip+HeapAlloc]
+        call qword ptr [rax]
+        test rax, rax
+        jz failed
+        mov [rsp+0x58], rax
+        mov rcx, rax
+        mov rdx, [rsp+0x48]
+        mov r8, [rsp+0x50]
+        call {base+MEMCPY}
+        mov rax, [rsp+0x28]
+        mov rdx, [rsp+0x58]
+        mov rcx, [rsp+0x50]
+        mov [rax], rcx
+        mov [rax+8], rdx
+        mov [rax+16], rcx
+        add rsp, 0x68
+        ret
+        failed:
+        mov rcx, [rsp+0x28]
+        mov rdx, [rsp+0x30]
+        mov r8, [rsp+0x38]
+        mov r9, [rsp+0x40]
+        add rsp, 0x68
+        jmp {base+DECODE_NATIVE}
+    """, refs=refs)
+    stack = body.index(bytes.fromhex("4883ec68"), dispatch-end)
+    decoder_unwind = embed(DECODE_UNWIND, 4)
+    exceptions.append((end+stack, decoder_unwind, decoder_unwind))
+    patch(DECODE_SITE, rel(b"\xe8", DECODE_SITE, DECODE_NATIVE), rel(b"\xe8", DECODE_SITE, dispatch))
+    witness["decoder"] = dispatch
+
+    table = b"".join(pack("<III", *entry) for entry in sorted(exceptions))
+    runtime_functions = embed(table, 4)
+    size = align(len(body), opt.FileAlignment)
+    pack_into("<8sIIIIIIHHI", image, sec_file, b".gwmodel", len(body), end, size,
+              raw_offset, 0, 0, 0, 0, 0x60000020)
+    pack_into("<H", image, pe.FILE_HEADER.get_field_absolute_offset("NumberOfSections"),
+              len(pe.sections) + section_count)
+    pack_into("<I", image, opt.get_field_absolute_offset("SizeOfImage"), align(end+len(body), opt.SectionAlignment))
+    pack_into("<I", image, opt.get_field_absolute_offset("SizeOfCode"), opt.SizeOfCode+size)
+    pack_into("<I", image, opt.get_field_absolute_offset("CheckSum"), 0)
+    pack_into("<II", image, exception.get_file_offset(), runtime_functions, len(table))
+    pack_into("<II", image, opt.DATA_DIRECTORY[4].get_file_offset(), 0, 0)
+    image = image[:raw_end] + bytes(raw_offset - raw_end - len(state_image))
+    with output.open("xb") as f:
+        f.write(image)
+        f.write(state_image)
+        f.write(body.ljust(size, b"\0"))
+    output.with_suffix(".json").write_text(json.dumps({
+        "stock_sha256": GAME_SHA256,
+        "profile": profile,
+        "asset_routes": {key.decode(): len(data) for key, data in payloads.items()},
+        "patch_rvas": witness,
+    }, indent=2)+"\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stock", type=Path)
+    parser.add_argument("mods", type=Path)
+    parser.add_argument("uk_pack", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--profile", default="gws-map-e1410a0002af")
+    parser.add_argument("--legacy-parked-qa", action="store_true")
+    parser.add_argument("--preserve-hitches", action="store_true")
+    parser.add_argument("--preserve-restraints", action="store_true")
+    parser.add_argument("--rigged-man", action="store_true")
+    parser.add_argument("--dealer-previews-dir", type=Path)
+    parser.add_argument("--man-lights", type=Path)
+    parser.add_argument("--volvo-lights", action="store_true")
+    parser.add_argument("--scania-package", type=Path)
+    args = parser.parse_args()
+    scania = None
+    if args.scania_package:
+        from vehicle_package import read_package
+        scania = read_package(args.scania_package)
+        if scania.mod_id != "scania-xt-6x4":
+            parser.error("--scania-package requires the Scania XT 6x4 package")
+    build(args.stock, args.output, args.profile, read_payloads(args.mods, args.uk_pack, args.dealer_previews_dir,
+          rigged_man=args.rigged_man, scania=scania),
+          legacy_parked_qa=args.legacy_parked_qa, preserve_hitches=args.preserve_hitches,
+          preserve_restraints=args.preserve_restraints,
+          man_lights=args.man_lights.read_bytes() if args.man_lights else None,
+          volvo_lights=args.volvo_lights)

@@ -1,12 +1,13 @@
-param([string]$Python = "python")
+param([string]$Python = "python", [string]$OutputRoot = $PSScriptRoot)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $launcher = Join-Path $root "Vehicle Mod Loader"
 $native = Join-Path $launcher "NativeLauncher"
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path -LiteralPath $csc -PathType Leaf)) { throw "Install the Windows .NET Framework 4.x compiler." }
-$build = Join-Path $native "build"
-$dist = Join-Path $native "dist"
+$application = Join-Path $OutputRoot "Vehicle Mod Loader"
+$build = Join-Path $application "NativeLauncher/build"
+$dist = Join-Path $application "NativeLauncher/dist"
 New-Item -ItemType Directory -Path $build,$dist -Force | Out-Null
 $rsp = Join-Path $build "launcher.rsp"
 $artwork = Join-Path $root "docs/mod-screenshots"
@@ -29,7 +30,7 @@ $resources += foreach ($id in $dealer) {
     "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
     "/reference:System.Web.Extensions.dll", "/reference:System.IO.Compression.dll",
     "/reference:System.IO.Compression.FileSystem.dll",
-    ('/out:"' + (Join-Path $launcher "Groundwork Mod Launcher.exe") + '"'),
+    ('/out:"' + (Join-Path $application "Groundwork Mod Launcher.exe") + '"'),
     ('"' + (Join-Path $native "Launcher.cs") + '"'),
     ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
     ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
@@ -40,20 +41,36 @@ $resources += foreach ($id in $dealer) {
 if ($LASTEXITCODE -ne 0) { throw "The native launcher did not compile." }
 $ptoBuild = Join-Path $build "PTO"
 New-Item -ItemType Directory -Path $ptoBuild -Force | Out-Null
-$ptoArguments = @($ptoBuild)
+$vcvars = ""
 if (-not $env:VCToolsInstallDir) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio/Installer/vswhere.exe"
     if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) { throw "Install the Visual Studio C++ x64 build tools." }
     $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
     if (-not $installation) { throw "Install the Visual Studio C++ x64 build tools." }
-    $ptoArguments += Join-Path $installation "VC/Auxiliary/Build/vcvars64.bat"
+    $vcvars = Join-Path $installation "VC/Auxiliary/Build/vcvars64.bat"
 }
-& (Join-Path $launcher "NativePTO/build_groundwork_pto.cmd") @ptoArguments
+$buildPto = Join-Path $launcher "NativePTO/build_groundwork_pto.cmd"
+& $buildPto $ptoBuild $vcvars
 if ($LASTEXITCODE -ne 0) { throw "Groundwork PTO did not compile." }
 $pto = Join-Path $ptoBuild "GroundworkPTO.dll"
+$steamBuild = Join-Path $build "Steam01410"
+New-Item -ItemType Directory -Path $steamBuild -Force | Out-Null
+& $buildPto $steamBuild $vcvars "0.1.4.10"
+if ($LASTEXITCODE -ne 0) { throw "Groundwork Steam 0.1.4.10 PTO did not compile." }
+& (Join-Path $launcher "Steam01410/build_cargo.cmd") $steamBuild $vcvars
+if ($LASTEXITCODE -ne 0) { throw "Groundwork Steam 0.1.4.10 cargo did not compile." }
+$steamBinaries = foreach ($name in @("GroundworkPTO.dll", "tipper_bed.dll", "tipper_visual.dll",
+        "tipper_walk.dll", "man_tipper_visual.dll", "man_drag_actuator.dll")) {
+    "--add-binary"
+    (Join-Path $steamBuild $name) + ";Steam01410"
+}
 $manArtwork = Join-Path $artwork "man-hooklift-dealer.png"
 $tipperArtwork = Join-Path $artwork "man-tipper-dealer.png"
 $flatbedArtwork = Join-Path $artwork "man-flatbed-dealer.png"
 $volvoArtwork = Join-Path $artwork "volvo-l120h-dealer.png"
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+$aggregateArtwork = Join-Path $artwork "uk-aggregate-tipper-dealer.png"
+$lightLayout = Join-Path $launcher "Steam01410/man-vehicle-lights.ron"
+$hookMotion = Join-Path $launcher "Steam01410/truck-hook-motion.bin"
+$volvoDash = Join-Path $launcher "Steam01410/volvo-dash-art.zip"
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }

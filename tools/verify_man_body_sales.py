@@ -7,9 +7,11 @@ from unicorn.x86_const import (
     UC_X86_REG_RSI, UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_R13, UC_X86_REG_R14,
     UC_X86_REG_R15,
 )
+from man_wagon_drag import DRAWBAR_ID
+from vehicle_dealer_ids import MAN_DRAWBAR_DEALER_ID
 
 
-def verify_trailer_fleet(run, scratch):
+def verify_trailer_fleet(run, scratch, *, drawbar=False):
     world = scratch + 0x2000
     array = scratch + 0x7000
     frame = scratch + 0x11000
@@ -22,6 +24,8 @@ def verify_trailer_fleet(run, scratch):
         (1, b"runtime-platform-trailer-0", 2, 0),
         (1, b"runtime-aggregate-tipper-X", 2, 0),
     )
+    if drawbar:
+        fleet += ((1, DRAWBAR_ID, 2, MAN_DRAWBAR_DEALER_ID), (1, DRAWBAR_ID + b"x", 2, 0))
     records = bytearray(0x238 * len(fleet))
     writes = [(world + 0x29F0, pack("<QQ", array, len(fleet)))]
     for index, (physics_kind, identity, _, _) in enumerate(fleet):
@@ -64,7 +68,8 @@ def verify_trailer_fleet(run, scratch):
             )
             assert (stop == 0x1473CE35A) == correct, f"Sale hash validation changed for {identity!r}"
 
-        for candidate in (0, 0xFC, 0xFD, 0xFE):
+        candidates = (0, 0xFC, 0xFD, 0xFE, MAN_DRAWBAR_DEALER_ID) if drawbar else (0, 0xFC, 0xFD, 0xFE)
+        for candidate in candidates:
             _, stop = run(
                 0x144C4C990, [0x144C4C948, 0x144C4C9B8], {UC_X86_REG_RBP: frame},
                 [(frame + 0x358, bytes((category, kind))),
@@ -77,15 +82,19 @@ def verify_trailer_fleet(run, scratch):
                 f"Wrong sale row under card {candidate:#x} for {identity!r}"
             )
 
-    for category, kind, expected in ((2, 0xFD, 2), (2, 0xFC, 1), (2, 0xFE, 1),
-                                     (2, 0, 2), (1, 0, 1), (3, 0, 0)):
+    counts = ((2, 0xFD, 2), (2, 0xFC, 1), (2, 0xFE, 1),
+              (2, 0, 3 if drawbar else 2), (1, 0, 1), (3, 0, 0))
+    if drawbar:
+        counts += ((2, MAN_DRAWBAR_DEALER_ID, 1),)
+    for category, kind, expected in counts:
         cpu, _ = run(
             0x144B87010, [scratch + 0x1F000],
             {UC_X86_REG_RCX: world, UC_X86_REG_RDX: category, UC_X86_REG_R8: kind}, writes,
-            instruction_limit=768,
+            instruction_limit=1800,
         )
         assert cpu.reg_read(UC_X86_REG_RAX) == expected, f"Wrong owned count for {category}:{kind:#x}"
-    print("Verified distinct owned counts and sale rows for MAN bodies, the UK tipper and stock trailers")
+    print("Verified distinct owned counts and sale rows for MAN bodies, the UK tipper and stock trailers"
+          + (", including the separate drawbar" if drawbar else ""))
     verify_machine_fleet(run, scratch)
 
 

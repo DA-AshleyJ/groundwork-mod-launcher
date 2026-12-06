@@ -10,6 +10,7 @@ import wave
 sys.path.insert(0, str(Path(__file__).parent / "modtools"))
 import pefile
 from keystone import Ks, KS_ARCH_X86, KS_MODE_64
+from steam_01410_layout import GAME_SHA256 as STEAM_01410, matches_stock_or_isolated
 
 EXPECTED = "2651a16bac519ed5c8d9838aec82a4d8dc225f092bdadbe17349aa9702e9975d"
 STEAM_0148 = "c16d7b048c2492c731de1aa2f9dfa5c05ec05dbfb58a4da1aab1987f1b050d7c"
@@ -42,6 +43,14 @@ BUILD_LAYOUTS = {
             "audio/volvo-w19/cylinder-relief-loop.wav": (0xa1b3b38, 0x149fa3134, "audio/excavator/cylinder-relief-loop.wav"),
         },
     ),
+}
+# The model-reader ABI and its five package index calls are shared by these
+# two verified Steam releases. Audio profile references are still 0.1.4.8-only.
+BUILD_LAYOUTS[STEAM_01410] = (0x64d1a00, 0x3154d62, 0x64d34f0, 0x64d2fb0,
+                              0x5945e5b, 0x9474850, {})
+ADDITIVE_INDEX_CALLS = {
+    STEAM_0148: STEAM_0148_INDEX_CALLS,
+    STEAM_01410: (0x5945d65, 0x5945e5b, 0x64d1b50, 0x64d1dcc, 0x64d3588),
 }
 LOADER_AUDIO = {
     "audio/vehicles/wheelloader/engine-idle-loop.wav": ("idle.wav", "Engine_low_exterior.wav"),
@@ -105,18 +114,23 @@ def make_audio_pack(audio_path, destination):
 
 def build(input_path, output_path, render_only=False, probe=False, validate_only=False, clone=False, json_probe=False, measure=None, audio=False, *, additive=False, model_sidecars=None):
     data = bytearray(input_path.read_bytes())
-    layout = BUILD_LAYOUTS.get(hashlib.sha256(data).hexdigest())
+    source_sha = hashlib.sha256(data).hexdigest()
+    pe = pefile.PE(data=data, fast_load=True)
+    if source_sha not in BUILD_LAYOUTS and matches_stock_or_isolated(data, pe):
+        source_sha = STEAM_01410
+    layout = BUILD_LAYOUTS.get(source_sha)
     if layout is None:
         raise ValueError("Unsupported Groundwork executable")
+    if audio and source_sha == STEAM_01410:
+        raise ValueError("The custom audio routing has yet to be ported to this build.")
     if additive:
-        if layout != BUILD_LAYOUTS[STEAM_0148]:
-            raise ValueError("Additive model testing requires Steam build 0.1.4.8.")
+        if source_sha not in ADDITIVE_INDEX_CALLS:
+            raise ValueError("Additive model testing requires a checked Steam build.")
         if audio or probe or validate_only or clone or json_probe or measure:
             raise ValueError("Additive model testing requires the unmodified stock audio and asset validation.")
     model_keys = (ADDITIVE_MODEL_KEY,) if additive else MODEL_KEYS
     index_aliases = audio or additive
     read_rva, decode_site, decode_rva, lookup_rva, lookup_site, memcpy_rva, private_paths = layout
-    pe = pefile.PE(data=data, fast_load=True)
     pe.parse_data_directories(directories=[1, 5] if audio else [1])
     header = pe.OPTIONAL_HEADER
     directory = header.DATA_DIRECTORY
@@ -570,7 +584,7 @@ def build(input_path, output_path, render_only=False, probe=False, validate_only
     if index_aliases:
         index_entry = machine.index(LOOKUP_MARKER, async_unwind_start)
         async_end = index_entry
-        index_calls = STEAM_0148_INDEX_CALLS if additive else (lookup_site,)
+        index_calls = ADDITIVE_INDEX_CALLS[source_sha] if additive else (lookup_site,)
         for call in index_calls:
             index_offset = pe.get_offset_from_rva(call)
             original_index_call = b"\xe8" + struct.pack("<i", lookup_rva - call - 5)

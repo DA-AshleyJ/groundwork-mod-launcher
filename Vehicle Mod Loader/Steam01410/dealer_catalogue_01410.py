@@ -1,0 +1,589 @@
+"""Checked modded machine dealer overlay for Steam 0.1.4.10.
+
+This module installs machine catalogue and delivery routes. Model rendering,
+trailer commerce and Equipment publication have separate native adapters.
+"""
+from bisect import bisect_right
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from struct import iter_unpack, pack, pack_into, unpack_from
+import sys
+
+import pefile
+from keystone import Ks, KS_ARCH_X86, KS_MODE_64
+
+STEAM_01410 = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
+BASE = 0x140000000
+CATALOGUE = 0xA156E58
+ROW_SIZE = 56
+ROW_COUNT = 40
+MAN_ID = b"hooklift-probe-truck"
+VOLVO_ID = b"volvo-l120h"
+SCANIA_ID = b"scania-xt-6x4"
+VOLVO_PREFIX = b"runtime-spawn-"
+
+@dataclass(frozen=True)
+class Offer:
+    kind: int
+    stock_kind: int
+    row: int
+    title: bytes
+    description: bytes
+    preview: bytes
+    numbered_slug: bytes | None = None
+
+OFFERS = (
+    Offer(2, 9, 18, b"MAN TGS Hooklift", b"Hooklift truck", b"gwm00"),
+    Offer(28, 15, 9, b"Volvo L120H", b"Volvo L120H - Articulated wheel loader", b"gwm01", VOLVO_ID),
+    Offer(24, 18, 16, b"Scania G500 XT 6x4", b"Construction semi tractor with fifth wheel", b"gwm03", SCANIA_ID),
+)
+
+def aligned(value, alignment):
+    return (value + alignment - 1) & -alignment
+
+def literal(label, value):
+    return f"{label}: .byte {','.join(map(str, value))}"
+
+def compare(register, value, miss):
+    code = []
+    for offset in range(0, len(value), 4):
+        part = value[offset:offset + 4]
+        if len(part) == 4:
+            code.append(f"cmp dword ptr [{register}+{offset}],{int.from_bytes(part, 'little')}; jne {miss}")
+        else:
+            for i, byte in enumerate(part):
+                code.append(f"cmp byte ptr [{register}+{offset+i}],{byte}; jne {miss}")
+    return "\n".join(code)
+
+def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False):
+    """EAX receives the catalogue kind for one checked native machine record."""
+    man_case = f"""
+        cmp eax,9
+        jne identity_volvo
+        cmp qword ptr [{pointer}+0x10],{len(MAN_ID)}
+        jne {miss}
+        mov r11,qword ptr [{pointer}+8]
+        test r11,r11
+        jz {miss}
+        {compare('r11', MAN_ID, miss)}
+        mov eax,2
+        jmp {done}
+    identity_volvo:
+    """ if man else ""
+    numbered = []
+    for offer, enabled in zip(OFFERS[1:], (volvo, scania), strict=True):
+        if not enabled:
+            continue
+        slug = offer.numbered_slug
+        numbered.append(f"""
+        cmp eax,{offer.stock_kind}
+        jne next_identity_{offer.kind}
+        mov r10,qword ptr [{pointer}+0x10]
+        cmp r10,{len(VOLVO_PREFIX)+1+len(slug)+1}
+        jb {miss}
+        cmp r10,{len(VOLVO_PREFIX)+20+len(slug)+1}
+        ja {miss}
+        mov r11,qword ptr [{pointer}+8]
+        test r11,r11
+        jz {miss}
+        {compare('r11', VOLVO_PREFIX, miss)}
+        lea r10,[r11+r10-{len(slug)+1}]
+        {compare('r10', b'-'+slug, miss)}
+        add r11,{len(VOLVO_PREFIX)}
+    identity_number_{offer.kind}:
+        cmp byte ptr [r11],48
+        jb {miss}
+        cmp byte ptr [r11],57
+        ja {miss}
+        inc r11
+        cmp r11,r10
+        jb identity_number_{offer.kind}
+        mov eax,{offer.kind}
+        jmp {done}
+    next_identity_{offer.kind}:
+        """)
+    return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
+
+def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previews=False,
+            man=True, volvo=True, scania=False):
+    """Helpers use RVAs. Machine accepts data references and a native frame site."""
+    records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
+    stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
+                 for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
+    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania), strict=True) if enabled)
+    if not offers and not uk_tipper:
+        return ()
+    for offer in offers:
+        row = records[offer.row * ROW_SIZE:(offer.row + 1) * ROW_SIZE]
+        if row[52:54] != bytes((0, offer.stock_kind)) or offer.kind in stock_ids:
+            raise ValueError(f"Changed stock table for {offer.title!r}.")
+    if len(records) != ROW_COUNT * ROW_SIZE:
+        raise ValueError("Incomplete native catalogue.")
+
+    new_rows = bytearray()
+    for offer in offers:
+        row = bytearray(records[offer.row * ROW_SIZE:(offer.row + 1) * ROW_SIZE])
+        pack_into("<QQ", row, 16, BASE + append(offer.description, 1), len(offer.description))
+        row[53] = offer.kind
+        new_rows.extend(row)
+    count = ROW_COUNT + len(offers)
+    if uk_tipper:
+        from uk_tipper_dealer_01410 import UK_KIND, UK_TITLE, UK_DESCRIPTION, STOCK_ROW
+        row = bytearray(records[STOCK_ROW*ROW_SIZE:(STOCK_ROW+1)*ROW_SIZE])
+        if row[52:54] != b"\x02\0":
+            raise ValueError("Unexpected stock UK trailer catalogue template")
+        pack_into("<QQ",row,16,BASE+append(UK_DESCRIPTION,1),len(UK_DESCRIPTION))
+        row[53] = UK_KIND
+        new_rows.extend(row)
+        count += 1
+    padding = bytes(52) + b"\xff\xff" + bytes(2) if count%2 else b""
+    catalogue = records + new_rows + padding
+    table = append(catalogue,8)
+    display_table = table
+    if scania:
+        # The road-tractor group precedes the factory/supplies page boundary.
+        # Keep purchase/card lookup indices stable and arrange only the UI copy.
+        display = [catalogue[i:i+ROW_SIZE] for i in range(0,len(catalogue),ROW_SIZE)]
+        if [row[52:54] for row in display[14:17]] != [bytes((0,k)) for k in (23,16,18)]:
+            raise ValueError("Unexpected road tractor catalogue group.")
+        scania_row = ROW_COUNT + next(i for i, offer in enumerate(offers) if offer.numbered_slug == SCANIA_ID)
+        display[14], display[15], display[16], display[scania_row] = (
+            display[15], display[16], display[scania_row], display[14])
+        display_table = append(b"".join(display),8)
+    references = [(0x4C57880,0),(0x4C578A1,35),(0x4C578DB,0)]
+    for site,index in references:
+        offset = index * ROW_SIZE
+        old = b"\x48\x8d\x15" + pack("<i", CATALOGUE + offset - site - 7)
+        write(site, old, b"\x48\x8d\x15" + pack("<i", display_table + offset - site - 7))
+    for site,old,new in (
+        (0x4C5790B,-(ROW_COUNT+1)*ROW_SIZE,-(count+1)*ROW_SIZE),
+        (0x4C5795B,-(ROW_COUNT+1)*ROW_SIZE,-(count+1)*ROW_SIZE),
+        (0x4C579C4,ROW_COUNT*ROW_SIZE,count*ROW_SIZE),
+    ):
+        write(site,pack("<i",old),pack("<i",new))
+    mask = sum(1 << offer.kind for offer in offers)
+    for site in (0x4C5793A,0x4C7455A):
+        write(site,pack("<I",0x108211B0),pack("<I",0x108211B0 & ~mask))
+
+    rows = {f"row_{o.kind}": table + (ROW_COUNT+i)*ROW_SIZE for i,o in enumerate(offers)}
+    choices = "\n".join(f"""
+        cmp dl,{o.kind}
+        jne lookup_next_{o.kind}
+        lea rax,[rip+row_{o.kind}]
+        ret
+    lookup_next_{o.kind}:
+    """ for o in offers)
+    if offers:
+        lookup = machine(choices + f"""
+            cmp dl,0x1f
+            jae {BASE+0x4C80E0C}
+            jmp {BASE+0x4C80DFD}
+        """, rows)
+        jump(0x4C80DF8,"80fa1f730f",lookup)
+
+    names = {f"name_{o.kind}": append(o.title, 1) for o in offers}
+
+    def display_cases(register):
+        return "\n".join(f"""
+            cmp {register},{o.kind}
+            jne title_next_{o.kind}
+            lea rax,[rip+name_{o.kind}]
+            mov edx,{len(o.title)}
+            ret
+        title_next_{o.kind}:
+        """ for o in offers)
+
+    if offers:
+        label = machine(display_cases("cl")+f"""
+            movzx eax,cl
+            shl eax,3
+            jmp {BASE+0x78EE9A6}
+        """,names)
+        jump(0x78EE9A0,"0fb6c1c1e003",label)
+
+    uk_refs = {}
+    uk_title = ""
+    uk_card = ""
+    if uk_tipper:
+        uk_refs["uk_name"] = append(UK_TITLE,1)
+        uk_title = f"""
+            cmp cl,2
+            jne machine_title
+            cmp dl,{UK_KIND}
+            jne stock
+            lea rax,[rip+uk_name]
+            mov edx,{len(UK_TITLE)}
+            ret
+        machine_title:
+        """
+        uk_card = f"""
+            cmp edi,2
+            jne machine_card
+            cmp ebx,{UK_KIND}
+            jne stock
+            mov eax,{count-1 if previews else STOCK_ROW}
+            jmp {BASE+0x4C57B1C}
+        machine_card:
+        """
+
+    for site in (0x4C80890,0x4C809E0):
+        label = machine(f"""
+            {uk_title}
+            test cl,cl
+            jne stock
+            {display_cases("dl")}
+        stock:
+            mov eax,edx
+            mov edx,10
+            jmp {BASE+site+7}
+        """,names|uk_refs)
+        jump(site,"89d0ba0a000000",label)
+
+    machine_cards = "".join(f"""
+        cmp ebx,{offer.kind}
+        jne card_next_{offer.kind}
+        mov eax,{ROW_COUNT+i if previews else offer.row}
+        jmp {BASE+0x4C57B1C}
+    card_next_{offer.kind}:
+    """ for i, offer in enumerate(offers))
+    card = machine(f"""
+        {uk_card}
+        test edi,edi
+        jne stock
+        {machine_cards}
+    stock:
+        cmp rdi,0x15
+        ja {BASE+0x4C57B58}
+        jmp {BASE+0x4C57A42}
+    """,{},0x4C57A38)
+    jump(0x4C57A38,"4883ff150f8716010000",card)
+
+    spawn_refs = {}
+    if man:
+        spawn_refs["man_format"] = append(bytes((len(MAN_ID),))+MAN_ID+b"\0",1)
+    numbered = [offer for offer in offers if offer.numbered_slug]
+    for offer in numbered:
+        spawn_refs[f"slug_{offer.kind}"] = append(offer.numbered_slug, 1)
+    pending_man = f"""
+        cmp r9b,2
+        jne possible_volvo
+        lea rdx,[rip+man_format]
+        xor r8d,r8d
+        jmp {BASE+0x4BC4C8D}
+    possible_volvo:
+    """ if man else ""
+    pending_numbered = "\n".join(f"""
+        cmp r9b,{offer.kind}
+        jne next_{offer.kind}
+        lea rax,[rip+slug_{offer.kind}]
+        mov edx,{len(offer.numbered_slug)}
+        jmp stock
+    next_{offer.kind}:
+    """ for offer in numbered)
+    if offers:
+        pending = machine(f"""
+        {pending_man}
+        {pending_numbered}
+    stock:
+        mov qword ptr [rsp+0x28],rax
+        mov qword ptr [rsp+0x30],rdx
+        jmp {BASE+0x4BC4C55}
+        """, spawn_refs,0x4BC4C4B)
+        jump(0x4BC4C4B, "48894424284889542430", pending)
+
+    delivery_man = f"""
+        cmp bl,2
+        jne possible_volvo
+        mov r10,qword ptr [rbp+0x3290]
+        mov r8,qword ptr [r10+0x2e58]
+        mov r10,qword ptr [r10+0x2e50]
+    next_machine:
+        test r8,r8
+        jz new_man
+        cmp byte ptr [r10+0x616],9
+        jne advance
+        cmp qword ptr [r10+0x10],{len(MAN_ID)}
+        jne advance
+        mov r9,qword ptr [r10+8]
+        test r9,r9
+        jz advance
+        {compare('r9',MAN_ID,'advance')}
+        mov byte ptr [r11],0xff
+        jmp {BASE+0x757B1BA}
+    advance:
+        add r10,0x620
+        dec r8
+        jmp next_machine
+    new_man:
+        mov byte ptr [r11],bl
+        mov bl,9
+        jmp stock
+    possible_volvo:
+    """ if man else ""
+    delivery_numbered = "\n".join(f"""
+        cmp bl,{offer.kind}
+        jne next_{offer.kind}
+        mov byte ptr [r11],bl
+        mov bl,{offer.stock_kind}
+        jmp stock
+    next_{offer.kind}:
+    """ for offer in numbered)
+    if offers:
+        delivery = machine(f"""
+        mov bl,byte ptr [rax+0x11c8]
+        lea r11,[rip+delivery_tag]
+        mov byte ptr [r11],0
+        {delivery_man}
+        {delivery_numbered}
+    stock:
+        jmp {BASE+0x757A4FE}
+        """,{"delivery_tag":flag},0x757A4F8)
+        jump(0x757A4F8,"8a98c8110000",delivery)
+
+    if man:
+        message=b"YOU ALREADY OWN A MAN TGS HOOKLIFT"
+        failure=append(bytes((len(message),))+message+b"\0",1)
+        notice = machine(f"""
+        lea r11,[rip+delivery_tag]
+        cmp byte ptr [r11],0xff
+        jne stock
+        mov byte ptr [r11],0
+        lea rdx,[rip+failure]
+        jmp {BASE+0x757B1E4}
+    stock:
+        lea rdx,[rip+stock_error]
+        jmp {BASE+0x757B1E4}
+        """,{"delivery_tag":flag,"failure":failure,"stock_error":0xB30069E},0x757B1DD)
+        jump(0x757B1DD,"488d15ba54d803",notice)
+
+    construct_man = f"""
+        cmp edx,2
+        jne possible_volvo
+        lea rdx,[rip+man_format]
+        lea rcx,[rbp+0x6a0]
+        xor r8d,r8d
+        jmp {BASE+0x739DB3C}
+    possible_volvo:
+    """ if man else ""
+    construct_numbered = "\n".join(f"""
+        cmp edx,{offer.kind}
+        jne next_{offer.kind}
+        lea rcx,[rip+slug_{offer.kind}]
+        mov eax,{len(offer.numbered_slug)}
+        jmp stock
+    next_{offer.kind}:
+    """ for offer in numbered)
+    if offers:
+        constructor = machine(f"""
+        lea r11,[rip+delivery_tag]
+        movzx edx,byte ptr [r11]
+        mov byte ptr [r11],0
+        {construct_man}
+        {construct_numbered}
+    stock:
+        mov qword ptr [rbp+0x808],rcx
+        mov qword ptr [rbp+0x810],rax
+        jmp {BASE+0x739DAFE}
+        """, {"delivery_tag":flag, **spawn_refs},0x739DAF0)
+        jump(0x739DAF0,"48898d0808000048898510080000",constructor)
+
+    if offers:
+        ownership = machine(f"""
+        {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania)}
+    stock:
+        movzx eax,byte ptr [r14+0x616]
+    compare_kind:
+        cmp al,byte ptr [rbp+0x798]
+        movzx eax,byte ptr [rbp+0x798]
+        lea r14,[r14+0x620]
+        jne {BASE+0x4C8EF50}
+        jmp {BASE+0x4C8EF7A}
+        """,{},0x4C8EF63)
+        jump(0x4C8EF63,"0fb68598070000413886160600004d8db62006000075d6",ownership)
+    relocations = tuple(base + i*ROW_SIZE + offset for base in dict.fromkeys((table, display_table))
+                        for i in range(count) for offset in (0,16))
+    if uk_tipper:
+        from uk_tipper_dealer_01410 import install_uk_tipper
+        relocations += install_uk_tipper(read,write,append,machine,jump,compare,
+                                         table+(count-1)*ROW_SIZE)
+    if previews:
+        from dealer_previews_01410 import install_previews
+        entries=[(0,offer.kind,ROW_COUNT+i,offer.preview)
+                 for i,offer in enumerate(offers)]
+        if uk_tipper:
+            entries.append((2,UK_KIND,count-1,b"gwm02"))
+        install_previews(write,append,machine,jump,catalogue=table,count=count,mask=mask,entries=entries)
+    return relocations
+
+def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=False,
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False):
+    """Build one candidate from a verified stock or explicitly pinned staged image."""
+    image = bytearray(Path(source).read_bytes())
+    if sha256(image).hexdigest() != expected_sha:
+        raise ValueError("Unexpected Steam dealer source fingerprint")
+    pe = pefile.PE(data=image, fast_load=True)
+    optional = pe.OPTIONAL_HEADER
+    if optional.ImageBase != BASE or pe.sections[0].Misc_VirtualSize != 0x098760AB:
+        raise ValueError("Unexpected 0.1.4.10 image layout")
+    last=pe.sections[-1]
+    header=last.get_file_offset()+40
+    if header+80>optional.SizeOfHeaders or any(image[header:header+80]):
+        raise ValueError("Not enough room for dealer section headers")
+    raw_end=last.PointerToRawData+last.SizeOfRawData
+    signature=optional.DATA_DIRECTORY[4]
+    if raw_end!=len(image) and (signature.VirtualAddress!=raw_end or raw_end+signature.Size!=len(image)):
+        raise ValueError("Unexpected Steam image overlay")
+    raw=raw_end
+    flag=optional.SizeOfImage
+    origin=flag+optional.SectionAlignment
+    work=bytearray()
+    assembler=Ks(KS_ARCH_X86,KS_MODE_64)
+    ex=optional.DATA_DIRECTORY[3]
+    rel=optional.DATA_DIRECTORY[5]
+    frames=list(iter_unpack("<III",pe.get_data(ex.VirtualAddress,ex.Size)))
+    native=tuple(frames)
+    starts=[frame[0] for frame in native]
+
+    def read(rva,length):
+        p=pe.get_offset_from_rva(rva)
+        return bytes(image[p:p+length])
+
+    def write(rva,expected,value):
+        if len(expected)!=len(value) or read(rva,len(expected))!=expected:
+            raise ValueError(f"Unexpected dealer instructions at RVA {rva:#x}")
+        p=pe.get_offset_from_rva(rva)
+        image[p:p+len(value)]=value
+
+    def append(value, alignment):
+        work.extend(bytes(-len(work)%alignment))
+        rva=origin+len(work)
+        work.extend(value)
+        return rva
+
+    def machine(asm,refs,frame=None,*,extra_stack=None):
+        rva=origin+aligned(len(work),16)
+        footer="\n".join(literal(label,pack("<Q",0xCBDF21653A008C11+i))
+                         for i,label in enumerate(refs))
+        compiled=bytearray(assembler.asm(asm+"\n"+footer,BASE+rva)[0])
+        for i,wanted in enumerate(refs.values()):
+            marker=compiled.index(pack("<Q",0xCBDF21653A008C11+i))
+            uses=[]
+            for pos in range(marker-6):
+                if compiled[pos:pos+2] in (b"\x48\x8d",b"\x4c\x8d") and compiled[pos+2]&0xc7==5:
+                    if pos+7+unpack_from("<i",compiled,pos+3)[0]==marker:
+                        uses.append(pos)
+            if len(uses)!=1:
+                raise ValueError("Invalid dealer data reference")
+            pos=uses[0]
+            pack_into("<i",compiled,pos+3,wanted-rva-pos-7)
+        assert append(compiled,16)==rva
+        if frame is not None:
+            parent=native[bisect_right(starts,frame)-1]
+            if not parent[0]<=frame<parent[1]:
+                raise ValueError("Missing checked native dealer unwind frame")
+            frame_register = pe.get_data(parent[2]+3,1)[0]
+            if extra_stack:
+                prologue,allocation = extra_stack
+                if allocation%8 or not 0<allocation<=0x7fff8 or not 0<prologue<256:
+                    raise ValueError("Invalid Equipment unwind allocation")
+                descriptor = bytes((0x21,prologue,2,frame_register,prologue,1)) + pack("<H",allocation//8)
+            else:
+                descriptor = bytes((0x21,0,0,frame_register))
+            unwind=append(descriptor+pack("<III",*parent),4)
+            frames.append((rva,rva+len(compiled),unwind))
+        return rva
+
+    def jump(site, expected, address):
+        original=bytes.fromhex(expected)
+        code=(b"\xe9"+pack("<i",address-site-5)).ljust(len(original),b"\x90")
+        write(site,original,code)
+
+    relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,previews=previews,
+                     man=man,volvo=volvo,scania=scania)
+    if pto_runtime is not None and not equipment:
+        raise ValueError("The PTO runtime requires the Equipment dial adapter")
+    state_size = 1
+    if equipment:
+        from man_drag_equipment_01410 import STATE_SIZE, install_equipment
+        equipment_state = flag+0x20
+        install_equipment(machine,jump,equipment_state)
+        state_size = 0x20+STATE_SIZE
+        if pto_runtime is not None:
+            from pto_equipment_runtime_01410 import STATE_RUNTIME_SIZE, install_pto_equipment_tick
+            phase=next(s for s in pe.sections if s.Name.rstrip(b"\0")==b".ptodata")
+            if (not phase.Characteristics&0x80000000 or phase.Misc_VirtualSize<0x3f4
+                    or pto_runtime["phase_data"]!=phase.VirtualAddress
+                    or pto_runtime["gameplay_view"]!=phase.VirtualAddress+0x3e0
+                    or read(pto_runtime["gameplay_view"],8)!=b"PTOGAME2"):
+                raise ValueError("Unexpected writable PTO state and gameplay view")
+            if pto_runtime.get("man_pto"):
+                pe.parse_data_directories(directories=[1])
+                functions={b"GetForegroundWindow",b"GetWindowThreadProcessId",b"GetCurrentProcessId"}
+                if pto_runtime.get("man_drawbar_pto"):
+                    functions.add(b"GetAsyncKeyState")
+                win32={item.name:item.address-BASE for entry in pe.DIRECTORY_ENTRY_IMPORT
+                       for item in entry.imports if item.name in functions}
+                if win32.keys()!=functions:
+                    raise ValueError("Missing the stock PTO focus APIs")
+                win32={name.decode():rva for name,rva in win32.items()}
+                pto_runtime={**pto_runtime,"imports":pto_runtime["imports"]|win32}
+            install_pto_equipment_tick(machine,jump,compare,state=equipment_state,
+                                       read=read,append=append,**pto_runtime)
+            state_size=max(state_size,0x20+STATE_RUNTIME_SIZE)
+            if pto_runtime.get("drawbar"):
+                from man_drawbar_01410 import RUNTIME_STATE_SIZE
+                state_size=max(state_size,0x20+RUNTIME_STATE_SIZE)
+            if pto_runtime.get("man_pto"):
+                from man_pto_01410 import STATE_SIZE as MAN_STATE_SIZE
+                state_size=max(state_size,0x20+MAN_STATE_SIZE)
+    grouped={}
+    for address in relocate:
+        grouped.setdefault(address & ~0xfff,[]).append(0xa000 | (address&0xfff))
+    blocks=bytearray(pe.get_data(rel.VirtualAddress,rel.Size))
+    for page,items in sorted(grouped.items()):
+        if len(items)%2:
+            items.append(0)
+        payload=pack(f"<{len(items)}H",*items)
+        blocks.extend(pack("<II",page,8+len(payload))+payload)
+    directory=append(blocks,4)
+    exceptions=b"".join(pack("<III",*item) for item in sorted(frames))
+    table=append(exceptions,4)
+
+    code_raw=raw+optional.FileAlignment
+    code_size=aligned(len(work),optional.FileAlignment)
+    for h,name,vsize,vaddr,rsize,raddr,flags in (
+        (header,b".gdstate",state_size,flag,optional.FileAlignment,raw,0xc0000040),
+        (header+40,b".gdealer",len(work),origin,code_size,code_raw,0x60000020),
+    ):
+        pack_into("<8sIIIIIIHHI",image,h,name,vsize,vaddr,rsize,raddr,0,0,0,0,flags)
+    pack_into("<H",image,pe.FILE_HEADER.get_field_absolute_offset("NumberOfSections"),len(pe.sections)+2)
+    for key,value in (
+        ("SizeOfImage",aligned(origin+len(work),optional.SectionAlignment)),
+        ("SizeOfCode",optional.SizeOfCode+code_size),
+        ("SizeOfInitializedData",optional.SizeOfInitializedData+optional.FileAlignment),
+        ("CheckSum",0),
+    ):
+        pack_into("<I",image,optional.get_field_absolute_offset(key),value)
+    pack_into("<II",image,ex.get_file_offset(),table,len(exceptions))
+    pack_into("<II",image,rel.get_file_offset(),directory,len(blocks))
+    pack_into("<II",image,signature.get_file_offset(),0,0)
+    with Path(target).open("xb") as output:
+        output.write(memoryview(image)[:raw_end])
+        output.write(bytes(optional.FileAlignment))
+        output.write(work.ljust(code_size,b"\0"))
+
+
+if __name__=="__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source",type=Path)
+    parser.add_argument("target",type=Path)
+    parser.add_argument("source_sha256",nargs="?",default=STEAM_01410)
+    parser.add_argument("--equipment",action="store_true")
+    parser.add_argument("--uk-tipper",action="store_true")
+    parser.add_argument("--previews",action="store_true")
+    args = parser.parse_args()
+    build(args.source,args.target,expected_sha=args.source_sha256,equipment=args.equipment,
+          uk_tipper=args.uk_tipper,previews=args.previews)

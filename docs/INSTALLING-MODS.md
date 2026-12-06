@@ -15,7 +15,7 @@ Open **Launcher settings** in the top-right corner.
 1. Beside **Steam game folder**, click **Browse** and select the folder that directly contains `game.exe`. In Steam, right-click Groundwork Simulator and choose **Manage → Browse local files** to find it.
 2. Click **Save settings**. The launcher creates the `Mods` folder inside the game folder.
 
-The tested Steam build for maps, placements and vehicles is 0.1.4.8. Vehicle sessions build their runtime from that Steam installation. Fill in the [legacy folder](#map-game-folder-0147) only if you use a separate 0.1.4.7 copy.
+Use the current Windows launcher for Steam 0.1.4.10. The launcher builds the session from your own Steam installation. Windows Steam 0.1.4.8 is also supported for its existing mod sessions. Fill in the [legacy folder](#map-game-folder-0147) only if you use a separate 0.1.4.7 copy.
 
 Example layout on Windows:
 
@@ -40,7 +40,7 @@ Keep packages as files at the top level of `Mods`. The launcher scans that direc
 2. Download and extract [Menu Map Selector v0.3.2](https://github.com/Set5dot0/groundwork-simulator-mods/releases/tag/menu-map-selector-v0.3.2) by SetAName. Copy `menu-patch-data.json` and `menu-payload.bin` from its `builds/0.1.4.7` folder into `NativeLauncher/MapPatch` beside the launcher. The launcher applies these files to a private game session.
 3. Open **Launcher settings**, select **Browse** beside **Legacy map copy (optional)**, pick the folder from step 1, and save. Import a map, then select **Legacy map menu (0.1.4.7)** under **Play**, then choose **Open map menu** and select the map in **New Game**.
 
-Leave the legacy folder blank if you only use Steam 0.1.4.8. The launcher does not download earlier game builds.
+Leave the legacy folder blank for Steam 0.1.4.8 or 0.1.4.10. The launcher does not download earlier game builds.
 
 ## Install, update and disable
 
@@ -55,7 +55,7 @@ Download a starter from the [package list](../README.md#download-starter-package
 
 - **Import mods** validates and copies the selected files. Passing packages appear in their manifest categories. A newly imported game package is enabled. An update with the same category and mod ID keeps the saved enable setting.
 - **Open folder** opens the configured Mods folder. Newly discovered game packages start disabled. A runnable tool appears as **On demand**.
-- **Disable** keeps the package installed and excludes it from future sessions. Removal from the library means moving the file out of `Mods` and pressing **Refresh**.
+- **Disable** keeps the package installed and excludes it from future sessions. Steam 0.1.4.10 stages only the selected dealer entries and mod files. Removal from the library means moving the file out of `Mods` and pressing **Refresh**.
 - The header reports valid installed entries, enabled and disabled game packages, and on-demand or stored files. **Folder issues** lists files with invalid contents or duplicate IDs. To update a duplicate, import the preferred file. Use **Show file** to locate the accepted package. Search works across the current category and can be combined with a status filter.
 - On upgrade, registered legacy mods are copied into the configured `Mods` folder. The enabled setting is carried across. The old packages stay in place. Changing the configured game folder copies the registered library to the new installation.
 
@@ -86,6 +86,16 @@ Keep the original modded save and use a separate stock slot for the copy. The co
 
 The result covers these two stock-based vehicle mods on the stock map. Vehicles with a new type need their own fallback. Joining a modded host from a stock client remains untested.
 
+### Load the quarry site office on a Playthrough copy
+
+Use the Steam 0.1.4.10 fleet runtime for MAIN MAP v2 and the [quarry office placement JSON](../Vehicle%20Mod%20Loader/Steam01410/quarry-site-office.placements.json). Put the JSON beside the source save as `slot-02.placements.json` for `slot-02.groundwork-simulator`.
+
+```powershell
+& "C:\path\to\Groundwork Mod Launcher.exe" --placement-copy "C:\path\to\fleet\game.exe" "C:\path\to\slot-02.groundwork-simulator"
+```
+
+The launcher creates a private copy on the first run and reuses the copied save on later runs. It reads the three positions from the JSON at launch. The original map archive and source save retain their existing contents. Edit the JSON with Groundwork closed and use the same command to load the revised positions.
+
 ## Play online
 
 1. On each PC, enable the same packages. In **Play**, pick the same worksite type and, for a custom session, the same map.
@@ -100,7 +110,9 @@ MAN bulk cargo is disabled in multiplayer. Use an empty MAN body for a co-op hoo
 
 Install the two packages from the [downloads](../README.md#download-mods). The **UK Aggregate Tipper** appears under **Vehicles**. **Groundwork PTO** appears under **Scripts / Tools** as a runtime dependency. Enable the trailer. The launcher enables its installed PTO and prevents disabling it while the trailer is enabled.
 
-The cargo preview is for the checked Windows Steam 0.1.4.8 build. Update both packages and rebuild the launcher’s bundled runtime helper using `build.ps1`. Use **Import mods** to update the existing entries in the game’s **Mods** folder. The shared runtime can stage the tipper alongside the Volvo and keeps the stock WL-19 and Platform Trailer available. Loader mods in this shared runtime use the stock WL-19 instrumentation. Use a Volvo-only session for its separate live-display integration.
+For a diagnostic log, add `StatusLog=1` under `[Diagnostics]` in the active runtime's `Tipper PTO.ini`. Logging is off by default.
+
+On Steam 0.1.4.10, both packages work in the combined fleet or in a UK tipper session. Use **Import mods** to update your existing entries, select the UK trailer and open Equipment from its towing vehicle. The following cargo-preview notes cover the original 0.1.4.8 release.
 
 - **Loading** — Park the trailer with the bed down. Pour loose material inside the sides with a nearby excavator. The load display appears automatically while operating the excavator within 24 m of the supported trailer. Successive bucketfuls build a visible soil layer. The rendered depth is increased for readability. The measured capacity is 15.5 m³, about 29 t at the reference bulk density.
 - **Tipping** — Hitch a compatible tractor and park. **Ctrl+P** opens or closes the panel. **P** or **Numpad 0** toggles PTO. **I** or **Numpad 8** raises, **F8** or **Numpad 5** holds and **K** or **Numpad 2** lowers. The keys are configurable in the staged `Tipper PTO.ini` while the game is closed. Your edits persist for that prepared session.
@@ -150,6 +162,6 @@ Edit `[Keys]` to change the bindings. PTO defaults to `P` or `NUMPAD0`. The pane
 | The game rejects a selected map | Check the Steam build, the map export's terrain entries, byte counts and checksum. Launch a fresh map or placement combination from the launcher. |
 | A placement variant fails to build | Check `target_map`, enable the target if it is custom, and confirm that every asset ID and X/Z position is valid for that map. |
 | Windows cannot create or write Mods | Check that the configured game directory is writable by your Windows account. The game can also be installed through Steam in a writable library. |
-| Launch says the shared-loader runtime template is missing or changed | Extract the full [current Windows launcher release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest), including the bundled builder. It builds the runtime from the checked Steam 0.1.4.8 installation. |
+| Launch says the shared-loader runtime template is missing or changed | Extract the full [current Windows launcher release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest), including the bundled builder, and select your Steam game folder. |
 
 The [mod authoring guide](../MOD-AUTHORING.md) documents package fields, exact model names and pre-release checks.

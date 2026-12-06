@@ -57,7 +57,16 @@ static SHORT WINAPI fixture_key_state(int key) {
 #include "tipper_pto.c"
 #include "hooklift_pto_panel_host.c"
 
+#if defined(GROUNDWORK_STEAM_01410)
+enum { FIXTURE_TRAILER_DATA = 0x29f8, FIXTURE_TRAILER_COUNT = 0x2a00,
+       FIXTURE_FLEET_DATA = 0x2e50, FIXTURE_FLEET_COUNT = 0x2e58, FIXTURE_WORLD_SIZE = 0x3180 };
+#else
+enum { FIXTURE_TRAILER_DATA = 0x29f0, FIXTURE_TRAILER_COUNT = 0x29f8,
+       FIXTURE_FLEET_DATA = 0x2e48, FIXTURE_FLEET_COUNT = 0x2e50, FIXTURE_WORLD_SIZE = 0x3178 };
+#endif
+
 static PtoGameplayView fixture_gameplay;
+static PtoReading last_hooklift_reading;
 
 static void fixture_set_gameplay(BOOL active) {
     fixture_gameplay.active = (DWORD)active;
@@ -70,7 +79,8 @@ void pto_panel_update(HWND owner, const PtoReading *reading, BOOL visible,
 }
 
 void pto_panel_update_hooklift(HWND owner, const PtoReading *reading, BOOL visible) {
-    (void)owner; (void)reading;
+    (void)owner;
+    last_hooklift_reading = *reading;
     hooklift_visible = visible;
 }
 
@@ -78,7 +88,9 @@ void pto_panel_hooklift_prompt(const wchar_t *value) { (void)value; }
 void pto_panel_hooklift_controls(const wchar_t *title, const wchar_t *arm, const wchar_t *idle) {
     (void)title; (void)arm; (void)idle;
 }
-void pto_panel_hooklift_keys(const wchar_t *connect, const wchar_t *cargo) { (void)connect; (void)cargo; }
+void pto_panel_hooklift_keys(const wchar_t *connect, const wchar_t *cargo, const wchar_t *tailgate) {
+    (void)connect; (void)cargo; (void)tailgate;
+}
 void pto_panel_hooklift_actions(const wchar_t *connect, const wchar_t *release, const wchar_t *cargo) {
     (void)connect; (void)release; (void)cargo;
 }
@@ -136,13 +148,13 @@ static void uk_handoffs(void) {
 }
 
 static void man_handoff(void) {
-    unsigned char world[0x3178] = {0}, machine[0x620] = {0};
+    unsigned char world[FIXTURE_WORLD_SIZE] = {0}, machine[0x620] = {0};
     const unsigned char *fleet = machine;
     const char *spawn = "hooklift-probe-truck";
     const uint64_t one = 1, length = (uint64_t)strlen(spawn);
     float engine[0x28c / sizeof(float)] = {0};
-    memcpy(world + 0x2e48, &fleet, sizeof fleet);
-    memcpy(world + 0x2e50, &one, sizeof one);
+    memcpy(world + FIXTURE_FLEET_DATA, &fleet, sizeof fleet);
+    memcpy(world + FIXTURE_FLEET_COUNT, &one, sizeof one);
     memcpy(machine + 8, &spawn, sizeof spawn);
     memcpy(machine + 16, &length, sizeof length);
     machine[0x616] = 9;
@@ -158,6 +170,52 @@ static void man_handoff(void) {
     rpm_sample_time = GetTickCount64() - 100;
     GroundworkHookliftPtoView(2, 21, -1, world, engine);
     assert(engine[0] > 0 && hydraulic_playing);
+
+    volatile uint64_t drawbar = UINT64_C(21) << 48 | UINT64_C(1) << 32;
+    trailer_control_state = &drawbar;
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(hooklift_visible && last_hooklift_reading.control_target == PTO_TRUCK_WITH_TRAILER);
+    assert(last_hooklift_reading.angle_tenths == 21 && last_hooklift_reading.direction == -1);
+    drawbar |= 1;
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(hooklift_visible && last_hooklift_reading.control_target == PTO_TRAILER);
+    assert(last_hooklift_reading.angle_tenths == 21 && last_hooklift_reading.direction == 0);
+    assert(last_hooklift_reading.hooklift_actions == 0);
+    trailer_cargo_controls = TRUE;
+    drawbar &= (UINT64_C(1) << 48) - 1;
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(last_hooklift_reading.control_target == PTO_TRAILER);
+    assert(last_hooklift_reading.hooklift_actions == PTO_BODY_SECURE);
+    drawbar |= UINT64_C(21) << 48;
+    drawbar += UINT64_C(100) << 48;
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(last_hooklift_reading.angle_tenths == 121 && last_hooklift_reading.direction == 1);
+    assert(last_hooklift_reading.hooklift_actions == 0);
+    trailer_steering_controls = trailer_radial_controls = trailer_hook_controls = TRUE;
+    drawbar = (UINT64_C(1000) << 48) | (UINT64_C(1) << 32) | 1u;
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(last_hooklift_reading.control_target == PTO_TRAILER);
+    assert(last_hooklift_reading.hooklift_actions ==
+           (PTO_BODY_CONNECT | PTO_BODY_SECURE | PTO_DRAWBAR_RADIAL | PTO_TRAILER_STEERING));
+    drawbar &= ~UINT64_C(1);
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(last_hooklift_reading.control_target == PTO_TRUCK_WITH_TRAILER);
+    assert(last_hooklift_reading.hooklift_actions == (PTO_DRAWBAR_HITCH | PTO_DRAWBAR_RADIAL));
+    trailer_steering_controls = trailer_radial_controls = trailer_hook_controls = FALSE;
+    trailer_cargo_controls = FALSE;
+    drawbar &= ~(UINT64_C(1) << 32);
+    GroundworkHookliftPtoView(2, 21, -1, world, engine);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(hooklift_visible && last_hooklift_reading.control_target == PTO_TRUCK);
+    assert(last_hooklift_reading.angle_tenths == 21 && last_hooklift_reading.direction == -1);
+    trailer_control_state = NULL;
+    GroundworkHookliftPtoView(2, 22, -1, world, engine);
 
     MSG late_panel = queued;
     fixture_set_gameplay(FALSE);
@@ -197,7 +255,7 @@ static void man_handoff(void) {
 }
 
 static void flatbed_candidates(void) {
-    unsigned char world[0x3178] = {0}, machine[0x620] = {0}, bodies[4][0x238] = {0};
+    unsigned char world[FIXTURE_WORLD_SIZE] = {0}, machine[0x620] = {0}, bodies[4][0x238] = {0};
     const unsigned char *fleet = machine, *body_vector = bodies[0];
     const char *const identities[] = {
         "runtime-low-loader-1", "runtime-low-loader-B",
@@ -206,10 +264,10 @@ static void flatbed_candidates(void) {
     const float x_positions[] = {1.0f, 1.7f, 0.6f, 0.1f};
     const uint64_t one = 1, count = _countof(identities), length = 20;
     const float w = 1.0f, y = -1.755f, z = -4.43f;
-    memcpy(world + 0x2e48, &fleet, sizeof fleet);
-    memcpy(world + 0x2e50, &one, sizeof one);
-    memcpy(world + 0x29f0, &body_vector, sizeof body_vector);
-    memcpy(world + 0x29f8, &count, sizeof count);
+    memcpy(world + FIXTURE_FLEET_DATA, &fleet, sizeof fleet);
+    memcpy(world + FIXTURE_FLEET_COUNT, &one, sizeof one);
+    memcpy(world + FIXTURE_TRAILER_DATA, &body_vector, sizeof body_vector);
+    memcpy(world + FIXTURE_TRAILER_COUNT, &count, sizeof count);
     for (unsigned i = 0; i < _countof(bodies); ++i) {
         memcpy(bodies[i] + 0x48, &identities[i], sizeof identities[i]);
         memcpy(bodies[i] + 0x50, &length, sizeof length);
@@ -262,10 +320,13 @@ int main(void) {
     assert(!body_profile("runtime-low-loader-a", 20, &capabilities));
     assert(!body_profile("runtime-low-loadee-A", 20, &capabilities));
     wchar_t key[32] = L"U";
-    read_key("low-loader-cargo-toggle: Key(KeyR),", "low-loader-cargo-toggle", key, L"Equipment");
+    read_binding("low-loader-cargo-toggle: Key(KeyR),", "low-loader-cargo-toggle", "Key(", key, L"Equipment");
     assert(!wcscmp(key, L"R"));
-    read_key("low-loader-cargo-toggle: None,", "low-loader-cargo-toggle", key, L"Equipment");
+    read_binding("low-loader-cargo-toggle: None,", "low-loader-cargo-toggle", "Key(", key, L"Equipment");
     assert(!wcscmp(key, L"Equipment"));
-    puts("PASS: shared PTO hides in menus and rejects stale commands during the handoff");
+    read_binding("low-loader-sideboards-toggle: Button(LeftThumb),",
+                 "low-loader-sideboards-toggle", "Button(", key, L"");
+    assert(!wcscmp(key, L"L3"));
+    puts("PASS: shared PTO hides in menus, rejects stale commands and displays the active truck or trailer");
     return 0;
 }

@@ -8,7 +8,8 @@ import sys
 import vehicle_runtime
 from vehicle_man import save_profile as man_save_profile
 from vehicle_tipper import read_addon
-from control_dial import build_dial, read_manifest as read_dial
+from control_dial import MOD_ID as DIAL, build_dial
+from package_protection import generate_key, package_digest, seal_package
 
 
 def main():
@@ -21,27 +22,59 @@ def main():
     parser.add_argument("--game", type=Path)
     parser.add_argument("--library", type=Path)
     parser.add_argument("--validate", type=Path)
+    parser.add_argument("--generate-package-key", action="store_true")
+    parser.add_argument("--seal-package", type=Path, nargs=2, metavar=("SOURCE", "OUTPUT"))
+    parser.add_argument("--key-file", type=Path)
     parser.add_argument("--control-dial", type=Path, nargs=3, metavar=("PACKAGE", "SOURCE", "OUTPUT"))
+    parser.add_argument("--isolate-map", type=Path, nargs=2, metavar=("SOURCE", "OUTPUT"))
+    parser.add_argument("--quarry-placement-runtime", type=Path, nargs=4,
+                        metavar=("SOURCE", "OUTPUT", "MAP", "JSON"))
     parser.add_argument("--profile")
+    parser.add_argument("--dial-package", type=Path)
     parser.add_argument("--save-profile-only", action="store_true")
+    parser.add_argument("--steam-01410-fleet-profile", action="store_true")
     parser.add_argument("--has-tipper", action="store_true")
     parser.add_argument("--has-man", action="store_true")
     parser.add_argument("packages", type=Path, nargs="*")
     args = parser.parse_args()
+    if args.generate_package_key:
+        print(generate_key())
+        return
+    if args.seal_package:
+        if not args.key_file:
+            parser.error("--seal-package requires --key-file")
+        source, output = args.seal_package
+        validate(source)
+        seal_package(source, output, args.key_file)
+        return
+    if args.isolate_map:
+        from steam_01410_layout import isolate_profile
+
+        if args.profile is None:
+            parser.error("--isolate-map requires --profile")
+        isolate_profile(*args.isolate_map, args.profile)
+        return
+    if args.quarry_placement_runtime:
+        from quarry_placements_01410 import install
+
+        install(*args.quarry_placement_runtime, args.profile or "")
+        return
     if args.control_dial:
         package, source, output = args.control_dial
-        read_dial(package)
+        if read_addon(package).metadata["mod_id"] != DIAL:
+            raise ValueError("Choose the Groundwork Control Dial package.")
         build_dial(source, output)
         return
     if args.validate:
-        if args.validate.suffix.casefold() == ".gwsmod":
-            metadata = read_addon(args.validate).metadata
-        else:
-            package = vehicle_runtime.read_package(args.validate)
-            metadata = {"name": package.name, "mod_id": package.mod_id}
+        metadata = validate(args.validate)
         print(json.dumps(metadata, ensure_ascii=True))
         return
     if args.save_profile_only:
+        if args.steam_01410_fleet_profile:
+            from steam_01410_layout import fleet_save_profile
+
+            print(fleet_save_profile(map(str, args.packages)))
+            return
         if args.has_man:
             print(man_save_profile(args.profile, (str(item) for item in args.packages), tipper=args.has_tipper))
             return
@@ -56,7 +89,19 @@ def main():
     )
     fingerprint = vehicle_runtime.digest(Path(sys.executable)) if getattr(sys, "frozen", False) else None
     print(vehicle_runtime.prepare_shared(args.packages, args.game, args.library,
-                                         builder_fingerprint=fingerprint, profile_name=args.profile))
+                                         builder_fingerprint=fingerprint, profile_name=args.profile,
+                                         dial_package=args.dial_package))
+
+
+def validate(path):
+    if path.suffix.casefold() == ".gwsmod":
+        metadata = read_addon(path).metadata
+    elif path.suffix.casefold() == ".gwsvehicle":
+        package = vehicle_runtime.read_package(path)
+        metadata = {"name": package.name, "mod_id": package.mod_id}
+    else:
+        raise ValueError("Choose a Groundwork vehicle or runtime add-on package.")
+    return {**metadata, "content_sha256": package_digest(path)}
 
 
 if __name__ == "__main__":

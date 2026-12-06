@@ -17,3 +17,4 @@ Groundwork-test/
 # Authored, redistributable starter samples.
 !examples/starters/*.gwsvehicle
 !examples/starters/*.groundwork-simulator-map
+!Vehicle Mod Loader/Steam01410/truck-hook-motion.bin

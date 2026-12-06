@@ -1,9 +1,10 @@
 """Keep trailer dealer actions keyed to the individual delivered body."""
 
-from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, TIPPER_DEALER_ID
+from man_wagon_drag import DRAWBAR_ID
+from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DRAWBAR_DEALER_ID, TIPPER_DEALER_ID
 
 
-def trailer_product(record, prefix_match, *, man, tipper):
+def trailer_product(record, prefix_match, *, man, tipper, drawbar=False):
     """Produce category in R11B and dealer kind in R11D bits 8–15."""
     prefix = b"runtime-low-loader-"
     uk_prefix = b"runtime-aggregate-tipper-"
@@ -14,6 +15,17 @@ def trailer_product(record, prefix_match, *, man, tipper):
         test rax, rax
         jz trailer_product_done
     """
+    if drawbar:
+        code += f"""
+            cmp r11b, 2
+            jne trailer_try_man_body
+            cmp qword ptr [{record} + 0x50], {len(DRAWBAR_ID)}
+            jne trailer_try_man_body
+            {prefix_match("rax", DRAWBAR_ID, "trailer_try_man_body")}
+            mov r11d, {(MAN_DRAWBAR_DEALER_ID << 8) | 2}
+            jmp trailer_product_done
+        trailer_try_man_body:
+        """
     if man:
         tipper_body = MAN_BODY_DEALER_IDS["man-tipper-body"]
         flatbed_body = MAN_BODY_DEALER_IDS["man-flatbed-body"]
@@ -71,13 +83,13 @@ def trailer_product(record, prefix_match, *, man, tipper):
     return code + "\ntrailer_product_done:\n"
 
 
-def patch_trailer_fleet(jump, stub, prefix_match, *, man, tipper):
+def patch_trailer_fleet(jump, stub, prefix_match, *, man, tipper, drawbar=False):
     # The stock resolver supplies the Product enum and the kind byte both to
     # the detail card and to the sale confirmation's per-record revalidation.
     # Keep the native instance index and stable-ID hash on that path.
     resolver = stub(f"""
         lea r10, [rax + rcx]
-        {trailer_product("r10", prefix_match, man=man, tipper=tipper)}
+        {trailer_product("r10", prefix_match, man=man, tipper=tipper, drawbar=drawbar)}
         movzx eax, r11b
         mov edx, r11d
         shr edx, 8
@@ -114,7 +126,7 @@ def patch_trailer_fleet(jump, stub, prefix_match, *, man, tipper):
         jz count_done
         mov rcx, qword ptr [rcx + 0x29f0]
     next_trailer:
-        {trailer_product("rcx", prefix_match, man=man, tipper=tipper)}
+        {trailer_product("rcx", prefix_match, man=man, tipper=tipper, drawbar=drawbar)}
         cmp r11b, dl
         jne advance_trailer
         cmp dl, 2

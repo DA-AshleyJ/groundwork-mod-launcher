@@ -9,15 +9,35 @@
 #include <mmsystem.h>
 #include "pto_rpm.h"
 
-enum { PTO_PANEL_MESSAGE = WM_APP + 0x2d1, PANEL_SAMPLE_MS = 350, PANEL_REFRESH_MS = 150 };
+#if defined(GROUNDWORK_STEAM_01410)
+enum { WORLD_TRAILER_DATA = 0x29f8, WORLD_TRAILER_COUNT = 0x2a00,
+       WORLD_FLEET_DATA = 0x2e50, WORLD_FLEET_COUNT = 0x2e58, WORLD_ACTIVE_MACHINE = 0x3178 };
+#else
+enum { WORLD_TRAILER_DATA = 0x29f0, WORLD_TRAILER_COUNT = 0x29f8,
+       WORLD_FLEET_DATA = 0x2e48, WORLD_FLEET_COUNT = 0x2e50, WORLD_ACTIVE_MACHINE = 0x3170 };
+#endif
+
+enum { PTO_PANEL_MESSAGE = WM_APP + 0x2d1, PANEL_SAMPLE_MS = 350, PANEL_REFRESH_MS = 150,
+       PANEL_BODY_ACTION_SHIFT = 12, PANEL_CONTROL_TARGET_SHIFT = 20,
+       PANEL_TIP_ONLY = 1u << 22, PANEL_DRAWBAR_ONLY = 1u << 23,
+       VIEW_TIP_ONLY = 1u << 8, VIEW_DRAWBAR_ONLY = 1u << 9 };
 
 static HHOOK window_hook;
 static HWND game_window;
 static volatile LONG64 valid_until;
 static unsigned previous_status, previous_travel;
 static int previous_direction;
+static enum PtoControlTarget previous_target;
+static BOOL previous_tip_only, previous_drawbar_only;
+static const volatile uint64_t *trailer_control_state;
+static BOOL trailer_cargo_controls;
+static BOOL trailer_hook_controls;
+static BOOL trailer_steering_controls;
+static BOOL trailer_radial_controls;
+static ULONGLONG last_trailer_movement;
 static wchar_t prompt[160], previous_prompt[160], connect_key[32];
 static wchar_t cargo_key[32] = L"U";
+static wchar_t tailgate_key[32] = L"Y", tailgate_controller[32] = L"R3";
 static BOOL hydraulic_playing;
 static wchar_t hydraulic_path[MAX_PATH];
 static float hook_samples[4096][4];
@@ -30,16 +50,38 @@ static wchar_t profile_ini[MAX_PATH], profile_title[64], arm_instructions[128], 
 static char profile_spawn[64], connect_action[64], cargo_action[64];
 static float raise_rpm = 1300, hold_rpm = 800, lower_rpm = 700;
 
+static void load_trailer_control_state(void) {
+    const DWORD rva = GetPrivateProfileIntW(L"Vehicle", L"TrailerControlStateRva", 0, profile_ini);
+    const HMODULE image = GetModuleHandleW(NULL);
+    if (!image || !rva || rva % sizeof(uint64_t)) return;
+    const uintptr_t address = (uintptr_t)image + rva;
+    MEMORY_BASIC_INFORMATION region;
+    if (!VirtualQuery((const void *)address, &region, sizeof(region)) || region.AllocationBase != image ||
+        region.State != MEM_COMMIT || (region.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+        region.RegionSize - (address - (uintptr_t)region.BaseAddress) < sizeof(uint64_t)) return;
+    trailer_control_state = (const volatile uint64_t *)address;
+}
+
 static void load_profile(void) {
     wchar_t spawn[64];
     GetModuleFileNameW(NULL, profile_ini, _countof(profile_ini));
     wchar_t *slash = wcsrchr(profile_ini, L'\\');
     if (!slash) return;
     wcscpy_s(slash + 1, (size_t)(_countof(profile_ini)-(slash+1-profile_ini)), L"Hooklift PTO.ini");
+    load_trailer_control_state();
+    trailer_cargo_controls = GetPrivateProfileIntW(L"Vehicle", L"TrailerCargoControls", 0, profile_ini) != 0;
+    trailer_hook_controls = GetPrivateProfileIntW(L"Vehicle", L"TrailerHookControls", 0, profile_ini) != 0;
+    trailer_steering_controls = GetPrivateProfileIntW(L"Vehicle", L"TrailerSteeringControls", 0, profile_ini) != 0;
+    trailer_radial_controls = GetPrivateProfileIntW(L"Vehicle", L"TrailerRadialControls", 0, profile_ini) != 0;
     GetPrivateProfileStringW(L"Vehicle", L"SpawnId", L"hooklift-probe-truck", spawn, _countof(spawn), profile_ini);
     WideCharToMultiByte(CP_UTF8, 0, spawn, -1, profile_spawn, sizeof(profile_spawn), NULL, NULL);
     GetPrivateProfileStringW(L"Vehicle", L"Title", L"Hooklift PTO", profile_title, _countof(profile_title), profile_ini);
-    GetPrivateProfileStringW(L"Controls", L"ArmInstructions", L"Left stick left to lower, right to load", arm_instructions, _countof(arm_instructions), profile_ini);
+    GetPrivateProfileStringW(L"Controls", L"ArmInstructions", HOOKLIFT_ARM_CONTROLS,
+                             arm_instructions, _countof(arm_instructions), profile_ini);
+    if (!wcscmp(arm_instructions, L"Left stick: left loads, right lowers") ||
+        !wcscmp(arm_instructions, L"Left stick: left to lower, right to load") ||
+        !wcscmp(arm_instructions, L"Left stick left to lower, right to load"))
+        wcscpy_s(arm_instructions, _countof(arm_instructions), HOOKLIFT_ARM_CONTROLS);
     GetPrivateProfileStringW(L"Controls", L"IdleInstructions", L"Equipment > PTO OFF returns the stick to steering",
                              idle_instructions, _countof(idle_instructions), profile_ini);
     wchar_t binding[64];
@@ -79,11 +121,11 @@ static void load_profile(void) {
 static BOOL profile_matches(const unsigned char *world) {
     if (!world) return FALSE;
     uint64_t active, count;
-    memcpy(&active, world+0x3170, 8);
-    memcpy(&count, world+0x2e50, 8);
+    memcpy(&active, world+WORLD_ACTIVE_MACHINE, 8);
+    memcpy(&count, world+WORLD_FLEET_COUNT, 8);
     if (active >= count || count > 4096) return FALSE;
     const unsigned char *fleet;
-    memcpy(&fleet, world+0x2e48, 8);
+    memcpy(&fleet, world+WORLD_FLEET_DATA, 8);
     if (!fleet) return FALSE;
     const unsigned char *machine = fleet + active*0x620;
     uint64_t length;
@@ -124,21 +166,25 @@ static float read_float(const unsigned char *p) {
     return value;
 }
 
-static void read_key(const char *line, const char *action, wchar_t key[32], const wchar_t *fallback) {
+static void read_binding(const char *line, const char *action, const char *binding_type,
+                         wchar_t key[32], const wchar_t *fallback) {
     if (!*action) return;
     const size_t length = strlen(action);
     if (strncmp(line, action, length) || line[length] != ':') return;
     const char *binding = line + length + 1;
     binding += strspn(binding, " \t");
     wcscpy_s(key, 32, fallback);
-    if (strncmp(binding, "Key(", 4)) return;
-    binding += 4;
+    const size_t type_length = strlen(binding_type);
+    if (strncmp(binding, binding_type, type_length)) return;
+    binding += type_length;
     if (!strncmp(binding, "Key", 3)) binding += 3;
     const char *end = strchr(binding, ')');
     if (!end || end <= binding || end-binding >= 31) return;
     const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, binding,
                                          (int)(end-binding), key, 31);
     if (count) key[count] = 0;
+    if (!wcscmp(key, L"RightThumb")) wcscpy_s(key, 32, L"R3");
+    if (!wcscmp(key, L"LeftThumb")) wcscpy_s(key, 32, L"L3");
 }
 
 static void read_controls(void) {
@@ -148,6 +194,8 @@ static void read_controls(void) {
     FILE *file = NULL;
     wcscpy_s(connect_key, _countof(connect_key), L"G");
     wcscpy_s(cargo_key, _countof(cargo_key), L"U");
+    wcscpy_s(tailgate_key, _countof(tailgate_key), L"Y");
+    wcscpy_s(tailgate_controller, _countof(tailgate_controller), L"R3");
     if (!GetModuleFileNameW(NULL, executable, _countof(executable))) return;
     wchar_t *slash = wcsrchr(executable, L'\\');
     if (!slash) return;
@@ -157,22 +205,33 @@ static void read_controls(void) {
     size_t length = fread(profile, 1, sizeof(profile)-1, file);
     fclose(file);
     while (length && (profile[length-1] == '\n' || profile[length-1] == '\r')) profile[--length] = 0;
-    if (length != 20 || (strncmp(profile, "gws-map-", 8) && strncmp(profile, "gws-deck", 8))
+    if (length != 20 || (strncmp(profile, "gws-map-", 8) && strncmp(profile, "gws-deck", 8)
+                         && strncmp(profile, "gws-drg-", 8))
         || strspn(profile + 8, "-0123456789abcdef") != length - 8) return;
     if (!GetEnvironmentVariableW(L"APPDATA", appdata, _countof(appdata))) return;
     swprintf_s(settings, _countof(settings), L"%ls\\%hs\\%hs\\config\\settings.ron", appdata, profile, profile);
     if (_wfopen_s(&file, settings, L"rb") || !file) return;
-    BOOL keyboard = FALSE;
+    enum { DEFAULT_BINDINGS, KEYBOARD_BINDINGS, CONTROLLER_BINDINGS } bindings = DEFAULT_BINDINGS;
     while (fgets(text, sizeof(text), file)) {
         const char *line = text + strspn(text, " \t");
-        if (!keyboard) {
-            if (!strncmp(line, "keyboard_mouse:", 15)) keyboard = TRUE;
+        if (bindings == DEFAULT_BINDINGS) {
+            if (strstr(line, "{}")) continue;
+            if (!strncmp(line, "keyboard_mouse:", 15)) bindings = KEYBOARD_BINDINGS;
+            if (!strncmp(line, "xbox_controller:", 16)) bindings = CONTROLLER_BINDINGS;
             continue;
         }
-        if (*line == '}') break;
+        if (*line == '}') {
+            bindings = DEFAULT_BINDINGS;
+            continue;
+        }
         if (!strncmp(line, "r#", 2)) line += 2;
-        read_key(line, connect_action, connect_key, L"Equipment");
-        read_key(line, cargo_action, cargo_key, L"Equipment");
+        if (bindings == KEYBOARD_BINDINGS) {
+            read_binding(line, connect_action, "Key(", connect_key, L"Equipment");
+            read_binding(line, cargo_action, "Key(", cargo_key, L"Equipment");
+            read_binding(line, "low-loader-sideboards-toggle", "Key(", tailgate_key, L"");
+        } else {
+            read_binding(line, "low-loader-sideboards-toggle", "Button(", tailgate_controller, L"");
+        }
     }
     fclose(file);
 }
@@ -198,13 +257,13 @@ static void body_prompt(const unsigned char *world, unsigned travel) {
     body_actions = 0;
     wcscpy_s(prompt, _countof(prompt), L"Align the hook with a body pickup bar");
     if (!world) return;
-    const uint64_t active = read_u64(world + 0x3170), count = read_u64(world + 0x2e50);
+    const uint64_t active = read_u64(world + WORLD_ACTIVE_MACHINE), count = read_u64(world + WORLD_FLEET_COUNT);
     if (active >= count || count > 4096) return;
-    const unsigned char *fleet = (const unsigned char *)(uintptr_t)read_u64(world + 0x2e48);
+    const unsigned char *fleet = (const unsigned char *)(uintptr_t)read_u64(world + WORLD_FLEET_DATA);
     if (!fleet) return;
     const unsigned char *truck = fleet + active * 0x620;
-    const unsigned char *bodies = (const unsigned char *)(uintptr_t)read_u64(world + 0x29f0);
-    const uint64_t body_count = read_u64(world + 0x29f8);
+    const unsigned char *bodies = (const unsigned char *)(uintptr_t)read_u64(world + WORLD_TRAILER_DATA);
+    const uint64_t body_count = read_u64(world + WORLD_TRAILER_COUNT);
     if (!bodies || body_count > 4096) return;
     if (hook_count < 2) return;
     const float phase = (float)travel / 1000.f;
@@ -291,7 +350,10 @@ static LRESULT CALLBACK read_panel_message(int code, WPARAM action, LPARAM messa
                 .angle_tenths = (unsigned)(event->lParam & 1023),
                 .direction = (int)((event->lParam >> 10) & 3) - 1,
                 .pto = event->wParam == 2,
-                .hooklift_actions = (unsigned)(event->lParam >> 12),
+                .hooklift_actions = ((unsigned)event->lParam >> PANEL_BODY_ACTION_SHIFT) & PTO_BODY_ACTION_MASK,
+                .control_target = (enum PtoControlTarget)(((unsigned)event->lParam >> PANEL_CONTROL_TARGET_SHIFT) & 3u),
+                .tipper_pto = ((unsigned)event->lParam & PANEL_TIP_ONLY) != 0,
+                .drawbar_pto = ((unsigned)event->lParam & PANEL_DRAWBAR_ONLY) != 0,
             };
             pto_panel_hooklift_prompt(prompt);
             pto_panel_update_hooklift(game_window, &reading,
@@ -304,6 +366,11 @@ static LRESULT CALLBACK read_panel_message(int code, WPARAM action, LPARAM messa
 
 __declspec(dllexport) void GroundworkHookliftPtoView(unsigned status, unsigned travel, int direction,
                                                   const unsigned char *world, volatile float *engine_floor) {
+    const BOOL tip_only = (status & VIEW_TIP_ONLY) != 0;
+    const BOOL drawbar_only = (status & VIEW_DRAWBAR_ONLY) != 0;
+    const BOOL dedicated = tip_only || drawbar_only;
+    status &= ~(VIEW_TIP_ONLY | VIEW_DRAWBAR_ONLY);
+    if (!status && !previous_status) return;
     if (!profile_ini[0]) load_profile();
     const HWND foreground = GetForegroundWindow();
     DWORD process = 0;
@@ -312,11 +379,31 @@ __declspec(dllexport) void GroundworkHookliftPtoView(unsigned status, unsigned t
     if (!status || process != GetCurrentProcessId() || !pto_gameplay_is_current() ||
         !profile_matches(world)) status = 0;
     const ULONGLONG now = GetTickCount64();
+    // The opted-in runtime publishes selection in byte 0, attachment in byte 4
+    // and trailer travel in bytes 6–7. The truck retains its normal publisher.
+    const uint64_t trailer_state = status && !dedicated && trailer_control_state ? *trailer_control_state : 0;
+    const enum PtoControlTarget target = drawbar_only ? PTO_TRAILER
+        : ((trailer_state >> 32) & 0xffu) != 1 ? PTO_TRUCK
+        : (trailer_state & 0xffu) == 1 ? PTO_TRAILER : PTO_TRUCK_WITH_TRAILER;
+    if (!dedicated && target == PTO_TRAILER) {
+        travel = min((unsigned)(trailer_state >> 48), 1000u);
+        direction = 0;
+        if (previous_target == PTO_TRAILER) {
+            if (travel != previous_travel) {
+                direction = travel > previous_travel ? 1 : -1;
+                last_trailer_movement = now;
+            } else if (now - last_trailer_movement < PANEL_REFRESH_MS) {
+                direction = previous_direction;
+            }
+        }
+    } else {
+        last_trailer_movement = 0;
+    }
     if (status == 2) {
         const float dt = rpm_sample_time ? fminf((float)(now-rpm_sample_time) * .001f, .1f) : 0;
         rpm_sample_time = now;
-        const float target = direction < 0 ? raise_rpm : direction > 0 ? lower_rpm : hold_rpm;
-        rpm_floor = pto_rpm_step(rpm_floor, target, dt);
+        const float target_rpm = direction < 0 ? raise_rpm : direction > 0 ? lower_rpm : hold_rpm;
+        rpm_floor = pto_rpm_step(rpm_floor, target_rpm, dt);
     } else {
         rpm_sample_time = 0;
         rpm_floor = 0;
@@ -324,13 +411,37 @@ __declspec(dllexport) void GroundworkHookliftPtoView(unsigned status, unsigned t
     *engine_floor = rpm_floor;
     if (status && (!connect_key[0] || (status == 2 && previous_status != 2))) {
         read_controls();
-        pto_panel_hooklift_keys(connect_key, cargo_key);
+        wchar_t tailgate[64];
+        swprintf_s(tailgate, _countof(tailgate), L"%ls%ls%ls", tailgate_key,
+                   tailgate_key[0] && tailgate_controller[0] ? L" / " : L"", tailgate_controller);
+        pto_panel_hooklift_keys(connect_key, cargo_key, tailgate);
     }
-    if (status) body_prompt(world, travel);
-    else body_actions = 0;
+    if (dedicated) {
+        candidate_hash = 0;
+        body_actions = 0;
+        prompt[0] = 0;
+    } else if (status && target != PTO_TRAILER) body_prompt(world, travel);
+    else {
+        body_actions = status && trailer_cargo_controls && (travel == 0 || travel == 1000)
+                       ? PTO_BODY_SECURE : 0;
+        if (status && trailer_hook_controls && travel == 1000)
+            body_actions |= PTO_BODY_CONNECT;
+        candidate_hash = 0;
+        prompt[0] = 0;
+    }
+    if (!dedicated && status && target == PTO_TRAILER && trailer_steering_controls)
+        body_actions |= PTO_TRAILER_STEERING;
+    if (!dedicated && status && target != PTO_TRAILER && (trailer_hook_controls || trailer_radial_controls))
+        body_actions |= PTO_DRAWBAR_HITCH;
+    if (!dedicated && status && trailer_radial_controls)
+        body_actions |= PTO_DRAWBAR_RADIAL;
     *(volatile unsigned *)((volatile unsigned char *)engine_floor + 0x288) = status ? candidate_hash : 0;
     InterlockedExchange64(&valid_until, status ? (LONG64)(now + PANEL_SAMPLE_MS) : 0);
     hydraulic_audio(status == 2 && direction != 0 && travel > 0 && travel < 1000);
+    if (status != 2 && previous_status != 2) {
+        previous_status = status;
+        return;
+    }
     if (!window_hook) {
         if (status != 2) return;
         game_window = foreground;
@@ -340,14 +451,20 @@ __declspec(dllexport) void GroundworkHookliftPtoView(unsigned status, unsigned t
     const BOOL refresh = status == 2 && now - last_panel_post >= PANEL_REFRESH_MS;
     if (!refresh && (!status || was_current) && status == previous_status &&
         travel == previous_travel && direction == previous_direction &&
-        body_actions == previous_body_actions &&
+        body_actions == previous_body_actions && target == previous_target &&
+        tip_only == previous_tip_only && drawbar_only == previous_drawbar_only &&
         !wcscmp(prompt, previous_prompt)) return;
     wcscpy_s(previous_prompt, _countof(previous_prompt), prompt);
     previous_status = status;
     previous_travel = travel;
     previous_direction = direction;
     previous_body_actions = body_actions;
+    previous_target = target;
+    previous_tip_only = tip_only;
+    previous_drawbar_only = drawbar_only;
     if (PostMessageW(game_window, PTO_PANEL_MESSAGE, status,
-                     (LPARAM)((travel & 1023u) | ((unsigned)(direction + 1) << 10) | (body_actions << 12))))
+                     (LPARAM)((travel & 1023u) | ((unsigned)(direction + 1) << 10) |
+                     (body_actions << PANEL_BODY_ACTION_SHIFT) | ((unsigned)target << PANEL_CONTROL_TARGET_SHIFT) |
+                     (tip_only ? PANEL_TIP_ONLY : 0) | (drawbar_only ? PANEL_DRAWBAR_ONLY : 0))))
         last_panel_post = now;
 }

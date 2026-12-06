@@ -1,0 +1,183 @@
+"""Drive the MAN's ten resident hook meshes independently from the tipper."""
+from math import isfinite
+from struct import iter_unpack, unpack_from
+
+from man_pto_01410 import HOOK_OWNER, HOOK_PHASE
+
+BASE = 0x140000000
+SPAWN = 0x484317B
+POSE = 0x3FB6515
+PART_COUNT = 10
+STEPS = 1024
+TRACK_BYTES = (STEPS + 2) * 32
+MATERIAL = b"MAN_Stowed_Hook/"
+SCALE_TAG = 0x3F7FFC00
+POSE_BYTES = "498b12483b95e0010000"
+
+
+def install_truck_hooklift(read, append, machine, jump, *, state, track):
+    if len(track) != (PART_COUNT+1) * TRACK_BYTES:
+        raise ValueError("Expected ten calibrated MAN hooklift tracks and the body track")
+    for row in iter_unpack("<8f", track):
+        if (not all(isfinite(value) for value in row)
+                or abs(sum(value*value for value in row[:4])-1) > .0001
+                or any(abs(value)>30 for value in row[4:7])):
+            raise ValueError("MAN hooklift pose exceeds its calibrated range")
+    samples = append(track, 16)
+    first, second = unpack_from("<QQ", MATERIAL)
+    spawn = machine(f"""
+        mov rax,qword ptr [rbp+0xfd0]
+        test rax,rax
+        jz stock
+        cmp qword ptr [rax+0x10],19
+        jb stock
+        mov rax,qword ptr [rax+8]
+        test rax,rax
+        jz stock
+        mov r10,{first}
+        cmp qword ptr [rax],r10
+        jne stock
+        mov r10,{second}
+        cmp qword ptr [rax+8],r10
+        jne stock
+        cmp byte ptr [rax+17],0x2f
+        jne stock
+        movzx r11d,byte ptr [rax+16]
+        sub r11d,0x30
+        cmp r11d,{PART_COUNT-1}
+        ja stock
+        cmp dword ptr [r8+0x1c],0x3f7fffef
+        jb stock
+        cmp dword ptr [r8+0x1c],0x3f800009
+        ja stock
+        or r11d,{SCALE_TAG}
+        mov dword ptr [r8+0x1c],r11d
+        mov dword ptr [r8+0x20],r11d
+        mov dword ptr [r8+0x24],r11d
+        call {BASE+0x61574B0}
+        mov rcx,qword ptr [rbp+0x198]
+        test rcx,rcx
+        cmove rcx,qword ptr [rbp+0x1a0]
+        mov rdx,qword ptr [rcx+0x10]
+        mov rax,qword ptr [rcx]
+        sub rax,rdx
+        cmp rax,0x18
+        jae append_joint
+        mov qword ptr [rsp+0x20],1
+        mov r8d,0x18
+        mov r9d,1
+        call {BASE+0x94D48E0}
+        mov rcx,qword ptr [rbp+0x198]
+        test rcx,rcx
+        cmove rcx,qword ptr [rbp+0x1a0]
+        mov rdx,qword ptr [rcx+0x10]
+    append_joint:
+        mov r8,qword ptr [rcx+8]
+        lea rax,[rip+joint_command]
+        mov qword ptr [r8+rdx],rax
+        mov rax,0x0900000000000e00
+        mov qword ptr [r8+rdx+8],rax
+        mov rax,qword ptr [rbp+0x180]
+        mov qword ptr [r8+rdx+0x10],rax
+        add rdx,0x18
+        mov qword ptr [rcx+0x10],rdx
+        jmp {BASE+SPAWN+5}
+    stock:
+        call {BASE+0x61574B0}
+        jmp {BASE+SPAWN+5}
+    """, {"joint_command":0x528E440}, SPAWN)
+    jump(SPAWN, "e830439101", spawn)
+
+    if read(0x3FB62D4, 7) != bytes.fromhex("80bd9801000000"):
+        raise ValueError("Unexpected resident hook iteration target")
+    pose = machine(f"""
+        mov rdx,qword ptr [r10]
+        cmp dword ptr [r13],14
+        jne stock
+        cmp word ptr [r13+4],0
+        jne stock
+        cmp byte ptr [r13+6],9
+        jne stock
+        mov edx,dword ptr [r14+0x1c]
+        cmp dword ptr [r14+0x20],edx
+        jne stock
+        cmp dword ptr [r14+0x24],edx
+        jne stock
+        and edx,-16
+        cmp edx,{SCALE_TAG}
+        jne stock
+        mov rdx,qword ptr [r10]
+        mov qword ptr [rsp+0x10],rax
+        movups xmmword ptr [rsp],xmm0
+        mov qword ptr [rsp+0x18],rcx
+        inc rdx
+        xor eax,eax
+        lea r8,[rip+hook_state]
+        cmp qword ptr [r8+{HOOK_OWNER}],rdx
+        jne resident_sample
+        movss xmm0,dword ptr [r8+{HOOK_PHASE}]
+        mulss xmm0,dword ptr [rip+steps]
+        cvtss2si eax,xmm0
+        cmp eax,{STEPS}
+        ja reset_step
+        jmp resident_sample
+    reset_step:
+        xor eax,eax
+    resident_sample:
+        mov r9d,dword ptr [r14+0x1c]
+        and r9d,15
+        imul r9d,r9d,{TRACK_BYTES}
+        shl eax,5
+        add r9d,eax
+        lea r8,[rip+arm_samples]
+        movups xmm0,xmmword ptr [r8+r9]
+        movups xmmword ptr [r14],xmm0
+        mov eax,dword ptr [r8+r9+16]
+        mov dword ptr [r14+0x10],eax
+        mov eax,dword ptr [r8+r9+20]
+        mov dword ptr [r14+0x14],eax
+        mov eax,dword ptr [r8+r9+24]
+        mov dword ptr [r14+0x18],eax
+        mov rcx,qword ptr [rsp+0x18]
+        mov eax,dword ptr [rbp+0x250]
+        mov dword ptr [rcx],eax
+        movups xmm0,xmmword ptr [rsp]
+        mov rax,qword ptr [rsp+0x10]
+        mov r11,r15
+        mov r15,rax
+        jmp {BASE+0x3FB62D4}
+    stock:
+        mov rdx,qword ptr [r10]
+        cmp rdx,qword ptr [rbp+0x1e0]
+        jmp {BASE+POSE+10}
+    steps: .float {float(STEPS)}
+    """, {"hook_state":state, "arm_samples":samples}, POSE)
+    jump(POSE, POSE_BYTES, pose)
+
+    # The hydraulic update supplies the exact MAN body's travel every frame.
+    # Disable the native automatic deck step for that one controlled body.
+    for site, signature, body, operation in (
+        (0x73EDACF, "f30f588570670000", "rdi", "addss xmm0,dword ptr [rbp+0x6770]"),
+        (0x73EDB7A, "f30f5c8570670000", "rdi", "subss xmm0,dword ptr [rbp+0x6770]"),
+        (0x791588C, "f30f5805d07e9503", "r13", "addss xmm0,dword ptr [r11]"),
+        (0x791585B, "f30f5805fd7e9503", "r15", "addss xmm0,dword ptr [r11]"),
+    ):
+        refs = {"hook_state":state}
+        if "r11" in operation:
+            displacement = unpack_from("<i", bytes.fromhex(signature), 4)[0]
+            refs["stock_step"] = site + 8 + displacement
+            operation = "lea r11,[rip+stock_step]; " + operation
+        branch = machine(f"""
+            push r11
+            lea r11,[rip+hook_state]
+            cmp qword ptr [r11+0x68],{body}
+            jne stock
+            cmp dword ptr [r11+{HOOK_PHASE}],0
+            jne finish
+        stock:
+            {operation}
+        finish:
+            pop r11
+            jmp {BASE+site+8}
+        """, refs, site, extra_stack=(2,8))
+        jump(site, signature, branch)

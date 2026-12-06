@@ -24,11 +24,12 @@ Use **Import mods** to validate and copy a file. You can also drop packages dire
 
 The library shows installed, enabled, disabled and on-demand or stored counts. **Folder issues** lists packages that failed validation and files with duplicate mod IDs. If two files have the same ID, the current selection stays active until you import the preferred file. Refresh after removing files from Mods. On the first run after upgrading, the launcher copies registered packages into the new folder and preserves their enabled state and original files.
 
+The bundled Vehicle Runtime Builder can protect a vehicle or runtime add-on. Run it with `--project <project-folder> --generate-package-key`, then with `--project <project-folder> --seal-package <original> <encrypted-copy> --key-file <key-file>`. Keep the original extension on the encrypted copy. Import it normally after installing the matching key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys`. Distribute keys separately from packages. Plain and encrypted copies of the same content use the same mod and save identity. The running game still needs access to its assets and runtime code.
+
 ## Runtime support
 
-- Vehicles use the tested Steam 0.1.4.8 build. The launcher builds an isolated runtime from your local Steam copy and assigns dealer entries to the packages selected for the session. A verified private live-display template is optional for packages that request `volvo-full-dash`. Without it, those packages use the stock WL-19 instrumentation.
-- Maps and world placements run on the tested 0.1.4.8 Steam build. Choose the map in the launcher. To reopen existing legacy worlds, follow the [legacy map setup guide](docs/INSTALLING-MODS.md#map-game-folder-0147). Put the original Menu Map Selector 0.3.2 build data for 0.1.4.7 in Vehicle Mod Loader/NativeLauncher/MapPatch. The expected filenames are menu-patch-data.json and menu-payload.bin. The launcher stages and verifies a separate executable, then configures an isolated map save profile.
-- Enable placement packages before choosing their target map in the launcher. On 0.1.4.8 each map, placement and vehicle combination has its own mod save.
+- Steam 0.1.4.10 supports the MAN Hooklift, Volvo L120H and UK Aggregate Tipper independently or together. The UK trailer uses the Groundwork PTO package. The MAN uses the launcher's shared PTO runtime. Groundwork Control Dial remains optional. The launcher stages the dealer entries and runtime files for the selected mods. On Steam 0.1.4.8 the launcher supports the existing shared vehicle selection and optional private live-display template for `volvo-full-dash` packages.
+- Maps and placements use the Steam 0.1.4.8 and 0.1.4.10 runtimes. Placement mods create a map variant with its own saves. To keep playing an existing map, use the original map and its placement selection. For older worlds, see the [legacy map setup guide](docs/INSTALLING-MODS.md#map-game-folder-0147).
 - A copied stock-map save can run with stock vehicles in 0.1.4.8. The Volvo L120H falls back to the WL-19 and the UK Aggregate Tipper falls back to the Platform Trailer. [Tested vehicle save compatibility](docs/INSTALLING-MODS.md#play-a-copied-save-with-stock-vehicles)
 
 ## Author a mod
@@ -41,20 +42,23 @@ The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) lists scan results by SHA-25
 
 Mod repositories: [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-blackridge-quarry) · [High Fell Quarries](https://github.com/DA-AshleyJ/groundwork-high-fell-quarries) · [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-volvo-l120h) · [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-uk-aggregate-tipper) · [Groundwork PTO source and scan evidence](https://github.com/DA-AshleyJ/groundwork-pto)
 
-- [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Blackridge_Quarry.groundwork-simulator-map). Map for Groundwork 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
+- [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Blackridge_Quarry.groundwork-simulator-map). Map for Steam 0.1.4.10 and 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
 
   <img src="docs/mod-screenshots/blackridge-quarry.webp" alt="Blackridge Quarry map overview showing the benches, haul road and settling pond" width="680">
 
-- [High Fell Quarries v7](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/High_Fell_Quarries_v7.groundwork-simulator-map). Map for Groundwork 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
+- [High Fell Quarries v7](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/High_Fell_Quarries_v7.groundwork-simulator-map). Map for Steam 0.1.4.10 and 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
 
   <img src="docs/mod-screenshots/high-fell-quarries-v7.webp" alt="High Fell Quarries v7 map overview showing the reservoir and quarry roads" width="680">
 
-- [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Volvo-L120H.gwsvehicle). Vehicle package for the 0.1.4.8 shared runtime. The current launcher builds a 9 m³ Volvo bucket. The stock WL-19 retains its 2.70 m³ capacity.
+- [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/volvo-l120h.gwsvehicle). Encrypted package for the 0.1.4.10 launcher. The Volvo has a 9 m³ bucket in the 0.1.4.8 shared runtime. [Earlier plain package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Volvo-L120H.gwsvehicle)
 
   <img src="docs/mod-screenshots/volvo-l120h.jpg" alt="Volvo L120H with its bucket raised beside the haul road in Groundwork Simulator" width="680">
 
-- [UK Aggregate Tipper v2](downloads/uk-aggregate-tipper.gwsmod?raw=1) and its required [Groundwork PTO](downloads/groundwork-pto.gwsmod?raw=1). The Steam 0.1.4.8 cargo preview adds a rising soil layer, excavator fill readout and staged tipping. Import both after rebuilding the launcher helper. See the [controls and preview limits](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together). The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
-- [Groundwork Control Dial](downloads/groundwork-control-dial.gwsmod?raw=1) adds rounded icons, smoother highlights and steadier stick selection. Import it under **Scripts / Tools** in the current launcher. It supports stock, map and vehicle sessions on Groundwork 0.1.4.8.
+- [MAN TGS Hooklift](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/man-hooklift.gwsmod). Encrypted 0.1.4.10 package with the drawbar, interchangeable bodies and Equipment PTO controls.
+- [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/uk-aggregate-tipper.gwsmod) and its required [Groundwork PTO](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/groundwork-pto.gwsmod). Encrypted 0.1.4.10 packages. The [controls guide](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together) also documents the 0.1.4.8 cargo preview. The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
+- [Groundwork Control Dial](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/groundwork-control-dial.gwsmod) changes the control dial icons and highlights. Import the encrypted release file under **Scripts / Tools**, or use the [plain package](downloads/groundwork-control-dial.gwsmod?raw=1).
+
+Encrypted packages require the release key supplied by the author. Install the key before importing the packages. Existing plain packages continue to load with the current launcher.
 
   <img src="docs/mod-screenshots/uk-aggregate-tipper.jpg" alt="UK Aggregate Tipper hitched to a truck with its tipper bed raised in Groundwork Simulator" width="680">
 
@@ -91,4 +95,4 @@ Import the archives directly with **Import mods**. To inspect one locally, open 
 
 The vehicle is a low-poly import example. Its driving, animation and fit in the WL-19 runtime require playtesting. The three placement JSON files in [examples](examples/) are editable, and [the example builder](examples/build_starters.py) regenerates the five archives using Python and Pillow.
 
-The repository contains launcher and build source plus authored placement examples. Menu Map Selector is by SetAName. [Map selector downloads and attribution](https://groundworksimulatorwiki.com/mods/)
+The repository contains launcher and build source plus authored placement examples. See [credits and asset sources](CREDITS.md).
