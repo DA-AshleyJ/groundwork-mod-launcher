@@ -1,5 +1,21 @@
-param([string]$Python = "python", [string]$OutputRoot = $PSScriptRoot)
+param(
+    [string]$Python = "python",
+    [string]$OutputRoot = $PSScriptRoot,
+    [string]$ReleaseKeyFile
+)
 $ErrorActionPreference = "Stop"
+$releaseKeyArgs = @()
+if ($ReleaseKeyFile) {
+    $key = Get-Item -LiteralPath $ReleaseKeyFile
+    if ($key.PSIsContainer -or $key.Length -ne 32) {
+        throw "The release package key must contain exactly 32 bytes."
+    }
+    $keyId = (Get-FileHash -LiteralPath $key.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($key.Name -cne "$keyId.key") {
+        throw "Name the release package key after its lowercase SHA-256 digest."
+    }
+    $releaseKeyArgs = @("--add-data", ($key.FullName + ";Release Package Keys"))
+}
 $root = $PSScriptRoot
 $launcher = Join-Path $root "Vehicle Mod Loader"
 $native = Join-Path $launcher "NativeLauncher"
@@ -72,5 +88,5 @@ $aggregateArtwork = Join-Path $artwork "uk-aggregate-tipper-dealer.png"
 $lightLayout = Join-Path $launcher "Steam01410/man-vehicle-lights.ron"
 $hookMotion = Join-Path $launcher "Steam01410/truck-hook-motion.bin"
 $volvoDash = Join-Path $launcher "Steam01410/volvo-dash-art.zip"
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }

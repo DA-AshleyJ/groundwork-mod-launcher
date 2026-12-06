@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import secrets
 from struct import Struct
+import sys
 
 
 MAGIC = b"GWSEAL01"
@@ -32,6 +33,16 @@ def read_key(path):
     if len(key) != 32:
         raise ValueError("The package key must contain exactly 32 bytes.")
     return key
+
+
+def find_package_key(key_id):
+    name = key_id.hex() + ".key"
+    bundle = getattr(sys, "_MEIPASS", None)
+    if bundle is not None:
+        bundled_key = Path(bundle) / "Release Package Keys" / name
+        if bundled_key.is_file():
+            return read_key(bundled_key)
+    return read_key(key_directory() / name)
 
 
 def generate_key(directory=None):
@@ -68,7 +79,7 @@ def open_package(path, limit=MAX_PACKAGE):
         expected = size + TAG_BYTES
         if not 0 < size <= limit or os.fstat(file.fileno()).st_size != HEADER.size + expected:
             raise ValueError("The protected package has an invalid payload length.")
-        key = read_key(key_directory() / (key_id.hex() + ".key"))
+        key = find_package_key(key_id)
         if sha256(key).digest() != key_id:
             raise ValueError("The installed key does not match this package.")
         data = file.read(expected + 1)

@@ -14,6 +14,8 @@ A Windows C# launcher for Groundwork Simulator mods. It manages map sessions, sh
 2. Run build.ps1 on Windows. The launcher is written to Vehicle Mod Loader/Groundwork Mod Launcher.exe.
 3. Point Settings at your own game copies. The game archives and executables come from your local installation.
 
+To bundle a key for your own public release, pass its absolute path to the build with `-ReleaseKeyFile`. Use the 32-byte, SHA-256-named file emitted by `--generate-package-key`. Anyone with the resulting build can retrieve the bundled key.
+
 ## Install and manage mods
 
 See the [installation and troubleshooting guide](docs/INSTALLING-MODS.md).
@@ -50,15 +52,15 @@ Mod repositories: [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-b
 
   <img src="docs/mod-screenshots/high-fell-quarries-v7.webp" alt="High Fell Quarries v7 map overview showing the reservoir and quarry roads" width="680">
 
-- [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/volvo-l120h.gwsvehicle). Encrypted package for the 0.1.4.10 launcher. The Volvo has a 9 m³ bucket in the 0.1.4.8 shared runtime. [Earlier plain package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Volvo-L120H.gwsvehicle)
+- [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/volvo-l120h.gwsvehicle). Encrypted package for the 0.1.4.10 launcher. The Volvo has a 9 m³ bucket in the 0.1.4.8 shared runtime. [Earlier plain package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Volvo-L120H.gwsvehicle)
 
   <img src="docs/mod-screenshots/volvo-l120h.jpg" alt="Volvo L120H with its bucket raised beside the haul road in Groundwork Simulator" width="680">
 
-- [MAN TGS Hooklift](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/man-hooklift.gwsmod). Encrypted 0.1.4.10 package with the drawbar, interchangeable bodies and Equipment PTO controls.
-- [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/uk-aggregate-tipper.gwsmod) and its required [Groundwork PTO](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/groundwork-pto.gwsmod). Encrypted 0.1.4.10 packages. The [controls guide](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together) also documents the 0.1.4.8 cargo preview. The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
-- [Groundwork Control Dial](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-5/groundwork-control-dial.gwsmod) changes the control dial icons and highlights. Import the encrypted release file under **Scripts / Tools**, or use the [plain package](downloads/groundwork-control-dial.gwsmod?raw=1).
+- [MAN TGS Hooklift](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/man-hooklift.gwsmod). Encrypted 0.1.4.10 package with the drawbar, interchangeable bodies and Equipment PTO controls.
+- [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/uk-aggregate-tipper.gwsmod) and its required [Groundwork PTO](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-pto.gwsmod). Encrypted 0.1.4.10 packages. The [controls guide](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together) also documents the 0.1.4.8 cargo preview. The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
+- [Groundwork Control Dial](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-control-dial.gwsmod) changes the control dial icons and highlights. Import the encrypted release file under **Scripts / Tools**, or use the [plain package](downloads/groundwork-control-dial.gwsmod?raw=1).
 
-Encrypted packages require the release key supplied by the author. Install the key before importing the packages. Existing plain packages continue to load with the current launcher.
+Launcher Preview 6 includes the key for the five encrypted downloads above. Import them directly. Plain packages also load, and independently encrypted mods can still use their author's key.
 
   <img src="docs/mod-screenshots/uk-aggregate-tipper.jpg" alt="UK Aggregate Tipper hitched to a truck with its tipper bed raised in Groundwork Simulator" width="680">
 
