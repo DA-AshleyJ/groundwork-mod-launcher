@@ -87,7 +87,16 @@ namespace GroundworkLauncher {
             configure.Anchor = AnchorStyles.Right;
             configure.Margin = Padding.Empty;
             configure.Click += delegate { OpenSettings(); };
-            header.Controls.Add(configure, 2, 0);
+            var headerActions = Inline();
+            headerActions.Anchor = AnchorStyles.Right;
+            pendingMods = Action("Mod updates", true);
+            pendingMods.Visible = false;
+            pendingMods.Click += delegate { BrowseGitHubMods(); };
+            pendingLauncher = Action("Update launcher", true);
+            pendingLauncher.Visible = false;
+            pendingLauncher.Click += async delegate { await OpenLauncherUpdate(); };
+            headerActions.Controls.AddRange(new Control[] {pendingMods, pendingLauncher, configure});
+            header.Controls.Add(headerActions, 2, 0);
             root.Controls.Add(header, 0, 0);
 
             var workspace = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
@@ -164,7 +173,7 @@ namespace GroundworkLauncher {
             refreshMods = Action("Refresh");
             refreshMods.Click += async delegate { await RefreshLibrary(false); };
             checkUpdates = Action("Check for updates");
-            checkUpdates.Click += async delegate { await OpenLauncherUpdate(); };
+            checkUpdates.Click += async delegate { await CheckForGitHubUpdates(true); };
             libraryToolbar.Controls.AddRange(new Control[] {githubMods, import, uninstall, authorMod, openMods, refreshMods, checkUpdates});
             library.Controls.Add(libraryToolbar, 0, 2);
 

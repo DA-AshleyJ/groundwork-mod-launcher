@@ -55,9 +55,13 @@ In **Mods**, use **Install from file** to add a map archive, or choose a map in 
 
 ## Install, update and disable
 
+When mod updates are available, the top bar shows the number pending. Open that button and choose **Update all** in **GitHub mods**. The launcher updates installed mods and their required dependencies.
+
+When a new launcher is available, choose **Update launcher** in the top bar. The launcher verifies the download and restarts after applying the update. Use **Mods → Check for updates** to check on demand.
+
 Open **Mods → GitHub mods**. Select a package and click **Install**, or **Update** when a newer version is available. The catalogue checks the release download and installs its required packages.
 
-The launcher checks GitHub for launcher and installed mod updates at startup. Opening **GitHub mods** fetches the catalogue again. Use **Check for updates** to run both checks on demand. If a launcher update is available, the button opens its download page.
+The launcher checks GitHub for launcher and installed mod updates at startup. Opening **GitHub mods** fetches the catalogue again.
 
 ### USB joystick controls
 

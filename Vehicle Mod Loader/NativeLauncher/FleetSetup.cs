@@ -11,6 +11,29 @@ using Microsoft.Win32;
 namespace GroundworkLauncher {
     internal static class FleetSetup {
         internal const string ResourcePrefix = "FleetPackage.";
+        internal static bool ApplyLauncherUpdate(string[] args) {
+            if (args.Length != 3 || args[0] != "--apply-launcher-update") return false;
+            try {
+                int pid;
+                if (!Int32.TryParse(args[1], out pid)) throw new InvalidDataException("Invalid launcher process.");
+                string target = args[2];
+                // The old launcher remains alive until the updater signals that it has opened its process handle.
+                using (var ready = System.Threading.EventWaitHandle.OpenExisting("Local\\GroundworkUpdate-" + pid))
+                using (var previous = Process.GetProcessById(pid)) {
+                    if (!String.Equals(previous.MainModule.FileName, target, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("The update target is not the running launcher.");
+                    var handle = previous.Handle;
+                    ready.Set();
+                    if (!previous.WaitForExit(15000)) throw new IOException("The running launcher did not close.");
+                }
+                using (Installation.Lock(Installation.Home))
+                    InstallLauncher(Application.ExecutablePath, target);
+                Process.Start(new ProcessStartInfo(target) { WorkingDirectory = Path.GetDirectoryName(target), UseShellExecute = false });
+            } catch (Exception error) {
+                Application.Run(new Launcher(null, "Launcher update could not finish. " + error.Message));
+            }
+            return true;
+        }
         internal static bool Start(string[] args) {
             if (args.Length != 0) return false;
             var assembly = typeof(FleetSetup).Assembly;

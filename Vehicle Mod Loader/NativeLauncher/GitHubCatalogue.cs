@@ -25,8 +25,7 @@ namespace GroundworkLauncher {
         const string CatalogueUrl = "https://raw.githubusercontent.com/DA-AshleyJ/groundwork-mod-launcher/main/downloads/mod-catalogue.json";
         const string ReleaseUrl = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/";
         const string LatestReleaseApi = "https://api.github.com/repos/DA-AshleyJ/groundwork-mod-launcher/releases/latest";
-        const string ReleasePage = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/";
-        internal const int LauncherPreview = 16;
+        internal const int LauncherPreview = 17;
 
         public int Version { get; set; }
         public GitHubPackage[] Packages { get; set; }
@@ -54,14 +53,14 @@ namespace GroundworkLauncher {
                 return Parse(client.DownloadString(CatalogueUrl + "?refresh=" + Guid.NewGuid().ToString("N")));
         }
 
-        internal static string ReadLauncherUpdate() {
+        internal static GitHubLauncherUpdate ReadLauncherUpdate() {
             using (var client = new GitHubClient(true)) {
                 client.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
                 return ParseLauncherUpdate(client.DownloadString(LatestReleaseApi));
             }
         }
 
-        internal static string ParseLauncherUpdate(string json) {
+        internal static GitHubLauncherUpdate ParseLauncherUpdate(string json) {
             var release = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
             object value;
             string tag = release != null && release.TryGetValue("tag_name", out value) ? value as string : null;
@@ -70,7 +69,26 @@ namespace GroundworkLauncher {
             if (!Matches(tag, @"\Alauncher-preview-[0-9]{1,6}\z") ||
                 !Int32.TryParse(tag.Substring(prefix.Length), out preview))
                 throw new InvalidDataException("GitHub returned an unsupported launcher version.");
-            return preview > LauncherPreview ? ReleasePage + tag : null;
+            if (preview <= LauncherPreview) return null;
+            var assets = release["assets"] as System.Collections.IEnumerable;
+            if (assets == null) throw new InvalidDataException("GitHub returned no launcher downloads.");
+            var update = new GitHubLauncherUpdate { Tag = tag };
+            foreach (var entry in assets.OfType<Dictionary<string,object>>()) {
+                string name = Store.Field(entry, "name", "");
+                string digest = Store.Field(entry, "digest", "");
+                if (!Matches(digest, @"\Asha256:[0-9a-f]{64}\z")) continue;
+                if (name == GitHubLauncherUpdate.Portable) update.PortableHash = digest.Substring(7);
+                if (name == GitHubLauncherUpdate.Fleet) update.FleetHash = digest.Substring(7);
+            }
+            if (update.PortableHash == null || update.FleetHash == null)
+                throw new InvalidDataException("GitHub returned incomplete launcher checksums.");
+            return update;
+        }
+
+        internal static string DownloadLauncher(GitHubLauncherUpdate update, string home, bool fleet) {
+            string file = fleet ? GitHubLauncherUpdate.Fleet : GitHubLauncherUpdate.Portable;
+            string checksum = fleet ? update.FleetHash : update.PortableHash;
+            return DownloadVerified(update.Tag, file, checksum, "the launcher", Path.Combine(home, "Launcher Updates"));
         }
 
         internal static GitHubCatalogue Parse(string json) {
@@ -123,17 +141,21 @@ namespace GroundworkLauncher {
         }
 
         internal static string Download(GitHubPackage package, string cache) {
-            string folder = Path.Combine(cache, package.Sha256);
+            return DownloadVerified(package.Tag, package.File, package.Sha256, package.Name, cache);
+        }
+
+        static string DownloadVerified(string tag, string file, string checksum, string name, string cache) {
+            string folder = Path.Combine(cache, checksum);
             Directory.CreateDirectory(folder);
-            string target = Path.Combine(folder, package.File);
-            if (File.Exists(target) && Store.Hash(target) == package.Sha256) return target;
+            string target = Path.Combine(folder, file);
+            if (File.Exists(target) && Store.Hash(target) == checksum) return target;
             string pending = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try {
                 using (var client = new GitHubClient())
-                    client.DownloadFile(ReleaseUrl + Uri.EscapeDataString(package.Tag) + "/" +
-                        Uri.EscapeDataString(package.File), pending);
-                if (Store.Hash(pending) != package.Sha256)
-                    throw new InvalidDataException("The download checksum did not match for " + package.Name + ".");
+                    client.DownloadFile(ReleaseUrl + Uri.EscapeDataString(tag) + "/" +
+                        Uri.EscapeDataString(file), pending);
+                if (Store.Hash(pending) != checksum)
+                    throw new InvalidDataException("The download checksum did not match for " + name + ".");
                 if (File.Exists(target)) File.Replace(pending, target, null);
                 else File.Move(pending, target);
                 return target;
@@ -141,6 +163,12 @@ namespace GroundworkLauncher {
                 if (File.Exists(pending)) File.Delete(pending);
             }
         }
+    }
+
+    internal sealed class GitHubLauncherUpdate {
+        internal const string Portable = "Groundwork-Mod-Launcher-GitHub-Windows-x64.exe";
+        internal const string Fleet = "Groundwork-Mod-Launcher-Fleet-Setup.exe";
+        internal string Tag, PortableHash, FleetHash;
     }
 
     internal sealed partial class Store {
