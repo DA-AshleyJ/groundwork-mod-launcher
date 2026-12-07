@@ -48,7 +48,7 @@ The bundled Vehicle Runtime Builder can protect a vehicle or runtime add-on. Run
 
 - The Steam 0.1.4.10 runtime supports the MAN TGS Hooklift, Volvo L120H, Volvo EC530EL, Scania G500 XT 6x4 and UK Aggregate Tipper. The launcher stages the dealer entries and runtime files for the selected packages. The UK Aggregate Tipper requires Groundwork PTO. The MAN uses the launcher's shared PTO runtime for hooklift hydraulics. Groundwork Control Dial is optional.
 - Steam 0.1.4.8 supports the legacy shared vehicle packages and the optional private live-display template for `volvo-full-dash` packages.
-- Maps and placements use the Steam 0.1.4.8 and 0.1.4.10 runtimes. Placement mods create a map variant with its own saves. To keep playing an existing map, use the original map and its placement selection. For older worlds, see the [legacy map setup guide](docs/INSTALLING-MODS.md#map-game-folder-0147).
+- Maps and placements use the Steam 0.1.4.8 and 0.1.4.10 runtimes. Placement mods create a map variant with its own saves. To keep playing an existing map, use the original map and its placement selection.
 - A copied stock-map save can run with stock vehicles in 0.1.4.8. The Volvo L120H falls back to the WL-19 and the UK Aggregate Tipper falls back to the Platform Trailer. [Tested vehicle save compatibility](docs/INSTALLING-MODS.md#play-a-copied-save-with-stock-vehicles)
 
 ## Author a mod
@@ -69,11 +69,11 @@ The [current launcher release](https://github.com/DA-AshleyJ/groundwork-mod-laun
 
 [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-blackridge-quarry) · [High Fell Quarries](https://github.com/DA-AshleyJ/groundwork-high-fell-quarries) · [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-volvo-l120h) · [Volvo EC530EL](https://github.com/DA-AshleyJ/groundwork-volvo-ec530el) · [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-uk-aggregate-tipper) · [Groundwork PTO source and scan results](https://github.com/DA-AshleyJ/groundwork-pto)
 
-- [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/blackridge-quarry.groundwork-simulator-map). Map for Steam 0.1.4.10 and 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
+- [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/blackridge-quarry.groundwork-simulator-map). Map for Steam 0.1.4.10 and 0.1.4.8 through the launcher.
 
   <img src="docs/mod-screenshots/blackridge-quarry.webp" alt="Blackridge Quarry map overview showing the benches, haul road and settling pond" width="680">
 
-- [High Fell Quarries v7](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/high-fell-quarries-v7.groundwork-simulator-map). Map for Steam 0.1.4.10 and 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
+- [High Fell Quarries v7](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/high-fell-quarries-v7.groundwork-simulator-map). Map for Steam 0.1.4.10 and 0.1.4.8 through the launcher.
 
   <img src="docs/mod-screenshots/high-fell-quarries-v7.webp" alt="High Fell Quarries v7 map overview showing the reservoir and quarry roads" width="680">
 

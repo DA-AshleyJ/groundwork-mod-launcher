@@ -19,12 +19,12 @@ For a manual install, download and run the [standalone launcher for Windows x64]
 
 Open **Launcher settings** in the top-right corner.
 
-![Launcher settings with callout 1 beside Browse for the Steam game folder and callout 2 beside Save settings. The optional legacy folder is empty.](guide-images/launcher-settings.png)
+![Launcher settings with callout 1 beside Browse for the Steam game folder and callout 2 beside Save settings.](guide-images/launcher-settings.png)
 
 1. Beside **Steam game folder**, click **Browse** and select the folder that directly contains `game.exe`. In Steam, right-click Groundwork Simulator and choose **Manage → Browse local files** to find it.
 2. Click **Save settings**. The launcher creates the `Mods` folder inside the game folder.
 
-Use the current Windows launcher for Steam 0.1.4.10. The launcher builds the session from your own Steam installation. Windows Steam 0.1.4.8 is also supported for its existing mod sessions. Fill in the [legacy folder](#map-game-folder-0147) only if you use a separate 0.1.4.7 copy.
+Use the current Windows launcher with your Steam installation. Custom maps launch directly from **Play**.
 
 Example layout on Windows:
 
@@ -49,13 +49,9 @@ Close the launcher and open **Windows Settings → Apps → Installed apps → G
 
 The uninstaller removes the installed app and its Start menu shortcut. Optionally select **Permanently delete installed and cached mod packages** to remove packages from the configured game's `Mods` folder and the launcher's download, setup and uninstalled-mod caches. Groundwork, saves, save backups and settings remain on your PC. Keep the packages or reinstall them before reopening saves that require them.
 
-## Map game folder (0.1.4.7)
+## Play a custom map
 
-1. Locate your own Windows Groundwork Simulator 0.1.4.7 backup. Keep it in a separate folder outside your regular Steam game directory. You can name it anything. For example, `C:\Games\Groundwork 0.1.4.7` should directly contain `game.exe` and `assets\assets.pak`.
-2. Download and extract [Menu Map Selector v0.3.2](https://github.com/Set5dot0/groundwork-simulator-mods/releases/tag/menu-map-selector-v0.3.2) by SetAName. Copy `menu-patch-data.json` and `menu-payload.bin` from its `builds/0.1.4.7` folder into `NativeLauncher/MapPatch` beside the launcher. The launcher applies these files to a private game session.
-3. Open **Launcher settings**, select **Browse** beside **Legacy map copy (optional)**, pick the folder from step 1, and save. Import a map, then select **Legacy map menu (0.1.4.7)** under **Play**, then choose **Open map menu** and select the map in **New Game**.
-
-Leave the legacy folder blank for Steam 0.1.4.8 or 0.1.4.10. The launcher does not download earlier game builds.
+In **Mods**, use **Install from file** to add a map archive, or choose a map in **GitHub mods**. In **Play**, pick the map and save slot, tick the mods you want and click **Play solo**.
 
 ## Install, update and disable
 
@@ -105,7 +101,7 @@ To back up a save without starting a session, open **Your saves**, select the sl
 - **Item, facility or prefab** → choose its target map first. The starter placements target **MAIN MAP v2**. Tick the package in **Session mods**, then look for the placed asset in the world.
 - **Stock game** → choose **MAIN MAP v2** and clear the session mods. Select a save slot or leave **Game menu** selected.
 
-Current map sessions use a separate save profile for each map, placement and vehicle combination. Re-enable the original selection to reopen its save. Use **Open legacy 0.1.4.7 map menu** to access legacy map slots.
+Current map sessions use a separate save profile for each map, placement and vehicle combination. Re-enable the original selection to reopen its save.
 
 Shared vehicle slots remember their package IDs after launch. The launcher blocks loading a tracked slot with packages missing or added. Re-enable the original packages, or use a free slot for a different selection. Older slots prompt you to confirm their package list once. With all vehicle mods disabled the launcher opens the stock game using its own saves. The checks do not verify compatibility between different versions of a package with the same ID.
 
