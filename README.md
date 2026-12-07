@@ -1,27 +1,28 @@
 # Groundwork Mod Launcher
 
-[Full VirusTotal report](docs/VIRUSTOTAL-RESULTS.md)
-
 A standalone Windows x64 launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools.
+
+[Download the launcher and mods](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation guide with screenshots](docs/INSTALLING-MODS.md)
 
 ## Play your first mod
 
+Use the Windows Steam edition of Groundwork Simulator 0.1.4.10 for the current fleet packages.
+
 1. Download and run [Groundwork Mod Launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Windows-x64.exe). No Python installation is required.
-2. In **Launcher settings**, select the Steam folder containing `game.exe` and click **Save settings**. In Steam, use **Manage → Browse local files** to find the folder.
-3. On Steam 0.1.4.10, try the [Volvo L120H package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/volvo-l120h.gwsvehicle). Use **Mods → Import mods** to add it.
-4. Open **Play**, choose **MAIN MAP v2** or an imported worksite, tick the packages under **Session mods**, choose an empty save slot and click **Play solo** or **Play map solo**. In game, buy mod vehicles from **Field Journal → Machine Dealer**.
+2. Open **Launcher settings** and select the Steam game folder that contains `game.exe`. In Steam, right-click Groundwork Simulator and choose **Manage → Browse local files** to find it. Click **Save settings**.
+3. Download the packages you want from the [release page](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest). In the launcher, choose **Mods → Import mods** and select the downloaded files. Keep the package extensions. For the UK Aggregate Tipper, import Groundwork PTO as well.
+4. Open **Play**. Choose **MAIN MAP v2** or an imported map, tick your packages under **Session mods**, select an empty slot and click **Play solo**.
+5. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment**. Buy the vehicle by its mod name. For the MAN, the tipper body, flatbed body and drawbar have their own listings.
 
-For an existing **MAIN MAP v2** save, tick the mods you want, open **Your saves**, and choose **Use existing save…**. Pick your save and confirm the copy. The launcher backs up the original and puts the playable copy in a free slot for that mod setup. Choose the copied slot when you play.
+To add mods to an existing **MAIN MAP v2** save, select your mods and open **Your saves → Use existing save…**. Choose the source save and confirm the slot shown for the copy. The launcher backs up the original first. To resume a modded world, select its map and the same session mods. With MAN TGS Hooklift enabled, the launcher opens the Groundwork menu. Choose **New Game** for a new world, or **Load Existing Game** and the slot shown in the launcher to resume.
 
-To resume the Playthrough that uses the EC530EL, choose **Playthrough with EC530EL** as the worksite, use the save's original packages and select its slot. The MAN Hooklift opens Groundwork's menu, where you choose the slot under **Load Existing Game**.
-
-[Make a mod with the illustrated developer guide](MOD-AUTHORING.md) · [Install and play a mod with screenshots](docs/INSTALLING-MODS.md) · [Download working examples](#download-starter-packages)
+[Make a mod with the illustrated developer guide](MOD-AUTHORING.md) · [Download working examples](#download-starter-packages)
 
 ## Build locally
 
-1. Install Python 3.14 and the packages in `requirements-build.txt` to build from source.
-2. Run `build.ps1` on Windows. The standalone executable is written to `Vehicle Mod Loader/Groundwork Mod Launcher.exe`.
-3. Point Settings at your own game copies. The game archives and executables come from your local installation.
+1. On Windows, install Python 3.14, the packages in `requirements-build.txt`, the .NET Framework 4.x compiler and Visual Studio C++ x64 build tools.
+2. Run `build.ps1`. The standalone executable is written to `Vehicle Mod Loader/Groundwork Mod Launcher.exe`.
+3. Point **Launcher settings** at your own Steam game folder. The launcher builds sessions from that installation.
 
 To bundle a key for your own public release, pass its absolute path to the build with `-ReleaseKeyFile`. Use the 32-byte, SHA-256-named file emitted by `--generate-package-key`. Anyone with the resulting build can retrieve the bundled key.
 
@@ -39,7 +40,8 @@ The bundled Vehicle Runtime Builder can protect a vehicle or runtime add-on. Run
 
 ## Runtime support
 
-- Steam 0.1.4.10 supports the MAN Hooklift, Volvo L120H and UK Aggregate Tipper independently or together. The UK trailer uses the Groundwork PTO package. The MAN uses the launcher's shared PTO runtime. Groundwork Control Dial remains optional. The launcher stages the dealer entries and runtime files for the selected mods. On Steam 0.1.4.8 the launcher supports the existing shared vehicle selection and optional private live-display template for `volvo-full-dash` packages.
+- The Steam 0.1.4.10 runtime supports the MAN TGS Hooklift, Volvo L120H, Volvo EC530EL, Scania G500 XT 6x4 and UK Aggregate Tipper. The launcher stages the dealer entries and runtime files for the selected packages. The UK Aggregate Tipper requires Groundwork PTO. The MAN uses the launcher's shared PTO runtime. Groundwork Control Dial is optional.
+- Steam 0.1.4.8 supports the legacy shared vehicle packages and the optional private live-display template for `volvo-full-dash` packages.
 - Maps and placements use the Steam 0.1.4.8 and 0.1.4.10 runtimes. Placement mods create a map variant with its own saves. To keep playing an existing map, use the original map and its placement selection. For older worlds, see the [legacy map setup guide](docs/INSTALLING-MODS.md#map-game-folder-0147).
 - A copied stock-map save can run with stock vehicles in 0.1.4.8. The Volvo L120H falls back to the WL-19 and the UK Aggregate Tipper falls back to the Platform Trailer. [Tested vehicle save compatibility](docs/INSTALLING-MODS.md#play-a-copied-save-with-stock-vehicles)
 
@@ -49,9 +51,9 @@ Use [**Mods → Build mod…**](MOD-AUTHORING.md#build-and-import-in-the-launche
 
 ## Download mods
 
-The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) lists scan results by SHA-256 for the release downloads, starter packages, source archive and standalone PTO DLLs.
+The [current launcher release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) brings the launcher, mod downloads and install steps together. The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) records earlier scans by exact file hash.
 
-Mod repositories: [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-blackridge-quarry) · [High Fell Quarries](https://github.com/DA-AshleyJ/groundwork-high-fell-quarries) · [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-volvo-l120h) · [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-uk-aggregate-tipper) · [Groundwork PTO source and scan evidence](https://github.com/DA-AshleyJ/groundwork-pto)
+[Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-blackridge-quarry) · [High Fell Quarries](https://github.com/DA-AshleyJ/groundwork-high-fell-quarries) · [Volvo L120H](https://github.com/DA-AshleyJ/groundwork-volvo-l120h) · [Volvo EC530EL](https://github.com/DA-AshleyJ/groundwork-volvo-ec530el) · [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-uk-aggregate-tipper) · [Groundwork PTO source and scan results](https://github.com/DA-AshleyJ/groundwork-pto)
 
 - [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Blackridge_Quarry.groundwork-simulator-map). Map for Steam 0.1.4.10 and 0.1.4.8 through the launcher. The legacy 0.1.4.7 menu is also available.
 
@@ -65,23 +67,22 @@ Mod repositories: [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-b
 
   <img src="docs/mod-screenshots/volvo-l120h.jpg" alt="Volvo L120H with its bucket raised beside the haul road in Groundwork Simulator" width="680">
 
-- [MAN TGS Hooklift](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/man-hooklift.gwsmod). Encrypted 0.1.4.10 package with the drawbar, interchangeable bodies and Equipment PTO controls.
+- [Volvo EC530EL](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/volvo-ec530el.gwsvehicle). Import the vehicle package for Steam 0.1.4.10 and buy **Volvo EC530EL** in the Machine Dealer.
+- [MAN TGS Hooklift](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/man-hooklift.gwsmod). Includes the tipper body, flatbed body, drawbar and Equipment PTO controls. [MAN dealer instructions](docs/INSTALLING-MODS.md#man-hooklift-bodies-and-drawbar)
 - [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/uk-aggregate-tipper.gwsmod) and its required [Groundwork PTO](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-pto.gwsmod). Encrypted 0.1.4.10 packages. The [controls guide](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together) also documents the 0.1.4.8 cargo preview. The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
 - [Groundwork Control Dial](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-control-dial.gwsmod) changes the control dial icons and highlights. Import the encrypted release file under **Scripts / Tools**, or use the [plain package](downloads/groundwork-control-dial.gwsmod?raw=1).
 
-Launcher Preview 6 includes the key for the five encrypted downloads above. Import them directly. Plain packages also load, and independently encrypted mods can still use their author's key.
+Launcher Preview 8 includes the key for the five encrypted Preview 6 mod downloads above. Import them directly. The launcher also accepts unencrypted packages.
 
   <img src="docs/mod-screenshots/uk-aggregate-tipper.jpg" alt="UK Aggregate Tipper hitched to a truck with its tipper bed raised in Groundwork Simulator" width="680">
 
-  **Multiplayer development update.** A local host-and-guest PTO test passed. The simulated guest received the correct bed position while raising, holding and lowering, and caught up after reconnecting. Two trailers kept independent state. Steam co-op integration and in-game multiplayer testing are still pending.
-
-For installation notes and compatibility, see [Groundwork Mods Preview 1](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/mods-preview-1).
+See the [online setup and test notes](docs/INSTALLING-MODS.md#play-online) for Steam co-op. The [legacy mod release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/mods-preview-1) includes earlier downloads and compatibility notes.
 
 ### Groundwork PTO
 
-The power take-off (PTO) uses the tractor's engine to drive the tipper's hydraulic pump. Hitch the tipper and park. **P** or **Numpad 0** toggles the PTO. **Numpad 8** raises the bed, **Numpad 5** holds it at the current angle, **Numpad 2** lowers it, and **Ctrl+P** or **Numpad 9** shows or hides the panel. The staged ram and tailgate follow the bed. Engine revs adjust while the PTO is engaged.
+Hitch the UK Aggregate Tipper to a compatible tractor, park and open **Equipment** from the towing vehicle. The panel shows the active controls. [Tipper setup and controls](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together)
 
-The required Groundwork PTO package includes panel configuration. Choose the Full or Compact layout, scale the panel from 65% to 160%, and position it from any corner with adjustable X and Y offsets. Key bindings and engine RPM targets are editable too. [Configuration guide](docs/INSTALLING-MODS.md#configure-the-pto-panel)
+The Groundwork PTO panel offers Full and Compact layouts. You can configure its scale, position, key bindings and engine RPM targets. [Configuration guide](docs/INSTALLING-MODS.md#configure-the-pto-panel)
 
 **Full layout**
 
@@ -102,7 +103,7 @@ The required Groundwork PTO package includes panel configuration. Choose the Ful
 | Prefabs | [Starter Site Cabin](examples/starters/starter-site-cabin.gwsmod?raw=1) | Place a stock house prop on the main map. |
 | Scripts / Tools | [Starter Tool](examples/starters/starter-tool.cmd?raw=1) | Save the CMD file, select **Scripts / Tools**, then import it. **Run script** prints a message and waits for a key. |
 
-Import the archives directly with **Import mods**. To inspect one locally, open it with a ZIP utility or give a copy the extension `.zip`. Import the original filename. The three placement packages target `main-map-v2`. Select **MAIN MAP v2** under **Play**, tick the three placement packages, then choose **Play map solo**. The Starter Worksite is a separate map. Runtime prerequisites are listed above.
+Import the archives directly with **Import mods**. To inspect one locally, open it with a ZIP utility or give a copy the extension `.zip`. Import the original filename. The three placement packages target `main-map-v2`. Select **MAIN MAP v2** under **Play**, tick the three placement packages, then choose **Play solo**. The Starter Worksite is a separate map. Runtime prerequisites are listed above.
 
 The vehicle is a low-poly import example. Its driving, animation and fit in the WL-19 runtime require playtesting. The three placement JSON files in [examples](examples/) are editable, and [the example builder](examples/build_starters.py) regenerates the five archives using Python and Pillow.
 

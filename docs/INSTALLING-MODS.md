@@ -1,8 +1,14 @@
-# Installing and testing mods
+# Install and play Groundwork mods
 
-[Set the game folder](#first-launch) → [Import your mod](#install-update-and-disable) → [Set up your session](#choose-the-right-game-session)
+## Quick start for Steam 0.1.4.10
 
-Making a mod? Start with the [illustrated developer guide](../MOD-AUTHORING.md).
+1. Download **Groundwork-Mod-Launcher-Windows-x64.exe** and the mods you want. If you want the **UK Aggregate Tipper**, download **Groundwork PTO** as well. [Launcher and mod downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-8)
+2. Run the EXE. In **Launcher settings → Steam game folder**, choose the folder containing Groundwork's `game.exe`, then click **Save settings**. In Steam, **Manage → Browse local files** opens that folder. The launcher requires no Python installation.
+3. In **Mods → Import mods**, select the downloaded packages. Keep the `.gwsvehicle`, `.gwsmod` and `.groundwork-simulator-map` files intact. To update a mod you already use, import its new package the same way.
+4. In **Play**, choose **MAIN MAP v2** or an imported map and tick the mods you want under **Session mods**. For a new game, select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Use existing save…** and follow the prompts to copy it.
+5. If the MAN opens the game menu, use **Load Existing Game** and select the copied or existing slot. For an empty slot, choose **New Game**. In the game, open **Field Journal → Machine Dealer → Machines & Equipment**, select your vehicle and place the order. After delivery, use **Tab** to cycle to vehicles you own.
+
+[Using the mods](#using-the-mods) · [Set up a play session](#choose-the-right-game-session) · [Make a mod](../MOD-AUTHORING.md)
 
 ## First launch
 
@@ -44,7 +50,7 @@ Leave the legacy folder blank for Steam 0.1.4.8 or 0.1.4.10. The launcher does n
 
 ## Install, update and disable
 
-Download a starter from the [package list](../README.md#download-starter-packages) or choose a [finished mod](../README.md#download-mods). Keep the mod package's extension. If the download is a release ZIP containing the mod, extract the package from that outer ZIP first.
+Download a [released mod](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-8) or choose a [starter package](../README.md#download-starter-packages). If a download comes inside a ZIP, extract the package file from that outer ZIP and keep its original extension.
 
 ![Mods screen with markers for Import mods, the category list, Refresh and the package enable checkboxes.](guide-images/mod-library.png)
 
@@ -61,21 +67,21 @@ Download a starter from the [package list](../README.md#download-starter-package
 
 ## Choose the right game session
 
-![Play screen with numbered callouts beside Map, Session mods, Save slot, Recent saves and Play map solo. Blackridge Quarry is selected with a Volvo, a tipper and the required PTO.](guide-images/play-session.png)
+![Play screen with numbered callouts beside Map, Session mods, Save slot, Recent saves and the launch button. Blackridge Quarry is selected with a Volvo, a tipper and the required PTO.](guide-images/play-session.png)
 
 1. **Map** selects the worksite. **MAIN MAP v2** is the stock map. Pick your imported map here if you want a custom worksite.
 2. **Session mods** selects vehicles and matching placements for this run. Tick the mods you want. The launcher includes required PTO for the tipper when it is installed.
 3. **Save slot** selects a world or an empty slot for solo play. Pick a difficulty for a new save. Window size and safe graphics apply at launch.
 4. **Recent saves** shows the latest saves for the current setup. Click a save to select it. **Your saves** lists every slot with its map, difficulty, time played and last saved date.
-5. **Play solo** or **Play map solo** starts the selected session. **Online co-op…** opens the game menu for hosting or joining.
+5. **Play solo** starts the selected save. **Open game menu** lets you choose inside Groundwork. **Online co-op…** opens the game menu for hosting or joining.
 
 For a new game, choose an empty slot and click **Play solo**. To use a personal **MAIN MAP v2** save, select **MAIN MAP v2**, tick the vehicle and placement mods you want, then choose **Your saves → Use existing save…**. Select your save and confirm. If the selected slot is occupied, the launcher uses the first free slot and shows its number before you confirm. The original save is backed up before the copy is made. A different imported map has its own save slots.
 
 To back up a save without starting a session, open **Your saves**, select the slot and choose **Back up slot**. Backups are stored under `%LOCALAPPDATA%\GroundworkLauncher\Save Backups`. A backup includes the slot, its index and any companion files.
 
-The MAN Hooklift opens the Groundwork menu. Choose **Load Existing Game** there and select the slot shown in the launcher.
+The MAN Hooklift opens the Groundwork menu. Choose **Load Existing Game** and select the slot shown in the launcher, or choose **New Game** for an empty slot.
 
-- **Vehicle** → select the package under **Session mods**, then open **Field Journal → Machine Dealer** in the game. Buy **Volvo L120H**, then use **Tab** to cycle to the delivered vehicle. The Volvo has its own offer alongside the stock WL-19. Use the **Starter Loader** example on the supported Steam 0.1.4.8 build.
+- **Vehicle** → select the package under **Session mods**, then open **Field Journal → Machine Dealer → Machines & Equipment**. Order the named model. The Volvo L120H and EC530EL have their own entries. Use **Tab** after delivery to cycle to vehicles you own. The Starter Loader example uses the supported Steam 0.1.4.8 build.
 - **Custom map** → choose its name under **Map**, such as **Starter Worksite**. The game opens on that worksite.
 - **Item, facility or prefab** → choose its target map first. The starter placements target **MAIN MAP v2**. Tick the package in **Session mods**, then look for the placed asset in the world.
 - **Stock game** → choose **MAIN MAP v2** and clear the session mods. Select a save slot or leave **Game menu** selected.
@@ -112,13 +118,29 @@ The slot picker in the launcher is for solo sessions. Guests join the hosted wor
 
 MAN bulk cargo is disabled in multiplayer. Use an empty MAN body for a co-op hooklift test.
 
-## Find the MAN bodies and drawbar
+## Using the mods
 
-Enable **MAN TGS Hooklift** in **Play → Session mods**. In **Field Journal → Machine Dealer**, open **Machines & Equipment**. The dealer lists **MAN Hooklift Tipper Body**, **MAN Hooklift Flatbed Body** and **MAN Hooklift Drawbar** as separate purchases. The UK Aggregate Tipper has its own listing and uses its required Groundwork PTO package.
+### Volvo L120H
 
-## Use the tipper and its PTO together
+Select **Volvo L120H** under **Session mods**, then order **Volvo L120H** in **Machines & Equipment**. The loader uses the normal Groundwork loader controls for driving, lifting and tipping the bucket.
 
-Install the two packages from the [downloads](../README.md#download-mods). The **UK Aggregate Tipper** appears under **Vehicles**. **Groundwork PTO** appears under **Scripts / Tools** as a runtime dependency. Enable the trailer. The launcher enables its installed PTO and prevents disabling it while the trailer is enabled.
+### Volvo EC530EL
+
+Import **volvo-ec530el.gwsvehicle**, tick **Volvo EC530EL** in **Play → Session mods**, then order **Volvo EC530EL** in **Machines & Equipment**. Use Groundwork's excavator joystick setup and the usual excavator controls.
+
+In the operator's seat, press **Ctrl+M** to open **Dig Assist**. Bring the bucket to the height you want, click **Set grade**, use **Save bucket angle** to capture the bucket's pitch and turn on **Grade assist**. **Return to Dig** recalls the saved digging pose. Check the screen for **Grade Hold**, **Manual** or **Reach Limit** while working.
+
+### MAN Hooklift bodies and drawbar
+
+Enable **MAN TGS Hooklift** in **Play → Session mods**. In **Machines & Equipment**, the truck, **MAN Hooklift Tipper Body**, **MAN Hooklift Flatbed Body** and **MAN Hooklift Drawbar** are separate purchases from the same installed package. Sit in the truck and choose **Equipment → PTO ON** to operate hooklift hydraulics. Choose **PTO OFF** to regain steering control.
+
+### Quarry maps and Control Dial
+
+Import **Blackridge Quarry** or **High Fell Quarries v7**, select it under **Play → Map** and start an empty slot for that map. Import **Groundwork Control Dial** and enable it in the launcher to use its icon and highlight changes in-game.
+
+### Use the tipper and its PTO together
+
+Install **UK Aggregate Tipper** and **Groundwork PTO** from the [release downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-8). Enable the trailer under **Vehicles**. The launcher includes its installed PTO automatically. In-game, order the trailer under **Machines & Equipment**, hitch it to a compatible towing vehicle, park and open **Equipment** from the towing vehicle to operate the tipper.
 
 For a diagnostic log, add `StatusLog=1` under `[Diagnostics]` in the active runtime's `Tipper PTO.ini`. Logging is off by default.
 

@@ -235,7 +235,7 @@ my-map.groundwork-simulator-map
 
 This is an export layout from `main-map-v2`. Terrain layers use binary `.f32` or `.u8` entries. The exporter defines the full entry list and writes the root `manifest.json`, including `entries`, `counts` and `contentHash`. The placement adapter reads `entities` and `spawns` from `project.json` and `originX`, `originZ`, `widthM` and `lengthM` from manifest `dimensions`.
 
-Import an exported `.groundwork-simulator-map` archive. Its root `manifest.json` must have `format` set to `groundwork-simulator-map`, numeric `formatVersion` set to `1`, a display `name` and a unique `slug`. Keep the export's project data, terrain entries and content hash intact. To target the map with a placement package, the map also needs its normal `project.json` entity lists and manifest dimensions. In **Play**, select the imported map from **Map**, choose an empty slot and click **Play map solo**. The optional legacy map menu uses **New Game**.
+Import an exported `.groundwork-simulator-map` archive. Its root `manifest.json` must have `format` set to `groundwork-simulator-map`, numeric `formatVersion` set to `1`, a display `name` and a unique `slug`. Keep the export's project data, terrain entries and content hash intact. To target the map with a placement package, the map also needs its normal `project.json` entity lists and manifest dimensions. In **Play**, select the imported map from **Map**, choose an empty slot and click **Play solo**. The optional legacy map menu uses **New Game**.
 
 ## Items, Production Facilities and Prefabs
 
