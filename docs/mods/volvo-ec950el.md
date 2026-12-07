@@ -12,7 +12,7 @@ The model comes from the Farming Simulator 25 Volvo EC530EL & EC950EL mod by FS 
 
 Use Launcher Preview 13 or later with Steam 0.1.4.10.
 
-1. Open **Mods → GitHub mods**, select **Volvo EC950EL** and click **Install**. The fleet setup includes it.
+1. Open **Mods → GitHub mods**, select **Volvo EC950EL** and click **Install**. The fleet setup includes it. To install manually, [download the vehicle package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/volvo-ec950el.gwsvehicle) and choose **Mods → Install from file**.
 2. In **Play → Session mods**, tick **Volvo EC950EL** and start a session.
 3. Open **Field Journal → Machine Dealer → Machines & Equipment** and order **Volvo EC950EL**. Its fixed shop ID is `4`. Use **Tab** after delivery to cycle to the machine.
 4. Use Groundwork's excavator joystick setup and your existing bindings for the tracks, slew, boom, stick and bucket.

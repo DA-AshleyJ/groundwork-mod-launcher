@@ -8,7 +8,7 @@ The EC530EL model was ported to Groundwork Simulator from the Farming Simulator 
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **Volvo EC530EL** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/volvo-ec530el.gwsvehicle) and choose **Mods → Install from file**.
+In the current launcher, open **Mods → GitHub mods**, select **Volvo EC530EL** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/volvo-ec530el.gwsvehicle) and choose **Mods → Install from file**.
 
 ## Get in the seat
 

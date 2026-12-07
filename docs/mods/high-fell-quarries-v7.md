@@ -6,7 +6,7 @@ A worksite with several quarry areas joined by mountain haul roads around a rese
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **High Fell Quarries v7** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/High_Fell_Quarries_v7.groundwork-simulator-map) and choose **Mods → Install from file**.
+In the current launcher, open **Mods → GitHub mods**, select **High Fell Quarries v7** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/high-fell-quarries-v7.groundwork-simulator-map) and choose **Mods → Install from file**.
 
 ## Start a quarry session
 

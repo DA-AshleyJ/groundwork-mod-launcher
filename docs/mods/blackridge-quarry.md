@@ -6,7 +6,7 @@ A quarry worksite with stepped benches, haul roads and a settling pond. It suits
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **Blackridge Quarry** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/Blackridge_Quarry.groundwork-simulator-map) and choose **Mods → Install from file**.
+In the current launcher, open **Mods → GitHub mods**, select **Blackridge Quarry** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/blackridge-quarry.groundwork-simulator-map) and choose **Mods → Install from file**.
 
 ## Start a quarry session
 
