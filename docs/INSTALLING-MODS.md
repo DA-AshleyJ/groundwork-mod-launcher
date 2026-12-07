@@ -130,6 +130,10 @@ Import **volvo-ec530el.gwsvehicle**, tick **Volvo EC530EL** in **Play → Sessio
 
 In the operator's seat, press **Ctrl+M** to open **Dig Assist**. Bring the bucket to the height you want, click **Set grade**, use **Save bucket angle** to capture the bucket's pitch and turn on **Grade assist**. **Return to Dig** recalls the saved digging pose. Check the screen for **Grade Hold**, **Manual** or **Reach Limit** while working.
 
+### Scania G500 XT 6x4
+
+Import [scania-xt-6x4.gwsvehicle](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/scania-xt-6x4.gwsvehicle) through **Mods → Import mods**, then tick **Scania G500 XT 6x4** in **Play → Session mods**. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order **Scania G500 XT 6x4**. Use **Tab** after delivery to cycle to vehicles you own. Drive it with the normal Groundwork road-tractor controls.
+
 ### MAN Hooklift bodies and drawbar
 
 Enable **MAN TGS Hooklift** in **Play → Session mods**. In **Machines & Equipment**, the truck, **MAN Hooklift Tipper Body**, **MAN Hooklift Flatbed Body** and **MAN Hooklift Drawbar** are separate purchases from the same installed package. Sit in the truck and choose **Equipment → PTO ON** to operate hooklift hydraulics. Choose **PTO OFF** to regain steering control.
