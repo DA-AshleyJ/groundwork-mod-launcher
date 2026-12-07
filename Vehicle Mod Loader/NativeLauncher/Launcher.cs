@@ -878,7 +878,7 @@ namespace GroundworkLauncher {
         string category = "All mods";
         readonly Dictionary<string, Button> navigation = new Dictionary<string, Button>();
         DataGridView grid;
-        Button launch, import, authorMod, toggle, tool, configure, openMods, refreshMods, issuesButton, session;
+        Button launch, import, authorMod, toggle, tool, configure, openMods, refreshMods, issuesButton, session, githubMods, uninstall;
         Label title, subtitle, detailTitle, detailKind, detailBody, detailStatus, footer;
         List<string> issues = new List<string>();
         CoverImage preview;
@@ -886,9 +886,9 @@ namespace GroundworkLauncher {
         Mod Selected {
             get { return grid.CurrentRow == null ? null : grid.CurrentRow.Tag as Mod; }
         }
-        public Launcher(Store source = null) {
+        public Launcher(Store source = null, string message = null) {
             store = source ?? new Store();
-            string startupMessage = "";
+            string startupMessage = message ?? "";
             try { settings = store.Load(); } catch (Exception error) {
                 settings = new Settings(); startupMessage = "Could not read saved settings. " + error.Message;
             }
@@ -905,7 +905,10 @@ namespace GroundworkLauncher {
             ShowCategory("All mods");
             footer.Text = startupMessage == "" ? "Mod library ready." : startupMessage;
             ResumeLayout(true);
-            Shown += async delegate { WindowState = FormWindowState.Maximized; await RefreshLibrary(true); };
+            Shown += async delegate {
+                WindowState = FormWindowState.Maximized;
+                if (message == null) await RefreshLibrary(true);
+            };
             Activated += delegate { if (worksites != null && !busy) PreloadSaves(true); };
         }
         static Label TextLabel(string text, float size, Color color, FontStyle weight = FontStyle.Regular) {
@@ -1131,7 +1134,7 @@ namespace GroundworkLauncher {
             refreshing = false;
             resultCount.Text = grid.Rows.Count + (grid.Rows.Count == 1 ? " package" : " packages");
             emptyLibrary.Text = query.Length > 0 || filter != 0 ? "No packages match these filters." :
-                "No packages in this category. Use Import mods to add one.";
+                "No packages in this category. Use GitHub mods or install from a file.";
             grid.Visible = grid.Rows.Count > 0;
             emptyLibrary.Visible = grid.Rows.Count == 0;
             ShowDetail();
@@ -1157,6 +1160,8 @@ namespace GroundworkLauncher {
                     (dependency == null ? "missing" : dependency.Enabled ? "enabled" : "disabled");
             }
             UpdateImage(mod);
+            githubMods.Enabled = !busy;
+            uninstall.Enabled = !busy && mod != null;
             toggle.Visible = mod != null && InGame(mod);
             toggle.Text = mod != null && mod.Enabled ? "Disable" : "Enable";
             bool runnable = mod != null && RunnableTool(mod);
@@ -1596,7 +1601,7 @@ namespace GroundworkLauncher {
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Launcher());
+            if (!FleetSetup.Start(args)) Application.Run(new Launcher());
         }
     }
 }

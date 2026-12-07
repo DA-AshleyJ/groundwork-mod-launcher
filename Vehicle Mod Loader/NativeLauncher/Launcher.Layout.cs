@@ -146,9 +146,13 @@ namespace GroundworkLauncher {
             library.Controls.Add(librarySummary, 0, 1);
 
             var libraryToolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true,
-                WrapContents = false, Margin = new Padding(0, 3, 0, 5) };
-            import = Action("Import mods", true);
+                WrapContents = true, Margin = new Padding(0, 3, 0, 5) };
+            githubMods = Action("GitHub mods", true);
+            githubMods.Click += delegate { BrowseGitHubMods(); };
+            import = Action("Install from file");
             import.Click += async delegate { await ImportMods(); };
+            uninstall = Action("Uninstall");
+            uninstall.Click += async delegate { await UninstallPackage(Selected, this); };
             authorMod = Action("Build mod…");
             authorMod.Click += async delegate { await BuildAndImportMod(); };
             openMods = Action("Open folder");
@@ -158,7 +162,7 @@ namespace GroundworkLauncher {
             };
             refreshMods = Action("Refresh");
             refreshMods.Click += async delegate { await RefreshLibrary(false); };
-            libraryToolbar.Controls.AddRange(new Control[] {import, authorMod, openMods, refreshMods});
+            libraryToolbar.Controls.AddRange(new Control[] {githubMods, import, uninstall, authorMod, openMods, refreshMods});
             library.Controls.Add(libraryToolbar, 0, 2);
 
             var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,

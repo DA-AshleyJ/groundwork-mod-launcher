@@ -41,7 +41,7 @@ Open **Mods → Build mod…**. Choose the source type, browse to your file or f
 
 - **Vehicle model (GLB)** → choose an exported GLB with the 14 named [WL-19 mesh roots](#model-export). Check the proposed display name and ID. The packer orders the roots automatically and writes the manifest and checksums.
 - **Map export folder** → choose the folder that directly contains `manifest.json`, `project.json` and the terrain files. The builder recalculates the export content hash. If you already have a complete `.groundwork-simulator-map` archive, import it directly.
-- **Placement or tool manifest (JSON)** → choose your [placement manifest](#complete-package-example) for an item, facility or prefab, or a Scripts / Tools manifest. To run a stand-alone script, use **Import mods** under **Scripts / Tools**.
+- **Placement or tool manifest (JSON)** → choose your [placement manifest](#complete-package-example) for an item, facility or prefab, or a Scripts / Tools manifest. To run a stand-alone script, use **Install from file** under **Scripts / Tools**.
 
 After a successful build, use **Show file** on the library row to locate the distributable package. Switch to **Play** to choose the map and review **Session mods**. Use an empty slot for a new test. For existing saves, restore their map and package selection before opening them.
 

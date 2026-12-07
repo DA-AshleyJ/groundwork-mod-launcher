@@ -2,17 +2,18 @@
 
 ## Quick start for Steam 0.1.4.10
 
-1. Download **Groundwork-Mod-Launcher-Windows-x64.exe** and the mods you want. If you want the **UK Aggregate Tipper**, download **Groundwork PTO** as well. [Launcher and mod downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-8)
-2. Run the EXE. In **Launcher settings → Steam game folder**, choose the folder containing Groundwork's `game.exe`, then click **Save settings**. In Steam, **Manage → Browse local files** opens that folder. The launcher requires no Python installation.
-3. In **Mods → Import mods**, select the downloaded packages. Keep the `.gwsvehicle`, `.gwsmod` and `.groundwork-simulator-map` files intact. To update a mod you already use, import its new package the same way.
-4. In **Play**, choose **MAIN MAP v2** or an imported map and tick the mods you want under **Session mods**. For a new game, select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Use existing save…** and follow the prompts to copy it.
-5. If the MAN opens the game menu, use **Load Existing Game** and select the copied or existing slot. For an empty slot, choose **New Game**. In the game, open **Field Journal → Machine Dealer → Machines & Equipment**, select your vehicle and place the order. After delivery, use **Tab** to cycle to vehicles you own.
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports all five vehicle packages, Groundwork PTO, Control Dial and two quarry maps. Setup adds a Start menu shortcut for next time. No Python installation is required.
+2. If setup cannot find the game, open **Launcher settings → Steam game folder**, select the folder containing `game.exe` and save. In Steam, **Manage → Browse local files** opens that folder.
+3. In **Play**, choose **MAIN MAP v2** or a quarry and tick the mods you want under **Session mods**. Select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Use existing save…** and follow the prompts to copy it.
+4. If the MAN opens the game menu, choose **Load Existing Game** for the selected save or **New Game** for an empty slot. In the game, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle. Use **Tab** after delivery to cycle to vehicles you own.
+
+For individual mods, open the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe) and use **Mods → GitHub mods**. Select a package and click **Install**. The catalogue fetches required packages such as Groundwork PTO for the UK Aggregate Tipper.
 
 [Using the mods](#using-the-mods) · [Set up a play session](#choose-the-right-game-session) · [Make a mod](../MOD-AUTHORING.md)
 
 ## First launch
 
-Download and run [Groundwork Mod Launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Windows-x64.exe). The EXE contains its runtime builder and works on its own. No Python installation is required. Developers can also [build from source](../README.md#build-locally).
+For a manual install, download and run [Groundwork Mod Launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). The EXE contains its runtime builder and works on its own. No Python installation is required. Developers can also [build from source](../README.md#build-locally).
 
 Open **Launcher settings** in the top-right corner.
 
@@ -50,18 +51,22 @@ Leave the legacy folder blank for Steam 0.1.4.8 or 0.1.4.10. The launcher does n
 
 ## Install, update and disable
 
-Download a [released mod](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-8) or choose a [starter package](../README.md#download-starter-packages). If a download comes inside a ZIP, extract the package file from that outer ZIP and keep its original extension.
+Open **Mods → GitHub mods**. Select a package and click **Install**, or **Update** when a newer version is available. The catalogue checks the release download and installs its required packages.
+
+To remove a mod, select it and click **Uninstall**. The launcher moves copies of the package into **Uninstalled Mods** under the launcher data folder. Saves and their mod records stay in place. Reinstall required packages before reopening a save that uses them.
+
+For an individual file, choose **Install from file**. You can use a [release download](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-8) or a [starter package](../README.md#download-starter-packages). If a download comes inside a ZIP, extract the package from that outer ZIP and keep its original extension.
 
 ![Mods screen with markers for Import mods, the category list, Refresh and the package enable checkboxes.](guide-images/mod-library.png)
 
-1. Open **Mods**, click **Import mods** and pick the downloaded package.
+1. Open **Mods**, click **Install from file** and pick the downloaded package.
 2. Find it under its category on the left. For a stand-alone script or tool, choose **Scripts / Tools** before importing, then use **Run script** or **Run tool** when you need it.
 3. If you copied the file manually, use **Open folder** to check its location and **Refresh** to discover it.
 4. Check that the package says **Enabled**. Use the row checkbox or the **Enable** button if needed.
 
-- **Import mods** validates and copies the selected files. Passing packages appear in their manifest categories. A newly imported game package is enabled. An update with the same category and mod ID keeps the saved enable setting.
+- **Install from file** validates and copies the selected files. Passing packages appear in their manifest categories. A newly imported game package is enabled. An update with the same category and mod ID keeps the saved enable setting.
 - **Open folder** opens the configured Mods folder. Newly discovered game packages start disabled. A runnable tool appears as **On demand**.
-- **Disable** keeps the package installed and excludes it from future sessions. Steam 0.1.4.10 stages only the selected dealer entries and mod files. Removal from the library means moving the file out of `Mods` and pressing **Refresh**.
+- **Disable** keeps the package installed and excludes it from future sessions. Steam 0.1.4.10 stages only the selected dealer entries and mod files. Choose **Uninstall** to remove the package from the active library.
 - The header reports valid installed entries, enabled and disabled game packages, and on-demand or stored files. **Folder issues** lists files with invalid contents or duplicate IDs. To update a duplicate, import the preferred file. Use **Show file** to locate the accepted package. Search works across the current category and can be combined with a status filter.
 - On upgrade, registered legacy mods are copied into the configured `Mods` folder. The enabled setting is carried across. The old packages stay in place. Changing the configured game folder copies the registered library to the new installation.
 
@@ -132,7 +137,7 @@ In the operator's seat, press **Ctrl+M** to open **Dig Assist**. Bring the bucke
 
 ### Scania G500 XT 6x4
 
-Import [scania-xt-6x4.gwsvehicle](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/scania-xt-6x4.gwsvehicle) through **Mods → Import mods**, then tick **Scania G500 XT 6x4** in **Play → Session mods**. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order **Scania G500 XT 6x4**. Use **Tab** after delivery to cycle to vehicles you own. Drive it with the normal Groundwork road-tractor controls.
+Import [scania-xt-6x4.gwsvehicle](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/scania-xt-6x4.gwsvehicle) through **Mods → Install from file**, or install **Scania G500 XT 6x4** from **GitHub mods**, then tick it in **Play → Session mods**. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order **Scania G500 XT 6x4**. Use **Tab** after delivery to cycle to vehicles you own. Drive it with the normal Groundwork road-tractor controls.
 
 ### MAN Hooklift bodies and drawbar
 
@@ -148,7 +153,7 @@ Install **UK Aggregate Tipper** and **Groundwork PTO** from the [release downloa
 
 For a diagnostic log, add `StatusLog=1` under `[Diagnostics]` in the active runtime's `Tipper PTO.ini`. Logging is off by default.
 
-On Steam 0.1.4.10, both packages work in the combined fleet or in a UK tipper session. Use **Import mods** to update your existing entries, select the UK trailer and open Equipment from its towing vehicle. The following cargo-preview notes cover the original 0.1.4.8 release.
+On Steam 0.1.4.10, both packages work in the combined fleet or in a UK tipper session. Use **Install from file** to update your existing entries, select the UK trailer and open Equipment from its towing vehicle. The following cargo-preview notes cover the original 0.1.4.8 release.
 
 - **Loading** — Park the trailer with the bed down. Pour loose material inside the sides with a nearby excavator. The load display appears automatically while operating the excavator within 24 m of the supported trailer. Successive bucketfuls build a visible soil layer. The rendered depth is increased for readability. The measured capacity is 15.5 m³, about 29 t at the reference bulk density.
 - **Tipping** — Hitch a compatible tractor and park. **Ctrl+P** opens or closes the panel. **P** or **Numpad 0** toggles PTO. **I** or **Numpad 8** raises, **F8** or **Numpad 5** holds and **K** or **Numpad 2** lowers. The keys are configurable in the staged `Tipper PTO.ini` while the game is closed. Your edits persist for that prepared session.
@@ -198,6 +203,6 @@ Edit `[Keys]` to change the bindings. PTO defaults to `P` or `NUMPAD0`. The pane
 | The game rejects a selected map | Check the Steam build, the map export's terrain entries, byte counts and checksum. Launch a fresh map or placement combination from the launcher. |
 | A placement variant fails to build | Check `target_map`, enable the target if it is custom, and confirm that every asset ID and X/Z position is valid for that map. |
 | Windows cannot create or write Mods | Check that the configured game directory is writable by your Windows account. The game can also be installed through Steam in a writable library. |
-| Launch says the shared-loader runtime template is missing or changed | Download the [current Windows EXE](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Windows-x64.exe) and confirm that **Steam game folder** points to your Steam installation. |
+| Launch says the shared-loader runtime template is missing or changed | Download the [current Windows EXE](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe) and confirm that **Steam game folder** points to your Steam installation. |
 
 The [mod authoring guide](../MOD-AUTHORING.md) documents package fields, exact model names and pre-release checks.

@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+
+namespace GroundworkLauncher {
+    internal sealed class GitHubPackage {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string Category { get; set; }
+        public string File { get; set; }
+        public string Tag { get; set; }
+        public string Sha256 { get; set; }
+        public string Content { get; set; }
+        public string[] Requires { get; set; }
+        internal string Key { get { return Category + ":" + Id; } }
+    }
+
+    internal sealed class GitHubCatalogue {
+        const string CatalogueUrl = "https://raw.githubusercontent.com/DA-AshleyJ/groundwork-mod-launcher/main/downloads/mod-catalogue.json";
+        const string ReleaseUrl = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/";
+
+        public int Version { get; set; }
+        public GitHubPackage[] Packages { get; set; }
+
+        sealed class GitHubClient : WebClient {
+            public GitHubClient() {
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                Headers[HttpRequestHeader.UserAgent] = "Groundwork Mod Launcher";
+            }
+            protected override WebRequest GetWebRequest(Uri address) {
+                var request = base.GetWebRequest(address);
+                request.Timeout = 90000;
+                var http = request as HttpWebRequest;
+                if (http != null) http.ReadWriteTimeout = 90000;
+                return request;
+            }
+        }
+
+        internal static GitHubCatalogue Read() {
+            using (var client = new GitHubClient()) return Parse(client.DownloadString(CatalogueUrl));
+        }
+
+        internal static GitHubCatalogue Parse(string json) {
+            var catalogue = new JavaScriptSerializer { MaxJsonLength = 65536 }
+                .Deserialize<GitHubCatalogue>(json);
+            if (catalogue == null || catalogue.Version != 1 || catalogue.Packages == null ||
+                    catalogue.Packages.Length == 0 || catalogue.Packages.Length > 100)
+                throw new InvalidDataException("GitHub returned an unsupported mod catalogue.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var package in catalogue.Packages) {
+                if (package == null || !Matches(package.Id, @"\A[a-z0-9][a-z0-9-]{0,63}\z") ||
+                        !ids.Add(package.Id) || String.IsNullOrWhiteSpace(package.Name) || package.Name.Length > 96 ||
+                        !Store.Categories.Contains(package.Category) ||
+                        !Matches(package.File, @"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\.(gwsvehicle|gwsmod|groundwork-simulator-map)\z") ||
+                        !Matches(package.Tag, @"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,64}\z") ||
+                        !Matches(package.Sha256, @"\A[0-9a-f]{64}\z") || !Matches(package.Content, @"\A[0-9a-f]{64}\z") ||
+                        package.Requires == null)
+                    throw new InvalidDataException("GitHub returned an invalid mod entry.");
+            }
+            foreach (var package in catalogue.Packages) catalogue.InstallOrder(package);
+            return catalogue;
+        }
+
+        static bool Matches(string value, string pattern) {
+            return value != null && Regex.IsMatch(value, pattern, RegexOptions.CultureInvariant);
+        }
+
+        internal List<GitHubPackage> InstallOrder(GitHubPackage selected) {
+            var available = Packages.ToDictionary(p => p.Id, StringComparer.Ordinal);
+            var complete = new HashSet<string>(StringComparer.Ordinal);
+            var visiting = new HashSet<string>(StringComparer.Ordinal);
+            var ordered = new List<GitHubPackage>();
+            AddDependency(selected.Id, available, complete, visiting, ordered);
+            return ordered;
+        }
+
+        static void AddDependency(string id, Dictionary<string, GitHubPackage> available, HashSet<string> complete,
+            HashSet<string> visiting, List<GitHubPackage> ordered) {
+            if (complete.Contains(id)) return;
+            GitHubPackage package;
+            if (id == null || !available.TryGetValue(id, out package) || !visiting.Add(id))
+                throw new InvalidDataException("The GitHub catalogue has an invalid dependency.");
+            foreach (string dependency in package.Requires)
+                AddDependency(dependency, available, complete, visiting, ordered);
+            visiting.Remove(id);
+            complete.Add(id);
+            ordered.Add(package);
+        }
+
+        internal static string Download(GitHubPackage package, string cache) {
+            string folder = Path.Combine(cache, package.Sha256);
+            Directory.CreateDirectory(folder);
+            string target = Path.Combine(folder, package.File);
+            if (File.Exists(target) && Store.Hash(target) == package.Sha256) return target;
+            string pending = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try {
+                using (var client = new GitHubClient())
+                    client.DownloadFile(ReleaseUrl + Uri.EscapeDataString(package.Tag) + "/" +
+                        Uri.EscapeDataString(package.File), pending);
+                if (Store.Hash(pending) != package.Sha256)
+                    throw new InvalidDataException("The download checksum did not match for " + package.Name + ".");
+                if (File.Exists(target)) File.Replace(pending, target, null);
+                else File.Move(pending, target);
+                return target;
+            } finally {
+                if (File.Exists(pending)) File.Delete(pending);
+            }
+        }
+    }
+
+    internal sealed partial class Store {
+        internal static bool MatchesRelease(Mod installed, GitHubPackage package) {
+            return installed != null && File.Exists(installed.File) && ContentHash(installed) == package.Content;
+        }
+
+        internal string FetchGitHubPackage(GitHubPackage package) {
+            string file = GitHubCatalogue.Download(package, Path.Combine(Home, "GitHub Downloads"));
+            var inspected = Inspect(file, package.Category);
+            if (Key(inspected) != package.Key || !MatchesRelease(inspected, package) ||
+                    !(inspected.Requires ?? new string[0]).OrderBy(id => id, StringComparer.Ordinal)
+                        .SequenceEqual(package.Requires.OrderBy(id => id, StringComparer.Ordinal)))
+                throw new InvalidDataException("The download does not match the catalogue entry for " + package.Name + ".");
+            return file;
+        }
+
+        internal string ArchiveMod(Settings settings, Mod mod) {
+            string modsFolder = Path.GetFullPath(EnsureModsFolder(settings));
+            string installedPath = Path.GetFullPath(mod.File);
+            if (!SameFile(Path.GetDirectoryName(installedPath), modsFolder) || !File.Exists(installedPath))
+                throw new IOException("Refresh the Mods folder before uninstalling this package.");
+            CheckPackageFile(installedPath);
+            string key = Key(mod);
+            var dependent = settings.Mods.FirstOrDefault(other => other.Enabled && Key(other) != key &&
+                (other.Requires ?? new string[0]).Contains(mod.Id));
+            if (dependent != null)
+                throw new InvalidOperationException(dependent.Name + " requires this package. Disable or uninstall it first.");
+
+            var copies = new List<string> { installedPath };
+            foreach (string path in Directory.GetFiles(modsFolder)) {
+                if (SameFile(path, installedPath) ||
+                        !SameFile(Path.GetExtension(path), Path.GetExtension(installedPath)) ||
+                        (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
+                Mod candidate;
+                try { candidate = Inspect(path, mod.Category); }
+                catch (InvalidDataException) { continue; }
+                catch (InvalidOperationException) { continue; }
+                if (Key(candidate) == key) copies.Add(path);
+            }
+            string backup = Path.Combine(Home, "Uninstalled Mods", DateTime.Now.ToString("yyyyMMdd-HHmmss") +
+                "-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(backup);
+            var oldMods = settings.Mods;
+            var oldPending = settings.PendingImports;
+            var moved = new Stack<string>();
+            try {
+                foreach (string path in copies) {
+                    File.Move(path, Path.Combine(backup, Path.GetFileName(path)));
+                    moved.Push(path);
+                }
+                settings.Mods = oldMods.Where(item => Key(item) != key).ToList();
+                settings.PendingImports = (oldPending ?? new List<Mod>()).Where(item => item.Id != mod.Id).ToList();
+                Save(settings);
+            } catch {
+                settings.Mods = oldMods;
+                settings.PendingImports = oldPending;
+                foreach (string path in moved) File.Move(Path.Combine(backup, Path.GetFileName(path)), path);
+                throw;
+            }
+            return backup;
+        }
+    }
+}

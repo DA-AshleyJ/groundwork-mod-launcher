@@ -2,17 +2,17 @@
 
 A standalone Windows x64 launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools.
 
-[Download the launcher and mods](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation guide with screenshots](docs/INSTALLING-MODS.md)
+[One-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Individual mod downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Install and play guide](docs/INSTALLING-MODS.md)
 
 ## Play your first mod
 
 Use the Windows Steam edition of Groundwork Simulator 0.1.4.10 for the current fleet packages.
 
-1. Download and run [Groundwork Mod Launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Windows-x64.exe). No Python installation is required.
-2. Open **Launcher settings** and select the Steam game folder that contains `game.exe`. In Steam, right-click Groundwork Simulator and choose **Manage → Browse local files** to find it. Click **Save settings**.
-3. Download the packages you want from the [release page](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest). In the launcher, choose **Mods → Import mods** and select the downloaded files. Keep the package extensions. For the UK Aggregate Tipper, import Groundwork PTO as well.
-4. Open **Play**. Choose **MAIN MAP v2** or an imported map, tick your packages under **Session mods**, select an empty slot and click **Play solo**.
-5. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment**. Buy the vehicle by its mod name. For the MAN, the tipper body, flatbed body and drawbar have their own listings.
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. It adds a Start menu shortcut, opens the launcher and imports the nine bundled packages. If Steam is in a folder setup cannot find, select the folder containing `game.exe` once in **Launcher settings**. No Python installation is required.
+2. Open **Play**. Choose **MAIN MAP v2** or a bundled quarry, tick your **Session mods**, select an empty slot and click **Play solo**.
+3. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle you want. The MAN tipper body, flatbed body and drawbar have their own listings.
+
+For individual mods, open **Mods → GitHub mods** in the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). Choose a mod and click **Install**. The GitHub catalogue installs Groundwork PTO automatically when you select the UK Aggregate Tipper.
 
 To add mods to an existing **MAIN MAP v2** save, select your mods and open **Your saves → Use existing save…**. Choose the source save and confirm the slot shown for the copy. The launcher backs up the original first. To resume a modded world, select its map and the same session mods. With MAN TGS Hooklift enabled, the launcher opens the Groundwork menu. Choose **New Game** for a new world, or **Load Existing Game** and the slot shown in the launcher to resume.
 
@@ -24,6 +24,8 @@ To add mods to an existing **MAIN MAP v2** save, select your mods and open **You
 2. Run `build.ps1`. The standalone executable is written to `Vehicle Mod Loader/Groundwork Mod Launcher.exe`.
 3. Point **Launcher settings** at your own Steam game folder. The launcher builds sessions from that installation.
 
+To build the fleet installer, pass `-FleetPackagesDirectory` to `build.ps1` with release packages named by their mod IDs. The build validates and embeds those files.
+
 To bundle a key for your own public release, pass its absolute path to the build with `-ReleaseKeyFile`. Use the 32-byte, SHA-256-named file emitted by `--generate-package-key`. Anyone with the resulting build can retrieve the bundled key.
 
 ## Install and manage mods
@@ -32,7 +34,7 @@ See the [installation and troubleshooting guide](docs/INSTALLING-MODS.md).
 
 Set **Steam game folder** in **Launcher settings** to the folder containing Groundwork's `game.exe`. The launcher uses its `Mods` subfolder for all six categories. **Open folder** on the **Mods** tab opens that shared folder.
 
-Use **Import mods** to validate and copy a file. You can also drop packages directly into Mods and press **Refresh**. New game packages found this way start disabled. Imported game packages start enabled unless the mod already has a saved state. Scripts and tools are opened on demand.
+Use **GitHub mods** to install or update a published package, or **Install from file** to import a file you already have. To remove one, select it and click **Uninstall**. The launcher archives the files and keeps the saves. Reinstall a required mod before reopening a save that uses it. You can also drop packages directly into Mods and press **Refresh**. New game packages found this way start disabled. Imported game packages start enabled unless the mod already has a saved state. Scripts and tools are opened on demand.
 
 The library shows installed, enabled, disabled and on-demand or stored counts. **Folder issues** lists packages that failed validation and files with duplicate mod IDs. If two files have the same ID, the current selection stays active until you import the preferred file. Refresh after removing files from Mods. On the first run after upgrading, the launcher copies registered packages into the new folder and preserves their enabled state and original files.
 
@@ -104,7 +106,7 @@ The Groundwork PTO panel offers Full and Compact layouts. You can configure its 
 | Prefabs | [Starter Site Cabin](examples/starters/starter-site-cabin.gwsmod?raw=1) | Place a stock house prop on the main map. |
 | Scripts / Tools | [Starter Tool](examples/starters/starter-tool.cmd?raw=1) | Save the CMD file, select **Scripts / Tools**, then import it. **Run script** prints a message and waits for a key. |
 
-Import the archives directly with **Import mods**. To inspect one locally, open it with a ZIP utility or give a copy the extension `.zip`. Import the original filename. The three placement packages target `main-map-v2`. Select **MAIN MAP v2** under **Play**, tick the three placement packages, then choose **Play solo**. The Starter Worksite is a separate map. Runtime prerequisites are listed above.
+Import the archives directly with **Install from file**. To inspect one locally, open it with a ZIP utility or give a copy the extension `.zip`. Import the original filename. The three placement packages target `main-map-v2`. Select **MAIN MAP v2** under **Play**, tick the three placement packages, then choose **Play solo**. The Starter Worksite is a separate map. Runtime prerequisites are listed above.
 
 The vehicle is a low-poly import example. Its driving, animation and fit in the WL-19 runtime require playtesting. The three placement JSON files in [examples](examples/) are editable, and [the example builder](examples/build_starters.py) regenerates the five archives using Python and Pillow.
 
