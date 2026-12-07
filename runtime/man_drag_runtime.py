@@ -2,15 +2,15 @@
 
 from struct import pack_into
 
-from man_drag_body import build_drag_body_toggle, patch_drag_body_retention
-from man_drag_cargo import patch_drag_cargo, patch_drag_cargo_follow
-from man_drag_equipment import patch_drag_equipment, patch_rigid_hitch_request
-from man_drag_hooklift import (
+from runtime.man_drag_body import build_drag_body_toggle, patch_drag_body_retention
+from runtime.man_drag_cargo import patch_drag_cargo, patch_drag_cargo_follow
+from runtime.man_drag_equipment import patch_drag_equipment, patch_rigid_hitch_request
+from runtime.man_drag_hooklift import (
     hold_truck_on_transfer, native_track_tables, patch_control_target, render_trailer_hooklift,
 )
-from man_drag_steering import patch_drag_steering
-from man_drag_terrain import patch_drag_terrain
-from man_wagon_drag import (
+from runtime.man_drag_steering import patch_drag_steering
+from runtime.man_drag_terrain import patch_drag_terrain
+from runtime.man_wagon_drag import (
     patch_man_drag_flatbed_transport, patch_man_drawbar_socket, patch_man_wagon_drag,
 )
 

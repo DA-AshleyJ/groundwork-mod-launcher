@@ -13,7 +13,7 @@ from authored_bodies import body_model, mounted_fit
 import legacy_dock
 import preserve_mod_hitches
 import preserve_mod_restraints as restraints
-from steam_01410_layout import GAME_SHA256, isolate_profile
+from runtime.steam_01410_layout import GAME_SHA256, isolate_profile
 from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
 
 MODEL_RESOLVER = 0x4ab6890

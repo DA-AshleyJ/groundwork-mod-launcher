@@ -14,15 +14,15 @@ from unicorn.x86_const import (
 
 from verify_drag_body import FLATBED, ToggleFixture
 from verify_drag_hooklift import CARGO, DRAG, FRAME, MACHINE, STACK, STATE, TEXT, WORLD
-from man_drag_equipment import (
+from runtime.man_drag_equipment import (
     CAPTIONS, DISPATCH_SITE, DISPATCH_ORIGINAL, HELP_SITE, NATIVE_DISMISS, NATIVE_DRAWBAR_ACTION,
     NATIVE_QUEUE, OPEN_SITES, RIGID_REQUEST_BODY_SCAN, RIGID_REQUEST_QUEUE, RIGID_REQUEST_RESET,
     TITLE_SITE,
 )
-from man_drag_hooklift import TARGET
-from man_drag_steering import RELEASE
-from man_wagon_drag import PTO_POWERED, NATIVE_MAN
-from pto_gameplay_gate import VIEW_OFFSET
+from runtime.man_drag_hooklift import TARGET
+from runtime.man_drag_steering import RELEASE
+from runtime.man_wagon_drag import PTO_POWERED, NATIVE_MAN
+from runtime.pto_gameplay_gate import VIEW_OFFSET
 
 
 MENU = TEXT + 0x760

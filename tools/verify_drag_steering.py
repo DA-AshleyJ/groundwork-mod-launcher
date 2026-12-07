@@ -9,11 +9,11 @@ from unicorn.x86_const import (
 )
 
 from verify_drag_hooklift import DRAG, FRAME, Fixture, IMPORTS, MAN_PTO_SELECTION, STACK, TEXT, WORLD
-from man_drag_steering import (
+from runtime.man_drag_steering import (
     AXLE_YAW, CONTROLLER_OPEN, DISMISS_MENU, KEYBOARD_OPEN, PRIMARY_HELP, PRIMARY_TITLE,
     RELEASE, SECONDARY_HELP, SECONDARY_TITLE, SOLVER_STORES, STEERING_STATE_SIZE, WINCH_HELP, WINCH_TITLE,
 )
-from pto_gameplay_gate import VIEW_OFFSET
+from runtime.pto_gameplay_gate import VIEW_OFFSET
 
 
 MENU = TEXT + 0x600

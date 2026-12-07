@@ -11,7 +11,7 @@ from zipfile import ZipFile
 from keystone import KS_ARCH_X86, KS_MODE_64, Ks
 import pefile
 
-from steam_01410_layout import SAVE_ARGUMENTS, STOCK_SAVE_NAME
+from runtime.steam_01410_layout import SAVE_ARGUMENTS, STOCK_SAVE_NAME
 
 
 # The native reader normalises the project before this typed decode. Match the

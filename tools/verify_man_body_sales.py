@@ -7,8 +7,8 @@ from unicorn.x86_const import (
     UC_X86_REG_RSI, UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_R13, UC_X86_REG_R14,
     UC_X86_REG_R15,
 )
-from man_wagon_drag import DRAWBAR_ID
-from vehicle_dealer_ids import MAN_DRAWBAR_DEALER_ID
+from runtime.man_wagon_drag import DRAWBAR_ID
+from runtime.vehicle_dealer_ids import MAN_DRAWBAR_DEALER_ID
 
 
 def verify_trailer_fleet(run, scratch, *, drawbar=False):

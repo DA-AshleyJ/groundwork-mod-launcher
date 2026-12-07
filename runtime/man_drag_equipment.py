@@ -1,7 +1,7 @@
 """Expose drawbar and trailer body coupling in the native Equipment dial."""
-from man_drag_hooklift import TARGET
-from man_drag_steering import MAN_SUBMENU
-from man_wagon_drag import MAN_FLATBED, MAN_ID, NATIVE_MAN, NATIVE_PLATFORM, PTO_POWERED
+from runtime.man_drag_hooklift import TARGET
+from runtime.man_drag_steering import MAN_SUBMENU
+from runtime.man_wagon_drag import MAN_FLATBED, MAN_ID, NATIVE_MAN, NATIVE_PLATFORM, PTO_POWERED
 
 
 OPEN_SITES = (

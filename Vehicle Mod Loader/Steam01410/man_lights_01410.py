@@ -2,7 +2,7 @@
 
 import re
 
-from man_light_routing import LAMP_RECORD, patch_man_led_strobes, private_lamp_records
+from runtime.man_light_routing import LAMP_RECORD, patch_man_led_strobes, private_lamp_records
 
 FIXTURE_NATIVE = 0x4757CB0
 SELECTOR = 0x4757CC0

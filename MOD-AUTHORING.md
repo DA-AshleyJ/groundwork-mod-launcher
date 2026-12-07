@@ -196,7 +196,7 @@ On Steam 0.1.4.10, the [machine dealer](Vehicle%20Mod%20Loader/Steam01410/dealer
 
 For Steam 0.1.4.10 co-op, compare the launcher **Online co-op…** setup codes with the same worksite and packages enabled. Then test purchases, delivery and controls with a second player on a disposable host save. See the [co-op guide](docs/INSTALLING-MODS.md#play-online).
 
-On Steam 0.1.4.8, the [legacy release registry](vehicle_dealer_ids.py) reserves Volvo L120H at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Check those legacy packages and their exact archive hashes with the following command.
+On Steam 0.1.4.8, the [legacy release registry](runtime/vehicle_dealer_ids.py) reserves Volvo L120H at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Check those legacy packages and their exact archive hashes with the following command.
 
 ```powershell
 python tools/modkit.py check-vehicle-ids Volvo-L120H.gwsvehicle downloads/uk-aggregate-tipper.gwsmod downloads/groundwork-pto.gwsmod

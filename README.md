@@ -1,6 +1,6 @@
 # Groundwork Mod Launcher
 
-A standalone Windows x64 launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools.
+An agent-orchestrated community project for Groundwork Simulator mods. The standalone launcher runs on Windows x64. It manages map sessions, shared vehicle sessions and on-demand tools.
 
 [One-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Individual mod downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Install and play guide](docs/INSTALLING-MODS.md) · [Controls for each mod](docs/mods/README.md)
 
@@ -30,9 +30,11 @@ To build the fleet installer, pass `-FleetPackagesDirectory` to `build.ps1` with
 
 To bundle a key for your own public release, pass its absolute path to the build with `-ReleaseKeyFile`. Use the 32-byte, SHA-256-named file emitted by `--generate-package-key`. Anyone with the resulting build can retrieve the bundled key.
 
+Shared runtime builders and adapters live in [`runtime/`](runtime/). The [launcher and native integrations](Vehicle%20Mod%20Loader/) live under `Vehicle Mod Loader/`. Developer utilities and sample packages are in [`tools/`](tools/) and [`examples/`](examples/).
+
 ## Install and manage mods
 
-See the [installation and troubleshooting guide](docs/INSTALLING-MODS.md).
+See the [installation and troubleshooting guide](docs/INSTALLING-MODS.md) or [uninstall the Windows launcher](docs/INSTALLING-MODS.md#uninstall-the-windows-launcher).
 
 Set **Steam game folder** in **Launcher settings** to the folder containing Groundwork's `game.exe`. The launcher uses its `Mods` subfolder for all six categories. **Open folder** on the **Mods** tab opens that shared folder.
 

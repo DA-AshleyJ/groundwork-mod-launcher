@@ -1,6 +1,6 @@
 """Use the MAN hook's pickup distance after the manual latch has closed."""
 
-from man_body_identity import BODY_ID_PREFIX
+from runtime.man_body_identity import BODY_ID_PREFIX
 
 
 def patch_man_pickup(jump, stub_with_refs, compare, *, spawn_id, native_kind):

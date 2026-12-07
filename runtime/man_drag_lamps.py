@@ -3,8 +3,8 @@
 from hashlib import sha256
 import json
 
-from man_drag_model import DRAG_MODEL_KEY
-from man_wagon_drag import DRAWBAR_ID, NATIVE_PLATFORM
+from runtime.man_drag_model import DRAG_MODEL_KEY
+from runtime.man_wagon_drag import DRAWBAR_ID, NATIVE_PLATFORM
 
 
 DRAG_LAMP_KEY = DRAG_MODEL_KEY.removeprefix(b"models/")

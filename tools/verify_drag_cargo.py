@@ -9,9 +9,9 @@ from unicorn.x86_const import (
 )
 
 from verify_drag_hooklift import CARGO, DRAG, FRAME, Fixture, MACHINE, STACK, STATE, TEXT, TIPPER_DECK, WORLD
-from man_drag_cargo import CARGO_TARGET_ORIGINAL, CARGO_TARGET_SITE, NATIVE_CARGO_TARGET
-from man_drag_hooklift import ATTACHED, TARGET
-from man_wagon_drag import MAN_FLATBED
+from runtime.man_drag_cargo import CARGO_TARGET_ORIGINAL, CARGO_TARGET_SITE, NATIVE_CARGO_TARGET
+from runtime.man_drag_hooklift import ATTACHED, TARGET
+from runtime.man_wagon_drag import MAN_FLATBED
 
 
 FLATBED_DECK = DRAG + 0x238

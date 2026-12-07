@@ -1,7 +1,7 @@
 """Checked Control Dial hooks for Steam 0.1.4.10."""
 from struct import pack
 
-from control_dial import (
+from runtime.control_dial import (
     DIAL_SVG_ICONS, GENERATED_DIAL_ICONS, IMAGE_SIDE, controller_selection,
     patch_dial_icons, ring_pixels, wedge_style,
 )

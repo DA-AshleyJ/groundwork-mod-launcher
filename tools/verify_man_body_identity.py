@@ -10,7 +10,7 @@ from unicorn import Uc, UC_ARCH_X86, UC_MODE_64
 from unicorn import x86_const
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from man_body_identity import BODY_ID_PREFIX, BODY_SUFFIXES, identify_body, seed_body_predicates
+from runtime.man_body_identity import BODY_ID_PREFIX, BODY_SUFFIXES, identify_body, seed_body_predicates
 
 
 def verify(seed, candidate, bulk_tippers=False):

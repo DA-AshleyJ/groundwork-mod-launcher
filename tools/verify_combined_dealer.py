@@ -18,11 +18,11 @@ from unicorn.x86_const import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from build_man_body_orders import DRAWBAR_TOKEN
-from man_wagon_drag import DRAWBAR_ID
-from man_light_routing import GRILLE_CELLS, LAMP_RECORD, LED_COUNT, LED_FIRST, LED_RIGHT_FIRST, private_lamp_records
-from pto_gameplay_gate import SIGNATURE as PTO_GAMEPLAY_SIGNATURE, SITES as PTO_GAMEPLAY_SITES, VIEW_OFFSET
-from vehicle_dealer_ids import MAN_DRAWBAR_DEALER_ID
+from runtime.build_man_body_orders import DRAWBAR_TOKEN
+from runtime.man_wagon_drag import DRAWBAR_ID
+from runtime.man_light_routing import GRILLE_CELLS, LAMP_RECORD, LED_COUNT, LED_FIRST, LED_RIGHT_FIRST, private_lamp_records
+from runtime.pto_gameplay_gate import SIGNATURE as PTO_GAMEPLAY_SIGNATURE, SITES as PTO_GAMEPLAY_SITES, VIEW_OFFSET
+from runtime.vehicle_dealer_ids import MAN_DRAWBAR_DEALER_ID
 from verify_man_body_sales import verify_trailer_fleet
 
 

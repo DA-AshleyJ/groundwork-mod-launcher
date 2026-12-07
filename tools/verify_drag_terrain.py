@@ -12,7 +12,7 @@ from unicorn.x86_const import (
 )
 
 from verify_drag_hooklift import DRAG, FRAME, Fixture, STACK, TEXT
-from man_drag_terrain import LIVE_HEIGHT_SITE, PREVIEW_HEIGHT_SITE, WHEEL_FORCE_SITES
+from runtime.man_drag_terrain import LIVE_HEIGHT_SITE, PREVIEW_HEIGHT_SITE, WHEEL_FORCE_SITES
 
 
 ATAN = 0x1493F79F6

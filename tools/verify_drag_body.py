@@ -15,13 +15,13 @@ from unicorn.x86_const import (
 )
 
 from verify_drag_hooklift import CARGO, DRAG, Fixture, STACK, TEXT, WORLD
-from man_drag_body import (
+from runtime.man_drag_body import (
     BODY_BOUNDS_ORIGINAL, BODY_BOUNDS_SITE, NATIVE_TERRAIN_HEIGHT, build_drag_body_toggle,
     patch_drag_body_retention,
 )
-from man_drag_geometry import PARKED_BIND_Y_DELTA_M, rotate
-from man_drag_hooklift import F6, INPUT_SITE, flatbed_restraint
-from man_wagon_drag import MAN_FLATBED
+from runtime.man_drag_geometry import PARKED_BIND_Y_DELTA_M, rotate
+from runtime.man_drag_hooklift import F6, INPUT_SITE, flatbed_restraint
+from runtime.man_wagon_drag import MAN_FLATBED
 
 
 PROGRAM = 0x1527FC000

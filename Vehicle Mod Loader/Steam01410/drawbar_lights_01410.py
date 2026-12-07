@@ -3,7 +3,7 @@
 from hashlib import sha256
 import json
 
-from man_drag_lamps import default_drag_lamp_layout
+from runtime.man_drag_lamps import default_drag_lamp_layout
 from man_drawbar_01410 import compare_bytes, matching
 from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER
 

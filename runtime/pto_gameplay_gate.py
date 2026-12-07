@@ -4,7 +4,7 @@ from struct import iter_unpack, pack, pack_into, unpack_from
 
 import pefile
 
-from build_volvo_additive_probe import assemble
+from runtime.build_volvo_additive_probe import assemble
 
 
 SIGNATURE = b"PTOGAME2"

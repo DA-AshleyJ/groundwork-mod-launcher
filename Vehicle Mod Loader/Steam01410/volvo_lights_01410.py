@@ -3,7 +3,7 @@
 import re
 from statistics import mean
 
-from man_light_routing import LAMP_KINDS, LAMP_RECORD
+from runtime.man_light_routing import LAMP_KINDS, LAMP_RECORD
 from volvo_light_meshes import glb_parts, primitive_clusters
 
 MOUNT_NAME_VECTOR = 0xA0115B0

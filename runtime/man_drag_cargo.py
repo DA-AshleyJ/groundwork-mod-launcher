@@ -2,8 +2,8 @@
 
 from struct import pack
 
-from man_drag_hooklift import ATTACHED, TARGET
-from man_wagon_drag import MAN_FLATBED, MAN_ID, NATIVE_MAN, NATIVE_PLATFORM
+from runtime.man_drag_hooklift import ATTACHED, TARGET
+from runtime.man_wagon_drag import MAN_FLATBED, MAN_ID, NATIVE_MAN, NATIVE_PLATFORM
 
 
 CARGO_TARGET_SITE = 0x147524BDC

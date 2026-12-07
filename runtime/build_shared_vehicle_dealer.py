@@ -5,16 +5,16 @@ from hashlib import sha256
 import re
 from struct import iter_unpack, pack, pack_into, unpack_from
 
-from build_volvo_additive_probe import CLOUD_APP_ENABLED, CLOUD_APP_IAT, STOCK_PROFILE, assemble
-from build_volvo_override import STEAM_0148, STEAM_0148_INDEX_CALLS, aligned, pefile
-from build_man_body_orders import DRAWBAR_TOKEN, UK_TIPPER_TOKEN, install_man_body_orders, patch_pending_trailer_ids
-from man_body_dealer_fleet import patch_man_machine_fleet, patch_trailer_fleet
-from man_pickup_admission import patch_man_pickup
-from vehicle_dealer_ids import (
+from runtime.build_volvo_additive_probe import CLOUD_APP_ENABLED, CLOUD_APP_IAT, STOCK_PROFILE, assemble
+from runtime.build_volvo_override import STEAM_0148, STEAM_0148_INDEX_CALLS, aligned, pefile
+from runtime.build_man_body_orders import DRAWBAR_TOKEN, UK_TIPPER_TOKEN, install_man_body_orders, patch_pending_trailer_ids
+from runtime.man_body_dealer_fleet import patch_man_machine_fleet, patch_trailer_fleet
+from runtime.man_pickup_admission import patch_man_pickup
+from runtime.vehicle_dealer_ids import (
     MAN_BODY_DEALER_IDS, MAN_DEALER_ID, MAN_DRAWBAR_DEALER_ID, OFFER_SLOTS, TIPPER_DEALER_ID,
     loader_offers, runtime_save_profile,
 )
-from man_wagon_drag import DRAWBAR_ID as DRAWBAR_SPAWN
+from runtime.man_wagon_drag import DRAWBAR_ID as DRAWBAR_SPAWN
 
 
 INPUT_SHA256 = "1d9af76cfa431bcac7af652fec4f59ca5d39a5e071b3caaa6dde8a1d7309d28d"
@@ -392,7 +392,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     """ + "\n".join(literals)))
 
     if bodies:
-        from man_body_identity import install_body_identity_matches
+        from runtime.man_body_identity import install_body_identity_matches
 
         install_body_identity_matches(pe, jump, stub)
 
@@ -795,7 +795,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     if man_lights:
         if man_seed is None:
             raise ValueError("The MAN lamp layout requires the MAN carrier.")
-        from man_light_routing import patch_man_lights
+        from runtime.man_light_routing import patch_man_lights
 
         patch_man_lights(append=append, jump=jump, stub=stub, stub_with_refs=stub_with_refs,
                          redirect_call=redirect_call, compare=compare, fixtures=man_lights,
@@ -833,7 +833,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
                    b"ui/store-cards/wl-19.png", image)
                   for _, _, slug, image in thumbnails)
     if drawbar_assets is not None:
-        from man_drag_model import DRAG_MODEL_KEY
+        from runtime.man_drag_model import DRAG_MODEL_KEY
 
         assets.append((DRAG_MODEL_KEY, b"models/platform-trailer.glb", drawbar_assets.model))
     index_aliases = [(key, stock_key) for key, stock_key, _ in assets]
@@ -1083,12 +1083,12 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
         """, sampler_capacity))
 
     if drawbar_assets is not None:
-        from man_drag_calibration import patch_man_drag_calibration
-        from man_drag_lamps import patch_drag_lamps
-        from man_drag_model import patch_man_drag_model
-        from man_drag_runtime import DRAWBAR_CALIBRATION, install_drag_controls, reserve_drag_control_state
-        from man_wagon_drag import DRAWBAR_ID
-        from pto_gameplay_gate import SITES, gameplay_publish, reserve_gameplay_view
+        from runtime.man_drag_calibration import patch_man_drag_calibration
+        from runtime.man_drag_lamps import patch_drag_lamps
+        from runtime.man_drag_model import patch_man_drag_model
+        from runtime.man_drag_runtime import DRAWBAR_CALIBRATION, install_drag_controls, reserve_drag_control_state
+        from runtime.man_wagon_drag import DRAWBAR_ID
+        from runtime.pto_gameplay_gate import SITES, gameplay_publish, reserve_gameplay_view
 
         control_state = base + reserve_drag_control_state(pe, image)
         gameplay_view = base + reserve_gameplay_view(pe, image, size=32)

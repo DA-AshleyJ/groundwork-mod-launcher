@@ -13,12 +13,12 @@ from unicorn.x86_const import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from man_drag_hooklift import (
+from runtime.man_drag_hooklift import (
     ATTACHED, INPUT_SITE, JOURNAL_OPEN, JOURNAL_ORIGINAL,
     JOURNAL_SITE, PLATFORM_RENDER_SITE, STICK, TRAVEL,
 )
-from man_wagon_drag import MAN_ID, MAN_FLATBED, PTO_POWERED
-from pto_gameplay_gate import SIGNATURE, SITES, VIEW_OFFSET
+from runtime.man_wagon_drag import MAN_ID, MAN_FLATBED, PTO_POWERED
+from runtime.pto_gameplay_gate import SIGNATURE, SITES, VIEW_OFFSET
 
 SCRATCH = 0x2100000000
 WORLD, FRAME, MACHINE, DRAG, CARGO, TEXT, STACK, IMPORTS = (

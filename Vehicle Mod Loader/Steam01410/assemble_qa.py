@@ -12,8 +12,8 @@ import pefile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from control_dial import build_dial
-from control_dial_01410 import patch_control_dial_01410
+from runtime.control_dial import build_dial
+from runtime.control_dial_01410 import patch_control_dial_01410
 from dealer_catalogue_01410 import build as build_dealer
 from uk_solver_01410 import apply_uk_solver
 
@@ -93,7 +93,7 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
         image = bytearray(source.read_bytes())
         dealer_options = {}
         if pto_imports or pto:
-            from pto_import_01410 import install_pto_imports
+            from runtime.pto_import_01410 import install_pto_imports
 
             phase_data = reserve_pto_data(image)
             imports, gameplay_view = install_pto_imports(

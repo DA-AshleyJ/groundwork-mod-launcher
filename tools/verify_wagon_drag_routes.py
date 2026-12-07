@@ -13,7 +13,7 @@ from unicorn.x86_const import (
 
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from man_wagon_drag import MAN_ID, DRAWBAR_ID, PTO_POWERED
+from runtime.man_wagon_drag import MAN_ID, DRAWBAR_ID, PTO_POWERED
 
 
 def check(image, case, drawbar_id):

@@ -2,8 +2,8 @@
 
 from struct import unpack_from
 
-from man_drag_hooklift import ATTACHED, TARGET
-from man_wagon_drag import MAN_ID, NATIVE_MAN, NATIVE_PLATFORM
+from runtime.man_drag_hooklift import ATTACHED, TARGET
+from runtime.man_wagon_drag import MAN_ID, NATIVE_MAN, NATIVE_PLATFORM
 
 
 STEERING_STATE_SIZE = 8

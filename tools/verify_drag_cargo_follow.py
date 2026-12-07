@@ -9,8 +9,8 @@ from unicorn.x86_const import UC_X86_REG_R13, UC_X86_REG_RBP, UC_X86_REG_RIP, UC
 
 from verify_drag_body import FLATBED, ToggleFixture
 from verify_drag_hooklift import CARGO, DRAG, FRAME, MACHINE, STACK, WORLD
-from man_drag_cargo import NATIVE_APPLY_NESTED_TRAILERS, NESTED_APPLY_SITES
-from man_drag_geometry import rotate
+from runtime.man_drag_cargo import NATIVE_APPLY_NESTED_TRAILERS, NESTED_APPLY_SITES
+from runtime.man_drag_geometry import rotate
 
 
 PAYLOAD = MACHINE + 0x620

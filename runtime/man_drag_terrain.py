@@ -1,6 +1,6 @@
 """Fit the MAN drawbar's tandem suspension to its four visible wheels."""
 
-from man_wagon_drag import NATIVE_PLATFORM
+from runtime.man_wagon_drag import NATIVE_PLATFORM
 
 
 LIVE_HEIGHT_SITE = 0x147381B20

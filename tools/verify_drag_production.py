@@ -14,15 +14,15 @@ from unicorn import x86_const
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from man_drag_calibration import (DEFERRED_ROWS, DIRECT_ROWS, INDEXED_ROWS, PHYSICS_ROWS, STOCK_ROW,
+from runtime.man_drag_calibration import (DEFERRED_ROWS, DIRECT_ROWS, INDEXED_ROWS, PHYSICS_ROWS, STOCK_ROW,
                                   STOCK_ROW_SIZE, TOW_RANGE_CAPTURE, TOW_RANGE_SELECT, TOW_RANGE_USE,
                                   VISUAL_ROWS, patch_man_drag_calibration)
-from man_drag_lamps import (DRAG_LAMP_KEY, LAMP_KEY_CONTINUATION, LAMP_KEY_SITE, LAMP_TABLE_ORIGINAL,
+from runtime.man_drag_lamps import (DRAG_LAMP_KEY, LAMP_KEY_CONTINUATION, LAMP_KEY_SITE, LAMP_TABLE_ORIGINAL,
                             LAMP_TABLE_SITE, STOCK_LAMP_SIZE, STOCK_LAMP_TABLE,
                             default_drag_lamp_layout, patch_drag_lamps)
-from man_drag_model import (DRAG_MODEL_KEY, DRAG_MODEL_TAG, ENQUEUE_MODEL, MODEL_NATIVE, MODEL_SITE,
+from runtime.man_drag_model import (DRAG_MODEL_KEY, DRAG_MODEL_TAG, ENQUEUE_MODEL, MODEL_NATIVE, MODEL_SITE,
                             QUEUE_SITES, TAG_NATIVE, TAG_SITE, patch_man_drag_model)
-from man_wagon_drag import DRAWBAR_ID
+from runtime.man_wagon_drag import DRAWBAR_ID
 
 
 CODE = 0x152000000

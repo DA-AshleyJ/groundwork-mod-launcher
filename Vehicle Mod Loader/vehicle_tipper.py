@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 from vehicle_man import MAN, read_man_archive
-from control_dial import MOD_ID as DIAL, read_manifest_archive as read_dial
+from runtime.control_dial import MOD_ID as DIAL, read_manifest_archive as read_dial
 from package_protection import open_package
 
 TIPPER = "uk-aggregate-tipper"

@@ -4,8 +4,8 @@ from json import loads
 from math import isfinite
 from struct import pack, unpack_from
 
-from man_drag_geometry import sample_bind_pose_assembly
-from man_drag_hooklift import RENDER_STEPS, native_track_tables
+from runtime.man_drag_geometry import sample_bind_pose_assembly
+from runtime.man_drag_hooklift import RENDER_STEPS, native_track_tables
 from man_drawbar_01410 import DRAWBAR_PREFIX, matching
 
 PLATFORM_TABLE = 0xA249668

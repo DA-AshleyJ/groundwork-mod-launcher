@@ -1,9 +1,9 @@
 """Manually secure or release a grounded MAN flatbed on the drag hook."""
 from struct import pack
 
-from man_drag_geometry import PARKED_BIND_Y_DELTA_M, qmul, rotate, rotate_constant
-from man_drag_hooklift import flatbed_restraint
-from man_wagon_drag import MAN_FLATBED, NATIVE_PLATFORM
+from runtime.man_drag_geometry import PARKED_BIND_Y_DELTA_M, qmul, rotate, rotate_constant
+from runtime.man_drag_hooklift import flatbed_restraint
+from runtime.man_wagon_drag import MAN_FLATBED, NATIVE_PLATFORM
 
 
 NATIVE_BIND_TRAILER = 0x1478918E0

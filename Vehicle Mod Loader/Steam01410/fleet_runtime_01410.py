@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from assemble_qa import assemble
 from build_playthrough_models import build, check_glb, fleet_payloads, unpack_model
 from drawbar_motion_01410 import checked_track
-from steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
+from runtime.steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
 from volvo_dash_01410 import ART
 from EC530EL.runtime_live import DLL as EXCAVATOR_DLL
 from vehicle_man import MAN, drawbar_assets

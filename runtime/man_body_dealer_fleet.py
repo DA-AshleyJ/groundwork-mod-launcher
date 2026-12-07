@@ -1,7 +1,7 @@
 """Keep trailer dealer actions keyed to the individual delivered body."""
 
-from man_wagon_drag import DRAWBAR_ID
-from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DRAWBAR_DEALER_ID, TIPPER_DEALER_ID
+from runtime.man_wagon_drag import DRAWBAR_ID
+from runtime.vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DRAWBAR_DEALER_ID, TIPPER_DEALER_ID
 
 
 def trailer_product(record, prefix_match, *, man, tipper, drawbar=False):

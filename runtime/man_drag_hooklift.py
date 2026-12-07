@@ -2,8 +2,8 @@
 from math import sin, cos
 from struct import pack
 
-from man_drag_geometry import PARKED_BIND_Y_DELTA_M, multiply_rotation, rotate, sample_bind_pose_assembly
-from man_wagon_drag import MAN_ID, MAN_FLATBED, NATIVE_MAN, NATIVE_PLATFORM, PTO_POWERED
+from runtime.man_drag_geometry import PARKED_BIND_Y_DELTA_M, multiply_rotation, rotate, sample_bind_pose_assembly
+from runtime.man_wagon_drag import MAN_ID, MAN_FLATBED, NATIVE_MAN, NATIVE_PLATFORM, PTO_POWERED
 
 F7 = 0x76
 F6 = 0x75

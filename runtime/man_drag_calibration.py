@@ -4,7 +4,7 @@ from hashlib import sha256
 from math import isfinite
 from struct import pack, pack_into
 
-from man_wagon_drag import DRAWBAR_ID, NATIVE_PLATFORM
+from runtime.man_wagon_drag import DRAWBAR_ID, NATIVE_PLATFORM
 
 
 STOCK_ROW = 0x14B1F3618

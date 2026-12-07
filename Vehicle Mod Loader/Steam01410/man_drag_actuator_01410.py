@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from keystone import KS_ARCH_X86, KS_MODE_64, Ks
 import pefile
 
-from man_drag_hooklift import native_track_tables
+from runtime.man_drag_hooklift import native_track_tables
 from uk_solver_01410 import append_uk_section, append_unwind_table, relative_call
 
 NESTED_PLACE = 0x7906370

@@ -2,7 +2,7 @@
 
 from struct import unpack
 
-from man_wagon_drag import DRAWBAR_ID, NATIVE_PLATFORM
+from runtime.man_wagon_drag import DRAWBAR_ID, NATIVE_PLATFORM
 
 
 DRAG_MODEL_KEY = b"models/man-drawbar-drag.glb"

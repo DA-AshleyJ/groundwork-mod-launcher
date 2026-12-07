@@ -1,8 +1,8 @@
 """Add distinct, persistent purchase IDs for the two MAN body classes."""
 
-from man_body_identity import BODY_ID_PREFIX as PREFIX, BODY_SUFFIXES as SUFFIXES
-from man_wagon_drag import DRAWBAR_ID
-from vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DRAWBAR_DEALER_ID, TIPPER_DEALER_ID
+from runtime.man_body_identity import BODY_ID_PREFIX as PREFIX, BODY_SUFFIXES as SUFFIXES
+from runtime.man_wagon_drag import DRAWBAR_ID
+from runtime.vehicle_dealer_ids import MAN_BODY_DEALER_IDS, MAN_DRAWBAR_DEALER_ID, TIPPER_DEALER_ID
 
 
 TIPPER_KIND = MAN_BODY_DEALER_IDS["man-tipper-body"]

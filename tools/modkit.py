@@ -16,7 +16,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "Vehicle Mod Loader")]
 from vehicle_package import AUDIO_TARGETS, RUNTIMES, WL19_PARTS, _json, pack_vehicle, read_package, vehicle_payloads
-from vehicle_dealer_ids import RELEASE_DEALER_IDS, TIPPER_DEALER_ID, loader_offers
+from runtime.vehicle_dealer_ids import RELEASE_DEALER_IDS, TIPPER_DEALER_ID, loader_offers
 from vehicle_tipper import PTO, TIPPER, read_addon, validate_cargo_pair
 
 MAP = ".groundwork-simulator-map"
