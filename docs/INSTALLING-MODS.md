@@ -131,6 +131,8 @@ MAN bulk cargo is disabled in multiplayer. Use an empty MAN body for a co-op hoo
 
 ## Using the mods
 
+See the [individual mod guides](mods/README.md) for controls and setup for each vehicle, tool and map.
+
 ### Volvo L120H
 
 Select **Volvo L120H** under **Session mods**, then order **Volvo L120H** in **Machines & Equipment**. The loader uses the normal Groundwork loader controls for driving, lifting and tipping the bucket.

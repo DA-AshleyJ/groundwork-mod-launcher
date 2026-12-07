@@ -1,0 +1,20 @@
+# MAN TGS Hooklift
+
+A MAN TGS truck with a hydraulic hooklift for swapping bodies, plus a matching drawbar trailer.
+
+## Install
+
+In the current launcher, open **Mods → GitHub mods**, select **MAN TGS Hooklift** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/man-hooklift.gwsmod) and choose **Mods → Install from file**.
+
+The catalogue installs [Groundwork PTO](groundwork-pto.md) with the MAN. For manual installation, import both packages.
+
+## Buy and operate the equipment
+
+1. Tick **MAN TGS Hooklift** in **Play → Session mods** on Steam 0.1.4.10. The launcher opens the game menu. Choose **New Game** or **Load Existing Game** for your selected slot.
+2. In **Field Journal → Machine Dealer → Machines & Equipment**, order **MAN TGS Hooklift** and whichever equipment you want. **MAN Hooklift Tipper Body**, **MAN Hooklift Flatbed Body** and **MAN Hooklift Drawbar** have separate listings.
+3. Sit in the truck, stop near the body and choose **Equipment → PTO ON**. Use the panel to connect or release a body. With PTO on, the left stick moves the arm left to lower and right to load.
+4. The seated tipper body offers tipping and tailgate controls. The flatbed offers cargo securement. Choose **Equipment → PTO OFF** to return the left stick to steering before driving.
+
+Use empty MAN bodies in multiplayer. MAN bulk cargo is disabled there.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)

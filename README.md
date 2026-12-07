@@ -2,7 +2,7 @@
 
 A standalone Windows x64 launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools.
 
-[One-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Individual mod downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Install and play guide](docs/INSTALLING-MODS.md)
+[One-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Individual mod downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Install and play guide](docs/INSTALLING-MODS.md) · [Controls for each mod](docs/mods/README.md)
 
 ## Play your first mod
 

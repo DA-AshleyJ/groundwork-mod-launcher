@@ -1,0 +1,18 @@
+# Groundwork PTO
+
+The power take-off module supplies the hydraulic controls for supported tipper and hooklift equipment. It provides the control panel and follows the equipment you are operating.
+
+## Install
+
+In the current launcher, open **Mods → GitHub mods**, select **Groundwork PTO** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-pto.gwsmod) and choose **Mods → Install from file**.
+
+## Use the controls
+
+Select the [UK Aggregate Tipper](uk-aggregate-tipper.md) or [MAN TGS Hooklift](man-hooklift.md) under **Play → Session mods**. The launcher loads their PTO support and the controls appear in the game.
+
+- **UK tipper** — Hitch a compatible towing vehicle, park and open **Equipment**. With the supplied keyboard profile and a TT-66, **Ctrl+P** or **Numpad 9** opens the panel, **P** or **Numpad 0** toggles PTO, **I** or **Numpad 8** raises, **F8** or **Numpad 5** holds, and **K** or **Numpad 2** lowers. Check the active panel for your bindings.
+- **MAN** — Sit in the truck and choose **Equipment → PTO ON**. Use the hooklift panel and left stick for the arm. Choose **PTO OFF** to restore steering.
+
+[Panel layout and binding settings](../INSTALLING-MODS.md#configure-the-pto-panel)
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)

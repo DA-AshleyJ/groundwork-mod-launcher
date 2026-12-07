@@ -1,0 +1,19 @@
+# UK Aggregate Tipper
+
+A tri-axle trailer for carrying loose material. The hydraulic ram and tailgate move as the bed tips.
+
+## Install
+
+In the current launcher, open **Mods → GitHub mods**, select **UK Aggregate Tipper** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/uk-aggregate-tipper.gwsmod) and choose **Mods → Install from file**.
+
+The catalogue installs [Groundwork PTO](groundwork-pto.md) with the trailer. For manual installation, import both packages.
+
+## Load and tip
+
+1. Tick **UK Aggregate Tipper** in **Play → Session mods** on Steam 0.1.4.10. Order it from **Field Journal → Machine Dealer → Machines & Equipment**.
+2. Hitch it to a compatible tractor. Park with the bed down and put loose material inside the sides with an excavator.
+3. Open **Equipment** from the towing vehicle while parked and engage PTO. Use the panel to raise the bed, hold it or lower it. Lower the bed and switch PTO off before driving.
+
+See the [PTO guide](groundwork-pto.md) for bindings and panel settings. For existing cargo and older versions, see the [tipper compatibility notes](../INSTALLING-MODS.md#use-the-tipper-and-its-pto-together).
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)
