@@ -16,9 +16,9 @@
       "name": "Volvo EC950EL",
       "category": "Vehicles",
       "file": "volvo-ec950el.gwsvehicle",
-      "tag": "launcher-preview-13",
-      "sha256": "2ef11a049eeb1e64186a12a80d987a7131e914b7e3ea47061f30ac216a2e2624",
-      "content": "2ef11a049eeb1e64186a12a80d987a7131e914b7e3ea47061f30ac216a2e2624",
+      "tag": "launcher-preview-17",
+      "sha256": "2f1367398e5daa338a636c470a414c3f7e548c508f46b911018475e694b7c4a6",
+      "content": "2f1367398e5daa338a636c470a414c3f7e548c508f46b911018475e694b7c4a6",
       "requires": []
     },
     {
@@ -56,7 +56,7 @@
       "name": "UK Aggregate Tipper",
       "category": "Vehicles",
       "file": "uk-aggregate-tipper.gwsmod",
-      "tag": "launcher-preview-13",
+      "tag": "launcher-preview-17",
       "sha256": "ca2e4ce3516eda8592df9ae9957d0cca11fe60d22d2fcd4e09c61d33b0fd4b71",
       "content": "ebff4b02f8a6da1c3c66c2aba03c0af1899c47d30ab2ba2596ae0cd5f893b33c",
       "requires": [
@@ -68,7 +68,7 @@
       "name": "Groundwork PTO",
       "category": "Scripts / Tools",
       "file": "groundwork-pto.gwsmod",
-      "tag": "launcher-preview-13",
+      "tag": "launcher-preview-17",
       "sha256": "82b6f4011f9cc235832645fcbaf8b9f559b450dd124d435bf95100523123acee",
       "content": "803559d5ae44aed598fb4a701f0d94ac9a9dc952bf190a1cf5ef14a39152f3fe",
       "requires": []
@@ -98,9 +98,9 @@
       "name": "High Fell Quarries v7",
       "category": "Maps",
       "file": "high-fell-quarries-v7.groundwork-simulator-map",
-      "tag": "launcher-preview-13",
-      "sha256": "af3633fbb3c853d57da3830eb521cc00d1dbdb47bb320a65bee5667cc25fceaf",
-      "content": "af3633fbb3c853d57da3830eb521cc00d1dbdb47bb320a65bee5667cc25fceaf",
+      "tag": "launcher-preview-17",
+      "sha256": "06fb9bd8baeb524b775e8726b644c3561883b3fc85f4221c7b44cff6d77cc017",
+      "content": "06fb9bd8baeb524b775e8726b644c3561883b3fc85f4221c7b44cff6d77cc017",
       "requires": []
     }
   ]

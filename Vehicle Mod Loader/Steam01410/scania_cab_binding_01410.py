@@ -1,4 +1,4 @@
-"""Per-instance driver and view placements for the 0.1.4.10 Scania tractor."""
+"""Per-instance driver and view placements for Steam 0.1.4.10 vehicles."""
 from dataclasses import dataclass
 import json
 import re
@@ -7,6 +7,7 @@ from struct import pack, unpack_from
 
 CAMERA = 0x4DE3DB0
 WORKER = 0x4DE4220
+EX76_CAMERA_PIVOT_Y = 1.28
 EYE = (0.625, 2.835, 1.987)
 SEAT_TRIM = (0.115, 0.295, 1.057)
 STEERING_HUB = (0.625, 2.310, 2.435)
@@ -142,7 +143,7 @@ def fleet_record(world, index):
     """
 
 
-def install(base, thunk, patch, rel, literal, match_numbered, *, cab_rig=DEFAULT_CAB_RIG):
+def install(base, thunk, patch, rel, literal, match_numbered, *, cab_rig=DEFAULT_CAB_RIG, ec950_rig=None):
     # Normal Win64 calls. The original lookup takes the destination in RCX and
     # the native kind in DL. Each selected record comes from that caller's frame.
     sites = (
@@ -157,39 +158,67 @@ def install(base, thunk, patch, rel, literal, match_numbered, *, cab_rig=DEFAULT
     entries = {}
     for site, signature, lookup, select, destination in sites:
         camera = lookup == CAMERA
-        placement = (pack("<I3f", 1, *cab_rig.eye) if camera else pack("<3f", *cab_rig.seat_trim))
-        matcher = match_numbered("r9", 8, 0x10, b"runtime-spawn-", b"-scania-xt-6x4",
-                                 "check_digits", "stock")
-        # The neck geometry uses an absolute cabin eye; the seated worker API
-        # returns a relative trim with no presence flag.
-        copy = ("movups xmm0, [rip+placement]\nmovups [rcx], xmm0" if camera else
-                "movq xmm0, [rip+placement]\nmovq [rcx], xmm0\n"
-                "movss xmm0, [rip+placement+8]\nmovss [rcx+8], xmm0")
+        placements = []
+        if cab_rig is not None:
+            placements.append(("scania", 18, b"-scania-xt-6x4",
+                               cab_rig.eye if camera else cab_rig.seat_trim))
+        if ec950_rig is not None:
+            if camera:
+                x, y, z = ec950_rig["cameras"]["cabin"]
+                # The EX-76 camera caller already adds the native slew origin.
+                point = (x, y - EX76_CAMERA_PIVOT_Y, z)
+            else:
+                point = ec950_rig.get("driver_seat_trim")
+            if point is not None:
+                placements.append(("ec950", 25, b"-volvo-ec950el", point))
+        if not placements:
+            continue
+
+        routes = []
+        data = []
+        for index, (name, family, suffix, point) in enumerate(placements):
+            fallback = f"placement_{index + 1}" if index + 1 < len(placements) else "stock"
+            matcher = match_numbered("r9", 8, 0x10, b"runtime-spawn-", suffix,
+                                     f"{name}_digits", "stock")
+            value = f"{name}_value"
+            copy = (f"movups xmm0, [rip+{value}]\nmovups [rcx], xmm0" if camera else
+                    f"movq xmm0, [rip+{value}]\nmovq [rcx], xmm0\n"
+                    f"movss xmm0, [rip+{value}+8]\nmovss [rcx+8], xmm0")
+            routes.append(f"""
+                placement_{index}:
+                cmp dl, {family}
+                jne {fallback}
+                cmp byte ptr [r9+0x616], {family}
+                jne stock
+                {matcher}
+                {copy}
+                mov rax, rcx
+                ret
+            """)
+            data.append(literal(value, pack("<I3f", 1, *point) if camera else pack("<3f", *point)))
         # One site still holds the machine displacement in RCX on entry.
         # Derive its record before restoring the stock output pointer.
         prepare = select + "\n" + destination if destination else ""
-        after_kind = "" if destination else select
+        after_prepare = "" if destination else select
+        kind = "\n".join(f"cmp dl, {family}\nje select_record" for _, family, _, _ in placements)
         code = f"""
             {prepare}
-            cmp dl, 18
-            jne stock
-            {after_kind}
+            {kind}
+            jmp stock
+        select_record:
+            {after_prepare}
             test r9, r9
             jz stock
-            cmp byte ptr [r9+0x616], 18
-            jne stock
-            {matcher}
-            {copy}
-            mov rax, rcx
-            ret
+            {''.join(routes)}
         stock:
             jmp {base + lookup}
-            {literal("placement", placement)}
+            {''.join(data)}
         """
         address = thunk(code)
         expected = bytes.fromhex(signature)
         patch(site, expected, rel(b"\xe8", site, address).ljust(len(expected), b"\x90"))
-        entries[f"scania-{'eye' if camera else 'driver'}-{site:x}"] = address
+        for name, *_ in placements:
+            entries[f"{name}-{'eye' if camera else 'driver'}-{site:x}"] = address
     return entries
 
 

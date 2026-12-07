@@ -180,6 +180,11 @@ def without_vehicle(image, mod_id):
     amended = raw_array_without(original,offset,slots)
     if msgpack.unpackb(amended[offset:],strict_map_key=False) != machines[:targets[0]]:
         raise ValueError("The new machine list failed verification.")
+    return replace_field(image, catalogue, sequence, begin, end, amended)
+
+
+def replace_field(image, catalogue, sequence, begin, end, amended):
+    directory = catalogue["body"]
     result = bytearray(image)
     updated = []
     for start in range(0,len(amended),CHUNK_SIZE):

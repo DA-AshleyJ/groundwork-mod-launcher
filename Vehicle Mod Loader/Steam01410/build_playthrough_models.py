@@ -228,22 +228,24 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     if ec530_rig is not None and not excavator:
         raise ValueError("The EC530EL rig requires its model")
     scania_cab = {"cab_rig": scania_cab_rig} if scania_cab_rig is not None else {}
-    section_count = 1 + int(volvo_dash or excavator)
+    ec950_display = ec950_rig.get("cabin_display") if ec950_rig else None
+    excavator_display = excavator or ec950_display is not None
+    section_count = 1 + int(volvo_dash or excavator_display)
     header_end = sec_file + 40 * section_count
     if header_end > min(s.PointerToRawData for s in pe.sections) or any(image[sec_file:header_end]):
         raise ValueError("No unallocated PE section row")
     state_image = b""
-    if volvo_dash or excavator:
+    if volvo_dash or excavator_display:
         state_rva = end
         state = bytearray()
         if volvo_dash:
             from volvo_dash_01410 import initial_state as loader_state
             state.extend(loader_state())
-        if excavator:
+        if excavator_display:
             from EC530EL.runtime_live import initial_state as excavator_state
             state.extend(bytes(-len(state) % 16))
             excavator_rva = state_rva + len(state)
-            state.extend(excavator_state())
+            state.extend(excavator_state(ec950=ec950_display is not None))
         state_size = align(len(state), opt.FileAlignment)
         state_image = state.ljust(state_size, b"\0")
         pack_into("<8sIIIIIIHHI", image, sec_file, b".voldash", len(state), state_rva, state_size,
@@ -306,7 +308,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
 
     if volvo_dash:
         from volvo_dash_01410 import install as loader_display
-        witness.update(loader_display(base, state_rva, embed, patch, add_unwind, shared_display=excavator))
+        witness.update(loader_display(base, state_rva, embed, patch, add_unwind, shared_display=excavator_display))
     if excavator:
         from EC530EL.lift_pins import HALF_SPACING, install as fit_lift_pins
 
@@ -321,18 +323,32 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         ))
     elif excavator:
         witness["ec530_lift_pins"] = fit_lift_pins(base, thunk, patch, rel, half_spacing=lift_spacing)
-    if excavator:
+    if excavator_display:
         from EC530EL.runtime_live import controller, display
 
-        witness["ec530_controller"] = controller(base, excavator_rva, imports, embed, thunk, patch, rel, rig=ec530_rig)
+        live = controller(base, excavator_rva, imports, embed, thunk, patch, rel, rig=ec530_rig,
+                          ec530=excavator, ec950=ec950_display)
+        if excavator:
+            witness["ec530_controller"] = live
+        if ec950_display:
+            witness["ec950_camera_controller"] = live
         witness.update(display(base, excavator_rva, embed, patch, add_unwind,
-                               loader_display=witness if volvo_dash else None))
+                               loader_display=witness if volvo_dash else None,
+                               ec530=excavator, ec950=ec950_display))
 
     machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
 
-    if MACHINES[2][2] in payloads:
-        from scania_cab_binding_01410 import install as install_scania_cab, install_steering
+    scania_enabled = MACHINES[2][2] in payloads
+    if scania_enabled or ec950el:
+        from scania_cab_binding_01410 import DEFAULT_CAB_RIG, install as install_cab_placements
+
+        witness.update(install_cab_placements(
+            base, thunk, patch, rel, literal, match_numbered, ec950_rig=ec950_rig,
+            cab_rig=(scania_cab_rig or DEFAULT_CAB_RIG) if scania_enabled else None,
+        ))
+    if scania_enabled:
+        from scania_cab_binding_01410 import install_steering
         from scania_hitch_01410 import install as install_scania_hitch, model_plate
         from scania_wheelbase_01410 import install as install_scania_wheelbase
         from scania_wheel_binding_01410 import half_track, install as install_scania_wheels
@@ -353,7 +369,6 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         shaft_binding = install_scania_shafts(base, thunk, patch, rel, literal, model)
         if shaft_binding is not None:
             witness["scania-shaft-mounts"] = shaft_binding
-        witness.update(install_scania_cab(base, thunk, patch, rel, literal, match_numbered, **scania_cab))
         witness["scania-steering-column"] = install_steering(base, thunk, patch, rel, literal, **scania_cab)
         witness.update(install_scania_hitch(base, thunk, patch, rel, literal, match_numbered,
                                            plate=plate))
@@ -559,11 +574,16 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
               rel(b"\xe9", restraints.BOUNDS_SITE, bounds).ljust(len(restraints.BOUNDS_STOCK), b"\x90"))
         witness["keep-flatbed-restraint"] = lookup
         witness["flatbed-restraint-bounds"] = bounds
-    if man_lights is not None or volvo_lights or excavator:
+    ec950el_beacon = b""
+    if ec950el:
+        from excavator_beacons_01410 import beacon_record
+
+        ec950el_beacon = beacon_record(payloads[EC950EL_MODEL], ec950_rig["pivots"]["upper"])
+    if man_lights is not None or volvo_lights or excavator or ec950el_beacon:
         from man_lights_01410 import install as install_vehicle_lights
 
         volvo = None
-        if volvo_lights or excavator:
+        if volvo_lights or excavator or ec950el_beacon:
             from volvo_lights_01410 import MOUNT_NAME_VECTOR, STOCK_MOUNTS
 
             packed = pe.get_data(MOUNT_NAME_VECTOR, len(STOCK_MOUNTS)*16)
@@ -580,11 +600,16 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         ec530el_lamps = None
         if excavator:
             from EC530EL.lights import fixture_records
-
             ec530el_lamps = (EC530EL_MODEL, fixture_records())
-        man_fixtures, volvo_fixtures, ec530el_fixtures = install_vehicle_lights(
+        ec950el_lamps = None
+        if ec950el_beacon:
+            from excavator_beacons_01410 import ec950_work_lights
+
+            ec950el_lamps = (EC950EL_MODEL, ec950_work_lights() + ec950el_beacon)
+        man_fixtures, volvo_fixtures, ec530el_fixtures, ec950el_fixtures = install_vehicle_lights(
             base, man_lights, MACHINES[0][2], MACHINES[0][0], embed, thunk, patch, rel,
-            compare, match_identity, volvo=volvo, ec530el=ec530el_lamps, match_numbered=match_numbered,
+            compare, match_identity, volvo=volvo, ec530el=ec530el_lamps, ec950el=ec950el_lamps,
+            match_numbered=match_numbered,
         )
         if man_fixtures is not None:
             witness["man-light-fixtures"] = man_fixtures
@@ -592,6 +617,8 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             witness["volvo-light-fixtures"] = volvo_fixtures
         if ec530el_fixtures is not None:
             witness["ec530el-light-fixtures"] = ec530el_fixtures
+        if ec950el_fixtures is not None:
+            witness["ec950el-light-fixtures"] = ec950el_fixtures
     if man_lights is not None or TRAILERS[1][3] in payloads:
         from drawbar_lights_01410 import install as install_trailer_lights
 

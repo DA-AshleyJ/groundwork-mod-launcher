@@ -26,7 +26,7 @@ namespace GroundworkLauncher {
         const string ReleaseUrl = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/";
         const string LatestReleaseApi = "https://api.github.com/repos/DA-AshleyJ/groundwork-mod-launcher/releases/latest";
         const string ReleasePage = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/";
-        internal const int LauncherPreview = 16;
+        internal const int LauncherPreview = 17;
 
         public int Version { get; set; }
         public GitHubPackage[] Packages { get; set; }

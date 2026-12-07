@@ -3,6 +3,8 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#include <wchar.h>
+#include "ec950_camera.h"
 #include "../steam_01410_cargo_layout.h"
 
 #define WIDTH 256
@@ -22,7 +24,6 @@
 #define MAX_NEARBY_PARCELS 2048
 #define PARCEL_PIXEL_BUDGET 100000
 
-typedef struct {float x,y,z;} Vec;
 typedef float (*TerrainHeight)(const void *,float,float);
 
 static SRWLOCK mutex=SRWLOCK_INIT;
@@ -43,6 +44,8 @@ static struct Scene {
     Vec root;
     float heading,slew;
     float arm_pose[3];
+    const struct RearCamera *rear_camera;
+    int payload, bucket_angle;
     unsigned serial;
     struct YardTerrain soil;
     struct LooseSoil loose;
@@ -106,15 +109,17 @@ static void copy_loose_soil(struct LooseSoil *to,const struct LooseSoil *from) {
 /* Pose follows the simulation tick. Large height queries stay on the
    simulator thread, but only refresh at 5 Hz or when the grid needs to
    follow the machine. The worker keeps its last complete terrain snapshot. */
-void ec530_mirror_sample(const unsigned char *ctx,const unsigned char *m,unsigned ticks) {
+static void sample_machine(const unsigned char *ctx,const unsigned char *m,unsigned ticks,
+                           const struct RearCamera *rear_camera) {
     static unsigned last_terrain_tick;
     static Vec last_terrain_root;
+    static const struct RearCamera *last_camera;
     static struct LooseSoil loose;
     Vec root={at(m,0x594),at(m,0x598),at(m,0x59c)};
     float heading=at(m,0x5a0),slew=at(m,0x5dc);
     float arm_pose[]={at(m,0x5c8),at(m,0x5d4),at(m,0x5d8)};
     if (!isfinite(root.x+root.y+root.z+heading+slew+arm_pose[0]+arm_pose[1]+arm_pose[2])) return;
-    int refresh=!last_terrain_tick || ticks<last_terrain_tick
+    int refresh=rear_camera!=last_camera || !last_terrain_tick || ticks<last_terrain_tick
              || ticks-last_terrain_tick>=TERRAIN_REFRESH_TICKS
              || fabsf(root.x-last_terrain_root.x)>=TERRAIN_RECENTER_METRES
              || fabsf(root.z-last_terrain_root.z)>=TERRAIN_RECENTER_METRES;
@@ -135,11 +140,25 @@ void ec530_mirror_sample(const unsigned char *ctx,const unsigned char *m,unsigne
         next.datum=next.h[GRID/2][GRID/2];
         last_terrain_tick=ticks;
         last_terrain_root=root;
+        last_camera=rear_camera;
+    }
+    int payload=0,bucket_angle=0;
+    if (rear_camera) {
+        /* EX-76 runtime geometry is shared by both model identities. */
+        float slope=at(m,0x5a4)*cosf(slew)+at(m,0x5a8)*sinf(slew);
+        float load=at(m,0x5e8);
+        float pitch=arm_pose[0]+arm_pose[1]+arm_pose[2]+slope;
+        if (!isfinite(load+pitch)) return;
+        payload=(int)lroundf(fminf(99.9f,fmaxf(0,load))*10);
+        bucket_angle=(int)lroundf(remainderf(pitch,6.283185307f)*57.295779513f);
     }
     AcquireSRWLockExclusive(&mutex);
     scene.root=root;
     scene.heading=heading;
     scene.slew=slew;
+    scene.rear_camera=rear_camera;
+    scene.payload=payload;
+    scene.bucket_angle=bucket_angle;
     memcpy(scene.arm_pose,arm_pose,sizeof(arm_pose));
     copy_loose_soil(&scene.loose,&loose);
     ++scene.serial;
@@ -149,6 +168,15 @@ void ec530_mirror_sample(const unsigned char *ctx,const unsigned char *m,unsigne
     }
     ReleaseSRWLockExclusive(&mutex);
     request_mirror_frame();
+}
+
+void ec530_mirror_sample(const unsigned char *ctx,const unsigned char *m,unsigned ticks) {
+    sample_machine(ctx,m,ticks,NULL);
+}
+
+void ec950_camera_sample(const unsigned char *ctx,const unsigned char *m,const struct RearCamera *camera) {
+    static unsigned ticks;
+    sample_machine(ctx,m,++ticks,camera);
 }
 
 static float ground(const struct YardTerrain *s,float x,float z) {
@@ -457,12 +485,14 @@ static void draw_mirror(const struct Scene *s,uint32_t *canvas,unsigned which) {
 
 #ifdef EC530_REAR
 #include "rear_draw.h"
+#include "ec950_instrument.h"
 #endif
 
 struct Frame {
 #ifdef EC530_REAR
     uint32_t images[3][WIDTH*HEIGHT];
     unsigned rear_serial;
+    const struct RearCamera *rear_camera;
 #else
     uint32_t images[2][WIDTH*HEIGHT];
 #endif
@@ -481,12 +511,19 @@ static DWORD WINAPI mirror_worker(void *unused) {
     LARGE_INTEGER frequency;
     QueryPerformanceFrequency(&frequency);
     struct Scene snapshot={0};
+#ifdef EC530_REAR
+    static uint32_t instrument[WIDTH*HEIGHT];
+    int last_payload=-1,last_bucket_angle=999;
+#endif
     InitOnceExecuteOnce(&scenery_init,load_scenery,NULL,NULL);
     while(WaitForSingleObject(work_event,INFINITE)==WAIT_OBJECT_0) {
         AcquireSRWLockShared(&mutex);
         snapshot.root=scene.root;
         snapshot.heading=scene.heading;
         snapshot.slew=scene.slew;
+        snapshot.rear_camera=scene.rear_camera;
+        snapshot.payload=scene.payload;
+        snapshot.bucket_angle=scene.bucket_angle;
         memcpy(snapshot.arm_pose,scene.arm_pose,sizeof(snapshot.arm_pose));
         snapshot.serial=scene.serial;
         copy_loose_soil(&snapshot.loose,&scene.loose);
@@ -496,11 +533,24 @@ static DWORD WINAPI mirror_worker(void *unused) {
         struct Frame *next=&completed[back];
         LARGE_INTEGER start,finish;
         QueryPerformanceCounter(&start);
-        draw_mirror(&snapshot,next->images[0],0);
-        draw_mirror(&snapshot,next->images[1],1);
 #ifdef EC530_REAR
         const struct Frame *old=&completed[active_buffer];
-        if(!old->rear_serial || snapshot.serial-old->rear_serial>=2) {
+        next->rear_camera=snapshot.rear_camera;
+        if (snapshot.rear_camera) {
+            if (snapshot.payload!=last_payload || snapshot.bucket_angle!=last_bucket_angle) {
+                draw_ec950_instrument(instrument,snapshot.payload,snapshot.bucket_angle);
+                last_payload=snapshot.payload;
+                last_bucket_angle=snapshot.bucket_angle;
+            }
+            memcpy(next->images[0],instrument,sizeof(instrument));
+        } else
+#endif
+        {
+            draw_mirror(&snapshot,next->images[0],0);
+            draw_mirror(&snapshot,next->images[1],1);
+        }
+#ifdef EC530_REAR
+        if(next->rear_camera!=old->rear_camera || !old->rear_serial || snapshot.serial-old->rear_serial>=2) {
             draw_rear(&snapshot,next->images[2]);
             next->rear_serial=snapshot.serial;
         } else {
@@ -540,7 +590,11 @@ __declspec(dllexport) void ec530_mirrors(uint32_t *left,uint32_t *right,
                                         volatile LONG *frame) {
     if (!TryAcquireSRWLockShared(&completed_lock)) return;
     const struct Frame *latest=&completed[active_buffer];
-    if (latest->serial && latest->serial!=(unsigned)*frame) {
+    if (latest->serial && latest->serial!=(unsigned)*frame
+#ifdef EC530_REAR
+        && !latest->rear_camera
+#endif
+       ) {
         memcpy(left,latest->images[0],sizeof(latest->images[0]));
         memcpy(right,latest->images[1],sizeof(latest->images[1]));
 #ifdef EC530_REAR
@@ -551,6 +605,20 @@ __declspec(dllexport) void ec530_mirrors(uint32_t *left,uint32_t *right,
     }
     ReleaseSRWLockShared(&completed_lock);
 }
+
+#ifdef EC530_REAR
+__declspec(dllexport) void ec950_displays(uint32_t *instrument,uint32_t *rear,volatile LONG *frame) {
+    if (!TryAcquireSRWLockShared(&completed_lock)) return;
+    const struct Frame *latest=&completed[active_buffer];
+    if (latest->rear_camera && latest->serial!=(unsigned)*frame) {
+        memcpy(instrument,latest->images[0],sizeof(latest->images[0]));
+        memcpy(rear,latest->images[2],sizeof(latest->images[2]));
+        InterlockedExchange(frame+1,latest->render_us);
+        InterlockedExchange(frame,(LONG)latest->serial);
+    }
+    ReleaseSRWLockShared(&completed_lock);
+}
+#endif
 
 static void request_mirror_frame(void) {
     if(InitOnceExecuteOnce(&worker_init,start_worker,NULL,NULL)) SetEvent(work_event);

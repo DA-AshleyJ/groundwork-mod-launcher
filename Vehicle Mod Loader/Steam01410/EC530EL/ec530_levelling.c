@@ -7,6 +7,7 @@
 #include "cab_panel.h"
 
 #ifdef EC530_MIRRORS
+#include "ec950_camera.h"
 void ec530_mirror_sample(const unsigned char *ctx,const unsigned char *m,unsigned ticks);
 #endif
 
@@ -29,7 +30,8 @@ enum Status {OFF, READY, GRADE, MANUAL, RECALL, LIMIT, STANDBY, SAVED_ANGLE};
 enum TestKeys {TEST_ENABLED=1, TEST_BENCH=2, TEST_RECALL_PAD=4};
 static const float pitch_tolerance=.010f, height_tolerance=.022f;
 static const char spawn_prefix[]="runtime-spawn-";
-static const char model_suffix[]="-volvo-ec530el";
+static const char ec530_suffix[]="-volvo-ec530el";
+static const char ec950_suffix[]="-volvo-ec950el";
 
 /* The first word is a single atomic render snapshot. The rest belongs to the
    vehicle tick, including the unrounded values used by private verification. */
@@ -48,14 +50,14 @@ static float clamp(float x,float lo,float hi) {
     return fmaxf(lo,fminf(x,hi));
 }
 
-static const unsigned char *selected_machine(const unsigned char *ctx) {
+static const unsigned char *selected_machine(const unsigned char *ctx,const char *model_suffix) {
     if (!ctx || U8(ctx,0x100c)) return NULL;
     uint64_t index=U64(ctx,0x3178), count=U64(ctx,0x2e58);
     const unsigned char *fleet=(const unsigned char *)U64(ctx,0x2e50);
     if (!fleet || index>=count) return NULL;
     const unsigned char *m=fleet+index*0x620;
     const char *id=(const char *)U64(m,8);
-    const size_t prefix_length=sizeof(spawn_prefix)-1, suffix_length=sizeof(model_suffix)-1;
+    const size_t prefix_length=sizeof(spawn_prefix)-1, suffix_length=sizeof(ec530_suffix)-1;
     uint64_t length=U64(m,0x10);
     if (!id || U8(m,0x616)!=25 || length<=prefix_length+suffix_length || length>prefix_length+suffix_length+20)
         return NULL;
@@ -295,7 +297,7 @@ static void survey_yard(const unsigned char *ctx,struct Control *s,const unsigne
 
 static const void *assisted_input(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig) {
-    const unsigned char *m=selected_machine(ctx);
+    const unsigned char *m=selected_machine(ctx,ec530_suffix);
     if (!m || !input) {
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         if (!(test&TEST_ENABLED)) ec530_panel_hide();
@@ -435,3 +437,15 @@ __declspec(dllexport) const void *ec530_input_with_rig(const unsigned char *ctx,
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig) {
     return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig);
 }
+
+
+#ifdef EC530_MIRRORS
+__declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *ctx,const unsigned char *input,
+        struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig,
+        const struct CameraConfig *cameras) {
+    const unsigned char *ec950=selected_machine(ctx,ec950_suffix);
+    if (ec950) ec950_camera_sample(ctx,ec950,&cameras->ec950_rear);
+    if (!cameras->ec530_enabled) return input;
+    return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig);
+}
+#endif

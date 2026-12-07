@@ -1,7 +1,8 @@
 """Validate the authored rig included in an excavator mod package."""
 
 import json
-from math import dist
+from math import dist, isclose
+from re import fullmatch
 
 
 PIVOTS = ("upper", "boom", "stick", "tool")
@@ -64,6 +65,28 @@ def read_rig(data: bytes, mod_id="volvo-ec950el"):
         points = mapping(rig.get(feature), feature)
         for name in names:
             points[name] = vector(points.get(name), f"{name} {feature}")
+    if "driver_root" in rig:
+        rig["driver_root"] = vector(rig["driver_root"], "driver root")
+    if "driver_seat_trim" in rig:
+        rig["driver_seat_trim"] = vector(rig["driver_seat_trim"], "driver seat trim", -3, 3)
+
+    if "cabin_display" in rig:
+        display = mapping(rig["cabin_display"], "cab display")
+        for name in ("instrument_tag", "rear_tag"):
+            tag = display.get(name)
+            if not isinstance(tag, str) or fullmatch(r"[0-9a-f]{32}", tag) is None:
+                raise ValueError(f"Invalid EC950EL cab display {name}.")
+        if display["instrument_tag"] == display["rear_tag"]:
+            raise ValueError("EC950EL cab displays need distinct texture tags.")
+        display["rear_eye"] = vector(display.get("rear_eye"), "rear camera eye")
+        for name in ("rear_forward", "rear_up"):
+            direction = vector(display.get(name), name, -1, 1)
+            if not isclose(sum(axis * axis for axis in direction), 1, abs_tol=0.001):
+                raise ValueError(f"Invalid rear camera unit vector {name}.")
+            display[name] = direction
+        dot = sum(a * b for a, b in zip(display["rear_forward"], display["rear_up"], strict=True))
+        if abs(dot) > 0.001:
+            raise ValueError("EC950EL rear camera forward and up vectors must be perpendicular.")
 
     proxies = rig.get("collision_proxies")
     if not isinstance(proxies, list) or len(proxies) != 1:
@@ -108,6 +131,11 @@ def read_rig(data: bytes, mod_id="volvo-ec950el"):
         if name not in WHEEL_NAMES:
             raise ValueError(f"Invalid excavator wheel name {name!r}.")
         wheels[name] = vector(centre, f"{name} centre", -8, 8)
+    radii = mapping(rig.get("wheel_radii_m", {}), "wheel radii")
+    for name, radius in radii.items():
+        if name not in wheels:
+            raise ValueError(f"Excavator wheel radius {name!r} needs a matching centre.")
+        radii[name] = number(radius, f"{name} radius", 0.01, 3.5)
 
     if "slew" in rig:
         slew = mapping(rig["slew"], "slew motor")

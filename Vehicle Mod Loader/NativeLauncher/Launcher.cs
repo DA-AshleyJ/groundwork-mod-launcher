@@ -753,10 +753,29 @@ namespace GroundworkLauncher {
             }
         }
 
-        static string MapSaveProfile(string stock, string selected, IEnumerable<Mod> overlays, IEnumerable<Mod> vehicles, bool steam01410) {
-            var fingerprints = overlays.Concat(vehicles.OrderBy(item => item.Id, StringComparer.Ordinal))
-                .Select(item => item.Category + ":" + item.Id + ":" + ContentHash(item));
-            string definition = String.Join("|", new[] { steam01410 ? "steam-01410-map-v1" : "steam-0148-map-v1", Hash(stock), Hash(selected) }.Concat(fingerprints));
+        const string PreviousHighFell = "af3633fbb3c853d57da3830eb521cc00d1dbdb47bb320a65bee5667cc25fceaf";
+        const string UpdatedHighFell = "06fb9bd8baeb524b775e8726b644c3561883b3fc85f4221c7b44cff6d77cc017";
+        const string PreviousEc950 = "2ef11a049eeb1e64186a12a80d987a7131e914b7e3ea47061f30ac216a2e2624";
+        const string UpdatedEc950 = "2f1367398e5daa338a636c470a414c3f7e548c508f46b911018475e694b7c4a6";
+
+        static bool SameSaveMap(string existing, string selected) {
+            return existing == selected || (existing == PreviousHighFell && selected == UpdatedHighFell);
+        }
+
+        internal static bool HasPreviousMapVersion(Mod map) {
+            return map != null && map.Id == "high-fell-quarries-v7" && ContentHash(map) == UpdatedHighFell;
+        }
+
+        static string MapSaveProfile(string stock, string selected, IEnumerable<Mod> overlays, IEnumerable<Mod> vehicles,
+                bool steam01410, bool previousMap = false) {
+            var fingerprints = overlays.Concat(vehicles.OrderBy(item => item.Id, StringComparer.Ordinal)).Select(item => {
+                string content = ContentHash(item);
+                if (steam01410 && item.Id == "volvo-ec950el" && content == UpdatedEc950) content = PreviousEc950;
+                return item.Category + ":" + item.Id + ":" + content;
+            });
+            string selectedHash = Hash(selected);
+            if (previousMap && selectedHash == UpdatedHighFell) selectedHash = PreviousHighFell;
+            string definition = String.Join("|", new[] { steam01410 ? "steam-01410-map-v1" : "steam-0148-map-v1", Hash(stock), selectedHash }.Concat(fingerprints));
             using (var sha = SHA256.Create()) {
                 var identity = sha.ComputeHash(Encoding.UTF8.GetBytes(definition));
                 return "gws-map-" + BitConverter.ToString(identity, 0, 6).Replace("-", "").ToLowerInvariant();

@@ -67,10 +67,16 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     live_dash = bool((volvo and volvo.runtime == "volvo-full-dash") or (scania and not volvo))
     if man and drawbar is None:
         raise ValueError("The MAN package needs the drawbar assets for Steam 0.1.4.10.")
+    ec530_rig = ec950_rig = None
+    if ec950el:
+        from excavator_rig import read_rig
+
+        ec950_rig = read_rig(ec950el.rig, EC950EL_ID)
+    excavator_display = ec530el or (ec950_rig and ec950_rig.get("cabin_display"))
     native_files = (
         (("GroundworkPTO.dll",) if man or tipper else ())
         + (MAN_FILES if man else ()) + (UK_TIPPER_FILES if tipper else ())
-        + ((EXCAVATOR_DLL,) if ec530el else ())
+        + ((EXCAVATOR_DLL,) if excavator_display else ())
     )
     if any(not (resources / name).is_file() for name in native_files):
         raise ValueError("The launcher needs its Steam 0.1.4.10 native runtime files.")
@@ -88,20 +94,17 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         "steam_appid.txt": b"5306540\r\n",
         "save-profile.txt": profile.encode("ascii"),
     }
-    ec530_rig = ec950_rig = None
     if ec950el:
         from ec950_rig_01410 import rig_ron
-        from excavator_rig import read_rig
 
-        ec950_rig = read_rig(ec950el.rig, EC950EL_ID)
         sidecars["assets/rigs/v0950.rig.ron"] = rig_ron(ec950_rig)
-    if ec530el:
+    if ec530el and ec530el.rig is not None:
+        from ec530_rig import read_ec530_rig
+
+        ec530_rig = read_ec530_rig(ec530el.rig)
+    if excavator_display:
         from camera_scenery_01410 import SCENERY_FILE, bake
 
-        if ec530el.rig is not None:
-            from ec530_rig import read_ec530_rig
-
-            ec530_rig = read_ec530_rig(ec530el.rig)
         sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
         sidecars[SCENERY_FILE] = bake(stock / "assets/maps/main-map.groundwork-simulator-map", stock / "assets")
     scania_cab_rig = None

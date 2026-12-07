@@ -28,6 +28,7 @@ def main():
     parser.add_argument("--control-dial", type=Path, nargs=3, metavar=("PACKAGE", "SOURCE", "OUTPUT"))
     parser.add_argument("--isolate-map", type=Path, nargs=2, metavar=("SOURCE", "OUTPUT"))
     parser.add_argument("--copy-without-vehicle-mod", nargs=3, metavar=("SOURCE", "COPY", "MOD_ID"))
+    parser.add_argument("--copy-high-fell-update", nargs=3, metavar=("SOURCE", "COPY", "MAP"))
     parser.add_argument("--prepare-worksite-resources", type=Path, metavar="RUNTIME")
     parser.add_argument("--quarry-placement-runtime", type=Path, nargs=4,
                         metavar=("SOURCE", "OUTPUT", "MAP", "JSON"))
@@ -63,6 +64,11 @@ def main():
             copy_without_vehicle(*args.copy_without_vehicle_mod)
         except ValueError as error:
             parser.exit(1, str(error) + "\n")
+        return
+    if args.copy_high_fell_update:
+        from upgrade_high_fell_save import upgrade
+
+        upgrade(*args.copy_high_fell_update)
         return
     if args.prepare_worksite_resources:
         from EC530EL.runtime_live import DLL

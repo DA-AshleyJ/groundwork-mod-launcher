@@ -5,10 +5,16 @@
    the upper body as the operator slews. It shares the mirrors' world pass. */
 static void draw_rear(const struct Scene *s,uint32_t *canvas) {
     enum {REAR_W=144,REAR_H=90};
-    const Vec centre={0,2.85f,-4.05f};
-    const Vec right={1,0,0};
+    Vec centre={0,2.85f,-4.05f};
+    Vec right={1,0,0};
     Vec forward=unit((Vec){0,-.32f,-1});
     Vec up=cross(right,forward);
+    if (s->rear_camera) {
+        centre=s->rear_camera->eye;
+        forward=s->rear_camera->forward;
+        up=s->rear_camera->up;
+        right=unit(cross(forward,up));
+    }
     float yaw=s->heading+s->slew,sin_yaw=sinf(yaw),cos_yaw=cosf(yaw);
     Vec origin=add(s->root,turn(centre,sin_yaw,cos_yaw));
     struct ReflectionView camera={origin,turn(forward,sin_yaw,cos_yaw),

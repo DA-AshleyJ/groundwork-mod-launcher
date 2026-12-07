@@ -222,7 +222,7 @@ def install_render_pivots(base, thunk, patch, rel, pivots, match_numbered):
     return result
 
 
-def install_wheels(base, thunk, patch, rel, wheels):
+def install_wheels(base, thunk, patch, rel, wheels, radii):
     # The constructor copies the 26 name/position/radius records to its active
     # frame before building each sprocket and idler rotation behaviour.
     site = 0x47fd405
@@ -231,6 +231,8 @@ def install_wheels(base, thunk, patch, rel, wheels):
     for name, position in wheels.items():
         offset = 0x390 + int(name.removeprefix("ex-76_wheel_")) * 0x20
         stores.extend(float_store(offset + axis * 4, value) for axis, value in enumerate(position))
+        if name in radii:
+            stores.append(float_store(offset + 12, radii[name]))
     wheel_stores = "\n".join(stores)
     return hook(thunk, patch, rel, site, original, f"""
         {select_model('[rbp+0xa50]', '[rbp+0x9e0]', 'resume')}
@@ -410,7 +412,8 @@ def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spac
     pivots = rig["pivots"]
     result.update(install_render_pivots(base, thunk, patch, rel, pivots, match_numbered))
     if rig.get("wheel_centres"):
-        result["ec950el-track-wheel-centres"] = install_wheels(base, thunk, patch, rel, rig["wheel_centres"])
+        result["ec950el-track-wheel-centres"] = install_wheels(base, thunk, patch, rel, rig["wheel_centres"],
+                                                               rig.get("wheel_radii_m", {}))
     if match_numbered is not None:
         result["ec950el-slew-motor"] = install_slew_motor(base, thunk, patch, rel,
                                                           rig.get("slew", EC950_SLEW_DEFAULTS), match_numbered)
