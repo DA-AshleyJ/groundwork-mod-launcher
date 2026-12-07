@@ -10,7 +10,7 @@ from struct import pack
 
 BASE = 0x140000000
 VERSION = 1
-STATE_SIZE = 0x120
+STATE_SIZE = 0x130
 # The simulation publishes an identity for the separate UI snapshot.
 OFFER_IDENTITY = 0xB8
 OFFER_FRAME = 0xC0

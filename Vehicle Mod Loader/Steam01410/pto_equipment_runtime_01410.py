@@ -3,7 +3,7 @@ from man_drag_equipment_01410 import (
     OFFER_FRAME, OFFER_IDENTITY, OFFER_PRIMARY, OFFER_STEERING, OFFER_VEHICLE, OFFER_WHEEL, OFFER_WORLD,
     SIMULATION_FRAME, VEHICLE_COUNT, driver_identity, request_scope,
 )
-from man_drag_equipment_01410 import REQUEST_ACTION, REQUEST_VEHICLE
+from man_drag_equipment_01410 import REQUEST_ACTION, REQUEST_VEHICLE, REQUEST_WHEEL
 from uk_tipper_dealer_01410 import UK_PREFIX
 
 BASE = 0x140000000
@@ -108,6 +108,7 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
     missing_trailer = "no_driver"
     drawbar_refs = {}
     steering_code = ""
+    uk_steering = ""
     man_code = ""
     man_refs = {}
     request_reset = f"mov byte ptr [r11+{REQUEST_ACTION}],0"
@@ -131,14 +132,20 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
                                    allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track))
         request_reset=""
     stack_size = 0xd0
+    if drawbar or uk_tipper:
+        from drawbar_steering_01410 import install_steering_solver, tipper_steering_tick
+
+        install_steering_solver(machine, jump, compare, state=state, drawbar=drawbar,
+                                allow_legacy=allow_legacy_drawbar, uk_tipper=uk_tipper)
+        if uk_tipper:
+            uk_steering = tipper_steering_tick(WORLDFRAME)
     if drawbar:
         from man_drawbar_01410 import (
             OFFER_HITCH_RECORD, drawbar_tick, install_drawbar_classifier, install_native_hitch_action,
         )
         from drawbar_calibration_01410 import install_drawbar_calibration
-        from drawbar_steering_01410 import install_steering_solver, steering_tick
+        from drawbar_steering_01410 import steering_tick
 
-        install_steering_solver(machine,jump,compare,state=state,allow_legacy=allow_legacy_drawbar)
         steering_code = steering_tick(compare,allow_legacy=allow_legacy_drawbar,world_slot=WORLDFRAME)
         install_drawbar_classifier(machine,jump,compare,state=state)
         install_native_hitch_action(machine,jump,state,compare,allow_legacy=allow_legacy_drawbar)
@@ -271,8 +278,10 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         lea r11,[rip+equipment_power]
         mov byte ptr [r11+{OFFER_PRIMARY}],5
         test eax,eax
-        jz finish
+        jz uk_steering
         mov byte ptr [r11+{OFFER_PRIMARY}],6
+    uk_steering:
+        {uk_steering}
     """ if uk_tipper else ""
     uk_refs = {
         "phase":phase_data,"lost_phase":phase_data,"phase_import":imports[PHASE_DLL],
@@ -284,6 +293,7 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         {save}
         lea r11,[rip+equipment]
         mov word ptr [r11+{OFFER_PRIMARY}],0
+        mov byte ptr [r11+{OFFER_WHEEL}],0
         {clear_hitch_offer}
         lea r10,[rip+gameplay]
         mov rcx,qword ptr [rbp+{WORLDFRAME}]
@@ -314,8 +324,13 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
     finish:
         {man_code}
     man_finish:
+        lea r11,[rip+wheel_state]
+        cmp byte ptr [r11+{OFFER_WHEEL}],0
+        jne wheel_ready
         {steering_code}
         lea r11,[rip+identity_state]
+    wheel_ready:
+        mov byte ptr [r11+{REQUEST_WHEEL}],0
         cmp word ptr [r11+{OFFER_PRIMARY}],0
         jne publish_identity
         cmp byte ptr [r11+{OFFER_WHEEL}],0
@@ -341,7 +356,7 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         cmp byte ptr [rbp+0x6cc6],0
         jmp {BASE+TICK_SITE+len(bytes.fromhex(TICK_ORIGINAL))}
     """,{
-        "equipment":state,"identity_state":state,"gameplay":gameplay_view,
+        "equipment":state,"identity_state":state,"wheel_state":state,"gameplay":gameplay_view,
     }|uk_refs|drawbar_refs|man_refs,TICK_SITE,extra_stack=(7,stack_size))
     jump(TICK_SITE,TICK_ORIGINAL,route)
     install_pto_ui_rpm(machine,jump,state=state,phase_data=phase_data,gameplay_view=gameplay_view)
