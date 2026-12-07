@@ -4,7 +4,7 @@
 
 Start by importing the unedited starter for your category and testing it in a disposable save. That gives you a working example to compare against when you change the model, terrain or placements.
 
-- **Build a driveable loader** → [export the WL-19 mesh parts](#model-export), then [validate and buy it in-game](#validate-a-vehicle-from-the-command-line).
+- **Build a driveable loader for Steam 0.1.4.8** → [export the WL-19 mesh parts](#model-export), then [validate and buy it in-game](#validate-a-vehicle-from-the-command-line).
 - **Build a terrain or a new worksite** → [start from a complete map export](#maps), then [test the terrain and player spawn](#check-a-custom-map-in-game).
 - **Place assets that already exist in the game** → [build a placement package](#items-production-facilities-and-prefabs), then select it on its target map.
 - **Build or run a stand-alone utility** → [package a script or tool](#scripts--tools).
@@ -15,6 +15,7 @@ Start by importing the unedited starter for your category and testing it in a di
 - [Developer tools](#developer-tools)
   - [Convert source assets](#convert-source-assets)
   - [Convert spreadsheet placements](#convert-spreadsheet-placements)
+  - [Run the dealer tests](#run-the-dealer-tests)
 - [File formats at a glance](#file-formats-at-a-glance)
 - [Vehicles](#vehicles)
   - [Vehicle archive layout](#archive-layout)
@@ -51,7 +52,14 @@ For a first build, download the [Starter Trommel manifest](examples/Starter%20Tr
 
 ## Developer tools
 
-Run these examples from the repository root with Python 3.14. The packager uses the standard library. Omit `-o` to check packager inputs without writing anything. Use `--help` on any command for its inputs and flags.
+Run these examples from the repository root with the current 64-bit [Python 3.14 maintenance release](https://www.python.org/downloads/windows/). Install the pinned [developer requirements](tools/requirements-dev.txt) in your project environment for encrypted packages, image conversion, example generation and dealer tests. Plain package authoring uses the standard library. Omit `-o` to check inputs without writing an archive.
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r tools/requirements-dev.txt
+```
+
+Activate the project environment or replace `python` in the examples with `.\.venv\Scripts\python.exe`.
 
 ```powershell
 python tools/modkit.py requirements vehicle
@@ -67,17 +75,16 @@ The map command accepts a valid ZIP export or an extracted export folder. It pre
 
 ### Convert source assets
 
-Use Blender 5.2 for BLEND, FBX, OBJ or glTF input. Prepare the 14 named mesh roots with their intended pivots first. The converter embeds the model and orders the nodes for WL-19. GLB input can be normalised without Blender. The WL-19 supplies the physical joints and controls in-game.
+Use [Blender 5.2 LTS](https://www.blender.org/releases/5-2/) for BLEND, FBX, OBJ or glTF input. Prepare the 14 named mesh roots with their intended pivots first. The converter embeds the model and orders the nodes for WL-19. GLB input can be normalised without Blender. The WL-19 supplies the physical joints and controls in-game.
 
 ```powershell
 python tools/convert_assets.py model loader.blend loader.glb --blender "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 python tools/convert_assets.py model loader-export.glb loader.glb
 ```
 
-Install Pillow 12.1 or later for thumbnails and greyscale heightmaps. Use FFmpeg on PATH, or pass its location with `--ffmpeg`, for local recordings such as MP3, FLAC, OGG and WAV. The audio converter writes mono PCM16 at 48 kHz under a supported clip name. Create the output directory before converting.
+The developer requirements include Pillow for thumbnails and greyscale heightmaps. Use FFmpeg on PATH, or pass its location with `--ffmpeg`, for local recordings such as MP3, FLAC, OGG and WAV. The audio converter writes mono PCM16 at 48 kHz under a supported clip name. Create the output directory before converting.
 
 ```powershell
-python -m pip install "Pillow>=12.1"
 python tools/convert_assets.py thumbnail preview.jpg thumbnail.png
 python tools/convert_assets.py audio hydraulic-recording.flac audio/Hydraulic_lift.wav
 python tools/convert_assets.py height terrain.png base-height.f32 --points-x 129 --points-z 129 --minimum -4 --maximum 32
@@ -99,6 +106,18 @@ python tools/modkit.py pack-placements cabins.csv --category Prefabs --target ma
 ```
 
 The checker validates package structure and checksums. Confirm prefab availability, map coordinates, model pivots and gameplay in the target map and runtime.
+
+### Run the dealer tests
+
+After the launcher prepares a full Steam 0.1.4.10 fleet runtime, run the local machine, EC530EL and trailer tests against that prepared executable. The developer requirements include Unicorn, which runs these checks without opening a game or save.
+
+```powershell
+$env:PYTHONPATH = "$PWD;$PWD\Vehicle Mod Loader;$PWD\Vehicle Mod Loader\Steam01410"
+$runtime = 'C:\Groundwork\Fleet Test\Groundwork Shared Vehicle Mods.exe'
+python 'Vehicle Mod Loader/Steam01410/tests/verify_dealer_01410.py' $runtime --previews
+python 'Vehicle Mod Loader/Steam01410/tests/verify_dealer_01410.py' $runtime --ec530el-only
+python 'Vehicle Mod Loader/Steam01410/tests/verify_dealer_01410.py' $runtime --trailers-only
+```
 
 ## File formats at a glance
 
@@ -188,25 +207,34 @@ Use the `wl19` runtime profile for a new loader. The schema also recognises `vol
 
 Import the archive, enable it and choose **Play solo**. The shared builder accepts up to ten distinct mod IDs in one session, including at most nine loaders without reserved slots and gives them separate dealer offers. Keep the same enabled set when reopening a shared save. If you change the set, test in a separate save first.
 
+That general-purpose loader workflow is for Steam 0.1.4.8. Steam 0.1.4.10 uses the specific vehicle adapters and reserved IDs in the current fleet. A new vehicle ID needs a runtime adapter and a dealer entry before it can spawn on 0.1.4.10.
+
 ### Reserve and check shop IDs
 
 Pick a permanent manifest `mod_id` and reserve a runtime shop ID that is unique within its dealer category. Keep the ID across releases and loadouts so saved equipment and multiplayer purchases resolve to the same model.
 
-On Steam 0.1.4.10, the [machine dealer](Vehicle%20Mod%20Loader/Steam01410/dealer_catalogue_01410.py) reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The [trailer and equipment dealer](Vehicle%20Mod%20Loader/Steam01410/uk_tipper_dealer_01410.py) reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries.
+On Steam 0.1.4.10, the [machine dealer](Vehicle%20Mod%20Loader/Steam01410/dealer_catalogue_01410.py) reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The [trailer and equipment dealer](Vehicle%20Mod%20Loader/Steam01410/uk_tipper_dealer_01410.py) reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
+
+With the five vehicle packages and Groundwork PTO downloaded into one folder, run the command below from the repository root. Use your own path for `$fleet`. The report gives the fixed shop IDs and SHA-256 hashes of the supplied archives. The checker verifies the relevant package and dependency data. For an encrypted package, use the matching release key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys` or use the release's bundled builder via `--author check-vehicle-ids`.
+
+```powershell
+$fleet = 'C:\Groundwork\Fleet Packages'
+python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 "$fleet\volvo-l120h.gwsvehicle" "$fleet\volvo-ec530el.gwsvehicle" "$fleet\scania-xt-6x4.gwsvehicle" "$fleet\man-hooklift.gwsmod" "$fleet\uk-aggregate-tipper.gwsmod" "$fleet\groundwork-pto.gwsmod"
+```
 
 For Steam 0.1.4.10 co-op, compare the launcher **Online co-op…** setup codes with the same worksite and packages enabled. Then test purchases, delivery and controls with a second player on a disposable host save. See the [co-op guide](docs/INSTALLING-MODS.md#play-online).
 
 On Steam 0.1.4.8, the [legacy release registry](runtime/vehicle_dealer_ids.py) reserves Volvo L120H at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Check those legacy packages and their exact archive hashes with the following command.
 
 ```powershell
-python tools/modkit.py check-vehicle-ids Volvo-L120H.gwsvehicle downloads/uk-aggregate-tipper.gwsmod downloads/groundwork-pto.gwsmod
+python tools/modkit.py check-vehicle-ids --game-version 0.1.4.8 Volvo-L120H.gwsvehicle uk-aggregate-tipper.gwsmod groundwork-pto.gwsmod
 ```
 
 The 0.1.4.8 runtime allocates published IDs first and excludes those slots from local loader allocation, even when the published loader is absent. The legacy release check rejects unregistered loaders. Local loadouts whose IDs differ from the old allocator get a separate save profile. Use the earlier launcher build to open a save that used that old layout.
 
 ### Native package dependency example
 
-The UK Aggregate Tipper uses platform trailer physics in Steam 0.1.4.8. Its `.gwsmod` manifest declares `runtime_role: "aggregate-tipper"` and `requires: ["groundwork-pto"]`. The MAN TGS Hooklift uses `runtime_role: "man-hooklift"` for its separate native adapter. When both vehicles share a session, the runtime builder stages one Groundwork PTO library. The [package reader](Vehicle%20Mod%20Loader/vehicle_tipper.py) checks the manifest, files and hashes for the supported native packages.
+The UK Aggregate Tipper uses platform trailer physics. Its `.gwsmod` manifest declares `runtime_role: "aggregate-tipper"` and `requires: ["groundwork-pto"]`. The MAN TGS Hooklift uses `runtime_role: "man-hooklift"` for its separate native adapter. The launcher's GitHub catalogue installs Groundwork PTO alongside either mod. When both vehicles share a Steam 0.1.4.10 session, the runtime builder stages one Groundwork PTO library. The [package reader](Vehicle%20Mod%20Loader/vehicle_tipper.py) checks the manifest, files and hashes for supported native packages.
 
 #### PTO profiles
 
@@ -296,7 +324,7 @@ In **Play**, choose the target map, tick the packages under **Session mods**, th
 
 ### Prepare your own static prop
 
-Use these steps to prepare an original mesh, such as a site office, fence or storage crate. You can export and check the model with any launcher version. The custom GLB workflow below requires a launcher build with Custom prop support.
+Use these steps to prepare an original mesh, such as a site office, fence or storage crate. The public launcher supports placement packages that refer to stock prefabs. Custom GLB prop import is a separate development workflow.
 
 1. **Set the size and pivot in Blender.** Work at real-world size in metres. Centre the prop horizontally around its placement origin and put its base at ground level. Apply rotation and scale, and check the dimensions before exporting. For an office, use the bottom centre of the building footprint as the origin.
 2. **Prepare the materials.** UV-unwrap the mesh and use image textures with Principled BSDF. Bake procedural materials to image textures before export. Check the surface from all sides and make sure the normals face outwards. [Blender glTF material and export guide](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html)
@@ -304,7 +332,9 @@ Use these steps to prepare an original mesh, such as a site office, fence or sto
 4. **Check the collision footprint.** The importer derives a single solid box from the model bounds. Use solid props such as crates or sealed sheds. Doorways and cavities within that box are blocked.
 5. **Keep a stable identity.** Give the prop a display name and choose a stable ID such as `my-quarry-office`. Keep the Blender project and exported GLB in your project folder. Reuse the ID when updating the model so existing placements can continue to refer to it.
 
-#### Import and test on a save copy
+#### Custom prop development workflow
+
+These steps describe the custom-prop prototype. The public launcher exposes the [Quarry Site Office save-copy workflow](docs/INSTALLING-MODS.md#load-the-quarry-site-office-on-a-playthrough-copy).
 
 1. In **Mods → Build mod…**, choose **Custom prop (GLB)**. Select your model and enter its name and stable ID. Use a static triangle mesh with embedded textures and no required glTF extensions. The maximum GLB size is 64 MiB. **Build and import** creates a `.gwsprop` package in the Prefabs library.
 2. Create a `slot-02.placements.json` file beside the numbered checkpoint you want to copy. Match its slot number and use the worksite ID from the map manifest. Give each placement a unique 32-character lowercase hexadecimal ID. The `asset` value is the package ID. Set the position in world metres and the heading to an integer from 0 to 359 degrees. Groundwork samples the terrain height at the X and Z coordinates.
@@ -325,7 +355,7 @@ Use these steps to prepare an original mesh, such as a site office, fence or sto
 }
 ```
 
-This development build supports the verified Steam 0.1.4.10 Playthrough map. It stages an isolated save and loads the prop into the existing worksite. The map archive keeps the same bytes. The launcher detail opens one custom prop package at a time. The launcher command `--placement-copy` takes the fleet executable, numbered checkpoint and up to three distinct `.gwsprop` packages. Live placement through the in-game tool menu is still planned.
+The prototype stages an isolated Steam 0.1.4.10 Playthrough save and loads the prop into the existing worksite. The public `--placement-copy` command takes a fleet executable and numbered checkpoint for the Quarry Site Office layout. Live placement through the in-game tool menu is still planned.
 
 ### Save-scoped placement design
 
@@ -357,11 +387,11 @@ For a library-only tool archive, the same root manifest layout is used with thes
 
 ## Author and validate a release
 
-1. Choose one category and start from the matching download. Use a ZIP reader to inspect an archive while keeping its original extension for import.
+1. Choose one category and start from the matching download. Use a ZIP reader to inspect unencrypted archives and keep their original extensions for import. Run `python tools/modkit.py check` on the finished packages, or pass `--author check` to the bundled builder.
 2. Give your mod a new, stable ID. Change the display name freely, but preserve the ID and category for updates. For maps, use the same rule for `slug`.
 3. Rebuild the archive with `manifest.json` directly at its root. Recompute payload checksums when you change a vehicle model or thumbnail. Use the map export tool to regenerate map data.
 4. Import into the launcher. Check the displayed name and category, then disable and enable the entry once. Restart the launcher and check that the setting persists. If distributing the file, repeat this with the file downloaded from the release.
-5. Playtest with a compatible runtime in a separate save. A successful import verifies the package contract. The game still needs to load the map or resolve the model and spawn the vehicle.
+5. Playtest with a compatible runtime in a separate save. For Steam 0.1.4.10 vehicle releases, verify the [dealer IDs and package hashes](#reserve-and-check-shop-ids). Check the archive downloaded from GitHub before publishing its catalogue entry. A successful import verifies the package contract. The game still needs to load the map or resolve the model and spawn the vehicle.
 
 Use the earliest failing step to narrow down what to inspect:
 

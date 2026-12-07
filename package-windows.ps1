@@ -43,7 +43,7 @@ Extract and open Groundwork Mod Launcher.exe. The runtime builder is built into 
 
 If the archive includes a Packages folder, add the packages you want through Mods. Select your worksite and enabled mods in Play. Vehicles with dealer entries can be bought in the game.
 
-To add vehicle mods to an existing worksite, open View saves, choose an empty slot and select Copy an existing save. Choose a compatible earlier save for the same worksite and play the copy with those mods enabled.
+To add vehicle mods to an existing worksite, use Your saves > Use existing save and follow the prompts to create a copy. Keep the original worksite and select the packages the copy requires. For the latest instructions, see https://github.com/DA-AshleyJ/groundwork-mod-launcher.
 
 Check the mod's release notes for its required game version.
 '@

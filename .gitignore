@@ -5,6 +5,7 @@
 *.gwsvehicle
 *.groundwork-simulator-map
 __pycache__/
+.venv/
 build/
 dist/
 MapPatch/

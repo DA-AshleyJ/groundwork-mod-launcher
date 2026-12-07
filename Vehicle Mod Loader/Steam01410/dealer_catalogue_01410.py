@@ -12,6 +12,7 @@ import sys
 
 import pefile
 from keystone import Ks, KS_ARCH_X86, KS_MODE_64
+from runtime.vehicle_dealer_ids import MAN_DEALER_ID, STEAM_01410_LOADER_IDS
 
 STEAM_01410 = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
 BASE = 0x140000000
@@ -35,10 +36,13 @@ class Offer:
     numbered_slug: bytes | None = None
 
 OFFERS = (
-    Offer(2, 9, 18, b"MAN TGS Hooklift", b"Hooklift truck", b"gwm00"),
-    Offer(28, 15, 9, b"Volvo L120H", b"Volvo L120H - Articulated wheel loader", b"gwm01", VOLVO_ID),
-    Offer(24, 18, 16, b"Scania G500 XT 6x4", b"Construction semi tractor with fifth wheel", b"gwm03", SCANIA_ID),
-    Offer(3, 25, 6, b"Volvo EC530EL", b"Tracked excavator with Volvo Dig Assist", b"gwm04", EC530EL_ID),
+    Offer(MAN_DEALER_ID, 9, 18, b"MAN TGS Hooklift", b"Hooklift truck", b"gwm00"),
+    Offer(STEAM_01410_LOADER_IDS["volvo-l120h"], 15, 9, b"Volvo L120H",
+          b"Volvo L120H - Articulated wheel loader", b"gwm01", VOLVO_ID),
+    Offer(STEAM_01410_LOADER_IDS["scania-xt-6x4"], 18, 16, b"Scania G500 XT 6x4",
+          b"Construction semi tractor with fifth wheel", b"gwm03", SCANIA_ID),
+    Offer(STEAM_01410_LOADER_IDS["volvo-ec530el"], 25, 6, b"Volvo EC530EL",
+          b"Tracked excavator with Volvo Dig Assist", b"gwm04", EC530EL_ID),
 )
 
 def aligned(value, alignment):

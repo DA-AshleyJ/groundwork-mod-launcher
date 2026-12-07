@@ -16,7 +16,12 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "Vehicle Mod Loader")]
 from vehicle_package import AUDIO_TARGETS, RUNTIMES, WL19_PARTS, _json, pack_vehicle, read_package, vehicle_payloads
-from runtime.vehicle_dealer_ids import RELEASE_DEALER_IDS, TIPPER_DEALER_ID, loader_offers
+from package_protection import is_protected
+from runtime.vehicle_dealer_ids import (
+    MAN_DEALER_ID, MAN_TRAILER_DEALER_IDS, RELEASE_DEALER_IDS,
+    STEAM_01410_LOADER_IDS, TIPPER_DEALER_ID, loader_offers,
+)
+from vehicle_man import MAN, drawbar_assets
 from vehicle_tipper import PTO, TIPPER, read_addon, validate_cargo_pair
 
 MAP = ".groundwork-simulator-map"
@@ -377,6 +382,8 @@ def check(path):
     extension = path.suffix.casefold()
     if extension == ".gwsvehicle":
         return read_package(path).name
+    if extension == ".gwsmod" and is_protected(path):
+        return read_addon(path).metadata["name"]
     if extension in (MAP, ".gwsmod"):
         with ZipFile(path) as archive:
             if extension == MAP:
@@ -396,7 +403,7 @@ def check(path):
 
 
 def release_vehicle_ids(args):
-    loaders = set()
+    loaders = {}
     addons = {}
     fingerprints = {}
     for path in args.paths:
@@ -404,7 +411,7 @@ def release_vehicle_ids(args):
         if extension == ".gwsvehicle":
             package = read_package(path)
             mod_id = package.mod_id
-            loaders.add(mod_id)
+            loaders[mod_id] = package
         elif extension == ".gwsmod":
             addon = read_addon(path)
             mod_id = addon.metadata["mod_id"]
@@ -416,20 +423,50 @@ def release_vehicle_ids(args):
         with path.open("rb") as stream:
             fingerprints[mod_id] = file_digest(stream, "sha256").hexdigest()
 
-    if (TIPPER in addons) != (PTO in addons):
-        raise ValueError("Include both UK Aggregate Tipper and Groundwork PTO")
-    actual = loader_offers(loaders)
     if TIPPER in addons:
+        if PTO not in addons:
+            raise ValueError("Include Groundwork PTO with the UK Aggregate Tipper")
         validate_cargo_pair(addons[TIPPER], addons[PTO])
-        actual[TIPPER] = TIPPER_DEALER_ID
+
+    if args.game_version == "0.1.4.10":
+        actual = steam_01410_dealer_ids(loaders, addons)
+    else:
+        if PTO in addons and TIPPER not in addons:
+            raise ValueError("Include both UK Aggregate Tipper and Groundwork PTO")
+        actual = legacy_dealer_ids(loaders, addons)
+    return json.dumps({"dealer_ids": actual, "package_sha256": fingerprints},
+                      indent=2, sort_keys=True)
+
+
+def legacy_dealer_ids(loaders, addons):
+    actual = loader_offers(loaders)
     for mod_id, dealer_id in actual.items():
         reserved_id = RELEASE_DEALER_IDS.get(mod_id)
         if reserved_id is None:
             raise ValueError(f"{mod_id} has no reserved release dealer ID")
         if dealer_id != reserved_id:
             raise ValueError(f"{mod_id} gets dealer ID {dealer_id} in this loadout; expected {reserved_id}")
-    return json.dumps({"dealer_ids": actual, "package_sha256": fingerprints},
-                      indent=2, sort_keys=True)
+    if TIPPER in addons:
+        actual[TIPPER] = TIPPER_DEALER_ID
+    return actual
+
+
+def steam_01410_dealer_ids(loaders, addons):
+    unsupported = sorted(loaders.keys() - STEAM_01410_LOADER_IDS.keys())
+    if unsupported:
+        raise ValueError("No Steam 0.1.4.10 dealer slot reserved for " + ", ".join(unsupported))
+    if "scania-xt-6x4" in loaders and not loaders["scania-xt-6x4"].rig:
+        raise ValueError("The Scania XT package requires its articulated tractor rig")
+    machines = {mod_id: STEAM_01410_LOADER_IDS[mod_id] for mod_id in loaders}
+    trailers = {TIPPER: TIPPER_DEALER_ID} if TIPPER in addons else {}
+    if MAN in addons:
+        if drawbar_assets(addons[MAN].payloads) is None:
+            raise ValueError("The MAN package needs the drawbar assets for Steam 0.1.4.10")
+        machines[MAN] = MAN_DEALER_ID
+        trailers.update(MAN_TRAILER_DEALER_IDS)
+    if len(set(machines.values())) != len(machines) or len(set(trailers.values())) != len(trailers):
+        raise ValueError("Two active offers have the same dealer ID in a category")
+    return machines | trailers
 
 
 def main(argv=None):
@@ -441,6 +478,8 @@ def main(argv=None):
     verify.add_argument("paths", type=Path, nargs="+")
     release_ids = commands.add_parser("check-vehicle-ids", help="verify release dealer IDs and print package hashes")
     release_ids.add_argument("paths", type=Path, nargs="+")
+    release_ids.add_argument("--game-version", choices=("0.1.4.8", "0.1.4.10"), default="0.1.4.8",
+                             help="Steam build to check (defaults to 0.1.4.8 for legacy scripts)")
     for command, description in (
         ("pack-vehicle", "validate vehicle model, rig, thumbnail and audio"),
         ("pack-map", "validate or package a map export folder or ZIP"),

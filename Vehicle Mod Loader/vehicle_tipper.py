@@ -1,4 +1,4 @@
-"""Read the two verified packages for the released 0.1.4.8 tipper."""
+"""Read and validate the shared vehicle add-on packages."""
 
 from dataclasses import dataclass
 from hashlib import sha256

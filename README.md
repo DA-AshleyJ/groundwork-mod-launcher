@@ -22,11 +22,11 @@ To add mods to an existing **MAIN MAP v2** save, select your mods and open **You
 
 ## Build locally
 
-1. On Windows, install Python 3.14, the packages in `requirements-build.txt`, the .NET Framework 4.x compiler and Visual Studio C++ x64 build tools.
+1. On Windows, use 64-bit Python 3.14, the .NET Framework 4.x compiler and Visual Studio C++ x64 build tools. Install [the pinned build requirements](requirements-build.txt), or use [the developer requirements](tools/requirements-dev.txt) for the asset converters and dealer tests as well.
 2. Run `build.ps1`. The standalone executable is written to `Vehicle Mod Loader/Groundwork Mod Launcher.exe`.
 3. Point **Launcher settings** at your own Steam game folder. The launcher builds sessions from that installation.
 
-To build the fleet installer, pass `-FleetPackagesDirectory` to `build.ps1` with release packages named by their mod IDs. The build validates and embeds those files.
+To build the fleet installer, pass `-FleetPackagesDirectory` to `build.ps1` with release packages named by their mod IDs. The build validates and embeds those files and produces the Windows uninstaller. Use `package-windows.ps1` to create an optional ZIP with the standalone launcher. `package-combined.ps1` builds the legacy Steam 0.1.4.8 combined preview.
 
 To bundle a key for your own public release, pass its absolute path to the build with `-ReleaseKeyFile`. Use the 32-byte, SHA-256-named file emitted by `--generate-package-key`. Anyone with the resulting build can retrieve the bundled key.
 
