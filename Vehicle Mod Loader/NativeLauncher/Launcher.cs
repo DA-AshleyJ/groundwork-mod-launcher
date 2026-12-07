@@ -318,8 +318,11 @@ namespace GroundworkLauncher {
                         old.FileLength == info.Length ? old : Inspect(path, category, old);
                     Stamp(mod, info);
                     mod.Enabled = old != null && old.Enabled && Key(old) == Key(mod) && GameMod(mod);
-                    if (selected.ContainsKey(Key(mod))) {
-                        issues.Add(Path.GetFileName(path) + ": duplicate ID " + mod.Id + ".");
+                    Mod active;
+                    if (selected.TryGetValue(Key(mod), out active)) {
+                        // Import keeps superseded packages available for older saves.
+                        if (!known.ContainsKey(active.File) || !IsLibraryRevision(active, mod))
+                            issues.Add(Path.GetFileName(path) + ": duplicate ID " + mod.Id + ".");
                         continue;
                     }
                     selected.Add(Key(mod), mod);
@@ -331,6 +334,22 @@ namespace GroundworkLauncher {
             settings.PendingImports = pending;
             return issues;
         }
+        static bool IsLibraryRevision(Mod active, Mod other) {
+            string extension = Path.GetExtension(active.File);
+            if (AutoCategory(active.File) != "All mods" || !SameFile(extension, Path.GetExtension(other.File)))
+                return false;
+            string canonical = active.Id + extension;
+            foreach (var mod in new[] { active, other }) {
+                string name = Path.GetFileName(mod.File);
+                if (SameFile(name, canonical)) continue;
+                if (!name.StartsWith(active.Id + "-", StringComparison.OrdinalIgnoreCase) ||
+                    name.Length != canonical.Length + 17 ||
+                    !SameFile(name, active.Id + "-" + Hash(mod.File).Substring(0, 16) + extension))
+                    return false;
+            }
+            return true;
+        }
+
         Mod Inspect(string source, string selectedCategory, Mod previous = null) {
             string extension = Path.GetExtension(source).ToLowerInvariant();
             string category = selectedCategory, name = Path.GetFileNameWithoutExtension(source), id = "", target = "", role = "";
