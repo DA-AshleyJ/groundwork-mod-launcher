@@ -1266,6 +1266,7 @@ namespace GroundworkLauncher {
             }
             UpdateImage(mod);
             githubMods.Enabled = !busy;
+            pendingMods.Enabled = pendingLauncher.Enabled = !busy;
             uninstall.Enabled = !busy && mod != null;
             toggle.Visible = mod != null && InGame(mod);
             toggle.Text = mod != null && mod.Enabled ? "Disable" : "Enable";
@@ -1412,7 +1413,10 @@ namespace GroundworkLauncher {
             } catch (Exception error) {
                 settings.Mods = previous; settings.PendingImports = pending; footer.Text = error.Message;
             }
-            finally { busy = false; ShowCategory(category); }
+            finally {
+                busy = false; ShowCategory(category);
+                if (checkedCatalogue != null) ShowGitHubUpdateCount(checkedCatalogue);
+            }
         }
         void ShowMessages(string heading, IEnumerable<string> messages) {
             using (var dialog = new Form { Text = heading, StartPosition = FormStartPosition.CenterParent,
@@ -1717,7 +1721,7 @@ namespace GroundworkLauncher {
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            if (!FleetSetup.Start(args)) Application.Run(new Launcher());
+            if (!FleetSetup.ApplyLauncherUpdate(args) && !FleetSetup.Start(args)) Application.Run(new Launcher());
         }
     }
 }

@@ -8,7 +8,9 @@ using System.Windows.Forms;
 namespace GroundworkLauncher {
     internal sealed partial class Launcher {
         Button checkUpdates;
-        string launcherUpdateUrl;
+        Button pendingMods, pendingLauncher;
+        GitHubCatalogue checkedCatalogue;
+        GitHubLauncherUpdate launcherUpdate;
 
         async Task CheckForGitHubUpdates(bool manual) {
             if (!checkUpdates.Enabled) return;
@@ -19,7 +21,7 @@ namespace GroundworkLauncher {
             bool launcherChecked = false, modsChecked = false;
             int updates = 0;
             try {
-                launcherUpdateUrl = await release;
+                launcherUpdate = await release;
                 launcherChecked = true;
             } catch (Exception) { }
             try {
@@ -29,30 +31,54 @@ namespace GroundworkLauncher {
                 modsChecked = true;
             } catch (Exception) { }
             if (IsDisposed) return;
-            checkUpdates.Text = launcherUpdateUrl == null ? "Check for updates" : "Launcher update available";
+            checkUpdates.Text = "Check for updates";
+            pendingLauncher.Visible = launcherUpdate != null;
             checkUpdates.Enabled = true;
             if (manual) {
                 if (!launcherChecked || !modsChecked) footer.Text = "Could not complete the GitHub update check. Try again.";
-                else if (launcherUpdateUrl != null) footer.Text = "A new launcher is available. Open the release to download it.";
+                else if (launcherUpdate != null) footer.Text = "A launcher update is ready.";
                 else footer.Text = updates == 0 ? "Your launcher and installed mods are current."
                     : updates + (updates == 1 ? " mod update available in GitHub mods." : " mod updates available in GitHub mods.");
             }
         }
 
         int ShowGitHubUpdateCount(GitHubCatalogue catalogue) {
-            int count = catalogue.Packages.Count(package => {
-                var installed = InstalledPackage(package);
-                return installed != null && !Store.MatchesRelease(installed, package);
-            });
+            checkedCatalogue = catalogue;
+            int count = PendingPackages(catalogue).Length;
             githubMods.Text = count == 0 ? "GitHub mods" : "GitHub mods (" + count + " updates)";
+            pendingMods.Text = count + (count == 1 ? " mod update" : " mod updates");
+            pendingMods.Visible = count > 0;
             return count;
         }
 
+        GitHubPackage[] PendingPackages(GitHubCatalogue catalogue) {
+            return catalogue.Packages.Where(package => {
+                var installed = InstalledPackage(package);
+                return installed != null && catalogue.InstallOrder(package)
+                    .Any(entry => !Store.MatchesRelease(InstalledPackage(entry), entry));
+            }).ToArray();
+        }
+
         async Task OpenLauncherUpdate() {
-            if (launcherUpdateUrl == null) await CheckForGitHubUpdates(true);
-            if (launcherUpdateUrl == null || IsDisposed) return;
-            try { Process.Start(new ProcessStartInfo(launcherUpdateUrl) { UseShellExecute = true }); }
-            catch (Exception error) { footer.Text = error.Message; }
+            if (busy || launcherUpdate == null) return;
+            var update = launcherUpdate;
+            busy = true; ShowDetail();
+            footer.Text = "Downloading and verifying the launcher update…";
+            try {
+                string staged = await Task.Run(() => GitHubCatalogue.DownloadLauncher(update, store.Home,
+                    String.Equals(Application.ExecutablePath, Installation.LauncherPath, StringComparison.OrdinalIgnoreCase)));
+                int pid = Process.GetCurrentProcess().Id;
+                using (var ready = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset,
+                        "Local\\GroundworkUpdate-" + pid)) {
+                    string args = "--apply-launcher-update " + pid + " \"" + Application.ExecutablePath + "\"";
+                    using (var updater = Process.Start(new ProcessStartInfo(staged, args) { UseShellExecute = false })) {
+                        if (!await Task.Run(() => ready.WaitOne(8000)))
+                            throw new InvalidOperationException("The launcher updater did not start.");
+                    }
+                }
+                Close();
+            } catch (Exception error) { footer.Text = error.Message; }
+            finally { busy = false; if (!IsDisposed) ShowDetail(); }
         }
 
         Mod InstalledPackage(GitHubPackage package) {
@@ -62,7 +88,7 @@ namespace GroundworkLauncher {
         void BrowseGitHubMods() {
             if (busy) return;
             using (var dialog = new Form { Text = "GitHub mods", StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(650, 411), MinimumSize = new Size(510, 360),
+                ClientSize = new Size(720, 440), MinimumSize = new Size(650, 360),
                 Padding = new Padding(18), BackColor = Sidebar, ForeColor = Ink, MinimizeBox = false }) {
                 var layout = Stack(SizeType.Percent, SizeType.AutoSize, SizeType.AutoSize);
                 var packages = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
@@ -75,10 +101,11 @@ namespace GroundworkLauncher {
                 status.Margin = new Padding(0, 9, 0, 9);
                 var buttons = Inline();
                 var install = Action("Install", true);
+                var updateAll = Action("Update all", true);
                 var remove = Action("Uninstall");
                 var refresh = Action("Refresh");
                 var close = Action("Close");
-                buttons.Controls.AddRange(new Control[] { install, remove, refresh, close });
+                buttons.Controls.AddRange(new Control[] { updateAll, install, remove, refresh, close });
                 layout.Controls.Add(packages, 0, 0);
                 layout.Controls.Add(status, 0, 1);
                 layout.Controls.Add(buttons, 0, 2);
@@ -97,6 +124,9 @@ namespace GroundworkLauncher {
                     install.Enabled = !working && package != null && catalogue.InstallOrder(package)
                         .Any(entry => !Store.MatchesRelease(InstalledPackage(entry), entry));
                     remove.Enabled = !working && installed != null;
+                    int count = catalogue == null ? 0 : PendingPackages(catalogue).Length;
+                    updateAll.Enabled = !working && count > 0;
+                    updateAll.Text = count == 0 ? "Update all" : "Update all (" + count + ")";
                     refresh.Enabled = close.Enabled = !working;
                 };
                 Action update = () => {
@@ -123,14 +153,33 @@ namespace GroundworkLauncher {
                     working = true; status.Text = "Checking GitHub…"; buttonsState();
                     try {
                         catalogue = await Task.Run(() => GitHubCatalogue.Read());
-                        ShowGitHubUpdateCount(catalogue);
-                        status.Text = "Choose a mod to install, update or uninstall.";
+                        int count = ShowGitHubUpdateCount(catalogue);
+                        status.Text = count == 0 ? "Installed mods are current." : updateAll.Text + " to update your installed mods.";
                     } catch (Exception error) {
                         status.Text = "Could not reach the GitHub catalogue. " + error.Message;
                     } finally { working = false; update(); }
                 };
                 packages.SelectedIndexChanged += delegate { buttonsState(); };
                 refresh.Click += async delegate { await load(); };
+                updateAll.Click += async delegate {
+                    if (working || catalogue == null) return;
+                    var targets = PendingPackages(catalogue);
+                    if (targets.Length == 0) return;
+                    working = true; buttonsState();
+                    status.Text = "Downloading and verifying mod updates…";
+                    try {
+                        store.EnsureModsFolder(settings);
+                        var required = targets.SelectMany(catalogue.InstallOrder).GroupBy(item => item.Key)
+                            .Select(group => group.First()).Where(item =>
+                                !Store.MatchesRelease(InstalledPackage(item), item)).ToArray();
+                        var files = await Task.Run(() => required.Select(store.FetchGitHubPackage).ToArray());
+                        await ImportFiles(files, "All mods");
+                        int remaining = PendingPackages(catalogue).Length;
+                        status.Text = remaining == 0 ? "Installed mods are current." :
+                            remaining + " mod updates still pending. " + footer.Text;
+                    } catch (Exception error) { status.Text = error.Message; }
+                    finally { working = false; ShowGitHubUpdateCount(catalogue); update(); }
+                };
                 install.Click += async delegate {
                     var target = selected();
                     if (working || target == null) return;
@@ -147,14 +196,14 @@ namespace GroundworkLauncher {
                             target.Name + " is installed." : footer.Text;
                     } catch (Exception error) {
                         status.Text = error.Message;
-                    } finally { working = false; update(); }
+                    } finally { working = false; ShowGitHubUpdateCount(catalogue); update(); }
                 };
                 remove.Click += async delegate {
                     var installed = InstalledPackage(selected());
                     if (working || installed == null) return;
                     working = true; buttonsState();
                     try { await UninstallPackage(installed, dialog); status.Text = footer.Text; }
-                    finally { working = false; update(); }
+                    finally { working = false; ShowGitHubUpdateCount(catalogue); update(); }
                 };
                 dialog.FormClosing += delegate(object sender, FormClosingEventArgs e) { e.Cancel = working; };
                 dialog.Shown += async delegate { await load(); };
