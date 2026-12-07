@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -37,7 +38,7 @@ namespace GroundworkLauncher {
         public List<Mod> PendingImports { get; set; }
         public Settings() {
             Game = @"C:\Program Files (x86)\Steam\steamapps\common\Groundwork Simulator";
-            MapRuntime = ""; Window = "1280x800"; Slot = 10; Safe = true;
+            MapRuntime = ""; Window = Store.DefaultWindowSize; Slot = 10; Safe = true;
             Mods = new List<Mod>(); PendingImports = new List<Mod>();
         }
     }
@@ -45,7 +46,26 @@ namespace GroundworkLauncher {
         internal const string ControlDialRole = "control-dial";
         public static readonly string[] Categories = {"Scripts / Tools", "Maps", "Vehicles",
             "Items", "Production Facilities", "Prefabs"};
-        public static readonly string[] Sizes = {"1024x700", "1280x800", "1600x900", "1920x1080"};
+        internal const string DefaultWindowSize = "1280x800";
+        internal const string UseGameDisplaySetting = "Use game setting";
+        internal const string InvalidWindowSize = "Enter a window size like 1920x1080. Each dimension must be between 1 and 16384.";
+        const int MaxWindowDimension = 16384;
+        public static readonly string[] Sizes = {
+            UseGameDisplaySetting, "1024x700", "1280x720", DefaultWindowSize, "1366x768", "1600x900",
+            "1920x1080", "1920x1200", "2560x1080", "2560x1440", "2560x1600", "2880x1800",
+            "3440x1440", "3840x1080", "3840x1600", "3840x2160", "5120x1440", "5120x2160", "7680x2160"
+        };
+        public static string ParseWindowSize(string value) {
+            string text = (value ?? "").Trim();
+            if (String.Equals(text, UseGameDisplaySetting, StringComparison.OrdinalIgnoreCase))
+                return UseGameDisplaySetting;
+            var match = Regex.Match(text, @"\A([0-9]{1,5})\s*[xX×]\s*([0-9]{1,5})\z");
+            if (!match.Success) return null;
+            int width = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            int height = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+            if (Math.Min(width, height) < 1 || Math.Max(width, height) > MaxWindowDimension) return null;
+            return String.Format(CultureInfo.InvariantCulture, "{0}x{1}", width, height);
+        }
         public readonly string Home;
         public readonly string Base;
         readonly string saves;
@@ -1348,11 +1368,12 @@ namespace GroundworkLauncher {
             var slotSelector = SlotSelector(worksite, vehicles);
             int slot = SelectedSoloSlot(slotSelector);
             string difficulty = (string)mapDifficulty.SelectedItem;
-            string window = (string)sessionWindow.SelectedItem;
+            string window = legacy ? Store.UseGameDisplaySetting : Store.ParseWindowSize(sessionWindow.Text);
             bool safe = sessionSafe.Checked;
-            string options = " --window-size " + window + (safe ? " --safe-mode" : "");
             busy = true; footer.Text = "Preparing game files…"; ShowDetail();
             try {
+                if (window == null) throw new ArgumentException(Store.InvalidWindowSize);
+                string options = DisplayArguments(window, safe);
                 if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto()))
                     throw new InvalidOperationException("Enable Groundwork PTO for the UK Aggregate Tipper.");
                 var packages = maps.Concat(vehicles).ToList();
@@ -1391,10 +1412,16 @@ namespace GroundworkLauncher {
                     legacy ? "Game started. Choose your map in New Game." :
                     manSession ? "MAN session started. Select your slot in Load Existing Game." :
                     slot == 0 ? "Opened the Groundwork menu." :
-                    "Started " + worksite.Name + " in slot " + slot.ToString("00") + " at " + window + ".";
+                    "Started " + worksite.Name + " in slot " + slot.ToString("00") +
+                        (window == Store.UseGameDisplaySetting ? "." : " at " + window + ".");
             } catch (Exception error) {
                 footer.Text = error.Message; ShowMessages("Could not start Groundwork", new[] {error.Message});
             } finally { busy = false; ShowDetail(); }
+        }
+
+        static string DisplayArguments(string window, bool safe) {
+            string size = window == Store.UseGameDisplaySetting ? "" : " --window-size " + window;
+            return size + (safe ? " --safe-mode" : "");
         }
 
         static string SessionArguments(bool legacy, bool openSave, int slot, string difficulty, string options) {
@@ -1510,8 +1537,7 @@ namespace GroundworkLauncher {
                 dialog.Controls.Add(table);
                 var game = FolderField(table, 0, "Steam game folder", settings.Game, dialog);
                 var map = FolderField(table, 1, "Legacy map copy (optional)", settings.MapRuntime, dialog);
-                var size = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 145 };
-                size.Items.AddRange(Store.Sizes); size.SelectedItem = Store.Sizes.Contains(settings.Window) ? settings.Window : Store.Sizes[1];
+                var size = WindowSizeSelector(settings.Window);
                 var safe = new CheckBox { AutoSize = true, Checked = settings.Safe, Text = "Start vehicle sessions in safe mode" };
                 table.Controls.Add(TextLabel("Game window size", 10, Ink), 0, 2); table.Controls.Add(size, 1, 2);
                 table.Controls.Add(safe, 1, 3);
@@ -1532,6 +1558,8 @@ namespace GroundworkLauncher {
                 var apply = Action("Save settings", true); table.Controls.Add(apply, 1, 6);
                 apply.Click += async delegate {
                     try {
+                        string window = Store.ParseWindowSize(size.Text);
+                        if (window == null) throw new ArgumentException(Store.InvalidWindowSize);
                         if (!File.Exists(Path.Combine(game.Text, "game.exe"))) throw new IOException("Select the Steam folder containing game.exe.");
                         string steamFolder = Path.GetFullPath(game.Text);
                         string mapFolder = map.Text.Trim();
@@ -1544,7 +1572,7 @@ namespace GroundworkLauncher {
                                 throw new IOException("Select the separate 0.1.4.7 folder containing game.exe and assets\\assets.pak.");
                         }
                         var next = new Settings { Game = steamFolder, MapRuntime = mapFolder,
-                            Slot = settings.Slot, Window = (string)size.SelectedItem, Safe = safe.Checked,
+                            Slot = settings.Slot, Window = window, Safe = safe.Checked,
                             Mods = settings.Mods, PendingImports = settings.PendingImports };
                         store.EnsureModsFolder(next);
                         bool changedGame = !String.Equals(store.ModsFolder(settings), store.ModsFolder(next),
@@ -1552,7 +1580,7 @@ namespace GroundworkLauncher {
                         bool defaultsChanged = next.Window != settings.Window || next.Safe != settings.Safe;
                         store.Save(next); settings = next;
                         if (defaultsChanged) {
-                            sessionWindow.SelectedIndex = Array.IndexOf(Store.Sizes, next.Window);
+                            sessionWindow.Text = next.Window;
                             sessionSafe.Checked = next.Safe;
                         }
                         if (changedGame) sessionSelections.Clear();

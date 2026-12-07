@@ -11,6 +11,8 @@ For individual mods, open the [standalone launcher](https://github.com/DA-Ashley
 
 [Using the mods](#using-the-mods) · [Set up a play session](#choose-the-right-game-session) · [Make a mod](../MOD-AUTHORING.md)
 
+To change the display for one session, use **Play → Window size**. Pick a preset such as 720p, 1080p, 1440p, 4K, 16:10 or ultrawide, or type a custom size like `3000x1250`. Select **Use game setting** to use Groundwork's own display settings. Set your default under **Launcher settings → Game window size**.
+
 ## First launch
 
 For a manual install, download and run the [standalone launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). No Python installation is required. Developers can also [build from source](../README.md#build-locally).

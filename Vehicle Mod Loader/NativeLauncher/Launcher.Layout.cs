@@ -17,7 +17,8 @@ namespace GroundworkLauncher {
         TableLayoutPanel recentSaves;
         Panel mapArtwork;
         Label librarySummary;
-        LauncherSelector saveSlot, mapSlot, stockSlot, sessionWindow;
+        LauncherSelector saveSlot, mapSlot, stockSlot;
+        ComboBox sessionWindow;
         TableLayoutPanel sessionOptions, soloSlotField, difficultyField;
         CheckBox sessionSafe;
         Button onlinePlay, saveInfoButton;
@@ -276,6 +277,18 @@ namespace GroundworkLauncher {
             else playWorkspace.BringToFront();
         }
 
+        static ComboBox WindowSizeSelector(string current) {
+            var selector = new ComboBox {
+                AccessibleName = "Game window size",
+                AccessibleDescription = "Choose a preset or type a width and height such as 1920x1080.",
+                DropDownStyle = ComboBoxStyle.DropDown, Dock = DockStyle.Top, Margin = Padding.Empty,
+                FlatStyle = FlatStyle.Flat, BackColor = Line, ForeColor = Ink, MaxDropDownItems = 12, MaxLength = 32
+            };
+            selector.Items.AddRange(Store.Sizes);
+            selector.Text = Store.ParseWindowSize(current) ?? Store.DefaultWindowSize;
+            return selector;
+        }
+
         sealed class LauncherSelector : ComboBox {
             bool updatingChoices;
 
@@ -474,8 +487,7 @@ namespace GroundworkLauncher {
             };
             difficultyField = SessionField("Difficulty", mapDifficulty, false);
             sessionOptions.Controls.Add(difficultyField, 1, 0);
-            sessionWindow = Selector("Game window size", Store.Sizes);
-            sessionWindow.SelectedIndex = Store.Sizes.Contains(settings.Window) ? Array.IndexOf(Store.Sizes, settings.Window) : 1;
+            sessionWindow = WindowSizeSelector(settings.Window);
             sessionOptions.Controls.Add(SessionField("Window size", sessionWindow, true), 0, 1);
             sessionSafe = new CheckBox { Text = "Safe graphics", Checked = settings.Safe, AutoSize = true,
                 ForeColor = Ink, Margin = new Padding(1, 5, 0, 0) };
