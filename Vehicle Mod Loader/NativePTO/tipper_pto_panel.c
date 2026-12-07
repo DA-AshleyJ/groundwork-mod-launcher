@@ -6,8 +6,8 @@
 #include <stdlib.h>
 #include <wchar.h>
 
-enum { WIDTH = 356, HEIGHT = 197, GAUGE_HEIGHT = 56, PAYLOAD_HEIGHT = 38,
-       LOADING_WIDTH = 294, LOADING_HEIGHT = 83, HOOKLIFT_ROWS_TOP = 119, HOOKLIFT_LINE_HEIGHT = 20 };
+enum { WIDTH = 320, LOADING_WIDTH = 294, LOADING_HEIGHT = 83,
+       CONTROL_ROWS_TOP = 119, CONTROL_LINE_HEIGHT = 20 };
 
 static wchar_t hooklift_prompt[160];
 static wchar_t hooklift_title[64] = L"Hooklift PTO";
@@ -63,65 +63,73 @@ static struct {
     PtoBindings bindings;
 } panel;
 
-struct HookliftRow { const wchar_t *binding, *action; };
+struct ControlRow { const wchar_t *binding, *action; };
 
-static int hooklift_rows(const PtoReading *reading, struct HookliftRow rows[9]) {
+static int control_rows(const PtoReading *reading, struct ControlRow rows[9]) {
+    if (!panel.hooklift) {
+        rows[0] = (struct ControlRow){L"Equipment", reading->pto ? L"Stop PTO to return to driving" : L"Engage PTO"};
+        rows[1] = (struct ControlRow){panel.bindings.key[START_RAISE], L"Raise bed"};
+        rows[2] = (struct ControlRow){panel.bindings.key[SELECT_HOLD], L"Hold bed"};
+        rows[3] = (struct ControlRow){panel.bindings.key[START_LOWER], L"Lower bed"};
+        rows[4] = (struct ControlRow){panel.bindings.key[TOGGLE_PANEL], L"Toggle panel"};
+        return 5;
+    }
     const unsigned actions = reading->hooklift_actions;
     const BOOL radial = (actions & PTO_DRAWBAR_RADIAL) != 0;
     const BOOL trailer = reading->control_target == PTO_TRAILER;
     int count = 0;
     if (reading->tipper_pto || reading->drawbar_pto) {
-        rows[count++] = (struct HookliftRow){L"I / stick right",
+        rows[count++] = (struct ControlRow){L"I / stick right",
             reading->drawbar_pto ? L"Load the flatbed" : L"Raise the tipper"};
-        rows[count++] = (struct HookliftRow){L"K / stick left",
+        rows[count++] = (struct ControlRow){L"K / stick left",
             reading->drawbar_pto ? L"Lower the flatbed" : L"Lower the tipper"};
-        rows[count++] = (struct HookliftRow){L"Equipment", L"Stop PTO to return to driving"};
+        rows[count++] = (struct ControlRow){L"Equipment", L"Stop PTO to return to driving"};
         return count;
     }
     if (trailer) {
-        rows[count++] = (struct HookliftRow){L"I / stick right", L"Load flatbed"};
-        rows[count++] = (struct HookliftRow){L"K / stick left", L"Lower arm or flatbed"};
+        rows[count++] = (struct ControlRow){L"I / stick right", L"Load flatbed"};
+        rows[count++] = (struct ControlRow){L"K / stick left", L"Lower arm or flatbed"};
         if (actions & PTO_BODY_CONNECT)
-            rows[count++] = (struct HookliftRow){radial ? L"F6 / Equipment" : L"F6", L"Connect / release flatbed"};
+            rows[count++] = (struct ControlRow){radial ? L"F6 / Equipment" : L"F6", L"Connect / release flatbed"};
         if (actions & PTO_TRAILER_STEERING)
-            rows[count++] = (struct HookliftRow){L"Equipment", L"Lock / unlock trailer steering"};
+            rows[count++] = (struct ControlRow){L"Equipment", L"Lock / unlock trailer steering"};
     } else {
-        rows[count++] = (struct HookliftRow){NULL, reading->pto ? hooklift_arm : hooklift_idle};
+        rows[count++] = (struct ControlRow){NULL, reading->pto ? hooklift_arm : hooklift_idle};
         if (actions & PTO_BODY_CONNECT)
-            rows[count++] = (struct HookliftRow){hooklift_connect_key, hooklift_connect_label};
+            rows[count++] = (struct ControlRow){hooklift_connect_key, hooklift_connect_label};
         if (actions & PTO_BODY_RELEASE)
-            rows[count++] = (struct HookliftRow){hooklift_connect_key, hooklift_release_label};
+            rows[count++] = (struct ControlRow){hooklift_connect_key, hooklift_release_label};
         if (actions & PTO_BODY_TIP)
-            rows[count++] = (struct HookliftRow){L"Equipment", L"Select Bulk Tipper"};
+            rows[count++] = (struct ControlRow){L"Equipment", L"Select Bulk Tipper"};
         if (actions & PTO_BODY_TAILGATE)
-            rows[count++] = (struct HookliftRow){hooklift_tailgate_key, L"Toggle tailgate"};
+            rows[count++] = (struct ControlRow){hooklift_tailgate_key, L"Toggle tailgate"};
         if (actions & PTO_DRAWBAR_HITCH)
-            rows[count++] = (struct HookliftRow){
+            rows[count++] = (struct ControlRow){
                 radial ? hooklift_drawbar_keys : hooklift_connect_key,
                 reading->control_target == PTO_TRUCK_WITH_TRAILER
                     ? L"Unhitch drawbar with PTO off" : L"Hitch drawbar with PTO off"};
     }
     if (actions & PTO_BODY_SECURE)
-        rows[count++] = (struct HookliftRow){hooklift_cargo_key, hooklift_cargo_label};
+        rows[count++] = (struct ControlRow){hooklift_cargo_key, hooklift_cargo_label};
     if (reading->pto)
-        rows[count++] = (struct HookliftRow){L"Equipment", L"PTO off to return to driving"};
+        rows[count++] = (struct ControlRow){L"Equipment", L"PTO off to return to driving"};
     if (hooklift_prompt[0])
-        rows[count++] = (struct HookliftRow){NULL, hooklift_prompt};
+        rows[count++] = (struct ControlRow){NULL, hooklift_prompt};
     return count;
 }
 
 static int panel_height(void) {
-    if (panel.hooklift) {
-        struct HookliftRow rows[9];
-        return HOOKLIFT_ROWS_TOP + HOOKLIFT_LINE_HEIGHT * hooklift_rows(&panel.reading, rows) + 11;
-    }
     if (panel.reading.cargo_only) return LOADING_HEIGHT;
-    return HEIGHT - (panel.settings.compact ? GAUGE_HEIGHT : 0) +
-        (panel.reading.payload_unit != PTO_PAYLOAD_UNAVAILABLE ? PAYLOAD_HEIGHT : 0);
+    struct ControlRow rows[9];
+    int count = control_rows(&panel.reading, rows);
+    if (!panel.hooklift) {
+        count += panel.reading.payload_unit != PTO_PAYLOAD_UNAVAILABLE;
+        count += !panel.settings.compact;
+    }
+    return CONTROL_ROWS_TOP + CONTROL_LINE_HEIGHT * count + 11;
 }
 
 static int panel_width(void) {
-    if (panel.hooklift) return 320;
     return panel.reading.cargo_only ? LOADING_WIDTH : WIDTH;
 }
 
@@ -157,14 +165,6 @@ static void meter(HDC dc, int x, int y, int width, int height, double ratio, COL
         rounded(dc, x, y, filled, height, 3, accent, accent);
 }
 
-static void metric(HDC dc, int x, const wchar_t *name, const wchar_t *value,
-                   double ratio, COLORREF accent, HFONT small, HFONT value_font) {
-    rounded(dc, x, 91, 105, 50, 8, well, well);
-    label(dc, name, (RECT){x+9, 95, x+96, 111}, small, muted, DT_LEFT);
-    label(dc, value, (RECT){x+9, 110, x+96, 131}, value_font, ink, DT_LEFT);
-    meter(dc, x+9, 132, 87, 3, ratio, accent);
-}
-
 static void paint_loading(HDC dc, HFONT small, HFONT number) {
     const double ratio = fill_ratio((double)panel.reading.payload/TIPPER_CAPACITY_M3);
     wchar_t amount[32], capacity[28], percent[8];
@@ -178,79 +178,16 @@ static void paint_loading(HDC dc, HFONT small, HFONT number) {
     meter(dc, 14, 68, 266, 6, ratio, yellow);
 }
 
-static void paint_bindings(HDC dc, int top, HFONT small, HFONT key_font) {
-    static const wchar_t *const actions[ACTION_COUNT] = {
-        L"Toggle PTO", L"Raise bed", L"Hold bed", L"Lower bed", L"Panel"
-    };
-    for (int i=0;i<ACTION_COUNT;i++) {
-        const int x = 14 + 66*i;
-        rounded(dc, x, top, 62, 23, 6, well, border);
-        label(dc, panel.bindings.key[i], (RECT){x+3, top, x+59, top+23}, key_font,
-              i == TOGGLE_PANEL ? yellow : ink, DT_CENTER | DT_END_ELLIPSIS);
-        label(dc, actions[i], (RECT){x, top+25, x+62, top+43}, small,
-              muted, DT_CENTER);
-    }
-}
-
-static void paint_controls(HDC dc, HFONT title, HFONT small, HFONT value_font, HFONT number) {
-    const COLORREF status = panel.reading.pto ? green : muted;
-    label(dc, L"TIPPER PTO", (RECT){14, 7, 160, 31}, title, ink, DT_LEFT);
-    rounded(dc, 257, 15, 8, 8, 8, status, status);
-    label(dc, panel.reading.pto ? L"ENGAGED" : L"OFF",
-          (RECT){274, 7, 342, 31}, small, status, DT_LEFT);
-
-    rounded(dc, 14, 37, 328, 47, 8, well, well);
-    label(dc, L"BED ANGLE", (RECT){24, 39, 117, 55}, small, muted, DT_LEFT);
-    wchar_t angle[24];
-    swprintf_s(angle, _countof(angle), L"%u.%u\x00b0",
-               panel.reading.angle_tenths/10, panel.reading.angle_tenths%10);
-    label(dc, angle, (RECT){24, 53, 117, 80}, number, ink, DT_LEFT);
-    const wchar_t *directions[] = {L"RAISE", L"HOLD", L"LOWER"};
-    const int active = 1-panel.reading.direction;
-    for (int i=0;i<3;i++) {
-        const int x = 127 + i*69;
-        if (active == i)
-            rounded(dc, x, 52, 65, 22, 5, yellow, yellow);
-        label(dc, directions[i], (RECT){x, 52, x+65, 74}, small,
-              active == i ? panel_colour : muted, DT_CENTER);
-    }
-
-    if (!panel.settings.compact) {
-        wchar_t air[20], oil[20], temperature[20];
-        swprintf_s(air, _countof(air), L"%u.%u bar", panel.reading.air_tenths/10, panel.reading.air_tenths%10);
-        swprintf_s(oil, _countof(oil), L"%u bar", panel.reading.oil_bar);
-        swprintf_s(temperature, _countof(temperature), L"%u\x00b0" L"C", panel.reading.oil_celsius);
-        metric(dc, 14, L"AIR", air, panel.reading.air_tenths/120.0, green, small, value_font);
-        metric(dc, 125, L"HYDRAULIC OIL", oil, panel.reading.oil_bar/220.0, yellow, small, value_font);
-        metric(dc, 237, L"OIL TEMP", temperature, panel.reading.oil_celsius/100.0,
-               RGB(127, 181, 206), small, value_font);
-    }
-
-    int footer = 147 - (panel.settings.compact ? GAUGE_HEIGHT : 0);
-    if (panel.reading.payload_unit != PTO_PAYLOAD_UNAVAILABLE) {
-        wchar_t payload[48];
-        if (panel.reading.payload_unit == PTO_PAYLOAD_KG)
-            swprintf_s(payload, _countof(payload), L"%.2f t", (double)panel.reading.payload/1000.0);
-        else
-            swprintf_s(payload, _countof(payload), L"%.3f / %.1f m\x00b3",
-                       (double)panel.reading.payload, (double)TIPPER_CAPACITY_M3);
-        rounded(dc, 14, footer, 328, 35, 8, well, well);
-        label(dc, L"PAYLOAD", (RECT){24, footer+2, 110, footer+24}, small, muted, DT_LEFT);
-        label(dc, payload, (RECT){114, footer+2, 332, footer+24}, value_font, ink, DT_RIGHT | DT_END_ELLIPSIS);
-        if (panel.reading.payload_unit == PTO_PAYLOAD_CUBIC_METRES)
-            meter(dc, 24, footer+26, 308, 4, (double)panel.reading.payload/TIPPER_CAPACITY_M3, yellow);
-        footer += PAYLOAD_HEIGHT;
-    }
-    paint_bindings(dc, footer, small, value_font);
-}
-
-static void paint_hooklift(HDC dc, HFONT title, HFONT small, HFONT value_font) {
+static void paint_controls(HDC dc, HFONT title, HFONT small, HFONT value_font) {
     const PtoReading *reading = &panel.reading;
     const COLORREF pto_status = reading->pto ? green : muted;
-    const BOOL trailer = reading->control_target == PTO_TRAILER;
-    const BOOL hitched = reading->control_target != PTO_TRUCK;
+    const BOOL aggregate = !panel.hooklift;
+    const BOOL trailer = aggregate || reading->control_target == PTO_TRAILER;
+    const BOOL hitched = aggregate || reading->control_target != PTO_TRUCK;
     const COLORREF selected = trailer ? yellow : green;
-    label(dc, reading->drawbar_pto ? L"Drawbar PTO" : reading->tipper_pto ? L"MAN Tipper PTO" : hooklift_title,
+    const wchar_t *heading = aggregate ? L"UK Aggregate Tipper PTO" : reading->drawbar_pto
+        ? L"Drawbar PTO" : reading->tipper_pto ? L"MAN Tipper PTO" : hooklift_title;
+    label(dc, heading,
           (RECT){14, 8, 231, 32}, title, ink, DT_LEFT | DT_END_ELLIPSIS);
     rounded(dc, 242, 16, 7, 7, 7, pto_status, pto_status);
     label(dc, reading->pto ? L"PTO ON" : L"PTO OFF", (RECT){253, 8, 306, 32}, small, pto_status, DT_RIGHT);
@@ -261,29 +198,52 @@ static void paint_hooklift(HDC dc, HFONT title, HFONT small, HFONT value_font) {
     if (hitched) {
         label(dc, reading->drawbar_pto ? L"Drawbar" : L"Trailer", (RECT){114, 42, 210, 65},
               value_font, trailer ? panel_colour : muted, DT_CENTER);
-        if (!reading->drawbar_pto)
+        if (!aggregate && !reading->drawbar_pto)
             label(dc, L"F7 to switch", (RECT){217, 42, 296, 65}, small, muted, DT_RIGHT);
     }
     wchar_t travel[40];
-    swprintf_s(travel, _countof(travel), L"%ls     %u%%",
-               reading->drawbar_pto ? L"FLATBED TRAVEL" : reading->tipper_pto ? L"TIPPER TRAVEL" : L"ARM TRAVEL",
-               reading->angle_tenths / 10);
+    const double progress = fill_ratio(reading->angle_tenths / (aggregate ? 490.0 : 1000.0));
+    if (aggregate)
+        swprintf_s(travel, _countof(travel), L"TIPPER TRAVEL     %u%%   %u.%u\x00b0",
+                   (unsigned)lround(progress*100), reading->angle_tenths/10, reading->angle_tenths%10);
+    else
+        swprintf_s(travel, _countof(travel), L"%ls     %u%%",
+                   reading->drawbar_pto ? L"FLATBED TRAVEL" : reading->tipper_pto ? L"TIPPER TRAVEL" : L"ARM TRAVEL",
+                   reading->angle_tenths / 10);
     label(dc, travel, (RECT){14, 79, 228, 100}, small, muted, DT_LEFT);
     const wchar_t *direction = reading->direction > 0 ? L"LOWER" :
-        reading->direction < 0 ? (reading->tipper_pto ? L"RAISE" : L"LOAD") : L"HOLD";
+        reading->direction < 0 ? (aggregate || reading->tipper_pto ? L"RAISE" : L"LOAD") : L"HOLD";
     label(dc, direction,
           (RECT){226, 79, 306, 100}, small, yellow, DT_RIGHT);
-    meter(dc, 14, 106, 292, 5, panel.reading.angle_tenths / 1000.0, yellow);
-    struct HookliftRow rows[9];
-    int top = HOOKLIFT_ROWS_TOP;
-    const int count = hooklift_rows(reading, rows);
-    for (int i = 0; i < count; ++i, top += HOOKLIFT_LINE_HEIGHT) {
-        const int bottom = top + HOOKLIFT_LINE_HEIGHT;
+    meter(dc, 14, 106, 292, 5, progress, yellow);
+    struct ControlRow rows[9];
+    int top = CONTROL_ROWS_TOP;
+    const int count = control_rows(reading, rows);
+    for (int i = 0; i < count; ++i, top += CONTROL_LINE_HEIGHT) {
+        const int bottom = top + CONTROL_LINE_HEIGHT;
         const BOOL has_binding = rows[i].binding && rows[i].binding[0];
         if (has_binding)
             label(dc, rows[i].binding, (RECT){14, top, 117, bottom}, small, selected, DT_LEFT | DT_END_ELLIPSIS);
         label(dc, rows[i].action, (RECT){has_binding ? 123 : 14, top, 306, bottom}, small,
               rows[i].action == hooklift_prompt ? yellow : ink, DT_LEFT | DT_END_ELLIPSIS);
+    }
+    if (!aggregate) return;
+    if (!panel.settings.compact) {
+        wchar_t gauges[64];
+        swprintf_s(gauges, _countof(gauges), L"Air %u.%u bar    Oil %u bar / %u\x00b0" L"C",
+                   reading->air_tenths/10, reading->air_tenths%10, reading->oil_bar, reading->oil_celsius);
+        label(dc, gauges, (RECT){14, top, 306, top+CONTROL_LINE_HEIGHT}, small, muted, DT_LEFT);
+        top += CONTROL_LINE_HEIGHT;
+    }
+    if (reading->payload_unit != PTO_PAYLOAD_UNAVAILABLE) {
+        wchar_t payload[48];
+        if (reading->payload_unit == PTO_PAYLOAD_KG)
+            swprintf_s(payload, _countof(payload), L"%.2f t", (double)reading->payload/1000.0);
+        else
+            swprintf_s(payload, _countof(payload), L"%.2f / %.1f m\x00b3",
+                       (double)reading->payload, (double)TIPPER_CAPACITY_M3);
+        label(dc, L"Payload", (RECT){14, top, 117, top+CONTROL_LINE_HEIGHT}, small, muted, DT_LEFT);
+        label(dc, payload, (RECT){123, top, 306, top+CONTROL_LINE_HEIGHT}, small, ink, DT_LEFT);
     }
 }
 
@@ -323,12 +283,10 @@ static void paint_panel(HWND window) {
     HFONT large = CreateFontW(-27, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                               0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
     rounded(dc, 1, 1, panel_width()-2, panel_height()-2, 13, panel_colour, border);
-    if (panel.hooklift)
-        paint_hooklift(dc, strong, small, number);
-    else if (panel.reading.cargo_only)
+    if (panel.reading.cargo_only)
         paint_loading(dc, small, large);
     else
-        paint_controls(dc, strong, small, number, large);
+        paint_controls(dc, strong, small, number);
 
     SetMapMode(dc, MM_TEXT);
     SIZE size = {width, height};
@@ -420,7 +378,7 @@ static void update_panel(HWND owner, const PtoReading *reading, BOOL visible,
         RegisterClassW(&description);
         panel.window = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW,
                         panel_class, L"Tipper hydraulic controls", WS_POPUP,
-                        0, 0, WIDTH, HEIGHT, owner, NULL, module, NULL);
+                        0, 0, 0, 0, owner, NULL, module, NULL);
         if (!panel.window) return;
         SetTimer(panel.window, 1, 120, NULL);
     }

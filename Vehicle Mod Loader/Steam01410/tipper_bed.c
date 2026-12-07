@@ -41,11 +41,13 @@ static uint64_t read64(const unsigned char *where) {
     return result;
 }
 static float absf(float x) { return x<0?-x:x; }
+static float maxf(float a,float b) { return a>b?a:b; }
 static float clampf(float value,float lower,float upper) {
     return value<lower?lower:value>upper?upper:value;
 }
 static Vec sub(Vec a,Vec b) { return (Vec){a.x-b.x,a.y-b.y,a.z-b.z}; }
 static Vec add(Vec a,Vec b) { return (Vec){a.x+b.x,a.y+b.y,a.z+b.z}; }
+static float length_squared(Vec v) { return v.x*v.x+v.y*v.y+v.z*v.z; }
 static Vec rotate(Vec p,Quaternion q) {
     Vec t={2*(q.y*p.z-q.z*p.y),2*(q.z*p.x-q.x*p.z),2*(q.x*p.y-q.y*p.x)};
     return (Vec){p.x+q.w*t.x+q.y*t.z-q.z*t.y,
@@ -191,7 +193,7 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
     bed->has_pose=1;
     const unsigned char *parcels=world+GW_WORLD_PARTICLES;
     uint64_t count=read64(parcels+0x10);
-    if (!count || count>16000 || read64(parcels+0x28)!=count
+    if (!count || read64(parcels+0x28)!=count
         || read64(parcels+0x58)!=count || read64(parcels+0x70)!=count
         || read64(parcels+0x1d8)!=count) {
         volatile float *old=bed->layer;
@@ -205,26 +207,41 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
     const unsigned char *phases=(const unsigned char *)(uintptr_t)read64(parcels+0x1d0);
     if (!positions || !velocity || !volumes || !radii || !phases) return;
     bed->samples=count;
+    /* The world can contain far more parcels than the bed. Skip distant ones
+       before doing either bed-space transform, including when the bed tilts. */
+    const Vec hinge={0,TipperRig.hinge_y,TipperRig.hinge_z};
+    const Vec previous_hinge=add(previous.position,rotate(hinge,previous.rotation));
+    const Vec current_hinge=add(pose.position,rotate(hinge,pose.rotation));
+    const Vec reach={
+        maxf(absf(TipperRig.cargo_left),absf(TipperRig.cargo_right))+.6f,
+        maxf(absf(TipperRig.cargo_floor-hinge.y),absf(TipperRig.cargo_top-hinge.y))+.7f,
+        maxf(absf(TipperRig.cargo_rear-hinge.z),absf(TipperRig.cargo_front-hinge.z))+.6f,
+    };
+    const float reach_squared=length_squared(reach)*1.1f;
     float layer[CELLS];
     volatile float *fresh=layer;
     for (unsigned i=0;i<CELLS;i++) fresh[i]=0;
     float discharged_this_step=0;
     for (uint64_t i=0;i<count;i++) {
+        const Vec position=positions[i];
+        if (length_squared(sub(position,previous_hinge))>reach_squared
+            && length_squared(sub(position,current_hinge))>reach_squared)
+            continue;
         float radius=radii[i], volume=volumes[i];
         if (phases[i]!=0 || !(volume>.000001f && volume<=1 && radius>.005f && radius<.6f))
             continue;
-        if (!(absf(positions[i].x)<10000 && absf(positions[i].y)<10000
-              && absf(positions[i].z)<10000 && absf(velocity[i].y)<200))
+        if (!(absf(position.x)<10000 && absf(position.y)<10000
+              && absf(position.z)<10000 && absf(velocity[i].y)<200))
             continue;
         /* A released parcel remains the same native object, including every material field. */
         const float floor=TipperRig.cargo_floor+radius;
         const float swept=clampf(-velocity[i].y*dt+radius+.12f,.20f,.70f);
-        Vec p=bed_local(positions[i],previous,prior_tilt);
+        Vec p=bed_local(position,previous,prior_tilt);
         const int resting=absf(velocity[i].y)<.8f && !previously_sampled;
         const float prior_surface=floor+(previously_sampled?clampf(bed->layer[cell(p)],0,MAX_LAYER_DEPTH):0);
         if (!in_bed(p,radius) || p.y<floor-swept || (!resting && p.y>prior_surface+.26f)
             || p.y>TipperRig.cargo_top+radius) {
-            p=bed_local(positions[i],pose,tilt);
+            p=bed_local(position,pose,tilt);
             const float surface=floor+(previously_sampled?clampf(bed->layer[cell(p)],0,MAX_LAYER_DEPTH):0);
             if (phase<.94f || !in_bed(p,radius) || p.y<floor-swept || p.y>surface+.12f)
                 continue;

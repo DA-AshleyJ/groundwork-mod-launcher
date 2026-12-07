@@ -72,6 +72,18 @@ static void rotate_x(TipperPose *pose,float radians) {
     pose->q[3]=c*w-s*x;
 }
 
+static void lift_bed(TipperPose *pose,float radians) {
+    float s,c;
+    angle(radians*.5f,&s,&c);
+    const float x=pose->q[0],y=pose->q[1],z=pose->q[2],w=pose->q[3];
+    /* The tub's front is along its local -Z. Rotate around its own hinge
+       axis so the lift matches the trailer-space ram and cargo transforms. */
+    pose->q[0]=c*x+s*w;
+    pose->q[1]=c*y+s*z;
+    pose->q[2]=c*z-s*y;
+    pose->q[3]=c*w-s*x;
+}
+
 static void ram_pose(TipperPose *pose,unsigned stage,float s,float c) {
     const float stage_stroke=TipperRig.stage_stroke;
     const float lower_y=TipperRig.lower_y,lower_z=TipperRig.lower_z;
@@ -80,7 +92,9 @@ static void ram_pose(TipperPose *pose,unsigned stage,float s,float c) {
     const float length=square_root(dy*dy+dz*dz);
     const float axis=length+dy;
     const float divisor=square_root(2*length*axis);
-    const float travel=bounded(length-TipperRig.hoist_rest-stage*stage_stroke,stage_stroke);
+    /* Each inner section inherits the extension of every outer section.
+       Stage zero stays anchored to the chassis. */
+    const float travel=bounded(length-TipperRig.hoist_rest,stage*stage_stroke);
     const float distance=(TipperRig.stage_start[stage]+travel)/length;
     pose->q[0]=dz/divisor;
     pose->q[1]=pose->q[2]=0;
@@ -109,7 +123,7 @@ __declspec(dllexport) int TipperVisualNode(const unsigned char *record,
     memcpy(output,bind,sizeof *output);
     const float travel=1-phase,bed_angle=travel*TipperRig.max_angle;
     if (node=='L') {
-        rotate_x(output,-bed_angle);
+        lift_bed(output,bed_angle);
         return 1;
     }
 

@@ -560,7 +560,6 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness["keep-flatbed-restraint"] = lookup
         witness["flatbed-restraint-bounds"] = bounds
     if man_lights is not None or volvo_lights or excavator:
-        from drawbar_lights_01410 import install as install_trailer_lights
         from man_lights_01410 import install as install_vehicle_lights
 
         volvo = None
@@ -593,10 +592,13 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             witness["volvo-light-fixtures"] = volvo_fixtures
         if ec530el_fixtures is not None:
             witness["ec530el-light-fixtures"] = ec530el_fixtures
-        if man_lights is not None:
-            witness["man-trailer-lights"] = install_trailer_lights(
-                pe, TRAILERS, embed, thunk, patch, rel, literal,
-            )
+    if man_lights is not None or TRAILERS[1][3] in payloads:
+        from drawbar_lights_01410 import install as install_trailer_lights
+
+        witness["man-trailer-lights" if man_lights is not None else "uk-tipper-lights"] = install_trailer_lights(
+            pe, TRAILERS, embed, thunk, patch, rel, literal,
+            man=man_lights is not None, aggregate=TRAILERS[1][3] in payloads,
+        )
 
     if drawbar_track is not None:
         from drawbar_motion_01410 import install as install_drawbar_motion
