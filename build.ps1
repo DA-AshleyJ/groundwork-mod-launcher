@@ -93,6 +93,18 @@ if ($FleetPackagesDirectory) {
         Where-Object { $_.Extension -in ".gwsvehicle", ".gwsmod", ".groundwork-simulator-map" }
     if (!$fleet) { throw "No Groundwork packages were found for the installer." }
     $launcherName = "Groundwork-Mod-Launcher-Fleet-Setup.exe"
+    $uninstaller = Join-Path $application "Groundwork-Mod-Launcher-Uninstall.exe"
+    $uninstallResponse = Join-Path $build "uninstaller.rsp"
+    @(
+        "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+        "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.Web.Extensions.dll",
+        ('/out:"' + $uninstaller + '"'),
+        ('"' + (Join-Path $native "Installation.cs") + '"'),
+        ('"' + (Join-Path $native "LauncherUninstall.cs") + '"')
+    ) | Set-Content -LiteralPath $uninstallResponse -Encoding utf8
+    & $csc "@$uninstallResponse"
+    if ($LASTEXITCODE -ne 0) { throw "The native uninstaller did not compile." }
+    $resources += '/resource:"' + $uninstaller + '",FleetUninstaller'
     $resources += foreach ($package in $fleet) {
         if ($package.Name -cnotmatch '^[a-z0-9][a-z0-9-]*\.(gwsvehicle|gwsmod|groundwork-simulator-map)$') {
             throw "Use the mod ID as the installer package filename: $($package.Name)"
@@ -119,6 +131,7 @@ if ($FleetPackagesDirectory) {
     ('"' + (Join-Path $native "Authoring.cs") + '"'),
     ('"' + (Join-Path $native "MapPlacements.cs") + '"'),
     ('"' + (Join-Path $native "FleetSetup.cs") + '"'),
+    ('"' + (Join-Path $native "Installation.cs") + '"'),
     ('"' + (Join-Path $native "GitHubCatalogue.cs") + '"'),
     ('"' + (Join-Path $native "GitHubMods.cs") + '"')
 ) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8

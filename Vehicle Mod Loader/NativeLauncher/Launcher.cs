@@ -72,7 +72,7 @@ namespace GroundworkLauncher {
         readonly object builderLock = new object();
         string builderPath;
         public Store(string home = null, string application = null, string saveRoot = null) {
-            Home = home ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GroundworkLauncher");
+            Home = home ?? Installation.Home;
             Base = application ?? AppDomain.CurrentDomain.BaseDirectory;
             saves = saveRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         }
@@ -430,6 +430,17 @@ namespace GroundworkLauncher {
             using (var sha = SHA256.Create())
                 return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
         }
+        static string WorksiteHash(string path) {
+            using (var map = ZipFile.OpenRead(path)) {
+                var entries = new List<string>();
+                foreach (var entry in map.Entries.OrderBy(item => item.FullName, StringComparer.Ordinal)) {
+                    using (var stream = entry.Open())
+                        entries.Add(entry.FullName.Length + ":" + entry.FullName + "=" + Hash(stream));
+                }
+                using (var identity = new MemoryStream(Encoding.UTF8.GetBytes(String.Join("\n", entries))))
+                    return Hash(identity);
+            }
+        }
         string ExtractBuilder() {
             using (var resource = typeof(Store).Assembly.GetManifestResourceStream("VehicleRuntimeBuilder")) {
                 if (resource == null) throw new InvalidDataException("The launcher is missing its embedded vehicle runtime builder.");
@@ -453,16 +464,20 @@ namespace GroundworkLauncher {
         }
         internal static string OnlineSetupCode(string executable, IEnumerable<Mod> packages) {
             var mods = packages.OrderBy(Key, StringComparer.Ordinal).ToList();
-            var identity = new List<string> { "groundwork-coop-v2", "exe=" + Hash(executable) };
+            var identity = new List<string> { mods.Count == 0 ? "groundwork-coop-v2" : "groundwork-coop-v3",
+                "exe=" + Hash(executable) };
             if (mods.Count > 0) {
                 string root = Path.GetDirectoryName(executable);
                 string map = "assets/maps/main-map.groundwork-simulator-map";
-                identity.Add(map + "=" + Hash(Path.Combine(root, map)));
+                identity.Add(map + "=" + WorksiteHash(Path.Combine(root, map)));
                 foreach (string name in new[] {
                     "GroundworkPTO.dll", "GroundworkTipperPTO.dll", "GroundworkHookliftPTO.dll",
-                    "man-cargo-runtime.dll", "hooklift-hook-positions.bin",
+                    "man-cargo-runtime.dll", "man_drag_actuator.dll", "man_tipper_visual.dll",
+                    "tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll",
+                    "ec530_levelling.dll", "ec530_scenery.bin", "hooklift-hook-positions.bin",
                     "model-textures.packaged.json", "assets/man-carrier.pak", "assets/tipper-preview.pak",
-                    "assets/volvo-assets.pak"
+                    "assets/volvo-assets.pak", "assets/rigs/scania-xt-6x4.rig.ron",
+                    "assets/cabin-cameras.ron", "assets/seated-workers.ron", "assets/vehicle-lights.ron"
                 }) {
                     string file = Path.Combine(root, name);
                     if (File.Exists(file)) identity.Add(name + "=" + Hash(file));
@@ -1387,7 +1402,7 @@ namespace GroundworkLauncher {
                 if (!manSession && !online && !legacy && (slot < 0 || (slot == 0 && slotSelector != stockSlot)))
                     throw new InvalidOperationException("Choose a save slot before starting solo play.");
                 var selectedSave = slot > 0 && loadedSlots != null ? loadedSlots[slot - 1] : null;
-                bool preserveStockIdentity = worksite.Kind == WorksiteKind.Stock && (selectedSave == null ||
+                bool preserveStockIdentity = worksite.Kind == WorksiteKind.Stock && (online || selectedSave == null ||
                     !selectedSave.Exists || selectedSave.Map == worksite.Name);
                 string path = await Task.Run(() => legacy
                     ? store.PrepareMaps(settings, maps.Where(mod => mod.Category == "Maps").ToList(), placements)

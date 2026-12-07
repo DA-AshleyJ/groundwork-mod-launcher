@@ -11,8 +11,6 @@ using Microsoft.Win32;
 namespace GroundworkLauncher {
     internal static class FleetSetup {
         internal const string ResourcePrefix = "FleetPackage.";
-        const string LauncherName = "Groundwork Mod Launcher";
-
         internal static bool Start(string[] args) {
             if (args.Length != 0) return false;
             var assembly = typeof(FleetSetup).Assembly;
@@ -20,16 +18,14 @@ namespace GroundworkLauncher {
                 .Where(name => name.StartsWith(ResourcePrefix, StringComparison.Ordinal)).ToArray();
             if (packages.Length == 0) return false;
 
-            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string install = Path.Combine(local, "Programs", LauncherName, LauncherName + ".exe");
+            string install = Installation.LauncherPath;
             string running = Application.ExecutablePath;
             if (String.Equals(running, install, StringComparison.OrdinalIgnoreCase)) return false;
 
             try {
                 var store = new Store();
-                string shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),
-                    LauncherName + ".lnk");
-                Install(store, running, install, shortcut, assembly, packages);
+                using (var registry = Registry.CurrentUser.CreateSubKey(Installation.RegistryFolder))
+                    Install(store, running, install, Installation.ShortcutPath, assembly, packages, registry);
                 Process.Start(new ProcessStartInfo(install) {
                     UseShellExecute = true,
                     WorkingDirectory = Path.GetDirectoryName(install)
@@ -41,11 +37,8 @@ namespace GroundworkLauncher {
         }
 
         internal static void Install(Store store, string source, string launcher, string shortcut,
-            Assembly assembly, string[] resources) {
-            Directory.CreateDirectory(store.Home);
-            string lockName = Path.Combine(store.Home, ".fleet-setup.lock");
-            using (new FileStream(lockName, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
-                4096, FileOptions.DeleteOnClose)) {
+            Assembly assembly, string[] resources, RegistryKey registry) {
+            using (Installation.Lock(store.Home)) {
                 var settings = store.Load();
                 var installed = settings.Mods ?? new List<Mod>();
                 var pending = settings.PendingImports ?? new List<Mod>();
@@ -80,7 +73,25 @@ namespace GroundworkLauncher {
                 if (!File.Exists(launcher) || Store.Hash(source) != Store.Hash(launcher))
                     InstallLauncher(source, launcher);
                 if (shortcut != null) SetShortcut(shortcut, launcher);
+                RegisterUninstaller(launcher, assembly, registry);
                 store.Save(settings);
+            }
+        }
+
+        static void RegisterUninstaller(string launcher, Assembly assembly, RegistryKey registry) {
+            string directory = Path.GetDirectoryName(launcher);
+            string uninstaller = Path.Combine(directory, Installation.UninstallerName);
+            using (var payload = assembly.GetManifestResourceStream(Installation.UninstallerResource)) {
+                if (payload == null) throw new InvalidDataException("Fleet setup is missing its Windows uninstaller.");
+                StagePackage(payload, uninstaller);
+            }
+            using (var key = registry.CreateSubKey(Installation.RegistryName)) {
+                key.SetValue("DisplayName", Installation.AppName);
+                key.SetValue("DisplayIcon", "\"" + launcher + "\"");
+                key.SetValue("InstallLocation", directory);
+                key.SetValue("UninstallString", "\"" + uninstaller + "\"");
+                key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
             }
         }
 
@@ -92,7 +103,7 @@ namespace GroundworkLauncher {
                     source.Position = 0;
                 }
             }
-            string staged = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string staged = Path.Combine(Path.GetDirectoryName(destination), Guid.NewGuid().ToString("N") + ".tmp");
             try {
                 using (var output = new FileStream(staged, FileMode.CreateNew)) source.CopyTo(output);
                 if (File.Exists(destination)) File.Replace(staged, destination, null);
@@ -117,16 +128,13 @@ namespace GroundworkLauncher {
 
         static void SetShortcut(string file, string launcher) {
             Directory.CreateDirectory(Path.GetDirectoryName(file));
-            var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-            var shortcut = shell.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod,
-                null, shell, new object[] { file });
+            var shortcut = Installation.OpenShortcut(file);
             var type = shortcut.GetType();
-            string current = (string)type.InvokeMember("TargetPath", BindingFlags.GetProperty,
-                null, shortcut, null);
+            string current = Installation.ShortcutTarget(shortcut);
             if (String.Equals(current, launcher, StringComparison.OrdinalIgnoreCase)) return;
             if (File.Exists(file))
                 File.Copy(file, Path.Combine(Path.GetDirectoryName(launcher),
-                    LauncherName + "-previous-" + Guid.NewGuid().ToString("N") + ".lnk"));
+                    Installation.AppName + "-previous-" + Guid.NewGuid().ToString("N") + ".lnk"));
             type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { launcher });
             type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut,
                 new object[] { Path.GetDirectoryName(launcher) });

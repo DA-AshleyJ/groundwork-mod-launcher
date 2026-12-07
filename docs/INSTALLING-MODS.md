@@ -43,6 +43,12 @@ Groundwork Simulator/
 
 Keep packages as files at the top level of `Mods`. The launcher scans that directory. Put source projects, unpacked archives and work in progress in your authoring folder.
 
+## Uninstall the Windows launcher
+
+Close the launcher and open **Windows Settings → Apps → Installed apps → Groundwork Mod Launcher → Uninstall**. If you installed an older preview without that entry, run the [standalone uninstaller](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Uninstall.exe).
+
+The uninstaller removes the installed app and its Start menu shortcut. Optionally select **Permanently delete installed and cached mod packages** to remove packages from the configured game's `Mods` folder and the launcher's download, setup and uninstalled-mod caches. Groundwork, saves, save backups and settings remain on your PC. Keep the packages or reinstall them before reopening saves that require them.
+
 ## Map game folder (0.1.4.7)
 
 1. Locate your own Windows Groundwork Simulator 0.1.4.7 backup. Keep it in a separate folder outside your regular Steam game directory. You can name it anything. For example, `C:\Games\Groundwork 0.1.4.7` should directly contain `game.exe` and `assets\assets.pak`.
@@ -123,11 +129,11 @@ The launcher creates a private copy on the first run and reuses the copied save 
 
 ## Play online
 
-1. On each PC, enable the same packages. In **Play**, pick the same worksite type and, for a custom session, the same map.
-2. Choose **Online co-op…**. The host shares the setup code and selects **Open to host**. Guests paste that code into **Host setup code** to enable **Open to join**. The code checks the staged executable, worksite, supported mod runtime files and selected packages. For stock co-op, choose **Open game menu**.
+1. Use the same launcher and Steam game version on each PC. In **Play**, enable the same packages and choose the same worksite and map.
+2. Choose **Online co-op…**. The host shares the setup code and selects **Open to host**. Guests paste that code into **Host setup code** to enable **Open to join**. The code checks the staged executable, worksite, mod runtime files and selected packages. For stock co-op, choose **Open game menu**.
 3. In Groundwork, choose **Multiplayer (Beta)**. The host chooses **Host Game**, sets lobby access and selects an existing save slot. Guests choose **Join by Code** and enter the separate lobby code provided by the host.
 
-The slot picker in the launcher is for solo sessions. Guests join the hosted worksite through the lobby. In a 0.1.4.8 test with the Volvo L120H, UK Aggregate Tipper and Groundwork PTO enabled, the host saved and reopened the same slot. The second client on the same PC and Steam login was rejected during lobby authorisation with HTTP 400 (session became full while joining), although the host showed one player. Joining from a second PC and Steam account remains unverified.
+The slot picker in the launcher is for solo sessions. Guests join the hosted worksite through the lobby. All the Steam 0.1.4.10 dealer entries have [fixed shop IDs](../MOD-AUTHORING.md#reserve-and-check-shop-ids), and matching setup codes confirm that the compared runtime files agree. Vehicle and equipment synchronisation still needs a live test with two Steam accounts. An earlier 0.1.4.8 host test saved and reopened the same slot, but Steam rejected the second client on the host's account.
 
 MAN bulk cargo is disabled in multiplayer. Use an empty MAN body for a co-op hooklift test.
 

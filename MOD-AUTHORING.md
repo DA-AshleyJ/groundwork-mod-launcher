@@ -190,15 +190,19 @@ Import the archive, enable it and choose **Play solo**. The shared builder accep
 
 ### Reserve and check shop IDs
 
-Pick a permanent manifest `mod_id` and reserve a unique runtime shop ID in [the release registry](vehicle_dealer_ids.py) before publishing. The current reservations are Volvo L120H at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Keep both IDs across updates. Never derive a runtime ID from the package filename, display name or version.
+Pick a permanent manifest `mod_id` and reserve a runtime shop ID that is unique within its dealer category. Keep the ID across releases and loadouts so saved equipment and multiplayer purchases resolve to the same model.
 
-Check the complete enabled vehicle loadout before publishing or attempting a co-op test. Run this on the host and guest and compare the JSON output, which includes the exact package hashes.
+On Steam 0.1.4.10, the [machine dealer](Vehicle%20Mod%20Loader/Steam01410/dealer_catalogue_01410.py) reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The [trailer and equipment dealer](Vehicle%20Mod%20Loader/Steam01410/uk_tipper_dealer_01410.py) reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries.
+
+For Steam 0.1.4.10 co-op, compare the launcher **Online co-op…** setup codes with the same worksite and packages enabled. Then test purchases, delivery and controls with a second player on a disposable host save. See the [co-op guide](docs/INSTALLING-MODS.md#play-online).
+
+On Steam 0.1.4.8, the [legacy release registry](vehicle_dealer_ids.py) reserves Volvo L120H at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Check those legacy packages and their exact archive hashes with the following command.
 
 ```powershell
 python tools/modkit.py check-vehicle-ids Volvo-L120H.gwsvehicle downloads/uk-aggregate-tipper.gwsmod downloads/groundwork-pto.gwsmod
 ```
 
-The runtime allocates published IDs first and excludes those slots from local loader allocation, even when the published loader is absent. The release check rejects unregistered vehicles. Local loadouts whose IDs differ from the old allocator get a separate save profile. Use the earlier launcher build to open a save that used that old layout. The tipper's shop variant is distinct from its stock Platform Trailer physics type. Matching shop IDs and package hashes are prerequisites for Steam co-op testing.
+The 0.1.4.8 runtime allocates published IDs first and excludes those slots from local loader allocation, even when the published loader is absent. The legacy release check rejects unregistered loaders. Local loadouts whose IDs differ from the old allocator get a separate save profile. Use the earlier launcher build to open a save that used that old layout.
 
 ### Native package dependency example
 
