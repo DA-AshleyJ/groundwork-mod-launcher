@@ -25,6 +25,7 @@ Start by importing the unedited starter for your category and testing it in a di
   - [Map archive layout](#archive-layout-1)
 - [Items, Production Facilities and Prefabs](#items-production-facilities-and-prefabs)
   - [Complete package example](#complete-package-example)
+  - [Prepare your own static prop](#prepare-your-own-static-prop)
 - [Scripts / Tools](#scripts--tools)
 - [Author and validate a release](#author-and-validate-a-release)
   - [Validate a vehicle from the command line](#validate-a-vehicle-from-the-command-line)
@@ -288,6 +289,36 @@ Include 1–512 placements. Each needs a stock `asset_id` and a numeric `positio
 In **Play**, choose the target map, tick the packages under **Session mods**, then launch into an empty slot. The adapter creates a new variant using stock meshes and behaviour. Custom models and production logic need a separate game runtime integration.
 
 ![Play on MAIN MAP v2 with Starter Trommel checked in Session mods and an empty save slot selected.](docs/guide-images/developer-placement-in-play.png)
+
+### Prepare your own static prop
+
+Use these steps to prepare an original mesh, such as a site office, fence or storage crate. **You can export and check the model today. Custom prop import into Groundwork is planned.** The current prefab importer uses assets already registered by the game.
+
+1. **Set the size and pivot in Blender.** Work at real-world size in metres. Centre the prop horizontally around its placement origin and put its base at ground level. Apply rotation and scale, and check the dimensions before exporting. For an office, use the bottom centre of the building footprint as the origin.
+2. **Prepare the materials.** UV-unwrap the mesh and use image textures with Principled BSDF. Bake procedural materials to image textures before export. Check the surface from all sides and make sure the normals face outwards. [Blender glTF material and export guide](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html)
+3. **Export one self-contained GLB.** Select the prop's visible meshes. Choose **File → Export → glTF 2.0**, set **Format** to **glTF Binary (.glb)** and enable **Selected Objects**. Import the exported file into a blank Blender scene to verify the scale, pivot and materials. The GLB should open on its own with all textures present. [Blender glTF export guide](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html)
+4. **Describe how collision should work.** For a solid crate or sealed shed, note the physical footprint and height for a simple box. For an enterable office, show where the doorway and interior must stay clear. Keep any simplified collision geometry in the Blender source for reference until the importer specifies a supported format.
+5. **Keep a stable identity.** Give the prop a display name and choose a stable ID such as `my-quarry-office`. Keep the Blender project and exported GLB in your project folder. Reuse the ID when updating the model so existing placements can continue to refer to it.
+
+#### Planned launcher import
+
+1. In **Mods → Build mod…**, choose **Custom Prop (GLB)**, select your GLB and enter its display name and stable ID. The launcher packages the model and its metadata, including collision settings. The runtime registers the model under that ID so it appears in **Placeables**.
+2. Open a copy of an existing save. Preview the prop on the ground, rotate it and place it. Check that it sits at the expected height and that collision matches the visible model. For an enterable office, walk through the doorway and check the walls from inside.
+3. Save and reopen the copy with the same mod enabled. Check that the prop appears once at the same position and heading. Remove it, save and reopen again to check that it stays removed. The map archive should have the same hash throughout.
+
+The model package provides the mesh, textures and collision settings. The save's placement JSON records which registered asset each instance uses and where it sits. Package fields for custom meshes will be documented once the importer supports them.
+
+### Save-scoped placement design
+
+Open **Placeables** from Groundwork's on-foot tool menu. A small, temporary list shows the items available from enabled mods for this worksite. Choose an item to close the list and equip the placement tool. Aim at the ground to see the preview, rotate it, then use the primary action to place it. Cancel clears the preview. Show an obstruction reason beside the preview when placement is blocked. Use Groundwork's bound inputs for the menu and primary action so the same flow works on keyboard and controller.
+
+The native Building menu is the reference for supported items. Custom props require a runtime adapter that creates the visible object and its collision after the world loads. The existing quarry office adapter reads a fixed JSON layout at worksite load, so that adapter still needs a live placement action before the office can be offered in the quick menu.
+
+The package supplies a catalogue with stable asset IDs, names and placement settings. A versioned JSON file beside each save stores instance IDs, catalogue references, positions and headings. It belongs to that save and map ID. The launcher supplies the active catalogue and the sidecar path. Placement changes are committed after the game accepts them. On load, the runtime restores each instance once, with native items resolved by their native IDs and custom props rebuilt from the sidecar. Unavailable mods leave their records intact for a later session.
+
+The Quarry Site Office test used the stock house and two barrels. Groundwork dropped all three when they were inserted only into the save's authored map snapshot. Loading the layout through the runtime adapter worked. All three returned with collision after saving and reopening the Steam 0.1.4.10 Playthrough copy, and the map archive hash matched before and after.
+
+Before switching existing packages to the new path, verify that a player can place, rotate, move and remove the office in-game. A saved instance must reappear once at the same transform and have matching collision after reopening the copy. A removed instance must stay gone. Repeat with a native item and compare the map archive hash before and after. The existing package format continues to provide fixed layouts for map-variant sessions.
 
 ## Scripts / Tools
 
