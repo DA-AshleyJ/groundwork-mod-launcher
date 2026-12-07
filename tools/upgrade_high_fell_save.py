@@ -33,7 +33,7 @@ def authored_map_chunks(image, rows):
 def upgrade(source, output, map_package):
     with Path(map_package).open("rb") as stream:
         if file_digest(stream, "sha256").hexdigest() != PACKAGE_SHA:
-            raise ValueError("Select the Preview 17 High Fell Quarries v7 package.")
+            raise ValueError("Select the updated High Fell Quarries v7 package.")
     image = Path(source).read_bytes()
     catalogue, sequence = directory_of(image)
     begin, end = authored_map_chunks(image, catalogue["body"])
