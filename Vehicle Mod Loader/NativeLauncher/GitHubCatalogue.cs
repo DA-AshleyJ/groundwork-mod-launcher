@@ -86,6 +86,8 @@ namespace GroundworkLauncher {
                 throw new InvalidDataException("The GitHub catalogue has an invalid dependency.");
             foreach (string dependency in package.Requires)
                 AddDependency(dependency, available, complete, visiting, ordered);
+            if (package.Id == "man-hooklift")
+                AddDependency("groundwork-pto", available, complete, visiting, ordered);
             visiting.Remove(id);
             complete.Add(id);
             ordered.Add(package);
@@ -135,7 +137,8 @@ namespace GroundworkLauncher {
             CheckPackageFile(installedPath);
             string key = Key(mod);
             var dependent = settings.Mods.FirstOrDefault(other => other.Enabled && Key(other) != key &&
-                (other.Requires ?? new string[0]).Contains(mod.Id));
+                ((other.Requires ?? new string[0]).Contains(mod.Id) ||
+                 (mod.Id == "groundwork-pto" && other.RuntimeRole == "man-hooklift")));
             if (dependent != null)
                 throw new InvalidOperationException(dependent.Name + " requires this package. Disable or uninstall it first.");
 

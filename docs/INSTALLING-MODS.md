@@ -2,18 +2,18 @@
 
 ## Quick start for Steam 0.1.4.10
 
-1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports all five vehicle packages, Groundwork PTO, Control Dial and two quarry maps. Setup adds a Start menu shortcut for next time. No Python installation is required.
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports all five vehicle packages, Groundwork PTO, Control Dial and two quarry maps. Setup adds a Start menu shortcut for next time. No Python installation is required.
 2. If setup cannot find the game, open **Launcher settings → Steam game folder**, select the folder containing `game.exe` and save. In Steam, **Manage → Browse local files** opens that folder.
 3. In **Play**, choose **MAIN MAP v2** or a quarry and tick the mods you want under **Session mods**. Select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Use existing save…** and follow the prompts to copy it.
 4. If the MAN opens the game menu, choose **Load Existing Game** for the selected save or **New Game** for an empty slot. In the game, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle. Use **Tab** after delivery to cycle to vehicles you own.
 
-For individual mods, open the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe) and use **Mods → GitHub mods**. Select a package and click **Install**. The catalogue fetches required packages such as Groundwork PTO for the UK Aggregate Tipper.
+For individual mods, open the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe) and use **Mods → GitHub mods**. Select a package and click **Install**. The catalogue also installs Groundwork PTO for the MAN Hooklift and UK Aggregate Tipper.
 
 [Using the mods](#using-the-mods) · [Set up a play session](#choose-the-right-game-session) · [Make a mod](../MOD-AUTHORING.md)
 
 ## First launch
 
-For a manual install, download and run [Groundwork Mod Launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). The EXE contains its runtime builder and works on its own. No Python installation is required. Developers can also [build from source](../README.md#build-locally).
+For a manual install, download and run the [standalone launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). No Python installation is required. Developers can also [build from source](../README.md#build-locally).
 
 Open **Launcher settings** in the top-right corner.
 
@@ -95,6 +95,12 @@ Current map sessions use a separate save profile for each map, placement and veh
 
 Shared vehicle slots remember their package IDs after launch. The launcher blocks loading a tracked slot with packages missing or added. Re-enable the original packages, or use a free slot for a different selection. Older slots prompt you to confirm their package list once. With all vehicle mods disabled the launcher opens the stock game using its own saves. The checks do not verify compatibility between different versions of a package with the same ID.
 
+### Copy a save without a vehicle mod
+
+With the save's current packages selected, open **Your saves**, select the save and click **Copy without mod…**. Choose the Scania G500 XT 6x4, Volvo EC530EL or Volvo L120H. The launcher puts the copy in a free slot for the reduced mod selection and keeps the original save and its mod list.
+
+This option uses Steam 0.1.4.10 saves tracked by the launcher. Park the selected vehicles, empty their buckets and switch to another vehicle before saving. The launcher only removes vehicles at the end of the saved fleet list, where removal keeps all other saved vehicle slot numbers unchanged. It also checks for saved links such as hitches, winches and occupants before creating the copy.
+
 ### Play a copied save with stock vehicles
 
 A copy of a **MAIN MAP v2** save loaded and saved successfully in Groundwork 0.1.4.8 using stock vehicle logic. Both vehicles stayed in the fleet. The Volvo L120H used the stock **WL-19**, and the UK Aggregate Tipper used the stock **Platform Trailer**. The stock models, capacities and controls apply, so the tipper uses the platform's controls and the PTO is unavailable.
@@ -133,7 +139,7 @@ Select **Volvo L120H** under **Session mods**, then order **Volvo L120H** in **M
 
 Import **volvo-ec530el.gwsvehicle**, tick **Volvo EC530EL** in **Play → Session mods**, then order **Volvo EC530EL** in **Machines & Equipment**. Use Groundwork's excavator joystick setup and the usual excavator controls.
 
-In the operator's seat, press **Ctrl+M** to open **Dig Assist**. Bring the bucket to the height you want, click **Set grade**, use **Save bucket angle** to capture the bucket's pitch and turn on **Grade assist**. **Return to Dig** recalls the saved digging pose. Check the screen for **Grade Hold**, **Manual** or **Reach Limit** while working.
+In the operator's seat, press **Ctrl+M** to open **Dig Assist**. Bring the cutting edge to the height you want and click **Set grade**. This captures the height and bucket pitch and enables assistance. **Save bucket angle** updates the pitch. **Return to Dig** or **Ctrl+R** restores that pitch. Close the panel with **Esc** or **Ctrl+M** before moving the controls.
 
 ### Scania G500 XT 6x4
 
@@ -141,7 +147,7 @@ Import [scania-xt-6x4.gwsvehicle](https://github.com/DA-AshleyJ/groundwork-mod-l
 
 ### MAN Hooklift bodies and drawbar
 
-Enable **MAN TGS Hooklift** in **Play → Session mods**. In **Machines & Equipment**, the truck, **MAN Hooklift Tipper Body**, **MAN Hooklift Flatbed Body** and **MAN Hooklift Drawbar** are separate purchases from the same installed package. Sit in the truck and choose **Equipment → PTO ON** to operate hooklift hydraulics. Choose **PTO OFF** to regain steering control.
+Install **MAN TGS Hooklift** and **Groundwork PTO**. Choosing the MAN in **GitHub mods** installs both. Enable the MAN in **Play → Session mods**. In **Machines & Equipment**, the truck, **MAN Hooklift Tipper Body**, **MAN Hooklift Flatbed Body** and **MAN Hooklift Drawbar** are separate purchases. Sit in the truck and choose **Equipment → PTO ON** to operate hooklift hydraulics. Choose **PTO OFF** to regain steering control.
 
 ### Quarry maps and Control Dial
 

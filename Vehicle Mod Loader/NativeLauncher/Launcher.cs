@@ -1151,7 +1151,7 @@ namespace GroundworkLauncher {
             if (mod != null && !String.IsNullOrEmpty(mod.MapTarget))
                 detailBody.Text += "\r\n\r\nTarget map: " + mod.MapTarget;
             if (mod != null && mod.RuntimeRole == "aggregate-tipper-pto")
-                detailBody.Text = "Required by the UK Aggregate Tipper. Enable it for shared vehicle sessions.";
+                detailBody.Text = "PTO controls for the MAN Hooklift and UK Aggregate Tipper.";
             if (mod != null && mod.RuntimeRole == Store.ControlDialRole)
                 detailBody.Text = "Refreshed dial icons, smoother highlights and steadier stick selection in Groundwork 0.1.4.8.";
             if (mod != null && (mod.Requires ?? new string[0]).Contains("groundwork-pto")) {
@@ -1235,8 +1235,9 @@ namespace GroundworkLauncher {
                 footer.Text = "Install Groundwork PTO before enabling the UK Aggregate Tipper.";
                 return;
             }
-            if (!enable && mod == dependency && settings.Mods.Any(m => m.Enabled && RequiresPto(m))) {
-                footer.Text = "Disable the UK Aggregate Tipper before disabling its PTO.";
+            if (!enable && mod == dependency && settings.Mods.Any(m => m.Enabled &&
+                    (RequiresPto(m) || m.RuntimeRole == "man-hooklift"))) {
+                footer.Text = "Disable the MAN Hooklift and UK Aggregate Tipper before disabling PTO.";
                 return;
             }
             bool previousDependency = dependency != null && dependency.Enabled;

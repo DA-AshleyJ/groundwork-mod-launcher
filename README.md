@@ -2,19 +2,21 @@
 
 A standalone Windows x64 launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools.
 
-[One-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Individual mod downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Install and play guide](docs/INSTALLING-MODS.md)
+[One-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Individual mod downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Install and play guide](docs/INSTALLING-MODS.md)
 
 ## Play your first mod
 
 Use the Windows Steam edition of Groundwork Simulator 0.1.4.10 for the current fleet packages.
 
-1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. It adds a Start menu shortcut, opens the launcher and imports the nine bundled packages. If Steam is in a folder setup cannot find, select the folder containing `game.exe` once in **Launcher settings**. No Python installation is required.
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. It adds a Start menu shortcut, opens the launcher and imports the nine bundled packages. If Steam is in a folder setup cannot find, select the folder containing `game.exe` once in **Launcher settings**. No Python installation is required.
 2. Open **Play**. Choose **MAIN MAP v2** or a bundled quarry, tick your **Session mods**, select an empty slot and click **Play solo**.
 3. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle you want. The MAN tipper body, flatbed body and drawbar have their own listings.
 
-For individual mods, open **Mods → GitHub mods** in the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). Choose a mod and click **Install**. The GitHub catalogue installs Groundwork PTO automatically when you select the UK Aggregate Tipper.
+For individual mods, open **Mods → GitHub mods** in the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). Choose a mod and click **Install**. The GitHub catalogue also installs Groundwork PTO when you select the MAN TGS Hooklift or UK Aggregate Tipper.
 
 To add mods to an existing **MAIN MAP v2** save, select your mods and open **Your saves → Use existing save…**. Choose the source save and confirm the slot shown for the copy. The launcher backs up the original first. To resume a modded world, select its map and the same session mods. With MAN TGS Hooklift enabled, the launcher opens the Groundwork menu. Choose **New Game** for a new world, or **Load Existing Game** and the slot shown in the launcher to resume.
+
+**Your saves → Copy without mod…** makes a new slot without a supported vehicle mod. See the [save-copy requirements](docs/INSTALLING-MODS.md#copy-a-save-without-a-vehicle-mod).
 
 [Make a mod with the illustrated developer guide](MOD-AUTHORING.md) · [Download working examples](#download-starter-packages)
 
@@ -42,7 +44,7 @@ The bundled Vehicle Runtime Builder can protect a vehicle or runtime add-on. Run
 
 ## Runtime support
 
-- The Steam 0.1.4.10 runtime supports the MAN TGS Hooklift, Volvo L120H, Volvo EC530EL, Scania G500 XT 6x4 and UK Aggregate Tipper. The launcher stages the dealer entries and runtime files for the selected packages. The UK Aggregate Tipper requires Groundwork PTO. The MAN uses the launcher's shared PTO runtime. Groundwork Control Dial is optional.
+- The Steam 0.1.4.10 runtime supports the MAN TGS Hooklift, Volvo L120H, Volvo EC530EL, Scania G500 XT 6x4 and UK Aggregate Tipper. The launcher stages the dealer entries and runtime files for the selected packages. The UK Aggregate Tipper requires Groundwork PTO. The MAN uses the launcher's shared PTO runtime for hooklift hydraulics. Groundwork Control Dial is optional.
 - Steam 0.1.4.8 supports the legacy shared vehicle packages and the optional private live-display template for `volvo-full-dash` packages.
 - Maps and placements use the Steam 0.1.4.8 and 0.1.4.10 runtimes. Placement mods create a map variant with its own saves. To keep playing an existing map, use the original map and its placement selection. For older worlds, see the [legacy map setup guide](docs/INSTALLING-MODS.md#map-game-folder-0147).
 - A copied stock-map save can run with stock vehicles in 0.1.4.8. The Volvo L120H falls back to the WL-19 and the UK Aggregate Tipper falls back to the Platform Trailer. [Tested vehicle save compatibility](docs/INSTALLING-MODS.md#play-a-copied-save-with-stock-vehicles)

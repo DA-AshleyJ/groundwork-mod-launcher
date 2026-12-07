@@ -45,7 +45,8 @@ namespace GroundworkLauncher {
                     var package = selected();
                     var installed = InstalledPackage(package);
                     install.Text = installed == null ? "Install" : "Update";
-                    install.Enabled = !working && package != null && !Store.MatchesRelease(installed, package);
+                    install.Enabled = !working && package != null && catalogue.InstallOrder(package)
+                        .Any(entry => !Store.MatchesRelease(InstalledPackage(entry), entry));
                     remove.Enabled = !working && installed != null;
                     refresh.Enabled = close.Enabled = !working;
                 };
@@ -56,8 +57,10 @@ namespace GroundworkLauncher {
                     if (catalogue != null) {
                         foreach (var entry in catalogue.Packages.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)) {
                             var current = InstalledPackage(entry);
-                            string state = current == null ? "Available" : Store.MatchesRelease(current, entry) ?
-                                (current.Enabled ? "Installed" : "Installed · disabled") : "Update available";
+                            string state = current == null ? "Available" :
+                                !Store.MatchesRelease(current, entry) ? "Update available" :
+                                catalogue.InstallOrder(entry).Any(dependency => InstalledPackage(dependency) == null) ? "Needs a dependency" :
+                                current.Enabled ? "Installed" : "Installed · disabled";
                             var row = new ListViewItem(new[] { entry.Name, entry.Category, state }) { Tag = entry };
                             packages.Items.Add(row);
                             if (previous != null && previous.Key == entry.Key) row.Selected = true;
