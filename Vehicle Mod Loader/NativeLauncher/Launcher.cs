@@ -152,8 +152,20 @@ namespace GroundworkLauncher {
         static readonly Regex NoManualUsbBindings = new Regex(
             @"\A\s*joystick:\s*\{\s*\},\s*joystick_machine_contexts:\s*\{\s*\},\s*\z",
             RegexOptions.CultureInvariant);
+        static readonly Regex GamepadBindings = new Regex(
+            @"(?ms)^ {8}xbox_controller:.*?^ {8}xbox_machine_contexts:.*?(?=^ {8}joystick:)",
+            RegexOptions.CultureInvariant);
+        static readonly Regex NoGamepadBindings = new Regex(
+            @"\A\s*xbox_controller:\s*\{\s*\},\s*xbox_machine_contexts:\s*\{\s*\},\s*\z",
+            RegexOptions.CultureInvariant);
 
         internal static string InheritUsbControls(string session, string steam) {
+            var gamepadTarget = GamepadBindings.Match(session);
+            var gamepadSource = GamepadBindings.Match(steam);
+            if (gamepadTarget.Success && gamepadSource.Success && NoGamepadBindings.IsMatch(gamepadTarget.Value))
+                session = session.Substring(0, gamepadTarget.Index) + gamepadSource.Value +
+                          session.Substring(gamepadTarget.Index + gamepadTarget.Length);
+
             var target = UsbControls.Match(session);
             var source = UsbControls.Match(steam);
             if (!target.Success || !source.Success) return session;

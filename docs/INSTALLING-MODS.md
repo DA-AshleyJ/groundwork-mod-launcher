@@ -63,6 +63,12 @@ The launcher checks GitHub for launcher and installed mod updates at startup. Op
 
 Configure and calibrate your USB joysticks in Groundwork launched directly from Steam, then close the game so it saves the bindings. Start your mod session from Launcher Preview 14 or later. The launcher copies the Steam joystick bindings into a mod profile that needs them and keeps joystick setups already configured for that profile. If needed, use Groundwork's normal Controls menu to check the assigned devices and axes.
 
+Preview 16 also copies Steam gamepad bindings, including bindings for individual machine types, into mod profiles without customised gamepad controls.
+
+If a stick, wheel or pedal is assigned but shows **Not connected**, leave the hardware plugged in and compare **Controls → Joysticks / Wheels → Setup / devices** in stock Steam Groundwork and the launcher session. Use the same powered USB ports and test from the cab in both sessions. If Groundwork sees the hardware as an Xbox gamepad, try disabling Steam Input for Groundwork specifically. See the [game's controls guide](https://groundworksimulatorwiki.com/controls/#0-1-4-7-controller-changes).
+
+If it works in Steam and fails in the launcher, save the two most recent `runtime-*.log` files, one from each session. They are under the session profile's `data\logs` folder in `%APPDATA%`. The stock profile is `groundwork-simulator\groundwork-simulator`. The [controller comparison tool](../tools/Compare-GroundworkControllers.ps1) extracts the input counts and assignment status without including device identifiers or save data.
+
 To remove a mod, select it and click **Uninstall**. The launcher moves copies of the package into **Uninstalled Mods** under the launcher data folder. Saves and their mod records stay in place. Reinstall required packages before reopening a save that uses them.
 
 For an individual file, choose **Install from file**. You can use a [release download](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-8) or a [starter package](../README.md#download-starter-packages). If a download comes inside a ZIP, extract the package from that outer ZIP and keep its original extension.
