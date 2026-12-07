@@ -20,6 +20,8 @@ UI_GATE = (
     (0x4925638,"8b461c488b4e10",1,"mov eax,dword ptr [rsi+0x1c]; mov rcx,qword ptr [rsi+0x10]"),
     (0x4925689,"4c89a5e8280000",0,"mov qword ptr [rbp+0x28e8],r12"),
 )
+JOURNAL_SITE = 0x3BFF739
+JOURNAL_ORIGINAL = "4c89a520020000"
 RPM_SITES = (
     (0x4002A20,"66440f6e00","rcx","xmm8","movd xmm8,dword ptr [rax]",4),
     (0x48786E8,"f3410f109c24b0030000","r12","xmm3","movss xmm3,dword ptr [r12+0x3b0]",8),
@@ -38,6 +40,16 @@ def install_pto_ui_rpm(machine,jump,*,state,phase_data,gameplay_view):
             jmp {BASE+site+len(bytes.fromhex(signature))}
         """,{"view":gameplay_view},site,extra_stack=(2,8))
         jump(site,signature,route)
+    # DL contains the effective Field Journal state for the local player.
+    route=machine(f"""
+        push r11
+        lea r11,[rip+view]
+        mov byte ptr [r11+17],dl
+        pop r11
+        mov qword ptr [rbp+0x220],r12
+        jmp {BASE+JOURNAL_SITE+len(bytes.fromhex(JOURNAL_ORIGINAL))}
+    """,{"view":gameplay_view},JOURNAL_SITE,extra_stack=(2,8))
+    jump(JOURNAL_SITE,JOURNAL_ORIGINAL,route)
     for site,signature,driver,xmm,replay,output in RPM_SITES:
         route=machine(f"""
             {replay}
@@ -282,7 +294,7 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         inc dword ptr [r10+12]
         test eax,eax
         jz no_driver
-        cmp byte ptr [r10+16],0
+        cmp word ptr [r10+16],0
         jne no_driver
         cmp byte ptr [rcx+0x100c],0
         jne no_driver

@@ -75,6 +75,7 @@ enum { GAMEPLAY_SAMPLE_MS = 300, GAMEPLAY_VIEW_OFFSET = 0x3e0 };
 typedef struct {
     char signature[8];
     volatile DWORD active, sequence;
+    volatile BYTE controls_blocked;
     volatile BYTE journal_open;
 } PtoGameplayView;
 
@@ -111,11 +112,11 @@ BOOL pto_gameplay_is_current(void) {
         if (!sequence) return FALSE;
         const DWORD now = (DWORD)GetTickCount64();
         if (sequence == (DWORD)((ULONGLONG)last >> 32))
-            return gameplay_view->active == 1 && !gameplay_view->journal_open &&
+            return gameplay_view->active == 1 && !gameplay_view->controls_blocked && !gameplay_view->journal_open &&
                 now - (DWORD)last <= GAMEPLAY_SAMPLE_MS;
         const LONG64 sample = (LONG64)(((ULONGLONG)sequence << 32) | now);
         if (InterlockedCompareExchange64(&last_gameplay_sample, sample, last) == last)
-            return gameplay_view->active == 1 && !gameplay_view->journal_open;
+            return gameplay_view->active == 1 && !gameplay_view->controls_blocked && !gameplay_view->journal_open;
     }
 }
 #endif

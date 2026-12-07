@@ -303,6 +303,10 @@ int main(void) {
     assert(!pto_gameplay_is_current());
     fixture_gameplay.journal_open = FALSE;
     assert(pto_gameplay_is_current());
+    fixture_gameplay.controls_blocked = TRUE;
+    assert(!pto_gameplay_is_current());
+    fixture_gameplay.controls_blocked = FALSE;
+    assert(pto_gameplay_is_current());
     uk_handoffs();
     man_handoff();
     flatbed_candidates();

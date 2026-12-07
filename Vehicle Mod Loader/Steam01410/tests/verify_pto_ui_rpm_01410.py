@@ -7,7 +7,7 @@ from unicorn.x86_const import (
     UC_X86_REG_XMM8 as XMM8, UC_X86_REG_XMM15 as XMM15,
 )
 
-from pto_equipment_runtime_01410 import RPM_DRIVER, RPM_SITES, UI_GATE
+from pto_equipment_runtime_01410 import JOURNAL_ORIGINAL, JOURNAL_SITE, RPM_DRIVER, RPM_SITES, UI_GATE
 from verify_dealer_01410 import BASE, RAX, RBP, RCX, RDX, fleet, frame, identifier, image, run
 
 parts={s.Name.rstrip(b"\0"):s for s in image.sections}
@@ -19,13 +19,20 @@ view=phase+0x3e0
 for site,signature,blocked,_ in UI_GATE:
     cpu,_=run(site,[BASE+site+len(bytes.fromhex(signature))],{RSI:fleet,RBP:frame,R12:0x7766},[
         (fleet+0x10,pack("<Q",identifier)),(fleet+0x1c,pack("<I",33)),
-        (view+16,bytes((1-blocked,))),
+        (view+16,bytes((1-blocked,1))),
     ])
-    assert cpu.mem_read(view+16,1)==bytes((blocked,))
+    assert cpu.mem_read(view+16,2)==bytes((blocked,1))
     if blocked:
         assert cpu.reg_read(RAX)==33 and cpu.reg_read(RCX)==identifier
     else:
         assert cpu.mem_read(frame+0x28e8,8)==pack("<Q",0x7766)
+
+for journal in (0,1):
+    cpu,_=run(JOURNAL_SITE,[BASE+JOURNAL_SITE+len(bytes.fromhex(JOURNAL_ORIGINAL))],
+              {RBP:frame,R12:0x7766,RDX:journal},[(view+16,bytes((1,1-journal)))])
+    assert cpu.mem_read(view+16,2)==bytes((1,journal))
+    assert cpu.mem_read(frame+0x220,8)==pack("<Q",0x7766)
+    assert cpu.reg_read(RDX)==journal
 
 intreg={"rcx":RCX,"rdx":RDX,"rsi":RSI,"r12":R12}
 floatreg={"xmm0":XMM0,"xmm3":XMM3,"xmm8":XMM8,"xmm15":XMM15}

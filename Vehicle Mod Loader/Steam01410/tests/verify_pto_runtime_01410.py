@@ -18,7 +18,7 @@ phase_api=frame+0x1000
 radial_api=frame+0x1010
 float_integer = lambda value:int.from_bytes(pack("<f",value),"little")
 
-def exercise(identity, owner, previous, request, expectation, *, journal=False, request_world=world):
+def exercise(identity, owner, previous, request, expectation, *, blocked=False, journal=False, request_world=world):
     observed=[]
     def phase_step(cpu):
         assert cpu.reg_read(RDX)==phase+0x180
@@ -44,7 +44,7 @@ def exercise(identity, owner, previous, request, expectation, *, journal=False, 
         (fleet,pack("<QQ",1,owner)),(fleet+0x230,b"\x01"),(fleet+0x1e4,pack("<f",.75)),
         (fleet+0x48,pack("<QQ",identifier,len(identity))),(identifier,identity),
         (phase+0x80,pack("<Q",world)),(phase+0xa8,pack("<f",3.25)),
-        (phase+0x3f0,bytes((journal,))),
+        (phase+0x3f0,bytes((blocked,journal))),
         (state+REQUEST_WORLD,pack("<QQB",request_world,3,request)),
         (state+TRAILER_LAST,pack("<Q",previous)),
     ]
@@ -69,6 +69,7 @@ exercise(valid,2,fleet,6,2)
 exercise(valid,2,fleet,5,0,request_world=world+8)
 exercise(valid,2,fleet+0x238,5,0)
 exercise(valid,3,fleet,5,None)
+exercise(valid,2,fleet,5,None,blocked=True)
 exercise(valid,2,fleet,5,None,journal=True)
 exercise(UK_PREFIX+b"58a",2,0,5,None)
 exercise(b"man-hooklift-drag-0",2,0,5,None)

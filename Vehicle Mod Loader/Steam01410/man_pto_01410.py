@@ -534,7 +534,7 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         cmp qword ptr [r11+0x40],0
         jne man_displaced
         lea r10,[rip+man_view]
-        cmp byte ptr [r10+16],0
+        cmp word ptr [r10+16],0
         jne man_displaced
         mov rcx,qword ptr [rbp+0x6cc8]
         test rcx,rcx
