@@ -4,8 +4,9 @@ from argparse import ArgumentParser
 from dataclasses import dataclass
 from hashlib import file_digest, sha256
 import json
+from math import isfinite
 from pathlib import Path
-from struct import unpack_from
+from struct import iter_unpack, unpack_from
 import re
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
@@ -20,6 +21,7 @@ RELEASE_SHA256 = "7574312182d48be145ab15dfe3a1f8eb2bbcd8d8020b7b479700132d1efca1
 PORTABLE_RELEASE_SHA256 = "c87ee8187c25f68a463e41f281cf6b49992fee38d925a6bc7ff25f63ee0a429b"
 PORTABLE_LED_SHA256 = "07eb0f06273c93a31b4ee7cadf01924f1f91eaf727548f9c004bc17b4b84d359"
 DRAWBAR_RELEASE_SHA256 = "0b8335a76b48715a619e380d04369ecc0e5ab46dd0fa0bbdfbec524dcbc4e606"
+HOOK_RIG_RELEASE_SHA256 = "1fcfdb5785fc4a88c32a8b4adaf7b5cb83409f45b1c4cc7d420b7b3bcbe36ecb"
 MAX_ARCHIVE = 140 * 1024**2
 STARTER_MAP = "assets/maps/main-map.groundwork-simulator-map"
 PATCHED_ASSETS = (
@@ -49,6 +51,29 @@ DRAWBAR_TRACK = "drawbar/motion.json"
 DRAWBAR_ART = "drawbar/dealer.png"
 DRAWBAR_PTO = "drawbar/GroundworkPTO.dll"
 DRAWBAR_MEMBERS = (DRAWBAR_MODEL, DRAWBAR_TRACK, DRAWBAR_ART, DRAWBAR_PTO)
+CARRIER_HOOK_MOTION = "carrier/hook-motion.bin"
+HOOK_PART_COUNT = 10
+HOOK_STEPS = 1024
+HOOK_TRACK_BYTES = (HOOK_STEPS + 2) * 32
+HOOK_MOTION_BYTES = (HOOK_PART_COUNT + 1) * HOOK_TRACK_BYTES
+
+
+def validate_hook_motion(track):
+    if len(track) != HOOK_MOTION_BYTES:
+        raise ValueError("Expected ten calibrated MAN hooklift tracks and the body track")
+    for row in iter_unpack("<8f", track):
+        if (not all(isfinite(value) for value in row)
+                or abs(sum(value * value for value in row[:4]) - 1) > .0001
+                or any(abs(value) > 30 for value in row[4:7])):
+            raise ValueError("MAN hooklift pose exceeds its calibrated range")
+
+
+def carrier_hook_motion(payloads):
+    """Return the package's active hook trajectory if supplied by this release."""
+    track = payloads.get(CARRIER_HOOK_MOTION)
+    if track is not None:
+        validate_hook_motion(track)
+    return track
 
 
 @dataclass(frozen=True)
@@ -175,6 +200,8 @@ def read_man_archive(stream):
         members = PORTABLE_MEMBERS
     elif checksum == DRAWBAR_RELEASE_SHA256:
         members = (*PORTABLE_MEMBERS, *DRAWBAR_MEMBERS)
+    elif checksum == HOOK_RIG_RELEASE_SHA256:
+        members = (*PORTABLE_MEMBERS, *DRAWBAR_MEMBERS, CARRIER_HOOK_MOTION)
     else:
         raise ValueError("The MAN archive does not match a verified release.")
     try:
@@ -185,7 +212,9 @@ def read_man_archive(stream):
                 raise ValueError("Invalid MAN manifest.")
             if any(not 0 < archive.getinfo(member).file_size <= 64 * 1024**2 for member in members):
                 raise ValueError("Invalid MAN package member size.")
-            return ManAddon(manifest(), {member: archive.read(member) for member in members})
+            payloads = {member: archive.read(member) for member in members}
+            carrier_hook_motion(payloads)
+            return ManAddon(manifest(), payloads)
     except (BadZipFile, KeyError, RuntimeError) as error:
         raise ValueError("Invalid MAN archive.") from error
 
@@ -203,8 +232,20 @@ def package_drawbar(source, output, *, model, motion, art, pto, carrier):
     }
     payloads = base.payloads | replacements
     drawbar_assets(payloads)
+    return write_portable_archive(output, base.metadata, payloads)
+
+
+def package_hooklift_rig(source, output, *, motion):
+    base = read_man(source)
+    if set(base.payloads) != set((*PORTABLE_MEMBERS, *DRAWBAR_MEMBERS)):
+        raise ValueError("Build the carrier rig package from the checked MAN drawbar release.")
+    validate_hook_motion(motion)
+    return write_portable_archive(output, base.metadata, base.payloads | {CARRIER_HOOK_MOTION: motion})
+
+
+def write_portable_archive(output, metadata, payloads):
     with ZipFile(output, "x") as archive:
-        manifest_data = (json.dumps(base.metadata, indent=2) + "\n").encode("utf-8")
+        manifest_data = (json.dumps(metadata, indent=2) + "\n").encode("utf-8")
         for name, data in (("manifest.json", manifest_data), *sorted(payloads.items())):
             info = ZipInfo(name)
             archive.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=6)
@@ -319,6 +360,15 @@ def package(stock, runtime, slots, output):
 
 
 if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:2] == ["pack-hook-rig"]:
+        parser = ArgumentParser(description="Add the active Steam carrier trajectory to a MAN drawbar package.")
+        for name in ("source", "motion", "output"):
+            parser.add_argument(name, type=Path)
+        args = parser.parse_args(sys.argv[2:])
+        print(package_hooklift_rig(args.source, args.output, motion=args.motion.read_bytes()))
+        sys.exit(0)
     parser = ArgumentParser(description=__doc__)
     for name in ("stock", "runtime", "slots", "output"):
         parser.add_argument(name, type=Path)

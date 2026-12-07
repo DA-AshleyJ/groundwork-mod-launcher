@@ -8,7 +8,7 @@ An agent-orchestrated community project for Groundwork Simulator mods. The stand
 
 Use the Windows Steam edition of Groundwork Simulator 0.1.4.10 for the current fleet packages.
 
-1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. It adds a Start menu shortcut, opens the launcher and imports the nine bundled packages. If Steam is in a folder setup cannot find, select the folder containing `game.exe` once in **Launcher settings**. No Python installation is required.
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. It adds a Start menu shortcut, opens the launcher and imports the ten bundled packages. If Steam is in a folder setup cannot find, select the folder containing `game.exe` once in **Launcher settings**. No Python installation is required.
 2. Open **Play**. Choose **MAIN MAP v2** or a bundled quarry, tick your **Session mods**, select an empty slot and click **Play solo**.
 3. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle you want. The MAN tipper body, flatbed body and drawbar have their own listings.
 
@@ -87,7 +87,7 @@ The [current launcher release](https://github.com/DA-AshleyJ/groundwork-mod-laun
 - [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/uk-aggregate-tipper.gwsmod) and its required [Groundwork PTO](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-pto.gwsmod). Encrypted 0.1.4.10 packages. The [controls guide](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together) also documents the 0.1.4.8 cargo preview. The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
 - [Groundwork Control Dial](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-control-dial.gwsmod) changes the control dial icons and highlights. Import the encrypted release file under **Scripts / Tools**, or use the [plain package](downloads/groundwork-control-dial.gwsmod?raw=1).
 
-Launcher Preview 8 includes the key for the five encrypted Preview 6 mod downloads above. Import them directly. The launcher also accepts unencrypted packages.
+Install the current packages in **Mods → GitHub mods**, or download them together from the current launcher release. The launcher accepts both protected and unencrypted packages.
 
   <img src="docs/mod-screenshots/uk-aggregate-tipper.jpg" alt="UK Aggregate Tipper hitched to a truck with its tipper bed raised in Groundwork Simulator" width="680">
 

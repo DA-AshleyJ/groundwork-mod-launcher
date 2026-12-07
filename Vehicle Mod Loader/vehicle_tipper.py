@@ -4,16 +4,19 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
-from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 from vehicle_man import MAN, read_man_archive
 from runtime.control_dial import MOD_ID as DIAL, read_manifest_archive as read_dial
 from package_protection import open_package
+from tipper_rig import encode_tipper_rig
 
 TIPPER = "uk-aggregate-tipper"
 PTO = "groundwork-pto"
 ROLE_TIPPER = "aggregate-tipper"
 ROLE_PTO = "aggregate-tipper-pto"
 TIPPER_EXE_SHA = "ea1458a1a26ba8dec6fe7e349ba8feb8e7b901c305b643d9467ada5ab1c86680"
+TIPPER_RIG_MEMBER = "tipper.rig.json"
+TIPPER_RIG_RELEASE = {TIPPER_RIG_MEMBER: (2947, "3f5cbe6602ad1330a56660b216033c431943aa1f3bfd40c9336007a99f85c2aa")}
 
 RELEASE = {
     TIPPER: {
@@ -46,7 +49,7 @@ CARGO_PTO = {
     "Tipper PTO.ini": (620, "fa7078ad2f1f1de15b2bb3c574f96bf928f82f1fb2ffa372d751d94f13819a0f"),
 }
 APPROVED_RELEASES = {
-    TIPPER: (RELEASE[TIPPER], CARGO_TIPPER),
+    TIPPER: (RELEASE[TIPPER], CARGO_TIPPER, RELEASE[TIPPER] | TIPPER_RIG_RELEASE, CARGO_TIPPER | TIPPER_RIG_RELEASE),
     PTO: (RELEASE[PTO], PTO_PANEL_RELEASE, CONFIGURABLE_PTO, CARGO_PTO),
 }
 
@@ -110,14 +113,17 @@ def read_addon(path):
                 raise ValueError("The tipper add-on exceeds the archive size limit")
             if not isinstance(mod_id, str) or mod_id not in RELEASE or metadata != manifest(mod_id):
                 raise ValueError("Unknown or incompatible shared vehicle add-on")
-            expected = RELEASE[mod_id]
-            if sorted(archive.namelist()) != sorted(["manifest.json", *expected]):
+            members = sorted(archive.namelist())
+            approved = [version for version in APPROVED_RELEASES[mod_id]
+                        if members == sorted(["manifest.json", *version])]
+            if not approved:
                 raise ValueError("The add-on files do not match its manifest")
-            approved = APPROVED_RELEASES[mod_id]
             payloads = {name: read_member(archive, name, max(version[name][0] for version in approved))
-                        for name in expected}
+                        for name in approved[0]}
             if {name: fingerprint(data) for name, data in payloads.items()} not in approved:
                 raise ValueError("The add-on files do not match an approved release")
+            if TIPPER_RIG_MEMBER in payloads:
+                encode_tipper_rig(payloads[TIPPER_RIG_MEMBER])
             return Addon(metadata, payloads)
     except (BadZipFile, KeyError, NotImplementedError, RuntimeError) as error:
         raise ValueError("Invalid tipper add-on archive") from error
@@ -159,9 +165,29 @@ def split_release(source, output):
             read_addon(destination)
 
 
+def package_tipper_rig(source, output, *, rig):
+    base = read_addon(source)
+    if base.metadata.get("mod_id") != TIPPER or TIPPER_RIG_MEMBER in base.payloads:
+        raise ValueError("Build the rig package from a checked UK Tipper release without a packaged rig")
+    encode_tipper_rig(rig)
+    manifest_data = (json.dumps(base.metadata, indent=2) + "\n").encode("utf8")
+    payloads = base.payloads | {TIPPER_RIG_MEMBER: rig}
+    with ZipFile(output, "x") as archive:
+        for name, data in (("manifest.json", manifest_data), *sorted(payloads.items())):
+            archive.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
+
+
 if __name__ == "__main__":
     import argparse
+    import sys
 
+    if sys.argv[1:2] == ["pack-rig"]:
+        parser = argparse.ArgumentParser(description="Add the calibrated UK Tipper rig to an existing release.")
+        for name in ("source", "rig", "output"):
+            parser.add_argument(name, type=Path)
+        args = parser.parse_args(sys.argv[2:])
+        package_tipper_rig(args.source, args.output, rig=args.rig.read_bytes())
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("released_zip", type=Path)
     parser.add_argument("output_folder", type=Path)

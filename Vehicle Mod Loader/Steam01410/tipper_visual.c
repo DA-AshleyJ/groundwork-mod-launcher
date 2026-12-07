@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <xmmintrin.h>
+#include "tipper_rig.h"
 
 int _fltused=0;
 
@@ -72,18 +73,15 @@ static void rotate_x(TipperPose *pose,float radians) {
 }
 
 static void ram_pose(TipperPose *pose,unsigned stage,float s,float c) {
-    static const float stage_start[]={
-        .76845485f,.77970481f,.78595483f,.79220486f,.79845482f,.80470484f,.81095481f
-    };
-    const float stage_stroke=1.28787736f;
-    const float lower_y=1.3f,lower_z=5.978f;
-    const float dy=1.358f+c*1.442f+s*9.8f-lower_y;
-    const float dz=-3.352f+c*9.8f-s*1.442f-lower_z;
+    const float stage_stroke=TipperRig.stage_stroke;
+    const float lower_y=TipperRig.lower_y,lower_z=TipperRig.lower_z;
+    const float dy=TipperRig.hinge_y+c*TipperRig.upper_y+s*TipperRig.upper_z-lower_y;
+    const float dz=TipperRig.hinge_z+c*TipperRig.upper_z-s*TipperRig.upper_y-lower_z;
     const float length=square_root(dy*dy+dz*dz);
     const float axis=length+dy;
     const float divisor=square_root(2*length*axis);
-    const float travel=bounded(length-1.57190967f-stage*stage_stroke,stage_stroke);
-    const float distance=(stage_start[stage]+travel)/length;
+    const float travel=bounded(length-TipperRig.hoist_rest-stage*stage_stroke,stage_stroke);
+    const float distance=(TipperRig.stage_start[stage]+travel)/length;
     pose->q[0]=dz/divisor;
     pose->q[1]=pose->q[2]=0;
     pose->q[3]=axis/divisor;
@@ -109,7 +107,7 @@ __declspec(dllexport) int TipperVisualNode(const unsigned char *record,
     if (!valid_phase(phase)) phase=1;
 
     memcpy(output,bind,sizeof *output);
-    const float travel=1-phase,bed_angle=travel*.8552113335f;
+    const float travel=1-phase,bed_angle=travel*TipperRig.max_angle;
     if (node=='L') {
         rotate_x(output,-bed_angle);
         return 1;
@@ -118,12 +116,12 @@ __declspec(dllexport) int TipperVisualNode(const unsigned char *record,
     float s,c;
     angle(bed_angle,&s,&c);
     if (node=='R') {
-        const float dy=2.042f,dz=-.032f;
+        const float dy=TipperRig.tailgate_y,dz=TipperRig.tailgate_z;
         output->xyz[1]+=(c-1)*dy+s*dz;
         output->xyz[2]+=(c-1)*dz-s*dy;
         const float release=read_u64(record)==1?bounded((travel-.12f)/.35f,1):0;
         const float opening=release*release*(3-2*release);
-        rotate_x(output,-bed_angle+opening*(bed_angle+travel*.1570796327f));
+        rotate_x(output,-bed_angle+opening*(bed_angle+travel*TipperRig.tailgate_travel));
         return 1;
     }
     ram_pose(output,(unsigned)(node-'0'),s,c);

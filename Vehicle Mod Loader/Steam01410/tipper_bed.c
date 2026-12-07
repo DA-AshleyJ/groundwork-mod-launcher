@@ -4,14 +4,15 @@
 #include <stdint.h>
 #include <string.h>
 #include "tipper_capacity.h"
+#include "tipper_rig.h"
 int _fltused=0;
 
 typedef struct { float x,y,z; } Vec;
 typedef struct { float x,y,z,w; } Quaternion;
 typedef struct { Vec position; Quaternion rotation; } Pose;
 enum { COLUMNS=3, ROWS=10, CELLS=COLUMNS*ROWS };
-static const float LEFT=-1.145f, RIGHT=1.145f, REAR=-3.33f, FRONT=5.51f;
-static const float CELL_X=2.29f/COLUMNS, CELL_Z=8.84f/ROWS;
+#define CELL_X ((TipperRig.cargo_right-TipperRig.cargo_left)/COLUMNS)
+#define CELL_Z ((TipperRig.cargo_front-TipperRig.cargo_rear)/ROWS)
 /* Loosen the visible placement of the parcels while keeping native volume and mass. */
 static const float LOOSE_LAYER_FACTOR=1.75f, MAX_LAYER_DEPTH=1.60f;
 typedef struct {
@@ -57,14 +58,14 @@ static Vec local(Vec point,Pose pose) {
 }
 typedef struct {float sine,cosine;} Tilt;
 static Tilt bed_tilt(float phase) {
-    const float a=(1-phase)*.8552113335f, square=a*a;
+    const float a=(1-phase)*TipperRig.max_angle, square=a*a;
     return (Tilt){a*(1+square*(-.1666666667f+square*(.0083333333f-square*.0001984127f))),
                   1+square*(-.5f+square*(.0416666667f-square*.0013888889f))};
 }
 static Vec around_hinge(Vec point,Tilt tilt) {
-    const float y=point.y-1.358f,z=point.z+3.352f;
-    return (Vec){point.x,1.358f+tilt.cosine*y+tilt.sine*z,
-                 -3.352f-tilt.sine*y+tilt.cosine*z};
+    const float y=point.y-TipperRig.hinge_y,z=point.z-TipperRig.hinge_z;
+    return (Vec){point.x,TipperRig.hinge_y+tilt.cosine*y+tilt.sine*z,
+                 TipperRig.hinge_z-tilt.sine*y+tilt.cosine*z};
 }
 static Vec bed_local(Vec point,Pose pose,Tilt tilt) {
     return around_hinge(local(point,pose),(Tilt){-tilt.sine,tilt.cosine});
@@ -95,12 +96,12 @@ static const unsigned char *find_tipper(const unsigned char *world) {
     return 0;
 }
 static int in_bed(Vec local_point,float radius) {
-    return local_point.x>=LEFT-radius*.25f && local_point.x<=RIGHT+radius*.25f
-        && local_point.z>=REAR && local_point.z<=FRONT+radius*.25f;
+    return local_point.x>=TipperRig.cargo_left-radius*.25f && local_point.x<=TipperRig.cargo_right+radius*.25f
+        && local_point.z>=TipperRig.cargo_rear && local_point.z<=TipperRig.cargo_front+radius*.25f;
 }
 static unsigned cell(Vec point) {
-    const unsigned column=(unsigned)clampf((point.x-LEFT)/CELL_X,0,COLUMNS-1);
-    const unsigned row=(unsigned)clampf((point.z-REAR)/CELL_Z,0,ROWS-1);
+    const unsigned column=(unsigned)clampf((point.x-TipperRig.cargo_left)/CELL_X,0,COLUMNS-1);
+    const unsigned row=(unsigned)clampf((point.z-TipperRig.cargo_rear)/CELL_Z,0,ROWS-1);
     return row*COLUMNS+column;
 }
 static unsigned choose_cell(const float *layer,unsigned index,float load_m3) {
@@ -125,10 +126,10 @@ static Vec spread_in_cell(Vec point,unsigned index,float radius,uint64_t parcel_
     const uint32_t pattern=(uint32_t)parcel_index*0x9e3779b9u;
     const float lateral=((float)((pattern>>8)&255)/255.0f-.5f)*.77f;
     const float longitudinal=((float)((pattern>>24)&255)/255.0f-.5f)*.77f;
-    point.x=clampf(LEFT+CELL_X*((float)(index%COLUMNS)+.5f+lateral),
-                   LEFT+radius*.45f,RIGHT-radius*.45f);
-    point.z=clampf(REAR+CELL_Z*((float)(index/COLUMNS)+.5f+longitudinal),
-                   REAR+.015f,FRONT-radius*.45f);
+    point.x=clampf(TipperRig.cargo_left+CELL_X*((float)(index%COLUMNS)+.5f+lateral),
+                   TipperRig.cargo_left+radius*.45f,TipperRig.cargo_right-radius*.45f);
+    point.z=clampf(TipperRig.cargo_rear+CELL_Z*((float)(index/COLUMNS)+.5f+longitudinal),
+                   TipperRig.cargo_rear+.015f,TipperRig.cargo_front-radius*.45f);
     return point;
 }
 static int plausible(Pose pose) {
@@ -216,13 +217,13 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
               && absf(positions[i].z)<10000 && absf(velocity[i].y)<200))
             continue;
         /* A released parcel remains the same native object, including every material field. */
-        const float floor=1.555f+radius;
+        const float floor=TipperRig.cargo_floor+radius;
         const float swept=clampf(-velocity[i].y*dt+radius+.12f,.20f,.70f);
         Vec p=bed_local(positions[i],previous,prior_tilt);
         const int resting=absf(velocity[i].y)<.8f && !previously_sampled;
         const float prior_surface=floor+(previously_sampled?clampf(bed->layer[cell(p)],0,MAX_LAYER_DEPTH):0);
         if (!in_bed(p,radius) || p.y<floor-swept || (!resting && p.y>prior_surface+.26f)
-            || p.y>3.55f+radius) {
+            || p.y>TipperRig.cargo_top+radius) {
             p=bed_local(positions[i],pose,tilt);
             const float surface=floor+(previously_sampled?clampf(bed->layer[cell(p)],0,MAX_LAYER_DEPTH):0);
             if (phase<.94f || !in_bed(p,radius) || p.y<floor-swept || p.y>surface+.12f)
@@ -230,17 +231,17 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
         }
         if (discharge) {
             p.z-=dt*(1.0f+5.0f*tilt.sine);
-            if (p.z<=-3.30f && discharged_this_step<1.5f*dt) {
-                positions[i]=bed_world((Vec){p.x,floor,-3.62f-radius},pose,tilt);
+            if (p.z<=TipperRig.discharge_lip && discharged_this_step<1.5f*dt) {
+                positions[i]=bed_world((Vec){p.x,floor,TipperRig.discharge_drop-radius},pose,tilt);
                 velocity[i]=rotate((Vec){0,-1.7f*tilt.sine,-1.7f*tilt.cosine},pose.rotation);
                 discharged_this_step+=volume;
                 continue;
             }
-            if (p.z<-3.30f) p.z=-3.30f;
+            if (p.z<TipperRig.discharge_lip) p.z=TipperRig.discharge_lip;
         }
         if (bed->volume+volume>TIPPER_CAPACITY_M3) continue;
-        p.x=clampf(p.x,LEFT+radius*.45f,RIGHT-radius*.45f);
-        p.z=clampf(p.z,REAR+.015f,FRONT-radius*.45f);
+        p.x=clampf(p.x,TipperRig.cargo_left+radius*.45f,TipperRig.cargo_right-radius*.45f);
+        p.z=clampf(p.z,TipperRig.cargo_rear+.015f,TipperRig.cargo_front-radius*.45f);
         unsigned index=cell(p);
         if (!discharge) {
             const float estimated=last_volume>bed->volume?last_volume:bed->volume;

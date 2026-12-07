@@ -3,34 +3,16 @@
 /* On-foot collision for the Groundwork 0.1.4.10 aggregate tipper. */
 #include <stdint.h>
 #include <string.h>
+#include "tipper_rig.h"
 int _fltused=0;
 
-typedef struct { float x,y,z; } Vec;
+typedef TipperRigVec Vec;
 typedef struct { float x,y,z,w; } Quaternion;
-typedef struct { Vec centre, half; } Box;
+typedef TipperRigBox Box;
 enum { TRAILERS=GW_WORLD_TRAILERS, TRAILER_COUNT=GW_WORLD_TRAILER_COUNT, STRIDE=GW_TRAILER_STRIDE,
        PLAYER_X=0xff0, PLAYER_Y=0xff4, PLAYER_Z=0xff8 };
 static const char prefix[]="runtime-aggregate-tipper-";
-static const Box shell[]={
-    {{0,1.48f,1.108f},{1.17f,.075f,4.45f}},
-    {{1.19f,2.50f,1.153f},{.0475f,.99f,4.415f}},
-    {{-1.19f,2.50f,1.153f},{.0475f,.99f,4.415f}},
-    {{0,2.50f,5.588f},{1.16f,.985f,.05f}},
-    {{0,2.47f,-3.372f},{1.175f,.965f,.05f}},
-};
-static const Box chassis[]={
-    {{0,1.04f,1.298f},{.53f,.13f,4.65f}},
-    /* Rear underrun beam, lamp trays and their fixed frame supports. */
-    {{0,.51f,-3.587f},{1.20f,.085f,.10f}},
-    {{.84f,.775f,-3.503f},{.32f,.093f,.087f}},
-    {{-.84f,.775f,-3.503f},{.32f,.093f,.087f}},
-    {{.79f,.76f,-3.432f},{.055f,.115f,.145f}},
-    {{-.79f,.76f,-3.432f},{.055f,.115f,.145f}},
-    {{.49f,.73f,-3.422f},{.08f,.28f,.12f}},
-    {{-.49f,.73f,-3.422f},{.08f,.28f,.12f}},
-};
 static const float sample_height[]={.21f,.75f,1.30f,1.62f};
-static const Vec hinge={0,1.358f,-3.352f};
 
 static float f32(const unsigned char *p) {
     float value;
@@ -91,7 +73,7 @@ __declspec(dllexport) int TipperUseDeckProbe(const unsigned char *record,float w
     const float zx=2*(q.x*q.z-q.w*q.y), zz=1-2*(q.x*q.x+q.y*q.y);
     const float det=xx*zz-xz*zx;
     if (abs_f(det)<.1f) return 0;
-    const Box floor=shell[0];
+    const Box floor=TipperRig.bed[0];
     const float y=floor.centre.y+floor.half.y;
     const float dx=world_x-pos.x-2*(q.x*q.y-q.w*q.z)*y;
     const float dz=world_z-pos.z-2*(q.y*q.z+q.w*q.x)*y;
@@ -100,8 +82,8 @@ __declspec(dllexport) int TipperUseDeckProbe(const unsigned char *record,float w
     return abs_f(x-floor.centre.x)<=floor.half.x && abs_f(z-floor.centre.z)<=floor.half.z;
 }
 static Vec unpitch(Vec p,float s,float c) {
-    float y=p.y-hinge.y,z=p.z-hinge.z;
-    Vec r={p.x,hinge.y+c*y-s*z,hinge.z+s*y+c*z};
+    float y=p.y-TipperRig.hinge_y,z=p.z-TipperRig.hinge_z;
+    Vec r={p.x,TipperRig.hinge_y+c*y-s*z,TipperRig.hinge_z+s*y+c*z};
     return r;
 }
 static int axis(float origin,float delta,float bound,float *enter,float *exit) {
@@ -142,7 +124,7 @@ __declspec(dllexport) void TipperResolveWalk(unsigned char *sim,float old_x,floa
             bed_phase=f32(record+GW_TRAILER_BED_PHASE);
             if (!(bed_phase>=0 && bed_phase<=1)) bed_phase=1;
         }
-        const float angle=(1-bed_phase)*.8552113335f;
+        const float angle=(1-bed_phase)*TipperRig.max_angle;
         const float a2=angle*angle;
         const float s=angle*(1+a2*(-.1666666667f+a2*(.0083333333f-a2*.0001984127f)));
         const float c=1+a2*(-.5f+a2*(.0416666667f-a2*.0013888889f));
@@ -150,13 +132,13 @@ __declspec(dllexport) void TipperResolveWalk(unsigned char *sim,float old_x,floa
             Vec a=p,b=n;
             a.y+=sample_height[h]; b.y+=sample_height[h];
             a=local(sub(a,pos),q); b=local(sub(b,pos),q);
-            for (unsigned shape=0;shape<sizeof chassis/sizeof *chassis;shape++)
-                first=hit(a,b,chassis[shape],first);
+            for (unsigned shape=0;shape<sizeof TipperRig.chassis/sizeof *TipperRig.chassis;shape++)
+                first=hit(a,b,TipperRig.chassis[shape],first);
             a=unpitch(a,s,c); b=unpitch(b,s,c);
-            for (unsigned shape=0;shape<sizeof shell/sizeof *shell;shape++) {
+            for (unsigned shape=0;shape<sizeof TipperRig.bed/sizeof *TipperRig.bed;shape++) {
                 /* The open tailgate has its own animation transform. */
                 if (shape==4 && bed_phase<.99f) continue;
-                first=hit(a,b,shell[shape],first);
+                first=hit(a,b,TipperRig.bed[shape],first);
             }
         }
     }

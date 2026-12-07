@@ -6,9 +6,19 @@
       "name": "Volvo EC530EL",
       "category": "Vehicles",
       "file": "volvo-ec530el.gwsvehicle",
-      "tag": "launcher-preview-8",
-      "sha256": "4157d1106fdca94610579cf572f81c98d9e05cc29736bcc5854fce09c8fe289f",
-      "content": "4157d1106fdca94610579cf572f81c98d9e05cc29736bcc5854fce09c8fe289f",
+      "tag": "launcher-preview-13",
+      "sha256": "7b9bd9ee281705e8b31478b286b36cc093f0eda343025c3a81d706f242f720a7",
+      "content": "7b9bd9ee281705e8b31478b286b36cc093f0eda343025c3a81d706f242f720a7",
+      "requires": []
+    },
+    {
+      "id": "volvo-ec950el",
+      "name": "Volvo EC950EL",
+      "category": "Vehicles",
+      "file": "volvo-ec950el.gwsvehicle",
+      "tag": "launcher-preview-13",
+      "sha256": "2ef11a049eeb1e64186a12a80d987a7131e914b7e3ea47061f30ac216a2e2624",
+      "content": "2ef11a049eeb1e64186a12a80d987a7131e914b7e3ea47061f30ac216a2e2624",
       "requires": []
     },
     {
@@ -16,7 +26,7 @@
       "name": "Volvo L120H",
       "category": "Vehicles",
       "file": "volvo-l120h.gwsvehicle",
-      "tag": "launcher-preview-6",
+      "tag": "launcher-preview-13",
       "sha256": "fa09462adf085257ecdff509b6130492c549b5aa463503d14bf9a9bda1195d82",
       "content": "9aceb78f3eb31a5801df1c903829cd76885624e97ccf460b2e08b53169ad1503",
       "requires": []
@@ -26,9 +36,9 @@
       "name": "Scania G500 XT 6x4",
       "category": "Vehicles",
       "file": "scania-xt-6x4.gwsvehicle",
-      "tag": "launcher-preview-8",
-      "sha256": "a9ad9f361b78f2933e356d4d3a6bdc0baf50a98d6050631a51aff095d02f66d0",
-      "content": "a9ad9f361b78f2933e356d4d3a6bdc0baf50a98d6050631a51aff095d02f66d0",
+      "tag": "launcher-preview-13",
+      "sha256": "ee59f14b6ab535e896bbe01deebf80f8661a144d402ccc47c75244f4ea36c269",
+      "content": "ee59f14b6ab535e896bbe01deebf80f8661a144d402ccc47c75244f4ea36c269",
       "requires": []
     },
     {
@@ -36,19 +46,21 @@
       "name": "MAN TGS Hooklift",
       "category": "Vehicles",
       "file": "man-hooklift.gwsmod",
-      "tag": "launcher-preview-6",
-      "sha256": "59285fab12aedc8acaf240bd817b382217f8201e4545f2d479e555f54a4a165e",
-      "content": "0b8335a76b48715a619e380d04369ecc0e5ab46dd0fa0bbdfbec524dcbc4e606",
-      "requires": []
+      "tag": "launcher-preview-13",
+      "sha256": "07b6def5806eb712a2180fc77ed2a4d811d662ac41a9917333fa6dd855097ae8",
+      "content": "1fcfdb5785fc4a88c32a8b4adaf7b5cb83409f45b1c4cc7d420b7b3bcbe36ecb",
+      "requires": [
+        "groundwork-pto"
+      ]
     },
     {
       "id": "uk-aggregate-tipper",
       "name": "UK Aggregate Tipper",
       "category": "Vehicles",
       "file": "uk-aggregate-tipper.gwsmod",
-      "tag": "launcher-preview-6",
-      "sha256": "35c857760da0d844208a7720d3e7ece4ad3cec52ad60eb47dc13ca502e8d2ee5",
-      "content": "2c3a3c1e44c9de51ae5e6926b068e9412111b35ab2382a81c93d55ee480cfd3d",
+      "tag": "launcher-preview-13",
+      "sha256": "ca2e4ce3516eda8592df9ae9957d0cca11fe60d22d2fcd4e09c61d33b0fd4b71",
+      "content": "ebff4b02f8a6da1c3c66c2aba03c0af1899c47d30ab2ba2596ae0cd5f893b33c",
       "requires": [
         "groundwork-pto"
       ]
@@ -58,7 +70,7 @@
       "name": "Groundwork PTO",
       "category": "Scripts / Tools",
       "file": "groundwork-pto.gwsmod",
-      "tag": "launcher-preview-6",
+      "tag": "launcher-preview-13",
       "sha256": "82b6f4011f9cc235832645fcbaf8b9f559b450dd124d435bf95100523123acee",
       "content": "803559d5ae44aed598fb4a701f0d94ac9a9dc952bf190a1cf5ef14a39152f3fe",
       "requires": []
@@ -68,7 +80,7 @@
       "name": "Groundwork Control Dial",
       "category": "Scripts / Tools",
       "file": "groundwork-control-dial.gwsmod",
-      "tag": "launcher-preview-6",
+      "tag": "launcher-preview-13",
       "sha256": "f010f058a7be2d728691813d7760398b0ba6ccded4c6f2dc8e21614b277cf179",
       "content": "54c951ba77cc54991478ca9ab4caaa85f4838d2e3aafb98b9b64ce9f06dd3951",
       "requires": []
@@ -77,8 +89,8 @@
       "id": "blackridge-quarry",
       "name": "Blackridge Quarry",
       "category": "Maps",
-      "file": "Blackridge_Quarry.groundwork-simulator-map",
-      "tag": "mods-preview-1",
+      "file": "blackridge-quarry.groundwork-simulator-map",
+      "tag": "launcher-preview-13",
       "sha256": "1766b026765c62da337a35aa4a5f8e16f88273615cea2e3ee3d0c017bc21258e",
       "content": "1766b026765c62da337a35aa4a5f8e16f88273615cea2e3ee3d0c017bc21258e",
       "requires": []
@@ -87,8 +99,8 @@
       "id": "high-fell-quarries-v7",
       "name": "High Fell Quarries v7",
       "category": "Maps",
-      "file": "High_Fell_Quarries_v7.groundwork-simulator-map",
-      "tag": "mods-preview-1",
+      "file": "high-fell-quarries-v7.groundwork-simulator-map",
+      "tag": "launcher-preview-13",
       "sha256": "af3633fbb3c853d57da3830eb521cc00d1dbdb47bb320a65bee5667cc25fceaf",
       "content": "af3633fbb3c853d57da3830eb521cc00d1dbdb47bb320a65bee5667cc25fceaf",
       "requires": []

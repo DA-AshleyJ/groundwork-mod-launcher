@@ -86,7 +86,15 @@ def main():
 def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
              previews=False, pto=False, pto_imports=False, man_pto=False, drawbar=False,
              legacy_drawbar=False, drawbar_track=None, hook_track=None, custom_dial=True,
-             man=True, volvo=True, uk_tipper=True, scania=False, ec530el=False, consume_source=False):
+             man=True, volvo=True, uk_tipper=True, tipper_rig=None, scania=False,
+             ec530el=False, ec950el=False, consume_source=False):
+    from tipper_rig import configure_tipper_component, encode_tipper_rig
+
+    geometry = encode_tipper_rig(tipper_rig) if tipper_rig is not None else None
+
+    def tipper_component(name):
+        return configure_tipper_component((base / name).read_bytes(), geometry)
+
     with TemporaryDirectory(dir=target.resolve().parent) as stage_path:
         stage = Path(stage_path)
         prepared = stage / "models.exe"
@@ -112,15 +120,15 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
                     "uk_tipper": uk_tipper,
                 }
         if uk_tipper:
-            apply_uk_solver(image, (base / "tipper_bed.dll").read_bytes())
+            apply_uk_solver(image, tipper_component("tipper_bed.dll"))
         if walk:
             from uk_walk_01410 import apply_uk_walk
 
-            apply_uk_walk(image, (base / "tipper_walk.dll").read_bytes())
+            apply_uk_walk(image, tipper_component("tipper_walk.dll"))
         if visual:
             from uk_visual_01410 import apply_uk_visual
 
-            apply_uk_visual(image, (base / "tipper_visual.dll").read_bytes())
+            apply_uk_visual(image, tipper_component("tipper_visual.dll"))
         if man_seat:
             from man_seat_lock_01410 import apply_man_seat
 
@@ -139,7 +147,7 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
         build_dealer(prepared, intermediate, expected_sha=expected_sha,
                      equipment=pto or pto_imports or (man and uk_tipper),
                      uk_tipper=uk_tipper, previews=previews, man=man, volvo=volvo, scania=scania,
-                     ec530el=ec530el, man_drawbar=bool(drawbar_track), **dealer_options)
+                     ec530el=ec530el, ec950el=ec950el, man_drawbar=bool(drawbar_track), **dealer_options)
         prepared.unlink()
         dial_target = intermediate
         if custom_dial:

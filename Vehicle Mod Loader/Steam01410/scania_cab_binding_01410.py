@@ -1,5 +1,7 @@
 """Per-instance driver and view placements for the 0.1.4.10 Scania tractor."""
+from dataclasses import dataclass
 import json
+import re
 from struct import pack, unpack_from
 
 
@@ -10,20 +12,71 @@ SEAT_TRIM = (0.115, 0.295, 1.057)
 STEERING_HUB = (0.625, 2.310, 2.435)
 STEERING_NODE = "Semi_Day_Cab_Steering_Wheel"
 STEERING_SPACE = "scania_column_space"
+STEERING_CENTRE = "scania_column_hub"
+NUMBER = rb"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+VECTOR = re.compile(rb"\s*\(\s*(" + NUMBER + rb")\s*,\s*(" + NUMBER
+                    + rb")\s*,\s*(" + NUMBER + rb")\s*,?\s*\)\s*(?=,|$)")
+COMMENTS_OR_STRINGS = re.compile(rb'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*.*?\*/', re.DOTALL)
 
 
-def steering_mesh(data):
+@dataclass(frozen=True)
+class CabRig:
+    eye: tuple[float, float, float] = EYE
+    seat_trim: tuple[float, float, float] = SEAT_TRIM
+    steering_hub: tuple[float, float, float] = STEERING_HUB
+
+
+DEFAULT_CAB_RIG = CabRig()
+
+
+def read_cab_rig(data):
+    """Read the coordinates used by the Scania's native cab and mesh bindings."""
+    data = COMMENTS_OR_STRINGS.sub(lambda match: match[0] if match[0].startswith(b'"') else b" ", data)
+
+    def section(name):
+        sections = list(re.finditer(rb"\b" + name + rb"\s*:", data))
+        if not sections:
+            return b""
+        values = re.match(rb"\s*\{([^{}]*)\}", data[sections[0].end():])
+        if len(sections) != 1 or values is None:
+            raise ValueError(f"Invalid {name.decode()} section in the Scania rig.")
+        return values[1]
+
+    def coordinate(section_data, name, fallback=None):
+        fields = list(re.finditer(rb'"' + name + rb'"\s*:', section_data))
+        if not fields and fallback is not None:
+            return fallback
+        match = VECTOR.match(section_data, fields[0].end()) if len(fields) == 1 else None
+        if not match:
+            raise ValueError(f"Invalid {name.decode()} coordinates in the Scania rig.")
+        placement = tuple(float(value) for value in match.groups())
+        if not all(-20 <= value <= 20 for value in placement):
+            raise ValueError(f"Out-of-range {name.decode()} coordinates in the Scania rig.")
+        return placement
+
+    pivots = section(b"pivots")
+    return CabRig(coordinate(section(b"cameras"), b"cabin"),
+                  coordinate(pivots, b"driver_seat_trim", SEAT_TRIM),
+                  coordinate(pivots, b"steering_hub", STEERING_HUB))
+
+
+def steering_mesh(data, *, cab_rig=DEFAULT_CAB_RIG):
     """Bake wheel vertices into the spinning column's frame; leave other meshes alone."""
     size = unpack_from("<I", data, 12)[0]
     scene = json.loads(data[20:20+size])
     node = next(n for n in scene["nodes"] if n.get("name") == STEERING_NODE)
-    if node.get("extras", {}).get(STEERING_SPACE) == "local":
+    extras = node.setdefault("extras", {})
+    hub = cab_rig.steering_hub
+    if extras.get(STEERING_SPACE) == "local":
+        if tuple(extras.get(STEERING_CENTRE, STEERING_HUB)) != hub:
+            raise ValueError("The Scania steering mesh was already baked for a different hub.")
         return data
     mesh = scene["meshes"][node["mesh"]]
     binary = bytearray(data[28+size:])
     node_translation = node.get("translation", (0, 0, 0))
     if any(k in node for k in ("rotation", "scale", "matrix", "children")):
         raise ValueError("Unsupported Scania steering wheel bind transform")
+    # Retain the native steering parent's fixed rotation. The rig sets its centre.
     qx, qw = -.8432440757751465, .5375308990478516
     cosine, sine = 1-2*qx*qx, 2*qx*qw
     remapped = {}
@@ -49,7 +102,7 @@ def steering_mesh(data):
                 vector = unpack_from("<" + "f"*width, binary, offset + stride*i)
                 x,y,z = vector[:3]
                 if semantic == "POSITION":
-                    x,y,z = (v+t-h for v,t,h in zip((x,y,z),node_translation,STEERING_HUB))
+                    x,y,z = (v+t-h for v,t,h in zip((x,y,z),node_translation,hub))
                 values.append((x,cosine*y+sine*z,-sine*y+cosine*z,*vector[3:]))
             binary.extend(bytes(-len(binary)%4))
             start = len(binary)
@@ -64,7 +117,9 @@ def steering_mesh(data):
             attrs[semantic] = remapped[key] = len(scene["accessors"])
             scene["accessors"].append(new)
     node.pop("translation",None)
-    node.setdefault("extras",{})[STEERING_SPACE] = "local"
+    extras[STEERING_SPACE] = "local"
+    if hub != STEERING_HUB:
+        extras[STEERING_CENTRE] = hub
     scene["buffers"][0]["byteLength"] = len(binary)
     encoded = json.dumps(scene,ensure_ascii=False,separators=(",",":")).encode()
     encoded += b" " * (-len(encoded)%4)
@@ -87,7 +142,7 @@ def fleet_record(world, index):
     """
 
 
-def install(base, thunk, patch, rel, literal, match_numbered):
+def install(base, thunk, patch, rel, literal, match_numbered, *, cab_rig=DEFAULT_CAB_RIG):
     # Normal Win64 calls. The original lookup takes the destination in RCX and
     # the native kind in DL. Each selected record comes from that caller's frame.
     sites = (
@@ -102,7 +157,7 @@ def install(base, thunk, patch, rel, literal, match_numbered):
     entries = {}
     for site, signature, lookup, select, destination in sites:
         camera = lookup == CAMERA
-        placement = (pack("<I3f", 1, *EYE) if camera else pack("<3f", *SEAT_TRIM))
+        placement = (pack("<I3f", 1, *cab_rig.eye) if camera else pack("<3f", *cab_rig.seat_trim))
         matcher = match_numbered("r9", 8, 0x10, b"runtime-spawn-", b"-scania-xt-6x4",
                                  "check_digits", "stock")
         # The neck geometry uses an absolute cabin eye; the seated worker API
@@ -138,7 +193,7 @@ def install(base, thunk, patch, rel, literal, match_numbered):
     return entries
 
 
-def install_steering(base, thunk, patch, rel, literal):
+def install_steering(base, thunk, patch, rel, literal, *, cab_rig=DEFAULT_CAB_RIG):
     from scania_wheel_binding_01410 import MARKER
     first, last = unpack_from("<QQ", MARKER.encode("ascii"))
     start = 0x47F9A99
@@ -180,7 +235,7 @@ def install_steering(base, thunk, patch, rel, literal):
         mov r11d,[r10+8]
         mov [rbp+0x378],r11d
         jmp {base+start+len(expected)}
-        {literal("custom_hub",pack("<3f",*STEERING_HUB))}
+        {literal("custom_hub",pack("<3f",*cab_rig.steering_hub))}
         {literal("stock_hub",pack("<3f",.4828,2.1309,1.1627))}
     """
     address = thunk(code,hook_inside=start)

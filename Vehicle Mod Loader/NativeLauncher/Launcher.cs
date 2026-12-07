@@ -476,7 +476,7 @@ namespace GroundworkLauncher {
                     "tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll",
                     "ec530_levelling.dll", "ec530_scenery.bin", "hooklift-hook-positions.bin",
                     "model-textures.packaged.json", "assets/man-carrier.pak", "assets/tipper-preview.pak",
-                    "assets/volvo-assets.pak", "assets/rigs/scania-xt-6x4.rig.ron",
+                    "assets/volvo-assets.pak", "assets/rigs/scania-xt-6x4.rig.ron", "assets/rigs/v0950.rig.ron",
                     "assets/cabin-cameras.ron", "assets/seated-workers.ron", "assets/vehicle-lights.ron"
                 }) {
                     string file = Path.Combine(root, name);
@@ -1420,7 +1420,8 @@ namespace GroundworkLauncher {
                 }
                 string args = SessionArguments(legacy, !manSession && !online && slot > 0, slot, difficulty.ToLowerInvariant(), options);
                 if (!legacy) store.InitialiseSessionSettings(path, mapSession, vehicles.Count > 0,
-                    localVehicleProfile: vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el"));
+                    localVehicleProfile: vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" ||
+                        vehicle.Id == "volvo-ec950el"));
                 if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
                 Process.Start(new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false });
                 footer.Text = online ? "Open Multiplayer (Beta) in Groundwork to host or join." :

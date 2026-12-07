@@ -34,11 +34,14 @@ DECODE_NATIVE = 0x64d34f0
 MEMCPY = 0x9474850
 EC530EL_MODEL = b"models/v0530.glb"
 EC530EL_CARD = b"ui/store-cards/gwm04.png"
+EC950EL_MODEL = b"models/v0950.glb"
+EC950EL_CARD = b"ui/store-cards/gwm08.png"
 MACHINES = (
     (b"hooklift-probe-truck", 9, b"models/manhl.glb", b"models/dt-88.glb"),
     (b"runtime-spawn-14-volvo-l120h", 15, b"models/l120h.glb", b"models/wl-19.glb"),
     (b"runtime-spawn-0-scania-xt-6x4", 18, b"models/sg500.glb", b"models/tt-64.glb"),
     (b"runtime-spawn-0-volvo-ec530el", 25, EC530EL_MODEL, b"models/ex-76.glb"),
+    (b"runtime-spawn-0-volvo-ec950el", 25, EC950EL_MODEL, b"models/ex-76.glb"),
 )
 TRAILERS = (
     (b"runtime-platform-trailer-3", 1, 0xC1, b"models/man-drawbar-drag.glb", b"models/platform-trailer.glb"),
@@ -101,7 +104,7 @@ def read_payloads(mods, uk_pack, previews=None, *, rigged_man=False, scania=None
 
 
 def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *, rigged_man,
-                   scania=None, ec530el=None, drawbar_art=None):
+                   scania=None, ec530el=None, ec950el=None, drawbar_art=None):
     payloads = {
         MACHINES[1][2]: loader,
         TRAILERS[0][3]: drawbar,
@@ -111,6 +114,9 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
     if ec530el:
         payloads[EC530EL_MODEL] = check_glb(ec530el.model)
         payloads[EC530EL_CARD] = ec530el.thumbnail
+    if ec950el:
+        payloads[EC950EL_MODEL] = check_glb(ec950el.model)
+        payloads[EC950EL_CARD] = ec950el.thumbnail
     if scania:
         from scania_speed_display import set_live_speed
 
@@ -195,7 +201,7 @@ def match_numbered(record, pointer_offset, length_offset, prefix, suffix, label,
 
 def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_hitches=False,
           preserve_restraints=False, man_lights=None, volvo_lights=False, drawbar_track=None,
-          volvo_dash=False):
+          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None):
     # This both verifies the original Steam build hash and keeps the game in
     # the caller-selected test profile.
     with TemporaryDirectory(dir=output.parent) as tmp:
@@ -216,6 +222,12 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     raw_offset = align(raw_end, opt.FileAlignment)
     sec_file = pe.sections[-1].get_file_offset() + 40
     excavator = EC530EL_MODEL in payloads
+    ec950el = EC950EL_MODEL in payloads
+    if ec950el != (ec950_rig is not None):
+        raise ValueError("The EC950EL model and authored rig must be staged together")
+    if ec530_rig is not None and not excavator:
+        raise ValueError("The EC530EL rig requires its model")
+    scania_cab = {"cab_rig": scania_cab_rig} if scania_cab_rig is not None else {}
     section_count = 1 + int(volvo_dash or excavator)
     header_end = sec_file + 40 * section_count
     if header_end > min(s.PointerToRawData for s in pe.sections) or any(image[sec_file:header_end]):
@@ -296,10 +308,23 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         from volvo_dash_01410 import install as loader_display
         witness.update(loader_display(base, state_rva, embed, patch, add_unwind, shared_display=excavator))
     if excavator:
-        from EC530EL.lift_pins import install as fit_lift_pins
+        from EC530EL.lift_pins import HALF_SPACING, install as fit_lift_pins
+
+        lift_spacing = ec530_rig.lift_ram_half_spacing_m if ec530_rig is not None else HALF_SPACING
+    if ec950el:
+        from ec950_rig_01410 import install as install_ec950el
+
+        witness.update(install_ec950el(
+            base, thunk, patch, rel, rig=ec950_rig, with_ec530el=excavator,
+            match_numbered=match_numbered,
+            **({"ec530_half_spacing": lift_spacing} if excavator else {}),
+        ))
+    elif excavator:
+        witness["ec530_lift_pins"] = fit_lift_pins(base, thunk, patch, rel, half_spacing=lift_spacing)
+    if excavator:
         from EC530EL.runtime_live import controller, display
-        witness["ec530_lift_pins"] = fit_lift_pins(base, thunk, patch, rel)
-        witness["ec530_controller"] = controller(base, excavator_rva, imports, embed, thunk, patch, rel)
+
+        witness["ec530_controller"] = controller(base, excavator_rva, imports, embed, thunk, patch, rel, rig=ec530_rig)
         witness.update(display(base, excavator_rva, embed, patch, add_unwind,
                                loader_display=witness if volvo_dash else None))
 
@@ -328,8 +353,8 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         shaft_binding = install_scania_shafts(base, thunk, patch, rel, literal, model)
         if shaft_binding is not None:
             witness["scania-shaft-mounts"] = shaft_binding
-        witness.update(install_scania_cab(base, thunk, patch, rel, literal, match_numbered))
-        witness["scania-steering-column"] = install_steering(base, thunk, patch, rel, literal)
+        witness.update(install_scania_cab(base, thunk, patch, rel, literal, match_numbered, **scania_cab))
+        witness["scania-steering-column"] = install_steering(base, thunk, patch, rel, literal, **scania_cab)
         witness.update(install_scania_hitch(base, thunk, patch, rel, literal, match_numbered,
                                            plate=plate))
         witness.update(install_scania_wheelbase(base, thunk, patch, rel, literal, match_numbered))
@@ -582,7 +607,8 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
 
     aliases = {key: old for _, (_, _, key, old) in machine_routes}
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
-    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD) if key in payloads})
+    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD)
+                    if key in payloads})
     keys, tests = [], []
     for n, (key, old) in enumerate(aliases.items()):
         if len(key) != len(old):
@@ -608,9 +634,13 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             from scania_cab_binding_01410 import steering_mesh
             from scania_wheel_binding_01410 import mark_model
 
-            payload = mark_model(steering_mesh(payload))
+            payload = mark_model(steering_mesh(payload, **scania_cab))
         if key == EC530EL_MODEL:
             from EC530EL.lift_pins import tag_excavator
+            payload = tag_excavator(payload)
+        elif key == EC950EL_MODEL:
+            from ec950_rig_01410 import tag_excavator
+
             payload = tag_excavator(payload)
         prefix = f"model_data_{n}"
         refs[prefix] = embed(payload)
@@ -710,15 +740,17 @@ if __name__ == "__main__":
     parser.add_argument("--volvo-lights", action="store_true")
     parser.add_argument("--scania-package", type=Path)
     args = parser.parse_args()
-    scania = None
+    scania = scania_cab_rig = None
     if args.scania_package:
+        from scania_cab_binding_01410 import read_cab_rig
         from vehicle_package import read_package
         scania = read_package(args.scania_package)
         if scania.mod_id != "scania-xt-6x4":
             parser.error("--scania-package requires the Scania XT 6x4 package")
+        scania_cab_rig = read_cab_rig(scania.rig)
     build(args.stock, args.output, args.profile, read_payloads(args.mods, args.uk_pack, args.dealer_previews_dir,
           rigged_man=args.rigged_man, scania=scania),
           legacy_parked_qa=args.legacy_parked_qa, preserve_hitches=args.preserve_hitches,
           preserve_restraints=args.preserve_restraints,
           man_lights=args.man_lights.read_bytes() if args.man_lights else None,
-          volvo_lights=args.volvo_lights)
+          volvo_lights=args.volvo_lights, scania_cab_rig=scania_cab_rig)

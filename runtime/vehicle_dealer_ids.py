@@ -10,7 +10,8 @@ MAN_DRAWBAR_DEALER_ID = 0xFB
 RELEASE_LOADER_IDS = {"volvo-l120h": 28}
 RELEASE_DEALER_IDS = RELEASE_LOADER_IDS | {"uk-aggregate-tipper": TIPPER_DEALER_ID}
 STEAM_01410_LOADER_IDS = {
-    "volvo-l120h": RELEASE_LOADER_IDS["volvo-l120h"], "scania-xt-6x4": 24, "volvo-ec530el": 3,
+    "volvo-l120h": RELEASE_LOADER_IDS["volvo-l120h"], "scania-xt-6x4": 24,
+    "volvo-ec530el": 3, "volvo-ec950el": 4,
 }
 MAN_TRAILER_DEALER_IDS = MAN_BODY_DEALER_IDS | {"man-drawbar": MAN_DRAWBAR_DEALER_ID}
 

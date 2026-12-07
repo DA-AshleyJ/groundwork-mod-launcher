@@ -2,7 +2,7 @@
 
 ## Quick start for Steam 0.1.4.10
 
-1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports all five vehicle packages, Groundwork PTO, Control Dial and two quarry maps. Setup adds a Start menu shortcut for next time. No Python installation is required.
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports all six vehicle packages, Groundwork PTO, Control Dial and two quarry maps. Setup adds a Start menu shortcut for next time. No Python installation is required.
 2. If setup cannot find the game, open **Launcher settings → Steam game folder**, select the folder containing `game.exe` and save. In Steam, **Manage → Browse local files** opens that folder.
 3. In **Play**, choose **MAIN MAP v2** or a quarry and tick the mods you want under **Session mods**. Select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Use existing save…** and follow the prompts to copy it.
 4. If the MAN opens the game menu, choose **Load Existing Game** for the selected save or **New Game** for an empty slot. In the game, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle. Use **Tab** after delivery to cycle to vehicles you own.
@@ -150,6 +150,10 @@ Select **Volvo L120H** under **Session mods**, then order **Volvo L120H** in **M
 Import **volvo-ec530el.gwsvehicle**, tick **Volvo EC530EL** in **Play → Session mods**, then order **Volvo EC530EL** in **Machines & Equipment**. Use Groundwork's excavator joystick setup and the usual excavator controls.
 
 In the operator's seat, press **Ctrl+M** to open **Dig Assist**. Bring the cutting edge to the height you want and click **Set grade**. This captures the height and bucket pitch and enables assistance. **Save bucket angle** updates the pitch. **Return to Dig** or **Ctrl+R** restores that pitch. Close the panel with **Esc** or **Ctrl+M** before moving the controls.
+
+### Volvo EC950EL
+
+Install **Volvo EC950EL** from **Mods → GitHub mods**, tick it under **Session mods**, then order it in **Machines & Equipment**. Use Groundwork's excavator bindings for the tracks, slew, boom, stick and bucket. See the [EC950EL guide](mods/volvo-ec950el.md).
 
 ### Scania G500 XT 6x4
 

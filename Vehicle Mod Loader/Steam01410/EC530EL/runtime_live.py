@@ -30,12 +30,12 @@ def initial_state():
     return data
 
 
-def controller(base,state,imports,embed,thunk,patch,rel):
+def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None):
     def symbol(name):
         return imports[name]-base
 
     path_rva=embed(DLL.encode('utf-16le')+b'\0\0',2)
-    name_rva=embed(b'ec530_input\0',1)
+    name_rva=embed(b'ec530_input\0' if rig is None else b'ec530_input_with_rig\0',1)
     refs=dict(
         check_stack=CHECK_STACK, path=path_rva, export_name=name_rva,
         load_library=symbol(b'LoadLibraryExW'), get_export=symbol(b'GetProcAddress'),
@@ -44,6 +44,13 @@ def controller(base,state,imports,embed,thunk,patch,rel):
     )
     refs.update(mirror_name=embed(b'ec530_mirrors\0',1),mirror_proc=state+MIRROR_PROC,
                 get_mirror_export=symbol(b'GetProcAddress'),controller_again=state+RESOLVER)
+    saved_rcx=0x30
+    pass_rig=''
+    if rig is not None:
+        # The seventh Win64 argument uses the slot where the six-argument wrapper saved RCX.
+        saved_rcx=0x60
+        refs['dig_rig']=embed(rig.dig_assist.pack(),4)
+        pass_rig='lea rax,[rip+dig_rig]\nmov [rsp+0x30],rax'
     mirror_lookup='''
             mov rcx,[rsp+0x58]
             lea rdx,[rip+mirror_name]
@@ -59,7 +66,7 @@ def controller(base,state,imports,embed,thunk,patch,rel):
         lea r11,[rip+check_stack]
         call r11
         sub rsp,rax
-        mov [rsp+0x30],rcx
+        mov [rsp+{saved_rcx:#x}],rcx
         mov [rsp+0x38],rdx
         mov [rsp+0x40],r8
         mov [rsp+0x48],r9
@@ -92,10 +99,11 @@ def controller(base,state,imports,embed,thunk,patch,rel):
         mov dword ptr [rsp+0x20],0
         mov eax,[rsp+0x1370]
         mov [rsp+0x28],eax
-        mov rcx,[rsp+0x30]
+        mov rcx,[rsp+{saved_rcx:#x}]
         mov rdx,[rsp+0x38]
         lea r8,[rip+control]
         lea r9,[rsp+0x70]
+        {pass_rig}
         call qword ptr [rsp+0x50]
         mov [rsp+0x38],rax
         jmp native_tick
@@ -103,7 +111,7 @@ def controller(base,state,imports,embed,thunk,patch,rel):
         lea r11,[rip+loaded_error]
         mov qword ptr [r11],-1
     native_tick:
-        mov rcx,[rsp+0x30]
+        mov rcx,[rsp+{saved_rcx:#x}]
         mov rdx,[rsp+0x38]
         mov r8,[rsp+0x40]
         mov r9,[rsp+0x48]

@@ -20,6 +20,7 @@ Start by importing the unedited starter for your category and testing it in a di
 - [Vehicles](#vehicles)
   - [Vehicle archive layout](#archive-layout)
   - [Model export](#model-export)
+  - [Package an authored rig](#package-an-authored-rig)
   - [Reserve and check shop IDs](#reserve-and-check-shop-ids)
   - [Native package dependency example](#native-package-dependency-example)
 - [Maps](#maps)
@@ -127,7 +128,7 @@ Open the starter archive in a ZIP reader and compare the first level with the di
 
 | Category | Import format | Required contents |
 | --- | --- | --- |
-| Vehicles | `.gwsvehicle` ZIP | Root `manifest.json`, root `model.glb`, optional `thumbnail.png` and named `audio/*.wav` |
+| Vehicles | `.gwsvehicle` ZIP | Root `manifest.json` and `model.glb`, rig for supported custom-rig adapters, optional `thumbnail.png` and named `audio/*.wav` |
 | Maps | `.groundwork-simulator-map` ZIP export | Root `manifest.json`, root `project.json`, terrain binaries and other entries from the export |
 | Items | `.gwsmod` ZIP | Root `manifest.json` with `category` set to `Items` and item placements |
 | Production Facilities | `.gwsmod` ZIP | Root `manifest.json` with `category` set to `Production Facilities` and facility placements |
@@ -138,7 +139,7 @@ Use the final extension shown above and keep `manifest.json` directly inside the
 
 ## Vehicles
 
-Import a `.gwsvehicle` ZIP with `manifest.json` and `model.glb` at its root. Use a unique, stable `mod_id` of 1–64 lower-case letters, digits, hyphens or underscores, starting with a letter or digit. The name shown in the dealer comes from `name`. The package writer generates the version 1 manifest and the size and SHA-256 records for every payload.
+Import a `.gwsvehicle` ZIP with `manifest.json`, `model.glb` and any rig required by its adapter at the archive root. Use a unique, stable `mod_id` of 1–64 lower-case letters, digits, hyphens or underscores, starting with a letter or digit. The name shown in the dealer comes from `name`. The package writer generates the version 1 manifest and the size and SHA-256 records for every payload.
 
 ### Archive layout
 
@@ -152,7 +153,7 @@ my-loader.gwsvehicle
     └── Hydraulic_lift.wav
 ```
 
-An archive with no optional payloads contains two files. Its manifest has these exact fields:
+A stock-rig loader archive with no optional payloads contains two files. Its manifest has these fields:
 
 ```json
 {
@@ -203,23 +204,55 @@ $env:PYTHONPATH = (Resolve-Path './Vehicle Mod Loader').Path
 python -c "from vehicle_package import pack_vehicle; pack_vehicle('my-loader.gwsvehicle', 'My Loader', 'my-loader.glb', mod_id='my-loader')"
 ```
 
-Use the `wl19` runtime profile for a new loader. The schema also recognises `volvo-full-dash`. Optional WAV files go under `audio/` in the archive. Pass the source directory as `audio_dir` to the packer. Recognised names include `Engine_low_exterior.wav`, `Engine_load_exterior.wav`, `Engine_accel_exterior.wav`, `Bucket_entry.wav`, `Hydraulic_pressure.wav` and `Hydraulic_lift.wav`. See `AUDIO_TARGETS` for the full list. The shared dealer uses the GLB, name and optional thumbnail. To supply dealer art, add a root `thumbnail.png` with an optional `thumbnail` manifest record using `path`, `size` and `sha256`. Use a PNG up to 1024 × 1024 px and 2,000,000 bytes. Pass `thumbnail_path` to the packer. A package with this field requires the current launcher. The Volvo can fall back to its local dealer image. The shared builder has no general per-mod audio or dashboard binding.
+Use the `wl19` runtime profile for a new loader. Optional WAV files go under `audio/` in the archive. Pass the source directory as `audio_dir` to the packer. Recognised names include `Engine_low_exterior.wav`, `Engine_load_exterior.wav`, `Engine_accel_exterior.wav`, `Bucket_entry.wav`, `Hydraulic_pressure.wav` and `Hydraulic_lift.wav`. See `AUDIO_TARGETS` for the full list. The shared dealer uses the GLB, name and optional thumbnail. To supply dealer art, add a root `thumbnail.png` with an optional `thumbnail` manifest record using `path`, `size` and `sha256`. Use a PNG up to 1024 × 1024 px and 2,000,000 bytes. Pass `thumbnail_path` to the packer. A package with this field requires the current launcher. The Volvo can fall back to its local dealer image. The shared builder has no general per-mod audio or dashboard binding.
 
 Import the archive, enable it and choose **Play solo**. The shared builder accepts up to ten distinct mod IDs in one session, including at most nine loaders without reserved slots and gives them separate dealer offers. Keep the same enabled set when reopening a shared save. If you change the set, test in a separate save first.
 
 That general-purpose loader workflow is for Steam 0.1.4.8. Steam 0.1.4.10 uses the specific vehicle adapters and reserved IDs in the current fleet. A new vehicle ID needs a runtime adapter and a dealer entry before it can spawn on 0.1.4.10.
 
+### Package an authored rig
+
+Keep the rig with its model and dealer artwork inside the distributable archive. Export the model with embedded textures and separate moving meshes. Measure the pivots, cylinder pins, attachment points and contact geometry in the model's coordinate system. The runtime adapter defines which measurements it consumes and which mesh names it expects.
+
+For `.gwsvehicle`, the packer accepts these `--runtime` values.
+
+- `wl19` is the default stock loader rig. `volvo-full-dash` is the existing Volvo loader profile. Both use the WL-19 mesh layout and omit `--rig`.
+- `tt64-tractor` requires `--rig` and packages the source as `tractor.rig.ron`. The Steam 0.1.4.10 fleet uses this profile for Scania G500 XT 6x4.
+- `ex76-excavator` accepts `volvo-ec530el` and `volvo-ec950el`. The EC530EL uses its existing bindings and omits `--rig`. The EC950EL requires `--rig` and packages it as `excavator.rig.json`.
+
+Build from the repository root. Use `--normalise` for WL-19 parts only. Give `-o` or `--output` a new archive path, or omit it to validate the inputs.
+
+```powershell
+python tools/modkit.py pack-vehicle ec950el.glb --name "Volvo EC950EL" --id volvo-ec950el --runtime ex76-excavator --rig excavator.rig.json --thumbnail ec950el.png -o volvo-ec950el.gwsvehicle
+python tools/modkit.py pack-vehicle scania.glb --name "Scania G500 XT 6x4" --id scania-xt-6x4 --runtime tt64-tractor --rig tractor.rig.ron --thumbnail scania.png -o scania-xt-6x4.gwsvehicle
+python tools/modkit.py check volvo-ec950el.gwsvehicle scania-xt-6x4.gwsvehicle
+```
+
+The bundled **Vehicle Runtime Builder.exe** accepts the same commands after `--author`. The vehicle packer writes the rig at the archive root and records its path, size and SHA-256 in the manifest's `rig` entry. The EC950EL uses version `1` JSON with the same `id` as its manifest and coordinates in glTF metres. [Excavator rig fields](Vehicle%20Mod%20Loader/excavator_rig.py) · [Steam runtime binding](Vehicle%20Mod%20Loader/Steam01410/ec950_rig_01410.py)
+
+The MAN and UK Aggregate Tipper use their native `.gwsmod` builders. Start from the checked base release each command expects and register the finished archive in its release checker before distribution.
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+python 'Vehicle Mod Loader/vehicle_man.py' pack-hook-rig man-with-drawbar.gwsmod hook-motion.bin man-hooklift.gwsmod
+python 'Vehicle Mod Loader/vehicle_tipper.py' pack-rig uk-tipper-base.gwsmod tipper.rig.json uk-aggregate-tipper.gwsmod
+```
+
+The MAN embeds `carrier/hook-motion.bin`. Older approved MAN packages use the builder's bundled hook motion. The UK Aggregate Tipper embeds `tipper.rig.json`. Older approved tipper packages use the adapter's built-in cargo and hoist calibration. These defaults keep earlier releases importable.
+
+Import the finished archive and test with a disposable save. Check dealer name and artwork, purchase and delivery, then drive and steer both ways. For an excavator also test slew in both directions and full curl and dump, watch the pins and rams from cab and exterior views, and save and reopen the slot with the same package enabled.
+
 ### Reserve and check shop IDs
 
 Pick a permanent manifest `mod_id` and reserve a runtime shop ID that is unique within its dealer category. Keep the ID across releases and loadouts so saved equipment and multiplayer purchases resolve to the same model.
 
-On Steam 0.1.4.10, the [machine dealer](Vehicle%20Mod%20Loader/Steam01410/dealer_catalogue_01410.py) reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The [trailer and equipment dealer](Vehicle%20Mod%20Loader/Steam01410/uk_tipper_dealer_01410.py) reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
+On Steam 0.1.4.10, the machine dealer reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Volvo EC950EL `4`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The trailer and equipment dealer reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
 
-With the five vehicle packages and Groundwork PTO downloaded into one folder, run the command below from the repository root. Use your own path for `$fleet`. The report gives the fixed shop IDs and SHA-256 hashes of the supplied archives. The checker verifies the relevant package and dependency data. For an encrypted package, use the matching release key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys` or use the release's bundled builder via `--author check-vehicle-ids`.
+With your fleet packages and Groundwork PTO in one folder, run the command below from the repository root. Use your own path for `$fleet`. The report gives the fixed shop IDs and SHA-256 hashes of the supplied archives. The checker verifies the relevant package and dependency data. For an encrypted package, use the matching release key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys` or use the release's bundled builder via `--author check-vehicle-ids`.
 
 ```powershell
 $fleet = 'C:\Groundwork\Fleet Packages'
-python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 "$fleet\volvo-l120h.gwsvehicle" "$fleet\volvo-ec530el.gwsvehicle" "$fleet\scania-xt-6x4.gwsvehicle" "$fleet\man-hooklift.gwsmod" "$fleet\uk-aggregate-tipper.gwsmod" "$fleet\groundwork-pto.gwsmod"
+python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 "$fleet\volvo-l120h.gwsvehicle" "$fleet\volvo-ec530el.gwsvehicle" "$fleet\volvo-ec950el.gwsvehicle" "$fleet\scania-xt-6x4.gwsvehicle" "$fleet\man-hooklift.gwsmod" "$fleet\uk-aggregate-tipper.gwsmod" "$fleet\groundwork-pto.gwsmod"
 ```
 
 For Steam 0.1.4.10 co-op, compare the launcher **Online co-op…** setup codes with the same worksite and packages enabled. Then test purchases, delivery and controls with a second player on a disposable host save. See the [co-op guide](docs/INSTALLING-MODS.md#play-online).
@@ -389,7 +422,7 @@ For a library-only tool archive, the same root manifest layout is used with thes
 
 1. Choose one category and start from the matching download. Use a ZIP reader to inspect unencrypted archives and keep their original extensions for import. Run `python tools/modkit.py check` on the finished packages, or pass `--author check` to the bundled builder.
 2. Give your mod a new, stable ID. Change the display name freely, but preserve the ID and category for updates. For maps, use the same rule for `slug`.
-3. Rebuild the archive with `manifest.json` directly at its root. Recompute payload checksums when you change a vehicle model or thumbnail. Use the map export tool to regenerate map data.
+3. Rebuild the archive with `manifest.json` directly at its root. Recompute payload checksums when you change a vehicle model, rig or thumbnail. Use the map export tool to regenerate map data.
 4. Import into the launcher. Check the displayed name and category, then disable and enable the entry once. Restart the launcher and check that the setting persists. If distributing the file, repeat this with the file downloaded from the release.
 5. Playtest with a compatible runtime in a separate save. For Steam 0.1.4.10 vehicle releases, verify the [dealer IDs and package hashes](#reserve-and-check-shop-ids). Check the archive downloaded from GitHub before publishing its catalogue entry. A successful import verifies the package contract. The game still needs to load the map or resolve the model and spawn the vehicle.
 

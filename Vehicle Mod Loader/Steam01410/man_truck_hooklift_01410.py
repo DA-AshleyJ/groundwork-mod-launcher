@@ -1,28 +1,20 @@
 """Drive the MAN's ten resident hook meshes independently from the tipper."""
-from math import isfinite
-from struct import iter_unpack, unpack_from
+from struct import unpack_from
 
 from man_pto_01410 import HOOK_OWNER, HOOK_PHASE
+from vehicle_man import (HOOK_PART_COUNT as PART_COUNT, HOOK_STEPS as STEPS,
+                         HOOK_TRACK_BYTES as TRACK_BYTES, validate_hook_motion)
 
 BASE = 0x140000000
 SPAWN = 0x484317B
 POSE = 0x3FB6515
-PART_COUNT = 10
-STEPS = 1024
-TRACK_BYTES = (STEPS + 2) * 32
 MATERIAL = b"MAN_Stowed_Hook/"
 SCALE_TAG = 0x3F7FFC00
 POSE_BYTES = "498b12483b95e0010000"
 
 
 def install_truck_hooklift(read, append, machine, jump, *, state, track):
-    if len(track) != (PART_COUNT+1) * TRACK_BYTES:
-        raise ValueError("Expected ten calibrated MAN hooklift tracks and the body track")
-    for row in iter_unpack("<8f", track):
-        if (not all(isfinite(value) for value in row)
-                or abs(sum(value*value for value in row[:4])-1) > .0001
-                or any(abs(value)>30 for value in row[4:7])):
-            raise ValueError("MAN hooklift pose exceeds its calibrated range")
+    validate_hook_motion(track)
     samples = append(track, 16)
     first, second = unpack_from("<QQ", MATERIAL)
     spawn = machine(f"""

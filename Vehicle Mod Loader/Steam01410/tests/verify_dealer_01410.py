@@ -10,7 +10,9 @@ from unicorn.x86_const import (
     UC_X86_REG_R8 as R8, UC_X86_REG_R9 as R9, UC_X86_REG_R12 as R12, UC_X86_REG_R14 as R14,
     UC_X86_REG_RSP as RSP,
 )
-from dealer_catalogue_01410 import BASE, EC530EL_ID, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
+from dealer_catalogue_01410 import BASE, EC530EL_ID, EC950EL_ID, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
+
+EXCAVATORS = (EC530EL_ID, EC950EL_ID)
 
 image = pefile.PE(sys.argv[1], fast_load=True)
 image_end = BASE + image.OPTIONAL_HEADER.SizeOfImage
@@ -80,7 +82,7 @@ def verify_catalogue(*, previews=False):
     displayed = [image.get_data(display + i * ROW_SIZE + 52, 2) for i in range(count)]
     assert displayed[14:17] == [bytes((0, kind)) for kind in (16, 18, 24)]
     assert displayed.count(bytes((0, 24))) == 1 and displayed[35][0] == 17
-    for index, offer in enumerate(offer for offer in OFFERS if offer.numbered_slug != EC530EL_ID):
+    for index, offer in enumerate(offer for offer in OFFERS if offer.numbered_slug not in EXCAVATORS):
         cpu, following = run(0x4C80DF8, [returned], {RDX:offer.kind})
         record = image.get_data(cpu.reg_read(RAX)-BASE, ROW_SIZE)
         assert record[52:54] == bytes((0,offer.kind))
@@ -178,8 +180,9 @@ def verify_owned_counts():
     print("The owned counter distinguishes Volvo from WL-19 and MAN from K440")
 
 
-def verify_ec530el():
-    offer, = [entry for entry in OFFERS if entry.numbered_slug == EC530EL_ID]
+def verify_excavator(mod_id, other_installed=False):
+    offer, = [entry for entry in OFFERS if entry.numbered_slug == mod_id]
+    other, = [entry for entry in OFFERS if entry.numbered_slug in EXCAVATORS and entry != offer]
     cpu, _ = run(0x4C80DF8, [returned], {RDX:offer.kind})
     assert image.get_data(cpu.reg_read(RAX)-BASE+52, 2) == bytes((0, offer.kind))
     cpu, _ = run(0x78EE9A0, [returned], {RCX:offer.kind})
@@ -191,17 +194,19 @@ def verify_ec530el():
     cpu, _ = run(0x739DAF0, [BASE+0x739DAFE], {RBP:frame,RCX:identifier,RAX:25},
                  [(delivery_flag, bytes((offer.kind,)))])
     address, size = unpack("<QQ", cpu.mem_read(frame+0x808,16))
-    assert image.get_data(address-BASE,size) == EC530EL_ID
-    for slug, expected in [(b"runtime-spawn-7-"+EC530EL_ID, offer.kind),
-                           (b"runtime-spawn-43-"+EC530EL_ID, offer.kind),
+    assert image.get_data(address-BASE,size) == mod_id
+    for slug, expected in [(b"runtime-spawn-7-"+mod_id, offer.kind),
+                           (b"runtime-spawn-43-"+mod_id, offer.kind),
+                           (b"runtime-spawn-7-"+other.numbered_slug,
+                            other.kind if other_installed else offer.stock_kind),
                            (b"runtime-spawn-7-x75f", offer.stock_kind),
-                           (b"runtime-spawn-NaN-"+EC530EL_ID, offer.stock_kind)]:
+                           (b"runtime-spawn-NaN-"+mod_id, offer.stock_kind)]:
         cpu, _ = run(0x4C8EF63, [BASE+0x4C8EF7A], {R14:fleet,RBP:frame},[
             (frame+0x798,bytes((expected,))), (fleet+0x616,bytes((offer.stock_kind,))),
             (fleet+8,pack("<QQ", identifier, len(slug))), (identifier,slug),
         ])
         assert cpu.reg_read(R14) == fleet+0x620
-    print("EC530EL dealer delivery and separate numbered ownership pass")
+    print(f"{mod_id.decode()} dealer delivery and separate numbered ownership pass")
 
 
 def verify_trailers():
@@ -281,7 +286,12 @@ def verify_trailers():
 
 
 if __name__ == '__main__' and '--ec530el-only' in sys.argv[2:]:
-    verify_ec530el()
+    verify_excavator(EC530EL_ID)
+elif __name__ == '__main__' and '--ec950el-only' in sys.argv[2:]:
+    verify_excavator(EC950EL_ID)
+elif __name__ == '__main__' and '--both-excavators' in sys.argv[2:]:
+    for mod_id in EXCAVATORS:
+        verify_excavator(mod_id, other_installed=True)
 elif __name__ == '__main__' and '--trailers-only' in sys.argv[2:]:
     verify_trailers()
 elif __name__ == '__main__':

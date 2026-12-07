@@ -14,21 +14,18 @@ from drawbar_motion_01410 import checked_track
 from runtime.steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
 from volvo_dash_01410 import ART
 from EC530EL.runtime_live import DLL as EXCAVATOR_DLL
-from vehicle_man import MAN, drawbar_assets
-from vehicle_package import EC530EL_ID
-from vehicle_tipper import DIAL, PTO, TIPPER, validate_cargo_pair
+from vehicle_man import MAN, carrier_hook_motion, drawbar_assets
+from vehicle_package import EC530EL_ID, EC950EL_ID
+from vehicle_tipper import DIAL, PTO, TIPPER, TIPPER_RIG_MEMBER, validate_cargo_pair
 
 UK_TIPPER_FILES = ("tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll")
 MAN_FILES = ("man_tipper_visual.dll", "man_drag_actuator.dll")
 
 
-def scania_cab_placements(stock, rig):
+def scania_cab_placements(stock, cab_rig):
     """Add model-specific placements without altering a stock tractor's entries."""
     number = rb"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
     vector = rb"\(\s*" + number + rb"\s*,\s*" + number + rb"\s*,\s*" + number + rb"\s*\)"
-    eye = re.search(rb'"cabin"\s*:\s*(' + vector + rb')', rig)
-    if not eye:
-        raise ValueError("Scania rig is missing its driver camera position.")
     result = {}
     for name in ("cabin-cameras.ron", "seated-workers.ron"):
         path = "assets/" + name
@@ -38,7 +35,7 @@ def scania_cab_placements(stock, rig):
             raise ValueError(f"Unsupported TT-64 placement table in {name}.")
         # Seated-worker entries are offsets from the game's seated pose,
         # unlike cabin-camera entries, which are absolute vehicle coordinates.
-        value = eye[1] if name == "cabin-cameras.ron" else native[1]
+        value = str(cab_rig.eye).encode("ascii") if name == "cabin-cameras.ron" else native[1]
         closing = original.rindex(b"}")
         entries = b"".join(b'    "' + key + b'": ' + value + b",\n"
                            for key in (b"sg500", b"scania-xt-6x4")
@@ -53,11 +50,12 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     )
 
     by_id = {vehicle.mod_id: vehicle for vehicle, _ in vehicles}
-    if len(by_id) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID}:
-        raise ValueError("Select one package per supported vehicle: Volvo L120H, Scania XT 6x4 or Volvo EC530EL.")
+    if len(by_id) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID}:
+        raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     volvo = by_id.get("volvo-l120h")
     scania = by_id.get("scania-xt-6x4")
     ec530el = by_id.get(EC530EL_ID)
+    ec950el = by_id.get(EC950EL_ID)
     man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
     if not (man or tipper or vehicles):
         raise ValueError("Choose a vehicle or trailer that uses Groundwork PTO.")
@@ -80,7 +78,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     if man:
         man_assets = resources if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
         man_lights = (man_assets / "man-vehicle-lights.ron").read_bytes()
-        hook_track = (man_assets / "truck-hook-motion.bin").read_bytes()
+        hook_track = carrier_hook_motion(man.payloads)
+        if hook_track is None:
+            hook_track = (man_assets / "truck-hook-motion.bin").read_bytes()
 
     if profile is None:
         profile = fleet_save_profile(set(package_hashes) - {DIAL})
@@ -88,16 +88,31 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         "steam_appid.txt": b"5306540\r\n",
         "save-profile.txt": profile.encode("ascii"),
     }
+    ec530_rig = ec950_rig = None
+    if ec950el:
+        from ec950_rig_01410 import rig_ron
+        from excavator_rig import read_rig
+
+        ec950_rig = read_rig(ec950el.rig, EC950EL_ID)
+        sidecars["assets/rigs/v0950.rig.ron"] = rig_ron(ec950_rig)
     if ec530el:
         from camera_scenery_01410 import SCENERY_FILE, bake
 
+        if ec530el.rig is not None:
+            from ec530_rig import read_ec530_rig
+
+            ec530_rig = read_ec530_rig(ec530el.rig)
         sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
         sidecars[SCENERY_FILE] = bake(stock / "assets/maps/main-map.groundwork-simulator-map", stock / "assets")
+    scania_cab_rig = None
     if scania:
+        from scania_cab_binding_01410 import read_cab_rig
+
         if not scania.rig:
             raise ValueError("The Scania XT package requires its articulated tractor rig.")
         sidecars["assets/rigs/scania-xt-6x4.rig.ron"] = scania.rig
-        sidecars.update(scania_cab_placements(stock, scania.rig))
+        scania_cab_rig = read_cab_rig(scania.rig)
+        sidecars.update(scania_cab_placements(stock, scania_cab_rig))
     if man or tipper:
         sidecars["GroundworkPTO.dll"] = (resources / "GroundworkPTO.dll").read_bytes()
     if tipper:
@@ -141,7 +156,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
-        artwork, rigged_man=True, scania=scania, ec530el=ec530el,
+        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el,
         drawbar_art=drawbar.art if drawbar else None,
     )
     library.mkdir(parents=True, exist_ok=True)
@@ -153,14 +168,16 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         build(stock / "game.exe", model_exe, profile, payloads,
               preserve_hitches=bool(man), preserve_restraints=bool(man),
               man_lights=man_lights, volvo_lights=bool(volvo), volvo_dash=live_dash,
-              drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None)
+              drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
+              ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig)
         executable = stage / SHARED_EXE
         assemble(model_exe, executable, resources, walk=bool(tipper), visual=bool(tipper),
                  man_seat=bool(man), previews=True, pto=bool(man or tipper), man_pto=bool(man),
                  legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                  hook_track=hook_track,
                  custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
-                 ec530el=bool(ec530el), uk_tipper=bool(tipper),
+                 ec530el=bool(ec530el), ec950el=bool(ec950el), uk_tipper=bool(tipper),
+                 tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
                  consume_source=True)
         for name in REQUIRED_FILES:
             shutil.copy2(stock / name, stage / name)

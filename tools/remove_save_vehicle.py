@@ -10,7 +10,12 @@ from struct import pack, unpack_from
 import msgpack
 
 
-VEHICLES = {"volvo-l120h": "wl-19", "volvo-ec530el": "ex-76", "scania-xt-6x4": "tt-64"}
+VEHICLES = {
+    "volvo-l120h": "wl-19",
+    "volvo-ec530el": "ex-76",
+    "volvo-ec950el": "ex-76",
+    "scania-xt-6x4": "tt-64",
+}
 FIELDS = tuple("""
 bucket_volume_units_version session_difficulty baseline tick elapsed_simulation_seconds seed site
 geology soil_settings terrain ground_prints water water_v2 parcels rocks trees site_props bore_logs
