@@ -7,10 +7,10 @@ from unicorn import Uc, UC_ARCH_X86, UC_MODE_64, UC_HOOK_CODE, UC_HOOK_MEM_UNMAP
 from unicorn.x86_const import (
     UC_X86_REG_RAX as RAX, UC_X86_REG_RBP as RBP, UC_X86_REG_RBX as RBX,
     UC_X86_REG_RCX as RCX, UC_X86_REG_RDI as RDI, UC_X86_REG_RDX as RDX,
-    UC_X86_REG_R8 as R8, UC_X86_REG_R9 as R9, UC_X86_REG_R14 as R14,
+    UC_X86_REG_R8 as R8, UC_X86_REG_R9 as R9, UC_X86_REG_R12 as R12, UC_X86_REG_R14 as R14,
     UC_X86_REG_RSP as RSP,
 )
-from dealer_catalogue_01410 import BASE, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
+from dealer_catalogue_01410 import BASE, EC530EL_ID, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
 
 image = pefile.PE(sys.argv[1], fast_load=True)
 image_end = BASE + image.OPTIONAL_HEADER.SizeOfImage
@@ -32,8 +32,6 @@ def run(site, stops, registers, writes=(), calls=None, limit=1024):
     cpu.mem_write(stack, pack("<Q", returned))
     cpu.reg_write(RSP, stack)
     calls = calls or {}
-    for address in calls:
-        cpu.mem_write(address, b"\xc3")
     for reg, val in registers.items():
         cpu.reg_write(reg, val)
 
@@ -46,6 +44,11 @@ def run(site, stops, registers, writes=(), calls=None, limit=1024):
         uc.mem_write(page, image.get_data(page-BASE, 4096).ljust(4096, b"\0"))
         pages.add(page)
         return True
+
+    for address in calls:
+        if BASE <= address < image_end:
+            map_page(cpu, None, address, 1, None, None)
+        cpu.mem_write(address, b"\xc3")
 
     reached = []
     def stop(uc, address, size, ignored):
@@ -77,7 +80,7 @@ def verify_catalogue(*, previews=False):
     displayed = [image.get_data(display + i * ROW_SIZE + 52, 2) for i in range(count)]
     assert displayed[14:17] == [bytes((0, kind)) for kind in (16, 18, 24)]
     assert displayed.count(bytes((0, 24))) == 1 and displayed[35][0] == 17
-    for index, offer in enumerate(OFFERS):
+    for index, offer in enumerate(offer for offer in OFFERS if offer.numbered_slug != EC530EL_ID):
         cpu, following = run(0x4C80DF8, [returned], {RDX:offer.kind})
         record = image.get_data(cpu.reg_read(RAX)-BASE, ROW_SIZE)
         assert record[52:54] == bytes((0,offer.kind))
@@ -175,7 +178,113 @@ def verify_owned_counts():
     print("The owned counter distinguishes Volvo from WL-19 and MAN from K440")
 
 
-if __name__ == '__main__':
+def verify_ec530el():
+    offer, = [entry for entry in OFFERS if entry.numbered_slug == EC530EL_ID]
+    cpu, _ = run(0x4C80DF8, [returned], {RDX:offer.kind})
+    assert image.get_data(cpu.reg_read(RAX)-BASE+52, 2) == bytes((0, offer.kind))
+    cpu, _ = run(0x78EE9A0, [returned], {RCX:offer.kind})
+    assert leaf_cstring(cpu, RAX, RDX) == offer.title
+    cpu, _ = run(0x757A4F8, [BASE+0x757A4FE], {RAX:order,RBP:frame},
+                 [(order+0x11c8,bytes((offer.kind,)))])
+    assert cpu.reg_read(RBX) & 0xff == offer.stock_kind
+    assert cpu.mem_read(delivery_flag, 1) == bytes((offer.kind,))
+    cpu, _ = run(0x739DAF0, [BASE+0x739DAFE], {RBP:frame,RCX:identifier,RAX:25},
+                 [(delivery_flag, bytes((offer.kind,)))])
+    address, size = unpack("<QQ", cpu.mem_read(frame+0x808,16))
+    assert image.get_data(address-BASE,size) == EC530EL_ID
+    for slug, expected in [(b"runtime-spawn-7-"+EC530EL_ID, offer.kind),
+                           (b"runtime-spawn-43-"+EC530EL_ID, offer.kind),
+                           (b"runtime-spawn-7-x75f", offer.stock_kind),
+                           (b"runtime-spawn-NaN-"+EC530EL_ID, offer.stock_kind)]:
+        cpu, _ = run(0x4C8EF63, [BASE+0x4C8EF7A], {R14:fleet,RBP:frame},[
+            (frame+0x798,bytes((expected,))), (fleet+0x616,bytes((offer.stock_kind,))),
+            (fleet+8,pack("<QQ", identifier, len(slug))), (identifier,slug),
+        ])
+        assert cpu.reg_read(R14) == fleet+0x620
+    print("EC530EL dealer delivery and separate numbered ownership pass")
+
+
+def verify_trailers():
+    from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
+
+    trailers = (UK, MAN_TIPPER, MAN_FLATBED, MAN_DRAWBAR)
+    display_ref = 0x4C57880
+    display = display_ref + 7 + unpack("<i", image.get_data(display_ref+3,4))[0]
+    count = unpack("<i", image.get_data(0x4C579C4,4))[0] // ROW_SIZE
+    displayed = [image.get_data(display + i*ROW_SIZE + 52,2) for i in range(count)]
+
+    for offer in trailers:
+        descriptor = bytes((2, offer.kind))
+        assert displayed.count(descriptor) == 1
+        row = displayed.index(descriptor)
+        cpu, _ = run(0x4C80DE0, [returned], {RCX:2,RDX:offer.kind})
+        assert image.get_data(cpu.reg_read(RAX)-BASE+52,2) == descriptor
+        for site in (0x4C80890,0x4C809E0,0x4C80B40):
+            cpu, _ = run(site,[returned],{RCX:2,RDX:offer.kind})
+            assert leaf_cstring(cpu,RAX,RDX) == (offer.preview if site == 0x4C80B40 else offer.title)
+        cpu, _ = run(0x4C57A38,[BASE+0x4C57B1C],{RDI:2,RBX:offer.kind})
+        assert cpu.reg_read(RAX) == row
+
+        for site, registers in (
+            (0x4C7941F,{RBP:frame,RDI:order}),
+            (0x4C79EB0,{R12:2,RBX:offer.kind,RCX:order}),
+        ):
+            cpu, _ = run(site,[BASE+site+6],registers,
+                         [(frame+0x19d6,descriptor)])
+            assert cpu.mem_read(order+0x11f0,1) == bytes((offer.token,))
+        cpu, _ = run(0x4BC4C00,[BASE+0x7913C10],{R8:2,R9:offer.kind,RDX:world})
+        assert cpu.reg_read(R8) == offer.token
+        assert cpu.reg_read(RDX) == world+0x29f0
+        cpu, _ = run(0x75767F8,[BASE+0x75767FF],{RBX:offer.token})
+        assert cpu.reg_read(RBX) == offer.stock_kind
+
+        for name, expected in [(offer.prefix+b"42",offer.kind),
+                               (offer.prefix+b"invalid",0),
+                               *((alias,offer.kind) for alias in offer.legacy)]:
+            writes = [(fleet+0x48,pack("<QQ",identifier,len(name))),(identifier,name),
+                      (fleet+0x230,bytes((offer.stock_kind,)))]
+            cpu, _ = run(0x4CDB2DD,[returned],{RAX:fleet,RCX:0},writes)
+            assert cpu.reg_read(RDX) == expected
+            assert cpu.reg_read(RAX) == (2 if expected else offer.stock_kind+1)
+            cpu, _ = run(0x4BC2210,[returned],{RCX:world,RDX:2,R8:offer.kind},
+                         [(world+0x29f8,pack("<QQ",fleet,1)),*writes])
+            assert cpu.reg_read(RAX) == int(expected != 0)
+
+    for offer in (MAN_TIPPER,MAN_DRAWBAR):
+        for site, registers, native, extra in (
+            (0x4C792DE,{RDX:2,R8:offer.kind},0x4B551A0,[]),
+            (0x4C78F8B,{R9:2},0x4B4FA20,[(stack+0x20,bytes((offer.kind,)))]),
+        ):
+            common = [(frame+0x19d8,pack("<Q",order)),(order,pack("<Q",world)),
+                      (world+0x29f8,pack("<QQ",fleet,0)),*extra]
+            for ordinal in (0,1):
+                candidate = offer.prefix + str(ordinal).encode("ascii")
+
+                def allocate(cpu):
+                    assert cpu.reg_read(R8) == offer.token
+                    cpu.mem_write(cpu.reg_read(RCX),pack("<QQQ",0,identifier,len(candidate)))
+
+                cpu, reached = run(site,[BASE+native,BASE+site+5],{RBP:frame,**registers},
+                                    [*common,(identifier,candidate)],
+                                    calls={BASE+0x7913C10:allocate})
+                assert reached == BASE+(native if ordinal==0 else site+5)
+                if ordinal:
+                    assert cpu.reg_read(RAX) == 0
+            legacy = offer.legacy[0]
+            cpu, reached = run(site,[BASE+site+5],{RBP:frame,**registers},[
+                *common,(world+0x29f8,pack("<QQ",fleet,1)),
+                (fleet+0x48,pack("<QQ",identifier,len(legacy))),
+                (fleet+0x230,bytes((offer.stock_kind,))),(identifier,legacy),
+            ])
+            assert cpu.reg_read(RAX) == 0
+    print("All four trailer offers, ordering, delivery, owned stock and singleton checkout pass")
+
+
+if __name__ == '__main__' and '--ec530el-only' in sys.argv[2:]:
+    verify_ec530el()
+elif __name__ == '__main__' and '--trailers-only' in sys.argv[2:]:
+    verify_trailers()
+elif __name__ == '__main__':
     verify_catalogue(previews="--previews" in sys.argv[2:])
     verify_deliveries()
     verify_owned_counts()

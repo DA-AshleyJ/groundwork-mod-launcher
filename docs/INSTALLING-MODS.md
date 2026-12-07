@@ -66,10 +66,14 @@ Download a starter from the [package list](../README.md#download-starter-package
 1. **Map** selects the worksite. **MAIN MAP v2** is the stock map. Pick your imported map here if you want a custom worksite.
 2. **Session mods** selects vehicles and matching placements for this run. Tick the mods you want. The launcher includes required PTO for the tipper when it is installed.
 3. **Save slot** selects a world or an empty slot for solo play. Pick a difficulty for a new save. Window size and safe graphics apply at launch.
-4. **Recent saves** shows the latest saves for the current setup. Click a save to select it. **View saves** lists every slot with its map, difficulty, time played and last saved date.
+4. **Recent saves** shows the latest saves for the current setup. Click a save to select it. **Your saves** lists every slot with its map, difficulty, time played and last saved date.
 5. **Play solo** or **Play map solo** starts the selected session. **Online co-op…** opens the game menu for hosting or joining.
 
-For your first solo session, choose an empty slot and click **Play solo** or **Play map solo**. To add vehicle mods to an existing worksite, select the new mods, open **View saves**, select an empty slot and choose **Copy an existing save**. Pick a compatible save for the same worksite and play the copied slot.
+For a new game, choose an empty slot and click **Play solo**. To use a personal **MAIN MAP v2** save, select **MAIN MAP v2**, tick the vehicle and placement mods you want, then choose **Your saves → Use existing save…**. Select your save and confirm. If the selected slot is occupied, the launcher uses the first free slot and shows its number before you confirm. The original save is backed up before the copy is made. A different imported map has its own save slots.
+
+To back up a save without starting a session, open **Your saves**, select the slot and choose **Back up slot**. Backups are stored under `%LOCALAPPDATA%\GroundworkLauncher\Save Backups`. A backup includes the slot, its index and any companion files.
+
+The MAN Hooklift opens the Groundwork menu. Choose **Load Existing Game** there and select the slot shown in the launcher.
 
 - **Vehicle** → select the package under **Session mods**, then open **Field Journal → Machine Dealer** in the game. Buy **Volvo L120H**, then use **Tab** to cycle to the delivered vehicle. The Volvo has its own offer alongside the stock WL-19. Use the **Starter Loader** example on the supported Steam 0.1.4.8 build.
 - **Custom map** → choose its name under **Map**, such as **Starter Worksite**. The game opens on that worksite.
@@ -107,6 +111,10 @@ The launcher creates a private copy on the first run and reuses the copied save 
 The slot picker in the launcher is for solo sessions. Guests join the hosted worksite through the lobby. In a 0.1.4.8 test with the Volvo L120H, UK Aggregate Tipper and Groundwork PTO enabled, the host saved and reopened the same slot. The second client on the same PC and Steam login was rejected during lobby authorisation with HTTP 400 (session became full while joining), although the host showed one player. Joining from a second PC and Steam account remains unverified.
 
 MAN bulk cargo is disabled in multiplayer. Use an empty MAN body for a co-op hooklift test.
+
+## Find the MAN bodies and drawbar
+
+Enable **MAN TGS Hooklift** in **Play → Session mods**. In **Field Journal → Machine Dealer**, open **Machines & Equipment**. The dealer lists **MAN Hooklift Tipper Body**, **MAN Hooklift Flatbed Body** and **MAN Hooklift Drawbar** as separate purchases. The UK Aggregate Tipper has its own listing and uses its required Groundwork PTO package.
 
 ## Use the tipper and its PTO together
 

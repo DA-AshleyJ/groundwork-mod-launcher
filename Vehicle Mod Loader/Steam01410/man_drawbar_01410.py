@@ -7,6 +7,10 @@ MAN_ID = b"hooklift-probe-truck"
 DRAWBAR_ID = b"man-hooklift-drag-0"
 LEGACY_ID = b"runtime-platform-trailer-3"
 MOUNTED_BODIES = (b"runtime-low-loader-0",b"runtime-low-loader-1")
+TIPPER_PREFIX = b"runtime-man-hooklift-tipper-"
+FLATBED_PREFIX = b"runtime-man-hooklift-flatbed-"
+DRAWBAR_PREFIX = b"runtime-man-hooklift-drawbar-"
+MOUNTED_BODIES += (TIPPER_PREFIX, FLATBED_PREFIX)
 SELECTED_VEC = 0x50
 OFFER_HITCH_RECORD = 0x110
 RUNTIME_STATE_SIZE = 0x58
@@ -25,10 +29,46 @@ SOCKET_SITE = 0x7918321
 SOCKET_STOCK = "f20f100597549503440f28059f549503f30f103da7549503f30f102dcfef9403"
 
 
+def compare_bytes(register, value, miss):
+    return "\n".join(f"cmp byte ptr [{register}+{i}],{byte}\njne {miss}"
+                     for i, byte in enumerate(value))
+
+
+def numbered(compare, pointer, length, scratch, prefix, miss, label):
+    """Check a native decimal ID using only the caller's scratch register."""
+    return f"""
+        cmp {length},{len(prefix)+1}
+        jb {miss}
+        cmp {length},{len(prefix)+20}
+        ja {miss}
+        mov {scratch},{pointer}
+        test {scratch},{scratch}
+        jz {miss}
+        {compare(scratch,prefix,miss)}
+        add {scratch},{len(prefix)}
+    {label}:
+        cmp byte ptr [{scratch}],48
+        jb {miss}
+        cmp byte ptr [{scratch}],57
+        ja {miss}
+        inc {scratch}
+        sub {scratch},{pointer}
+        cmp {scratch},{length}
+        je {label}_done
+        add {scratch},{pointer}
+        jmp {label}
+    {label}_done:
+    """
+
+
 def matching(compare, record, pointer, length, scratch, names, valid, invalid, namespace):
     check = []
     for index,name in enumerate(names):
         next_name=f"{namespace}_{index}"
+        if name in (TIPPER_PREFIX, FLATBED_PREFIX, DRAWBAR_PREFIX):
+            body = numbered(compare, f"qword ptr [{record}+{pointer}]", f"qword ptr [{record}+{length}]", scratch, name, next_name, next_name+"_digit")
+            check.append(f"{body}\njmp {valid}\n{next_name}:")
+            continue
         check.append(f"""
             cmp qword ptr [{record}+{length}],{len(name)}
             jne {next_name}
@@ -88,7 +128,7 @@ def install_drawbar_classifier(machine,jump,compare,*,state):
 
 
 def drawbar_ids(allow_legacy):
-    return (DRAWBAR_ID, LEGACY_ID) if allow_legacy else (DRAWBAR_ID,)
+    return (DRAWBAR_PREFIX, DRAWBAR_ID, LEGACY_ID) if allow_legacy else (DRAWBAR_PREFIX, DRAWBAR_ID)
 
 
 def install_native_hitch_action(machine, jump, state, compare, *, allow_legacy):

@@ -24,13 +24,12 @@ _OLD_RENDER_END = 0x14474B000
 
 
 def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, compare, match,
-            *, volvo=None, match_numbered=None):
+            *, volvo=None, ec530el=None, match_numbered=None):
     fixtures = None
     volvo_fixtures = None
-    extra_lookup = extra_cache = ""
+    numbered_lights = []
     man_lookup = man_cache = ""
     refs = {}
-    supported_kinds = "cmp r8b, 9\njne {fallback}"
     if ron_layout is not None:
         data = private_lamp_records(ron_layout)
         fixtures = embed(data)
@@ -58,45 +57,67 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
         """
     if volvo is not None:
         from volvo_lights_01410 import TAG
-
         volvo_key, volvo_records = volvo
         volvo_fixtures = embed(volvo_records)
-        refs["volvo_fixtures"] = volvo_fixtures
-        supported_kinds = ("cmp r8b, 9\nje supported\ncmp r8b, 15\njne {fallback}\nsupported:"
-                           if fixtures is not None else "cmp r8b, 15\njne {fallback}")
-        extra_lookup = f"""
-            cmp r8b, {TAG}
-            jne stock
-            lea rax, [rip+volvo_fixtures]
-            mov edx, {len(volvo_records)//LAMP_RECORD.size}
+        numbered_lights.append(("volvo", 15, TAG, volvo_key, b"-volvo-l120h", volvo_records, volvo_fixtures))
+    ec530el_fixtures = None
+    if ec530el is not None:
+        key, records = ec530el
+        ec530el_fixtures = embed(records)
+        numbered_lights.append(("ec530el", 25, 0xFD, key, b"-volvo-ec530el", records, ec530el_fixtures))
+
+    extra_lookup, extra_cache = [], []
+    for name, kind, tag, key, _, records, address in numbered_lights:
+        label = f"{name}_fixtures"
+        refs[label] = address
+        extra_lookup.append(f"""
+            cmp r8b, {tag}
+            jne next_fixture_{name}
+            lea rax, [rip+{label}]
+            mov edx, {len(records)//LAMP_RECORD.size}
             jmp {base+SELECTOR_RETURN}
-        """
-        extra_cache = f"""
-            cmp r8b, 15
-            jne stock
-            cmp r15, {len(volvo_key)}
+        next_fixture_{name}:
+        """)
+        extra_cache.append(f"""
+            cmp r8b, {kind}
+            jne next_cache_{name}
+            cmp r15, {len(key)}
             jne stock
             mov r10, qword ptr [rbp+0x7f0]
             test r10, r10
             jz stock
-            {compare('r10', volvo_key, 'stock')}
-            mov r8d, {TAG}
-        """
+            {compare('r10', key, 'stock')}
+            mov r8d, {tag}
+            jmp stock
+        next_cache_{name}:
+        """)
+
+    def supported_kinds(fallback):
+        kinds = ([9] if fixtures is not None else []) + [row[1] for row in numbered_lights]
+        return ("".join(f"cmp r8b,{kind}\nje supported\n" for kind in kinds)
+                + f"jmp {fallback}\nsupported:")
 
     def select_identity(fallback, assign):
-        tail = ""
-        if volvo is not None:
-            trial = match_numbered("r10", 8, 0x10, b"runtime-spawn-", b"-volvo-l120h",
-                                   "volvo_id_digit", fallback)
-            tail = f"next_machine:\n{trial}\n{assign(TAG)}"
+        tail = []
+        for name, kind, tag, _, slug, _, _ in numbered_lights:
+            trial = match_numbered("r10", 8, 0x10, b"runtime-spawn-", slug, f"{name}_id_digit", fallback)
+            tail.append(f"""
+                cmp r8b,{kind}
+                jne next_machine_{name}
+                {trial}
+                {assign(tag)}
+                jmp {fallback}
+            next_machine_{name}:
+            """)
         man_identity = f"""
             cmp r8b, 9
-            jne {"next_machine" if tail else fallback}
+            jne next_man_identity
             {match("r10", 8, 0x10, "r11", identity, fallback)}
             {assign(NATIVE_LIGHT_TAG)}
             jmp {fallback}
+        next_man_identity:
         """ if fixtures is not None else ""
-        return man_identity + tail
+        return man_identity + "".join(tail)
 
     def jump(site, original, target):
         patch(site, original, rel(b"\xe9", site, target).ljust(len(original), b"\x90"))
@@ -107,7 +128,7 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
     def first_lookup(compiler):
         return compiler(f"""
             {man_lookup}
-            {extra_lookup}
+            {''.join(extra_lookup)}
             stock:
             mov eax, 8
             test rcx, rcx
@@ -117,7 +138,7 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
     jump(SELECTOR, SELECTOR_STOCK, first_lookup(thunk))
     cache = thunk(f"""
         {man_cache}
-        {extra_cache}
+        {''.join(extra_cache)}
         stock:
         jmp {base+FIXTURE_NATIVE}
     """)
@@ -125,7 +146,7 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
 
     for site, load_world, index in CURRENT:
         current = thunk(f"""
-            {supported_kinds.format(fallback="stock")}
+            {supported_kinds("stock")}
             {load_world}
             test r10, r10
             jz stock
@@ -143,13 +164,12 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
         redirect(site, current)
 
     def remember(tag):
-        value = tag if volvo is not None else 1
-        return f"mov byte ptr [rbp+{SELECTED_MAN_CONTROL_FLAG}], {value}"
+        return f"mov byte ptr [rbp+{SELECTED_MAN_CONTROL_FLAG}], {tag}"
 
     capture = thunk(f"""
         mov byte ptr [rbp+0x807], r8b
         mov byte ptr [rbp+{SELECTED_MAN_CONTROL_FLAG}], 0
-        {supported_kinds.format(fallback="done")}
+        {supported_kinds("done")}
         mov r10, qword ptr [r13+0x2e50]
         test r10, r10
         jz done
@@ -160,17 +180,10 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
         jmp {base+CONTROL_DISPATCH+len(CONTROL_STOCK)}
     """, hook_inside=CONTROL_DISPATCH)
     jump(CONTROL_DISPATCH, CONTROL_STOCK, capture)
-    known_control = (f"""
-            cmp byte ptr [rbp+{SELECTED_MAN_CONTROL_FLAG}], 0
-            je stock
-            movzx r8d, byte ptr [rbp+{SELECTED_MAN_CONTROL_FLAG}]
-        """ if volvo is not None else f"""
-            cmp byte ptr [rbp+{SELECTED_MAN_CONTROL_FLAG}], 1
-            jne stock
-            mov r8d, {NATIVE_LIGHT_TAG}
-        """)
     control = thunk(f"""
-        {known_control}
+        cmp byte ptr [rbp+{SELECTED_MAN_CONTROL_FLAG}], 0
+        je stock
+        movzx r8d, byte ptr [rbp+{SELECTED_MAN_CONTROL_FLAG}]
         stock:
         jmp {base+FIXTURE_NATIVE}
     """)
@@ -194,4 +207,4 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
             lambda site, original, target: jump(translated(site), original, target),
             lambda source, site: thunk(relocate(source), hook_inside=translated(site)),
         )
-    return fixtures, volvo_fixtures
+    return fixtures, volvo_fixtures, ec530el_fixtures

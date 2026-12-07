@@ -5,7 +5,7 @@ from man_drag_equipment_01410 import (
 )
 from man_drawbar_01410 import (
     DRAWBAR_PHASE, DRAWBAR_READY, DRAWBAR_READY_FRAME, DRAWBAR_READY_RECORD,
-    DRAWBAR_READY_WORLD, drawbar_ids, matching,
+    DRAWBAR_READY_WORLD, TIPPER_PREFIX, drawbar_ids, matching,
 )
 
 BASE = 0x140000000
@@ -207,12 +207,8 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
         jne disarm
         cmp byte ptr [rax+0x232],2
         jne disarm
-        cmp qword ptr [rax+0x50],{len(TIPPER_ID)}
-        jne disarm
-        mov rdx,qword ptr [rax+0x48]
-        test rdx,rdx
-        jz disarm
-        {compare('rdx',TIPPER_ID,'disarm')}
+        {matching(compare,'rax',0x48,0x50,'rdx',(TIPPER_ID,TIPPER_PREFIX),'input_tipper','disarm','input_tipper_id')}
+    input_tipper:
         {drawbar_guard}
 
         mov eax,dword ptr [rbp+0x5e7c]
@@ -576,12 +572,8 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         cmp byte ptr [r9+0x230],0
         jne man_next_body
         {'cmp byte ptr [r9+0x232],2; jne man_next_body' if not truck_hooklift else 'movzx ecx, byte ptr [r9+0x232]; sub ecx,2; cmp ecx,3; ja man_next_body'}
-        cmp qword ptr [r9+0x50],{len(TIPPER_ID)}
-        jne man_next_body
-        mov rcx,qword ptr [r9+0x48]
-        test rcx,rcx
-        jz man_next_body
-        {compare('rcx',TIPPER_ID,'man_next_body')}
+        {matching(compare,'r9',0x48,0x50,'rcx',(TIPPER_ID,TIPPER_PREFIX),'tick_tipper','man_next_body','tick_tipper_id')}
+    tick_tipper:
         test r10,r10
         jnz man_displaced
         mov r10,r9

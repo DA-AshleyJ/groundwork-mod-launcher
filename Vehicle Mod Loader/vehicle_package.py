@@ -30,9 +30,13 @@ THUMBNAIL_PATH = "thumbnail.png"
 RIG_PATH = "tractor.rig.ron"
 MAX_RIG = 64 * 1024
 MAX_THUMBNAIL = 2_000_000
-RUNTIMES = frozenset(("wl19", "volvo-full-dash", "tt64-tractor"))
+EC530EL_ID = "volvo-ec530el"
+EC530EL_RUNTIME = "ex76-excavator"
+RUNTIMES = frozenset(("wl19", "volvo-full-dash", "tt64-tractor", EC530EL_RUNTIME))
 WL19_PARTS = ("wheel_4", "door", "wheel_2", "front", "a2", "p2", "p1", "a1", "h2", "h3",
               "wheel_1", "body", "ground", "wheel_3")
+EX76_PARTS = frozenset(("a1", "a2", "a3", "body", "cabin", "chassis", "door", "h1", "h2", "p1", "p2", "p3",
+                       "track_1", "track_2", *(f"ex-76_wheel_{i}" for i in range(4))))
 # Authored filenames and runtime slots in build_volvo_override.LOADER_AUDIO.
 AUDIO_TARGETS = {
     "Engine_low_exterior.wav": "idle.wav",
@@ -93,6 +97,8 @@ def _metadata(name, mod_id, runtime):
         raise ValueError("Vehicle ID must use 1 to 64 lower-case letters, digits, hyphens or underscores")
     if not isinstance(runtime, str) or runtime not in RUNTIMES:
         raise ValueError("Unsupported vehicle runtime")
+    if (runtime == EC530EL_RUNTIME) != (mod_id == EC530EL_ID):
+        raise ValueError("The EX-76 excavator runtime requires the Volvo EC530EL package ID")
 
 
 def _unique_object(pairs):
@@ -152,7 +158,25 @@ def _model_parts(document, binary, runtime="wl19"):
     meshes = document["meshes"]
     if document["asset"]["version"] != "2.0":
         raise ValueError("Vehicle model must use glTF 2.0")
-    if runtime == "tt64-tractor":
+    if runtime == EC530EL_RUNTIME:
+        scene = _at(document["scenes"], document.get("scene", 0))
+        root_names = [_at(nodes, index)["name"] for index in scene["nodes"]]
+        if len(set(root_names)) != len(root_names) or not EX76_PARTS.issubset(root_names):
+            raise ValueError("Excavator scene is missing EX-76 tracks, cab or hydraulic parts")
+        pending = list(scene["nodes"])
+        visited = set()
+        while pending:
+            index = pending.pop()
+            node = _at(nodes, index)
+            if index in visited:
+                raise ValueError("Excavator scene repeats a node")
+            visited.add(index)
+            if "mesh" in node:
+                _at(meshes, node["mesh"])
+            pending.extend(node.get("children", []))
+        if len(visited) != len(nodes) or not meshes:
+            raise ValueError("Excavator scene contains unattached geometry")
+    elif runtime == "tt64-tractor":
         scene = _at(document["scenes"], document.get("scene", 0))
         required = {"Semi_Day_Cab_" + part for part in
                     ("Chassis", "Body", "Wheels_L1", "Wheels_R1", "Wheels_L2", "Wheels_R2", "Wheels_L3", "Wheels_R3")}
@@ -317,6 +341,8 @@ def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None
     elif rig_path is not None:
         raise ValueError("Only tractor packages accept a rig")
     artwork = _thumbnail(_bounded_file(thumbnail_path, MAX_THUMBNAIL)) if thumbnail_path is not None else None
+    if runtime == EC530EL_RUNTIME and artwork is None:
+        raise ValueError("The Volvo EC530EL requires a dealer thumbnail")
     if artwork is not None:
         manifest["thumbnail"] = _entry(THUMBNAIL_PATH, artwork)
     encoded = json.dumps(manifest, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
@@ -467,5 +493,7 @@ def _read_archive(archive):
         audio[name] = data
     artwork = _thumbnail(_read_payload(archive, members, manifest["thumbnail"], THUMBNAIL_PATH)) \
         if "thumbnail" in manifest else None
+    if manifest["runtime"] == EC530EL_RUNTIME and artwork is None:
+        raise ValueError("The Volvo EC530EL requires a dealer thumbnail")
     rig = _read_payload(archive, members, manifest["rig"], RIG_PATH) if "rig" in manifest else None
     return VehiclePackage(manifest["name"], manifest["mod_id"], manifest["runtime"], model, audio, artwork, rig)

@@ -1,4 +1,5 @@
 #include "steam_01410_cargo_layout.h"
+#include "man_equipment_identity.h"
 #include <stdint.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -76,12 +77,24 @@ static int is_id(const Byte *record, unsigned offset, const char *id, unsigned s
     }
     return 1;
 }
+static int numbered(const Byte *record, unsigned offset, const char *prefix, unsigned size) {
+    return man_numbered_id(pointer(record + offset), qword(record + offset + 8), prefix, size);
+}
+static int is_tipper(const Byte *record) {
+    static const char prefix[] = "runtime-man-hooklift-tipper-";
+    return is_id(record, 0x48, "runtime-low-loader-0", 20)
+        || numbered(record, 0x48, prefix, sizeof prefix - 1);
+}
 static int is_drag(const Byte *record) {
-    return is_id(record, 0x48, "man-hooklift-drag-0", 19)
+    static const char prefix[] = "runtime-man-hooklift-drawbar-";
+    return numbered(record, 0x48, prefix, sizeof prefix - 1)
+        || is_id(record, 0x48, "man-hooklift-drag-0", 19)
         || is_id(record, 0x48, "runtime-platform-trailer-3", 26);
 }
 static int is_flatbed(const Byte *record, unsigned offset) {
-    return is_id(record, offset, "runtime-low-loader-1", 20);
+    static const char prefix[] = "runtime-man-hooklift-flatbed-";
+    return is_id(record, offset, "runtime-low-loader-1", 20)
+        || numbered(record, offset, prefix, sizeof prefix - 1);
 }
 static int is_generator(const Byte *record, unsigned offset) {
     return is_id(record, offset, "runtime-generator-trailer-0", 27);
@@ -131,11 +144,6 @@ static int checked_drag(Drag *drag, Byte *trailers, uint64_t count, uint64_t own
             if (drag->trailer) return 0;
             drag->trailer = record;
         }
-        if (is_flatbed(record, 0x48) && record[0x230] == 0 && record[0x232] == 0
-                && qword(record) == 0) {
-            if (drag->flatbed) return 0;
-            drag->flatbed = record;
-        }
     }
     if (!drag->trailer || dword(drag->trailer + 0x90) != 2 || qword(drag->trailer + 0x68))
         return 0;
@@ -144,9 +152,20 @@ static int checked_drag(Drag *drag, Byte *trailers, uint64_t count, uint64_t own
         drag->flatbed = 0;
         return 1;
     }
-    if (count_couplings != 1 || !drag->flatbed) return 0;
+    if (count_couplings != 1) return 0;
     drag->coupling = pointer(drag->trailer + TRAILER_RESTRAINTS);
-    return drag->coupling && drag->coupling[0x40] == 2 && is_flatbed(drag->coupling, 8);
+    if (!drag->coupling || drag->coupling[0x40] != 2 || !is_flatbed(drag->coupling, 8)) return 0;
+    const char *saved_id = (const char *)pointer(drag->coupling + 8);
+    const unsigned saved_length = (unsigned)qword(drag->coupling + 16);
+    for (uint64_t i = 0; i < count; i++) {
+        Byte *record = trailers + GW_TRAILER_STRIDE * i;
+        if (record[0x230] == 0 && record[0x232] == 0 && !qword(record)
+                && is_id(record, 0x48, saved_id, saved_length)) {
+            if (drag->flatbed) return 0;
+            drag->flatbed = record;
+        }
+    }
+    return drag->flatbed != 0;
 }
 static int sample(Byte *coupling, const TrackRow *table, float phase) {
     const float scaled = phase * TRACK_STEPS;
@@ -188,7 +207,7 @@ static void step_truck_hook(Byte *world, Byte *state, const Byte *actor, uint64_
         const uintptr_t offset = (uintptr_t)body - (uintptr_t)trailers;
         if (!trailers || count > 512 || offset >= count * GW_TRAILER_STRIDE
                 || offset % GW_TRAILER_STRIDE || qword(body) != 1 || qword(body + 8) != owner
-                || !is_id(body, 0x48, "runtime-low-loader-0", 20)) return;
+                || !is_tipper(body)) return;
     }
     float phase = qword(state + HOOK_OWNER) == owner + 1 ? scalar(state + HOOK_PHASE) : 0;
     if (body && !(body[0x232] >= 2 && body[0x232] <= 5)) return;

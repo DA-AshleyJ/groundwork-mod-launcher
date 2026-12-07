@@ -122,7 +122,7 @@ namespace GroundworkLauncher {
             return Path.Combine(saves, profile, profile,
                 "data", "saves", "slots", "slot-" + slot.ToString("00") + ".groundwork-simulator");
         }
-        public void InitialiseSessionSettings(string executable, bool mapSession, bool vehicles) {
+        public void InitialiseSessionSettings(string executable, bool mapSession, bool vehicles, bool localVehicleProfile = false) {
             if (!mapSession && !vehicles) return;
             const string steam = "groundwork-simulator";
             string profile = vehicles ? VehicleProfile(executable) : Path.GetFileName(Path.GetDirectoryName(executable));
@@ -131,13 +131,23 @@ namespace GroundworkLauncher {
             string source = Path.Combine(saves, steam, steam, "config", "settings.ron");
             string folder = Path.Combine(saves, profile, profile, "config");
             string target = Path.Combine(folder, "settings.ron");
-            if (!File.Exists(source) || File.Exists(target)) return;
+            bool existing = File.Exists(target);
+            if ((!existing && !File.Exists(source)) || (existing && !localVehicleProfile)) return;
             Directory.CreateDirectory(folder);
             string temporary = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
             try {
-                File.Copy(source, temporary);
-                try { File.Move(temporary, target); }
-                catch (IOException) { if (!File.Exists(target)) throw; }
+                if (localVehicleProfile) {
+                    string original = File.ReadAllText(existing ? target : source);
+                    string settingsText = Regex.Replace(original, @"(?m)^(\s*steam_cloud:\s*)true,", "${1}false,");
+                    if (existing && settingsText == original) return;
+                    File.WriteAllText(temporary, settingsText, new UTF8Encoding(false));
+                }
+                else File.Copy(source, temporary);
+                if (existing) File.Replace(temporary, target, null);
+                else {
+                    try { File.Move(temporary, target); }
+                    catch (IOException) { if (!File.Exists(target)) throw; }
+                }
             } finally {
                 if (File.Exists(temporary)) File.Delete(temporary);
             }
@@ -587,7 +597,8 @@ namespace GroundworkLauncher {
                 ? "This mod session requires the verified Groundwork 0.1.4.8 or 0.1.4.10 build."
                 : "This mod session requires the verified Groundwork 0.1.4.8 build.");
         }
-        public string PrepareCurrentMap(Settings settings, Mod map, List<Mod> placements, List<Mod> vehicles = null, Mod dial = null) {
+        public string PrepareCurrentMap(Settings settings, Mod map, List<Mod> placements, List<Mod> vehicles = null,
+                Mod dial = null, bool preserveStockIdentity = false) {
             vehicles = vehicles ?? new List<Mod>();
             string source = CompatibleGame(settings, allowSteam01410: true);
             string exe = Path.Combine(source, "game.exe");
@@ -610,7 +621,9 @@ namespace GroundworkLauncher {
             string workspace = Path.Combine(Home, "Map Sessions", gameVersion);
             Directory.CreateDirectory(workspace);
             string runtimeId = vehicleRuntime == null ? null : Path.GetFileName(Path.GetDirectoryName(vehicleRuntime));
-            string final = Path.Combine(workspace, runtimeId == null ? profile : profile + "-" + runtimeId);
+            bool preserveIdentity = preserveStockIdentity && steam01410 && map == null;
+            string folder = runtimeId == null ? profile : profile + "-" + runtimeId;
+            string final = Path.Combine(workspace, preserveIdentity ? folder + "-main-map" : folder);
             string output = Path.Combine(final, "game.exe");
             if (File.Exists(output) && File.Exists(Path.Combine(final, "assets", "maps", Path.GetFileName(stock))))
                 return output;
@@ -637,12 +650,14 @@ namespace GroundworkLauncher {
                 if (overlays.Count > 0) {
                     string variantFolder = Path.Combine(stage, "Placement Build");
                     Directory.CreateDirectory(variantFolder);
-                    MapPlacements.Build(stock, selected, overlays, variantFolder);
+                    MapPlacements.Build(stock, selected, overlays, variantFolder, preserveIdentity);
                     string generated = Directory.GetFiles(variantFolder, "*.groundwork-simulator-map").Single();
                     if (File.Exists(launchMap)) File.Replace(generated, launchMap, null);
                     else File.Move(generated, launchMap);
                     Directory.Delete(variantFolder);
                 } else File.Copy(selected, launchMap, true);
+                if (steam01410 && vehicleRuntime != null)
+                    CallBuilder("--project", Project, "--game", source, "--prepare-worksite-resources", stage);
                 try { Directory.Move(stage, final); }
                 catch (IOException) {
                     if (!File.Exists(output) || !File.Exists(Path.Combine(final, "assets", "maps", Path.GetFileName(stock)))) throw;
@@ -691,6 +706,7 @@ namespace GroundworkLauncher {
                 string extension = Path.GetExtension(path).ToLowerInvariant();
                 if (extension == ".dll" || extension == ".ron" || extension == ".json" || extension == ".ini" ||
                     Path.GetFileName(path) == "steam_appid.txt" || Path.GetFileName(path) == "save-profile.txt" ||
+                    Path.GetFileName(path) == "ec530_scenery.bin" ||
                     Path.GetFileName(path) == "hooklift-hook-positions.bin" ||
                     Path.GetFileName(path) == "hooklift-hydraulic.wav")
                     File.Copy(path, Path.Combine(stage, Path.GetFileName(path)));
@@ -1340,12 +1356,15 @@ namespace GroundworkLauncher {
                 if (Process.GetProcesses().Any(process => process.MainWindowTitle == "Groundwork Simulator"))
                     throw new InvalidOperationException("Close Groundwork before starting another session.");
                 bool manSession = vehicles.Any(mod => mod.RuntimeRole == "man-hooklift");
-                bool vehicleSlot = !manSession && !online && !legacy && !mapSession && vehicles.Count > 0;
+                bool vehicleSlot = !manSession && !online && !legacy && vehicles.Count > 0;
                 if (!manSession && !online && !legacy && (slot < 0 || (slot == 0 && slotSelector != stockSlot)))
                     throw new InvalidOperationException("Choose a save slot before starting solo play.");
+                var selectedSave = slot > 0 && loadedSlots != null ? loadedSlots[slot - 1] : null;
+                bool preserveStockIdentity = worksite.Kind == WorksiteKind.Stock && (selectedSave == null ||
+                    !selectedSave.Exists || selectedSave.Map == worksite.Name);
                 string path = await Task.Run(() => legacy
                     ? store.PrepareMaps(settings, maps.Where(mod => mod.Category == "Maps").ToList(), placements)
-                    : mapSession ? store.PrepareCurrentMap(settings, worksite.Map, placements, vehicles, dial)
+                    : mapSession ? store.PrepareCurrentMap(settings, worksite.Map, placements, vehicles, dial, preserveStockIdentity)
                     : vehicles.Count > 0 ? store.PrepareVehicles(settings, vehicles, dial: dial) : Path.Combine(settings.Game, "game.exe"));
                 if (dial != null) path = await Task.Run(() =>
                     store.PrepareControlDial(settings, path, dial, !mapSession && vehicles.Count == 0));
@@ -1358,7 +1377,8 @@ namespace GroundworkLauncher {
                     return;
                 }
                 string args = SessionArguments(legacy, !manSession && !online && slot > 0, slot, difficulty.ToLowerInvariant(), options);
-                if (!legacy) store.InitialiseSessionSettings(path, mapSession, vehicles.Count > 0);
+                if (!legacy) store.InitialiseSessionSettings(path, mapSession, vehicles.Count > 0,
+                    localVehicleProfile: vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el"));
                 if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
                 Process.Start(new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false });
                 footer.Text = online ? "Open Multiplayer (Beta) in Groundwork to host or join." :

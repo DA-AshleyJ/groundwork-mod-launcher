@@ -4,6 +4,10 @@ param(
     [string]$ReleaseKeyFile
 )
 $ErrorActionPreference = "Stop"
+function Invoke-BuildBatch([string]$File, [string[]]$Arguments) {
+    $command = 'call "' + $File + '" ' + (($Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' ')
+    & $env:ComSpec /d /c $command
+}
 $releaseKeyArgs = @()
 if ($ReleaseKeyFile) {
     $key = Get-Item -LiteralPath $ReleaseKeyFile
@@ -36,17 +40,19 @@ if (-not $env:VCToolsInstallDir) {
     $vcvars = Join-Path $installation "VC/Auxiliary/Build/vcvars64.bat"
 }
 $buildPto = Join-Path $launcher "NativePTO/build_groundwork_pto.cmd"
-& $buildPto $ptoBuild $vcvars
+Invoke-BuildBatch $buildPto @($ptoBuild, $vcvars)
 if ($LASTEXITCODE -ne 0) { throw "Groundwork PTO did not compile." }
 $pto = Join-Path $ptoBuild "GroundworkPTO.dll"
 $steamBuild = Join-Path $build "Steam01410"
 New-Item -ItemType Directory -Path $steamBuild -Force | Out-Null
-& $buildPto $steamBuild $vcvars "0.1.4.10"
+Invoke-BuildBatch $buildPto @($steamBuild, $vcvars, "0.1.4.10")
 if ($LASTEXITCODE -ne 0) { throw "Groundwork Steam 0.1.4.10 PTO did not compile." }
-& (Join-Path $launcher "Steam01410/build_cargo.cmd") $steamBuild $vcvars
+Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_cargo.cmd") @($steamBuild, $vcvars)
 if ($LASTEXITCODE -ne 0) { throw "Groundwork Steam 0.1.4.10 cargo did not compile." }
+Invoke-BuildBatch (Join-Path $launcher "Steam01410/EC530EL/build.cmd") @($steamBuild, $vcvars)
+if ($LASTEXITCODE -ne 0) { throw "The Volvo EC530EL controller did not compile." }
 $steamBinaries = foreach ($name in @("GroundworkPTO.dll", "tipper_bed.dll", "tipper_visual.dll",
-        "tipper_walk.dll", "man_tipper_visual.dll", "man_drag_actuator.dll")) {
+        "tipper_walk.dll", "man_tipper_visual.dll", "man_drag_actuator.dll", "ec530_levelling.dll")) {
     "--add-binary"
     (Join-Path $steamBuild $name) + ";Steam01410"
 }
@@ -59,7 +65,9 @@ $aggregateArtwork = Join-Path $artwork "uk-aggregate-tipper-dealer.png"
 $lightLayout = Join-Path $launcher "Steam01410/man-vehicle-lights.ron"
 $hookMotion = Join-Path $launcher "Steam01410/truck-hook-motion.bin"
 $volvoDash = Join-Path $launcher "Steam01410/volvo-dash-art.zip"
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+$excavatorArt = Join-Path $launcher "Steam01410/EC530EL/ec530_instrument.zip"
+$excavatorLights = Join-Path $launcher "Steam01410/EC530EL/ec530_lights.ron"
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --add-data "$excavatorArt;EC530EL" --add-data "$excavatorLights;EC530EL" --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }
 
 $rsp = Join-Path $build "launcher.rsp"

@@ -523,7 +523,7 @@ namespace GroundworkLauncher {
             secondary.Anchor = AnchorStyles.Left;
             session = Action("Review setup");
             session.Click += delegate { ReviewSession(); };
-            saveInfoButton = Action("View saves");
+            saveInfoButton = Action("Your saves");
             saveInfoButton.Click += async delegate { await ViewSaves(); };
             secondary.Controls.AddRange(new Control[] {saveInfoButton, session});
             actions.Controls.Add(secondary, 0, 0);

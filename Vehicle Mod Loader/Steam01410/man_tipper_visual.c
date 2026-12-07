@@ -1,5 +1,6 @@
 
 #include "steam_01410_cargo_layout.h"
+#include "man_equipment_identity.h"
 #include <stdint.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -8,6 +9,7 @@ int _fltused=0;
 typedef struct { float q[4],xyz[3]; } DrawPose;
 typedef struct { float q[4],xyz[3],padding; } TransferPose;
 static const char body_id[]="runtime-low-loader-0",truck_id[]="hooklift-probe-truck";
+static const char body_prefix[]="runtime-man-hooklift-tipper-";
 static const float axle_y=.9115999341f,axle_z=6.009101868f;
 static const float hinge_y=.17f,hinge_z=.10f;
 
@@ -52,7 +54,9 @@ __declspec(dllexport) int ManTipperDraw(const unsigned char *body,const char *no
     static const char prefix[]="Lowboy_Trailer_ArmAnim";
     if (!body || !world || !out || length!=sizeof prefix+1 || !same(node,prefix,sizeof prefix-1)
             || body[0x230]!=0 || body[0x232]<2 || body[0x232]>5 || read64(body)!=1
-            || !identity(body,0x48,body_id,sizeof body_id-1)) return 0;
+            || !(identity(body,0x48,body_id,sizeof body_id-1)
+                 || man_numbered_id((const unsigned char *)(uintptr_t)read64(body+0x48),
+                                    read64(body+0x50),body_prefix,sizeof body_prefix-1))) return 0;
     const unsigned first=(unsigned char)node[length-2]-'0',last=(unsigned char)node[length-1]-'0';
     if (first>2 || last>9) return 0;
     const unsigned role=10*first+last;

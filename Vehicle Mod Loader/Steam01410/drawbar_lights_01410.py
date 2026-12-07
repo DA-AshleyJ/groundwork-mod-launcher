@@ -4,6 +4,8 @@ from hashlib import sha256
 import json
 
 from man_drag_lamps import default_drag_lamp_layout
+from man_drawbar_01410 import compare_bytes, matching
+from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER
 
 TABLE_ADDRESS = 0xA00C510
 TABLE_SIZE = 0x280C
@@ -16,15 +18,15 @@ KEY_STOCK = bytes.fromhex("0fb64210c1e003")
 KEY_RESTART = 0x3C45F20
 
 
-def install(image, trailer_routes, embed, thunk, patch, rel, literal, match):
+def install(image, trailer_routes, embed, thunk, patch, rel, literal):
     original = image.get_data(TABLE_ADDRESS, TABLE_SIZE)
     if sha256(original).hexdigest() != TABLE_SHA256:
         raise ValueError("Unexpected 0.1.4.10 trailer lamp table")
     stock = json.loads(original)
-    private = [(identity, kind, key.removeprefix(b"models/"))
-               for n, (identity, kind, _, key, _) in enumerate(trailer_routes) if n != 1]
-    dynamic_routes = [*private, (b"man-hooklift-drag-0", *private[0][1:])]
-    for n, (_, _, key) in enumerate(private):
+    routes = [(offer, route[1], route[3].removeprefix(b"models/"))
+              for offer, route in zip((MAN_DRAWBAR, MAN_TIPPER, MAN_FLATBED),
+                                      (trailer_routes[i] for i in (0, 2, 3)), strict=True)]
+    for n, (_, _, key) in enumerate(routes):
         name = key.decode("ascii")
         if name in stock:
             raise ValueError("The private trailer lamp key is already assigned")
@@ -47,7 +49,7 @@ def install(image, trailer_routes, embed, thunk, patch, rel, literal, match):
     """, hook_inside=TABLE_SITE, refs={"trailer_lamp_table": table})
     jump(TABLE_SITE, TABLE_STOCK, build_table)
     tests, names = [], []
-    for n, (identity, kind, key) in enumerate(dynamic_routes):
+    for n, (offer, kind, key) in enumerate(routes):
         label = f"try_next_{n}"
         name = f"lamp_name_{n}"
         tests.append(f"""
@@ -55,7 +57,9 @@ def install(image, trailer_routes, embed, thunk, patch, rel, literal, match):
             jne {label}
             cmp byte ptr [rax+0x230], {kind}
             jne {label}
-            {match('rax', 0x48, 0x50, 'rcx', identity, label)}
+            {matching(compare_bytes, 'rax', 0x48, 0x50, 'rcx', (*offer.legacy, offer.prefix),
+                      f'lamp_match_{n}', label, f'lamp_id_{n}')}
+        lamp_match_{n}:
             lea rax, [rip+{name}]
             mov r12d, {len(key)}
             jmp {base+KEY_RESTART}

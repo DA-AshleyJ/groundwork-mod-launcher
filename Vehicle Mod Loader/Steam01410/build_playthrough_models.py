@@ -14,6 +14,7 @@ import legacy_dock
 import preserve_mod_hitches
 import preserve_mod_restraints as restraints
 from steam_01410_layout import GAME_SHA256, isolate_profile
+from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
 
 MODEL_RESOLVER = 0x4ab6890
 RESOLVER_STOCK = bytes.fromhex('4157415641554154')
@@ -31,10 +32,13 @@ INDEX_NATIVE = 0x64d2fb0
 DECODE_SITE = 0x3154d62
 DECODE_NATIVE = 0x64d34f0
 MEMCPY = 0x9474850
+EC530EL_MODEL = b"models/v0530.glb"
+EC530EL_CARD = b"ui/store-cards/gwm04.png"
 MACHINES = (
     (b"hooklift-probe-truck", 9, b"models/manhl.glb", b"models/dt-88.glb"),
     (b"runtime-spawn-14-volvo-l120h", 15, b"models/l120h.glb", b"models/wl-19.glb"),
     (b"runtime-spawn-0-scania-xt-6x4", 18, b"models/sg500.glb", b"models/tt-64.glb"),
+    (b"runtime-spawn-0-volvo-ec530el", 25, EC530EL_MODEL, b"models/ex-76.glb"),
 )
 TRAILERS = (
     (b"runtime-platform-trailer-3", 1, 0xC1, b"models/man-drawbar-drag.glb", b"models/platform-trailer.glb"),
@@ -46,6 +50,9 @@ DEALER_CARDS = {
     b"ui/store-cards/gwm00.png": "man-hooklift-dealer.png",
     b"ui/store-cards/gwm01.png": "volvo-l120h-dealer.png",
     b"ui/store-cards/gwm02.png": "uk-aggregate-tipper-dealer.png",
+    b"ui/store-cards/gwm05.png": "man-tipper-dealer.png",
+    b"ui/store-cards/gwm06.png": "man-flatbed-dealer.png",
+    b"ui/store-cards/gwm07.png": "man-drawbar-dealer.png",
 }
 STOCK_CARD = b"ui/store-cards/wl-19.png"
 SCANIA_CARD = b"ui/store-cards/gwm03.png"
@@ -85,20 +92,25 @@ def read_payloads(mods, uk_pack, previews=None, *, rigged_man=False, scania=None
         carrier = unpack_model(man.read('assets/man-carrier.pak'))
         drawbar = check_glb(man.read('drawbar/model.glb'))
         both_bodies = unpack_model(man.read('assets/volvo-assets.pak'))
+        drawbar_art = man.read('drawbar/dealer.png')
     with ZipFile(mods / 'volvo-l120h.gwsvehicle') as volvo:
         loader = check_glb(volvo.read('model.glb'))
     aggregate = unpack_model(uk_pack.read_bytes())
     return fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews,
-                          rigged_man=rigged_man, scania=scania)
+                          rigged_man=rigged_man, scania=scania, drawbar_art=drawbar_art)
 
 
-def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *, rigged_man, scania=None):
+def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *, rigged_man,
+                   scania=None, ec530el=None, drawbar_art=None):
     payloads = {
         MACHINES[1][2]: loader,
         TRAILERS[0][3]: drawbar,
         TRAILERS[1][3]: aggregate,
     }
     payloads = {key: data for key, data in payloads.items() if data is not None}
+    if ec530el:
+        payloads[EC530EL_MODEL] = check_glb(ec530el.model)
+        payloads[EC530EL_CARD] = ec530el.thumbnail
     if scania:
         from scania_speed_display import set_live_speed
 
@@ -120,11 +132,12 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
             TRAILERS[3][3]: check_glb(body_model(both_bodies, (21,))),
         })
     if previews is not None:
-        routes = (MACHINES[0][2], MACHINES[1][2], TRAILERS[1][3])
+        routes = (MACHINES[0][2], MACHINES[1][2], TRAILERS[1][3], TRAILERS[2][3],
+                  TRAILERS[3][3], TRAILERS[0][3])
         for (key, name), route in zip(DEALER_CARDS.items(), routes, strict=True):
             if route not in payloads:
                 continue
-            png = (previews / name).read_bytes()
+            png = drawbar_art if name == "man-drawbar-dealer.png" and drawbar_art else (previews / name).read_bytes()
             if (len(png) < 45 or png[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"
                     or not all(0 < value <= 4096 for value in unpack_from(">II", png, 16))
                     or png[-12:] != bytes.fromhex("0000000049454e44ae426082")):
@@ -202,16 +215,23 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     raw_end = max(s.PointerToRawData + s.SizeOfRawData for s in pe.sections)
     raw_offset = align(raw_end, opt.FileAlignment)
     sec_file = pe.sections[-1].get_file_offset() + 40
-    section_count = 1 + int(volvo_dash)
+    excavator = EC530EL_MODEL in payloads
+    section_count = 1 + int(volvo_dash or excavator)
     header_end = sec_file + 40 * section_count
     if header_end > min(s.PointerToRawData for s in pe.sections) or any(image[sec_file:header_end]):
         raise ValueError("No unallocated PE section row")
     state_image = b""
-    if volvo_dash:
-        from volvo_dash_01410 import initial_state, install
-
+    if volvo_dash or excavator:
         state_rva = end
-        state = initial_state()
+        state = bytearray()
+        if volvo_dash:
+            from volvo_dash_01410 import initial_state as loader_state
+            state.extend(loader_state())
+        if excavator:
+            from EC530EL.runtime_live import initial_state as excavator_state
+            state.extend(bytes(-len(state) % 16))
+            excavator_rva = state_rva + len(state)
+            state.extend(excavator_state())
         state_size = align(len(state), opt.FileAlignment)
         state_image = state.ljust(state_size, b"\0")
         pack_into("<8sIIIIIIHHI", image, sec_file, b".voldash", len(state), state_rva, state_size,
@@ -273,7 +293,15 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         return start
 
     if volvo_dash:
-        witness.update(install(base, state_rva, embed, patch, add_unwind))
+        from volvo_dash_01410 import install as loader_display
+        witness.update(loader_display(base, state_rva, embed, patch, add_unwind, shared_display=excavator))
+    if excavator:
+        from EC530EL.lift_pins import install as fit_lift_pins
+        from EC530EL.runtime_live import controller, display
+        witness["ec530_lift_pins"] = fit_lift_pins(base, thunk, patch, rel)
+        witness["ec530_controller"] = controller(base, excavator_rva, imports, embed, thunk, patch, rel)
+        witness.update(display(base, excavator_rva, embed, patch, add_unwind,
+                               loader_display=witness if volvo_dash else None))
 
     machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
@@ -352,16 +380,15 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             select = []
             for n, (identity, kind, tag, _, _) in trailer_routes:
                 label = f"trailer_{n+1}"
-                if n == 0:
-                    match = (match_identity(record, off+0x48, off+0x50, "rax", identity, "drawbar_dealer")
-                             + f"\njmp drawbar_selected\ndrawbar_dealer:"
-                             + match_identity(record, off+0x48, off+0x50, "rax", b"man-hooklift-drag-0", label)
-                             + "\ndrawbar_selected:\n")
-                elif n == 1:
-                    match = match_numbered(record, off+0x48, off+0x50, b"runtime-aggregate-tipper-",
-                                           b"", "aggregate_id_digit", label)
-                else:
-                    match = match_identity(record, off+0x48, off+0x50, "rax", identity, label)
+                offer = (MAN_DRAWBAR, UK, MAN_TIPPER, MAN_FLATBED)[n]
+                aliases = "".join(
+                    match_identity(record, off+0x48, off+0x50, "rax", alias, f"alias_{n}_{i}")
+                    + f"\njmp trailer_selected_{n}\nalias_{n}_{i}:"
+                    for i, alias in enumerate(offer.legacy)
+                )
+                match = aliases + match_numbered(record, off+0x48, off+0x50, offer.prefix,
+                                                  b"", f"trailer_id_digit_{n}", label)
+                match += f"\ntrailer_selected_{n}:"
                 select.append(f"""
                     cmp r9b, {kind}
                     jne {label}
@@ -507,45 +534,55 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
               rel(b"\xe9", restraints.BOUNDS_SITE, bounds).ljust(len(restraints.BOUNDS_STOCK), b"\x90"))
         witness["keep-flatbed-restraint"] = lookup
         witness["flatbed-restraint-bounds"] = bounds
-    if man_lights is not None or volvo_lights:
+    if man_lights is not None or volvo_lights or excavator:
         from drawbar_lights_01410 import install as install_trailer_lights
         from man_lights_01410 import install as install_vehicle_lights
 
         volvo = None
-        if volvo_lights:
-            from volvo_lights_01410 import MOUNT_NAME_VECTOR, STOCK_MOUNTS, records
+        if volvo_lights or excavator:
+            from volvo_lights_01410 import MOUNT_NAME_VECTOR, STOCK_MOUNTS
 
             packed = pe.get_data(MOUNT_NAME_VECTOR, len(STOCK_MOUNTS)*16)
             for (address, size), expected in zip(iter_unpack("<QQ", packed), STOCK_MOUNTS, strict=True):
                 if size != len(expected):
                     raise ValueError("Unexpected native fixture mount enum")
                 check_bytes(pe, address-base, expected)
+        if volvo_lights:
+            from volvo_lights_01410 import records
+
             layout = (stock.parent / "assets" / "vehicle-lights.ron").read_bytes()
             key = MACHINES[1][2]
             volvo = (key, records(layout, payloads[key]))
-        man_fixtures, volvo_fixtures = install_vehicle_lights(
+        ec530el_lamps = None
+        if excavator:
+            from EC530EL.lights import fixture_records
+
+            ec530el_lamps = (EC530EL_MODEL, fixture_records())
+        man_fixtures, volvo_fixtures, ec530el_fixtures = install_vehicle_lights(
             base, man_lights, MACHINES[0][2], MACHINES[0][0], embed, thunk, patch, rel,
-            compare, match_identity, volvo=volvo, match_numbered=match_numbered,
+            compare, match_identity, volvo=volvo, ec530el=ec530el_lamps, match_numbered=match_numbered,
         )
         if man_fixtures is not None:
             witness["man-light-fixtures"] = man_fixtures
         if volvo_fixtures is not None:
             witness["volvo-light-fixtures"] = volvo_fixtures
+        if ec530el_fixtures is not None:
+            witness["ec530el-light-fixtures"] = ec530el_fixtures
         if man_lights is not None:
             witness["man-trailer-lights"] = install_trailer_lights(
-                pe, TRAILERS, embed, thunk, patch, rel, literal, match_identity,
+                pe, TRAILERS, embed, thunk, patch, rel, literal,
             )
 
     if drawbar_track is not None:
         from drawbar_motion_01410 import install as install_drawbar_motion
 
         witness.update(install_drawbar_motion(
-            pe, drawbar_track, embed, thunk, patch, rel, compare, match_identity,
+            pe, drawbar_track, embed, thunk, patch, rel, compare,
         ))
 
     aliases = {key: old for _, (_, _, key, old) in machine_routes}
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
-    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD) if key in payloads})
+    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD) if key in payloads})
     keys, tests = [], []
     for n, (key, old) in enumerate(aliases.items()):
         if len(key) != len(old):
@@ -572,6 +609,9 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             from scania_wheel_binding_01410 import mark_model
 
             payload = mark_model(steering_mesh(payload))
+        if key == EC530EL_MODEL:
+            from EC530EL.lift_pins import tag_excavator
+            payload = tag_excavator(payload)
         prefix = f"model_data_{n}"
         refs[prefix] = embed(payload)
         loaders.append(f"""

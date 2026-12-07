@@ -16,15 +16,15 @@ HUBS = (
 )
 
 
-def mark_model(data):
+def mark_model(data, marker=MARKER):
     size = unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20 + size])
     nodes = doc["nodes"]
-    if any(node.get("name") == MARKER for node in nodes):
+    if any(node.get("name") == marker for node in nodes):
         return data
     scene = doc["scenes"][doc.get("scene", 0)]
     scene["nodes"].append(len(nodes))
-    nodes.append({"name": MARKER})
+    nodes.append({"name": marker})
     encoded = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
     encoded += b" " * (-len(encoded) % 4)
     tail = data[20 + size:]

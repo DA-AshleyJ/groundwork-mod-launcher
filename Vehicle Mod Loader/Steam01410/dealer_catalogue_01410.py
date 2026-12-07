@@ -21,6 +21,7 @@ ROW_COUNT = 40
 MAN_ID = b"hooklift-probe-truck"
 VOLVO_ID = b"volvo-l120h"
 SCANIA_ID = b"scania-xt-6x4"
+EC530EL_ID = b"volvo-ec530el"
 VOLVO_PREFIX = b"runtime-spawn-"
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ OFFERS = (
     Offer(2, 9, 18, b"MAN TGS Hooklift", b"Hooklift truck", b"gwm00"),
     Offer(28, 15, 9, b"Volvo L120H", b"Volvo L120H - Articulated wheel loader", b"gwm01", VOLVO_ID),
     Offer(24, 18, 16, b"Scania G500 XT 6x4", b"Construction semi tractor with fifth wheel", b"gwm03", SCANIA_ID),
+    Offer(3, 25, 6, b"Volvo EC530EL", b"Tracked excavator with Volvo Dig Assist", b"gwm04", EC530EL_ID),
 )
 
 def aligned(value, alignment):
@@ -56,7 +58,7 @@ def compare(register, value, miss):
                 code.append(f"cmp byte ptr [{register}+{offset+i}],{byte}; jne {miss}")
     return "\n".join(code)
 
-def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False):
+def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False):
     """EAX receives the catalogue kind for one checked native machine record."""
     man_case = f"""
         cmp eax,9
@@ -72,7 +74,7 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False)
     identity_volvo:
     """ if man else ""
     numbered = []
-    for offer, enabled in zip(OFFERS[1:], (volvo, scania), strict=True):
+    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el), strict=True):
         if not enabled:
             continue
         slug = offer.numbered_slug
@@ -106,13 +108,18 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False)
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
 def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previews=False,
-            man=True, volvo=True, scania=False):
+            man=True, volvo=True, scania=False, ec530el=False, man_drawbar=False):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
     stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
                  for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
-    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania), strict=True) if enabled)
-    if not offers and not uk_tipper:
+    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el), strict=True) if enabled)
+    from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, STOCK_ROW, UK
+
+    trailers = ((UK,) if uk_tipper else ()) + ((MAN_TIPPER, MAN_FLATBED) if man else ())
+    if man and man_drawbar:
+        trailers += (MAN_DRAWBAR,)
+    if not offers and not trailers:
         return ()
     for offer in offers:
         row = records[offer.row * ROW_SIZE:(offer.row + 1) * ROW_SIZE]
@@ -127,16 +134,16 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
         pack_into("<QQ", row, 16, BASE + append(offer.description, 1), len(offer.description))
         row[53] = offer.kind
         new_rows.extend(row)
-    count = ROW_COUNT + len(offers)
-    if uk_tipper:
-        from uk_tipper_dealer_01410 import UK_KIND, UK_TITLE, UK_DESCRIPTION, STOCK_ROW
+    trailer_indices = {}
+    for index, offer in enumerate(trailers, ROW_COUNT + len(offers)):
         row = bytearray(records[STOCK_ROW*ROW_SIZE:(STOCK_ROW+1)*ROW_SIZE])
         if row[52:54] != b"\x02\0":
-            raise ValueError("Unexpected stock UK trailer catalogue template")
-        pack_into("<QQ",row,16,BASE+append(UK_DESCRIPTION,1),len(UK_DESCRIPTION))
-        row[53] = UK_KIND
+            raise ValueError("Unexpected stock trailer catalogue template")
+        pack_into("<QQ", row, 16, BASE+append(offer.description,1), len(offer.description))
+        row[53] = offer.kind
         new_rows.extend(row)
-        count += 1
+        trailer_indices[offer] = index
+    count = ROW_COUNT + len(offers) + len(trailers)
     padding = bytes(52) + b"\xff\xff" + bytes(2) if count%2 else b""
     catalogue = records + new_rows + padding
     table = append(catalogue,8)
@@ -202,34 +209,40 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
         """,names)
         jump(0x78EE9A0,"0fb6c1c1e003",label)
 
-    uk_refs = {}
-    uk_title = ""
-    uk_card = ""
-    if uk_tipper:
-        uk_refs["uk_name"] = append(UK_TITLE,1)
-        uk_title = f"""
-            cmp cl,2
-            jne machine_title
-            cmp dl,{UK_KIND}
-            jne stock
-            lea rax,[rip+uk_name]
-            mov edx,{len(UK_TITLE)}
-            ret
-        machine_title:
-        """
-        uk_card = f"""
-            cmp edi,2
-            jne machine_card
-            cmp ebx,{UK_KIND}
-            jne stock
-            mov eax,{count-1 if previews else STOCK_ROW}
-            jmp {BASE+0x4C57B1C}
-        machine_card:
-        """
+    trailer_names = {f"trailer_name_{offer.kind}": append(offer.title, 1) for offer in trailers}
+    title_cases = "".join(f"""
+        cmp dl,{offer.kind}
+        jne trailer_title_next_{offer.kind}
+        lea rax,[rip+trailer_name_{offer.kind}]
+        mov edx,{len(offer.title)}
+        ret
+    trailer_title_next_{offer.kind}:
+    """ for offer in trailers)
+    card_cases = "".join(f"""
+        cmp ebx,{offer.kind}
+        jne trailer_card_next_{offer.kind}
+        mov eax,{trailer_indices[offer] if previews else STOCK_ROW}
+        jmp {BASE+0x4C57B1C}
+    trailer_card_next_{offer.kind}:
+    """ for offer in trailers)
+    trailer_title = f"""
+        cmp cl,2
+        jne machine_title
+        {title_cases}
+        jmp stock
+    machine_title:
+    """ if trailers else ""
+    trailer_card = f"""
+        cmp edi,2
+        jne machine_card
+        {card_cases}
+        jmp stock
+    machine_card:
+    """ if trailers else ""
 
     for site in (0x4C80890,0x4C809E0):
         label = machine(f"""
-            {uk_title}
+            {trailer_title}
             test cl,cl
             jne stock
             {display_cases("dl")}
@@ -237,7 +250,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
             mov eax,edx
             mov edx,10
             jmp {BASE+site+7}
-        """,names|uk_refs)
+        """,names|trailer_names)
         jump(site,"89d0ba0a000000",label)
 
     machine_cards = "".join(f"""
@@ -248,7 +261,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
     card_next_{offer.kind}:
     """ for i, offer in enumerate(offers))
     card = machine(f"""
-        {uk_card}
+        {trailer_card}
         test edi,edi
         jne stock
         {machine_cards}
@@ -390,7 +403,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
 
     if offers:
         ownership = machine(f"""
-        {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania)}
+        {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania, ec530el=ec530el)}
     stock:
         movzx eax,byte ptr [r14+0x616]
     compare_kind:
@@ -403,21 +416,22 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
         jump(0x4C8EF63,"0fb68598070000413886160600004d8db62006000075d6",ownership)
     relocations = tuple(base + i*ROW_SIZE + offset for base in dict.fromkeys((table, display_table))
                         for i in range(count) for offset in (0,16))
-    if uk_tipper:
-        from uk_tipper_dealer_01410 import install_uk_tipper
-        relocations += install_uk_tipper(read,write,append,machine,jump,compare,
-                                         table+(count-1)*ROW_SIZE)
+    if trailers:
+        from uk_tipper_dealer_01410 import install_trailers
+
+        relocations += install_trailers(read,write,append,machine,jump,compare, {
+            offer: table+index*ROW_SIZE for offer,index in trailer_indices.items()
+        })
     if previews:
         from dealer_previews_01410 import install_previews
         entries=[(0,offer.kind,ROW_COUNT+i,offer.preview)
                  for i,offer in enumerate(offers)]
-        if uk_tipper:
-            entries.append((2,UK_KIND,count-1,b"gwm02"))
+        entries.extend((2,offer.kind,index,offer.preview) for offer,index in trailer_indices.items())
         install_previews(write,append,machine,jump,catalogue=table,count=count,mask=mask,entries=entries)
     return relocations
 
 def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=False,
-          pto_runtime=None,previews=False,man=True,volvo=True,scania=False):
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,man_drawbar=False):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
     if sha256(image).hexdigest() != expected_sha:
@@ -492,6 +506,12 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
                 descriptor = bytes((0x21,0,0,frame_register))
             unwind=append(descriptor+pack("<III",*parent),4)
             frames.append((rva,rva+len(compiled),unwind))
+        elif extra_stack is not None:
+            prologue,allocation = extra_stack
+            if allocation%8 or not 0<allocation<=0x7fff8 or not 0<prologue<256:
+                raise ValueError("Invalid dealer unwind allocation")
+            descriptor = bytes((1,prologue,2,0,prologue,1)) + pack("<H",allocation//8)
+            frames.append((rva,rva+len(compiled),append(descriptor,4)))
         return rva
 
     def jump(site, expected, address):
@@ -500,7 +520,7 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
         write(site,original,code)
 
     relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,previews=previews,
-                     man=man,volvo=volvo,scania=scania)
+                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,man_drawbar=man_drawbar)
     if pto_runtime is not None and not equipment:
         raise ValueError("The PTO runtime requires the Equipment dial adapter")
     state_size = 1

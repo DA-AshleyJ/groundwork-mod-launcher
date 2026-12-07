@@ -11,6 +11,10 @@ A standalone Windows x64 launcher for Groundwork Simulator mods. It manages map 
 3. On Steam 0.1.4.10, try the [Volvo L120H package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/volvo-l120h.gwsvehicle). Use **Mods → Import mods** to add it.
 4. Open **Play**, choose **MAIN MAP v2** or an imported worksite, tick the packages under **Session mods**, choose an empty save slot and click **Play solo** or **Play map solo**. In game, buy mod vehicles from **Field Journal → Machine Dealer**.
 
+For an existing **MAIN MAP v2** save, tick the mods you want, open **Your saves**, and choose **Use existing save…**. Pick your save and confirm the copy. The launcher backs up the original and puts the playable copy in a free slot for that mod setup. Choose the copied slot when you play.
+
+To resume the Playthrough that uses the EC530EL, choose **Playthrough with EC530EL** as the worksite, use the save's original packages and select its slot. The MAN Hooklift opens Groundwork's menu, where you choose the slot under **Load Existing Game**.
+
 [Make a mod with the illustrated developer guide](MOD-AUTHORING.md) · [Install and play a mod with screenshots](docs/INSTALLING-MODS.md) · [Download working examples](#download-starter-packages)
 
 ## Build locally

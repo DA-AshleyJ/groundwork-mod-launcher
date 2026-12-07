@@ -1,6 +1,7 @@
 """Admit already hitched MAN equipment to the stock 0.1.4.10 trailer solver."""
 
 from dataclasses import dataclass
+from man_drawbar_01410 import DRAWBAR_PREFIX, TIPPER_PREFIX, compare_bytes, matching
 
 
 @dataclass(frozen=True)
@@ -51,15 +52,11 @@ def code(site, base, match, man, tub, drawbar):
         {match(scratch, 8, 0x10, scratch, man, 'rejected')}
         cmp byte ptr [{body}+0x230], 0
         jne maybe_drawbar
-        {match(body, 0x48, 0x50, scratch, tub, 'rejected')}
-        jmp admitted
+        {matching(compare_bytes,body,0x48,0x50,scratch,(tub,TIPPER_PREFIX),'admitted','rejected','tub_id')}
         maybe_drawbar:
         cmp byte ptr [{body}+0x230], 1
         jne rejected
-        {match(body, 0x48, 0x50, scratch, drawbar, 'admitted_drawbar')}
-        jmp admitted
-        admitted_drawbar:
-        {match(body, 0x48, 0x50, scratch, b'man-hooklift-drag-0', 'rejected')}
+        {matching(compare_bytes,body,0x48,0x50,scratch,(drawbar,b'man-hooklift-drag-0',DRAWBAR_PREFIX),'admitted','rejected','drag_id')}
         admitted:
         mov {site.mask}, 0x50400
         stc

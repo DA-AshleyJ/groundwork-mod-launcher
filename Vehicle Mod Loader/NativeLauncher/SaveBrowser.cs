@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -13,14 +13,14 @@ namespace GroundworkLauncher {
         public int Slot;
         public bool Exists;
         public DateTime LastSavedAt;
-        public string Name, Map, Difficulty, PlayTime, LastSaved;
+        public string Name, Map, MapPackage, Difficulty, PlayTime, LastSaved;
     }
 
     internal sealed partial class Store {
         static readonly Regex SaveEntry = new Regex(
             @"(?ms)^[ \t]*(?<slot>10|[1-9])\s*:\s*SaveSlotEntry\(\s*(?<body>.*?)^[ \t]*\),");
         static readonly Regex SaveField = new Regex(
-            @"(?m)^[ \t]*(?<key>save_name|map_name|difficulty|saved_unix_millis|play_time_seconds):[ \t]*(?:""(?<text>(?:[^""\\]|\\.)*)""|Some\((?<word>[A-Za-z]+)\)|(?<number>[0-9]+))[ \t]*,");
+            @"(?m)^[ \t]*(?<key>save_name|map_name|map_package|difficulty|saved_unix_millis|play_time_seconds):[ \t]*(?:""(?<text>(?:[^""\\]|\\.)*)""|Some\((?<word>[A-Za-z]+)\)|(?<number>[0-9]+))[ \t]*,");
         static readonly Regex RonEscape = new Regex(@"\\(?:u\{(?<cp>[0-9a-fA-F]{1,6})\}|(?<single>.))");
 
         static string ReadRonText(string value) {
@@ -37,10 +37,15 @@ namespace GroundworkLauncher {
         public string PreviewSaveProfile(Settings settings, bool legacy, bool stagedMap, Mod map,
                 List<Mod> placements, List<Mod> vehicles) {
             if (legacy) return "groundwork-map-mods0";
-            string profile = null;
             string source = stagedMap || vehicles.Count > 0
                 ? CompatibleGame(settings, allowSteam01410: true) : null;
             bool steam01410 = source != null && Hash(Path.Combine(source, "game.exe")) == Steam01410;
+            return ResolveSaveProfile(source,steam01410,stagedMap,map,placements,vehicles);
+        }
+
+        private string ResolveSaveProfile(string source, bool steam01410, bool stagedMap, Mod map,
+                List<Mod> placements, List<Mod> vehicles) {
+            string profile = null;
             if (stagedMap) {
                 string stock = Path.Combine(source, "assets", "maps", "main-map.groundwork-simulator-map");
                 string selected = map == null ? stock : map.File;
@@ -101,6 +106,7 @@ namespace GroundworkLauncher {
                     Dictionary<string, string> fields;
                     if (!metadata.TryGetValue(slot, out fields)) fields = new Dictionary<string, string>();
                     row.Map = ReadSaveField(fields, "map_name");
+                    row.MapPackage = ReadSaveField(fields, "map_package");
                     row.Name = ReadSaveField(fields, "save_name");
                     if (String.IsNullOrWhiteSpace(row.Name))
                         row.Name = String.IsNullOrWhiteSpace(row.Map) ? "Save " + slot.ToString("00") : row.Map;
@@ -117,6 +123,199 @@ namespace GroundworkLauncher {
                 slots.Add(row);
             }
             return slots;
+        }
+
+        internal static void CopyVehicleSlot(string previousFolder, int sourceSlot, string destinationFolder,
+                int destinationSlot, Dictionary<string,string> before, Dictionary<string,string> after, string stockMap,
+                string sessionMap = null) {
+            if (sourceSlot < 1 || sourceSlot > 10 || destinationSlot < 1 || destinationSlot > 10 ||
+                    String.Equals(Path.GetFullPath(previousFolder), Path.GetFullPath(destinationFolder), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Choose separate source and destination profiles.");
+            if (before.Keys.Any(key => !after.ContainsKey(key)))
+                throw new InvalidDataException("The destination must keep every previous vehicle mod.");
+            string oldName = "slot-" + sourceSlot.ToString("00");
+            string newName = "slot-" + destinationSlot.ToString("00");
+            string extension = ".groundwork-simulator";
+            string source = Path.Combine(previousFolder, oldName + extension);
+            string target = Path.Combine(destinationFolder, newName + extension);
+            string receipt = target + ".launcher-mods.json";
+            var json = new System.Web.Script.Serialization.JavaScriptSerializer();
+            string sourceReceipt = source + ".launcher-mods.json";
+            if (before.Count != 0 || File.Exists(sourceReceipt)) {
+                if (!File.Exists(sourceReceipt)) throw new IOException("The previous save has no launcher mod record.");
+                var recorded = json.Deserialize<Dictionary<string,string>>(File.ReadAllText(sourceReceipt));
+                if (recorded == null || !new HashSet<string>(before.Keys).SetEquals(recorded.Keys))
+                    throw new IOException("The previous save requires a different mod selection.");
+            }
+            string oldIndex = File.ReadAllText(Path.Combine(previousFolder, "slots.ron"));
+            var entry = SaveEntry.Matches(oldIndex).Cast<Match>().SingleOrDefault(
+                m => m.Groups["slot"].Value == sourceSlot.ToString(CultureInfo.InvariantCulture));
+            if (entry == null) throw new IOException("Groundwork has no index entry for this save.");
+            if (stockMap != null) {
+                var path = Regex.Match(entry.Value, @"(?m)^\s*map_package:\s*""(?<path>(?:[^""\\]|\\.)*)"",");
+                string recordedMap = path.Success ? ReadRonText(path.Groups["path"].Value) : "";
+                if (!File.Exists(recordedMap) || !String.Equals(Hash(recordedMap), Hash(stockMap), StringComparison.Ordinal))
+                    throw new IOException("This save uses a different map. Select its matching worksite first.");
+            }
+            var number = entry.Groups["slot"];
+            string newEntry = entry.Value.Remove(number.Index-entry.Index,number.Length)
+                .Insert(number.Index-entry.Index,destinationSlot.ToString(CultureInfo.InvariantCulture));
+            if (sessionMap != null) {
+                var map = Regex.Match(newEntry, @"(?m)^\s*map_package:\s*""(?<path>(?:[^""\\]|\\.)*)""").Groups["path"];
+                if (!map.Success || !File.Exists(sessionMap)) throw new IOException("The session map could not be located.");
+                string escaped = sessionMap.Replace("\\", "\\\\").Replace("\"", "\\\"");
+                newEntry = newEntry.Remove(map.Index, map.Length).Insert(map.Index, escaped);
+            }
+            Directory.CreateDirectory(destinationFolder);
+            string index = Path.Combine(destinationFolder, "slots.ron");
+            string lockName = Path.Combine(destinationFolder, ".launcher-save-copy.lock");
+            using (var guard = new FileStream(lockName, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
+                                              4096, FileOptions.DeleteOnClose)) {
+                if (File.Exists(target) || File.Exists(receipt) || File.Exists(Path.Combine(destinationFolder,newName+".previous"+extension)) ||
+                        Directory.EnumerateFiles(destinationFolder,newName+extension+".tipper-cargo-*.dat").Any())
+                    throw new IOException("The destination slot is occupied. Choose an empty slot.");
+                bool hadIndex = File.Exists(index);
+                string original = hadIndex ? File.ReadAllText(index) : "SaveSlotIndex(\n    version: 1,\n    entries: {\n    },\n)\n";
+                if (SaveEntry.Matches(original).Cast<Match>().Any(m=>m.Groups["slot"].Value == destinationSlot.ToString()))
+                    throw new IOException("The destination already has a save index entry.");
+                var header = Regex.Match(original, @"(?m)^\s*entries:\s*\{");
+                if (!header.Success) throw new IOException("The destination save index could not be read.");
+                string stage = Path.Combine(destinationFolder, ".copy-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(stage);
+                string stagedSave = Path.Combine(stage,"save"), stagedIndex = Path.Combine(stage,"index");
+                bool movedSave = false, movedReceipt = false;
+                var movedCargo = new List<string>();
+                try {
+                    using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    using (var output = new FileStream(stagedSave, FileMode.CreateNew)) {
+                        if (input.Length == 0) throw new IOException("The source save is empty.");
+                        input.CopyTo(output);
+                    }
+                    File.WriteAllText(stagedIndex, original.Insert(header.Index+header.Length,"\n"+newEntry), new System.Text.UTF8Encoding(false));
+                    string stagedReceipt = Path.Combine(stage,"receipt");
+                    File.WriteAllText(stagedReceipt,json.Serialize(after), new System.Text.UTF8Encoding(false));
+                    var cargoFiles = Directory.GetFiles(previousFolder, oldName + extension + ".tipper-cargo-*.dat");
+                    foreach (string cargo in cargoFiles) {
+                        string name = newName + Path.GetFileName(cargo).Substring(oldName.Length);
+                        File.Copy(cargo, Path.Combine(stage, name));
+                    }
+                    if (hadIndex && original != File.ReadAllText(index)) throw new IOException("The destination changed during the copy.");
+                    foreach (string cargo in cargoFiles) {
+                        string name = newName + Path.GetFileName(cargo).Substring(oldName.Length);
+                        string destination = Path.Combine(destinationFolder, name);
+                        File.Move(Path.Combine(stage, name), destination);
+                        movedCargo.Add(destination);
+                    }
+                    File.Move(stagedSave,target); movedSave = true;
+                    File.Move(stagedReceipt,receipt); movedReceipt = true;
+                    if (hadIndex) File.Replace(stagedIndex,index,null);
+                    else File.Move(stagedIndex,index);
+                } catch {
+                    if (movedReceipt) File.Delete(receipt);
+                    if (movedSave) File.Delete(target);
+                    foreach (string cargo in movedCargo) File.Delete(cargo);
+                    throw;
+                } finally {
+                    foreach (string file in Directory.GetFiles(stage)) File.Delete(file);
+                    Directory.Delete(stage);
+                }
+            }
+        }
+
+        internal string BackupSave(string profile, int slot) {
+            var save = ReadSaveSlots(profile).SingleOrDefault(row => row.Slot == slot && row.Exists);
+            if (save == null) throw new FileNotFoundException("Choose an existing save to back up.");
+            string folder = Path.Combine(saves, profile, profile, "data", "saves", "slots");
+            string prefix = "slot-" + slot.ToString("00") + ".";
+            string backups = Path.Combine(Home, "Save Backups");
+            string snapshot = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture) +
+                "_" + profile + "_" + prefix.TrimEnd('.');
+            string pending = Path.Combine(backups, "." + Guid.NewGuid().ToString("N"));
+            string target = Path.Combine(backups, snapshot);
+            Directory.CreateDirectory(pending);
+            try {
+                foreach (string file in Directory.EnumerateFiles(folder, prefix + "*"))
+                    File.Copy(file, Path.Combine(pending, Path.GetFileName(file)));
+                if (!File.Exists(Path.Combine(pending, prefix + "groundwork-simulator")))
+                    throw new FileNotFoundException("The save disappeared during backup.");
+                string index = Path.Combine(folder, "slots.ron");
+                if (File.Exists(index)) File.Copy(index, Path.Combine(pending, "slots.ron"));
+                Directory.Move(pending, target);
+            } finally { if (Directory.Exists(pending)) Directory.Delete(pending, true); }
+            return target;
+        }
+
+        internal sealed class CopySource {
+            public SaveSummary Save;
+            public string Profile, Folder, Destination, StockMap;
+            public Dictionary<string,string> Previous;
+            public override string ToString() {
+                string owners = Previous.Count == 0 ? "No vehicle mods" : String.Join(", ", Previous.Values.OrderBy(s => s));
+                return "Slot " + Save.Slot.ToString("00") + " · " + Save.Name + " · " + owners + " · " + Save.LastSaved;
+            }
+        }
+
+        internal List<CopySource> FindVehicleSaveSources(Settings config, Mod map, List<Mod> placements,
+                bool staged, List<Mod> vehicles) {
+            string game = CompatibleGame(config, allowSteam01410:true);
+            bool fixedDealerIds = Hash(Path.Combine(game, "game.exe")) == Steam01410;
+            var enabled = vehicles.ToDictionary(Key, StringComparer.Ordinal);
+            var profiles = new Dictionary<string,string>(StringComparer.Ordinal);
+            Func<List<Mod>,string> profileFor = parts => {
+                string key = String.Join("\n", parts.Select(Key).OrderBy(k => k,StringComparer.Ordinal));
+                string profile;
+                if (!profiles.TryGetValue(key,out profile)) {
+                    profile = ResolveSaveProfile(game,fixedDealerIds,staged,map,placements,parts);
+                    profiles.Add(key,profile);
+                }
+                return profile;
+            };
+            string target = profileFor(vehicles);
+            string baseProfile = profileFor(new List<Mod>());
+            string targetFolder = Path.Combine(saves,target,target,"data","saves","slots");
+            var choices = new List<CopySource>();
+            string mapPath = map == null ? Path.Combine(game,"assets","maps","main-map.groundwork-simulator-map") : map.File;
+            var mapHashes = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            Func<string,string> mapHash = path => {
+                string value;
+                if (!mapHashes.TryGetValue(path, out value)) mapHashes[path] = value = Hash(path);
+                return value;
+            };
+            foreach (string root in Directory.EnumerateDirectories(saves)) {
+                string profile = Path.GetFileName(root);
+                if (profile == target || !Regex.IsMatch(profile, @"\A(?:gws-map-[0-9a-f]{12}|groundwork-simulator)\z")) continue;
+                bool stock = profile == "groundwork-simulator";
+                if (stock && placements.Count != 0 && (!fixedDealerIds || map != null)) continue;
+                if (!stock && profile != baseProfile && !fixedDealerIds) continue;
+                string folder = Path.Combine(root,profile,"data","saves","slots");
+                if (!File.Exists(Path.Combine(folder,"slots.ron"))) continue;
+                foreach (var row in ReadSaveSlots(profile).Where(s => s.Exists)) {
+                    string receipt = Path.Combine(folder,"slot-"+row.Slot.ToString("00")+".groundwork-simulator.launcher-mods.json");
+                    var before = new Dictionary<string,string>();
+                    if (File.Exists(receipt)) {
+                        try { before = Json.Deserialize<Dictionary<string,string>>(File.ReadAllText(receipt)); }
+                        catch (ArgumentException) { continue; }
+                        catch (InvalidOperationException) { continue; }
+                        if (before == null || before.Count == 0 ||
+                                before.Keys.Any(k => !enabled.ContainsKey(k))) continue;
+                        if (!fixedDealerIds) continue;
+                        var previousVehicles = before.Keys.Select(k => enabled[k]).ToList();
+                        if (profile != profileFor(previousVehicles) && (map != null || placements.Count == 0 ||
+                                profile != ResolveSaveProfile(game, true, false, null, new List<Mod>(), previousVehicles))) continue;
+                    } else if (!stock && profile != baseProfile) continue;
+                    if (stock && (String.IsNullOrEmpty(row.MapPackage) || !Path.IsPathRooted(row.MapPackage) ||
+                            !File.Exists(row.MapPackage) || mapHash(row.MapPackage) != mapHash(mapPath))) continue;
+                    choices.Add(new CopySource {Save=row, Profile=profile, Folder=folder, Destination=targetFolder,
+                        Previous=before, StockMap=stock ? mapPath : null});
+                }
+            }
+            return choices.OrderByDescending(c => c.Save.LastSavedAt).ToList();
+        }
+
+        internal void CopyVehicleSave(CopySource source, int slot, List<Mod> vehicles, string sessionMap) {
+            BackupSave(source.Profile, source.Save.Slot);
+            CopyVehicleSlot(source.Folder,source.Save.Slot,source.Destination,slot,source.Previous,
+                            VehicleSelection(vehicles),source.StockMap,sessionMap);
         }
 
         static string ReadSaveField(Dictionary<string, string> fields, string name) {
@@ -242,7 +441,8 @@ namespace GroundworkLauncher {
             sessionHint.Text = loadingSaveLabels ? "Reading saves…" :
                 site.Kind == WorksiteKind.Legacy ? "Choose a map in Groundwork." :
                 slot == 0 ? "Game menu opens Groundwork without choosing a save." :
-                placementVariant && !existing ? "Placement mods create a map variant with its own saves." :
+                !existing && site.Kind == WorksiteKind.Stock && (placementVariant || selector == saveSlot)
+                    ? "Open Your saves to use an existing MAIN MAP v2 save with these mods." :
                 existing ? SaveTiming(row) + "  ·  Uses saved difficulty" :
                 "Play solo opens this slot. Online co-op opens the game menu.";
         }
@@ -341,6 +541,27 @@ namespace GroundworkLauncher {
                 var close = Action("Close");
                 close.DialogResult = DialogResult.Cancel;
                 actions.Controls.Add(close);
+                var site = worksites[launchTarget.SelectedIndex];
+                var vehicles = VehiclesFor(site);
+                var placements = MapPackagesFor(site).Where(m => !String.IsNullOrEmpty(m.MapTarget)).ToList();
+                bool staged = UsesMapRuntime(site);
+                var backup = Action("Back up slot");
+                backup.Enabled = saves[selectedRow].Exists;
+                rows.SelectionChanged += delegate {
+                    backup.Enabled = rows.CurrentRow != null && saves[rows.CurrentRow.Index].Exists;
+                };
+                backup.Click += async delegate {
+                    if (rows.CurrentRow == null) return;
+                    int slot = saves[rows.CurrentRow.Index].Slot;
+                    actions.Enabled = rows.Enabled = false;
+                    try {
+                        string folder = await Task.Run(() => store.BackupSave(store.PreviewSaveProfile(settings,
+                            site.Kind == WorksiteKind.Legacy, staged, site.Map, placements, vehicles), slot));
+                        if (!dialog.IsDisposed) ShowMessages("Save backed up", new[] { folder });
+                    } catch (Exception error) { if (!dialog.IsDisposed) ShowMessages("Could not back up save", new[] {error.Message}); }
+                    finally { if (!dialog.IsDisposed) actions.Enabled = rows.Enabled = true; }
+                };
+                actions.Controls.Add(backup);
                 if (selector != null) {
                     var use = Action("Use this slot", true);
                     use.Click += delegate {
@@ -349,6 +570,51 @@ namespace GroundworkLauncher {
                         dialog.Close();
                     };
                     actions.Controls.Add(use);
+                    if (vehicles.Count > 0 || (staged && site.Kind == WorksiteKind.Stock)) {
+                        var copy = Action("Use existing save…");
+                        copy.Enabled = saves.Any(save => !save.Exists);
+                        copy.Click += async delegate {
+                            if (rows.CurrentRow == null) return;
+                            var destination = saves[rows.CurrentRow.Index];
+                            int slot = (destination.Exists ? saves.First(save => !save.Exists) : destination).Slot;
+                            var dial = DialFor(site);
+                            actions.Enabled = rows.Enabled = false;
+                            try {
+                                var sources = await Task.Run(() => store.FindVehicleSaveSources(settings,site.Map,placements,staged,vehicles));
+                                if (dialog.IsDisposed) return;
+                                if (sources.Count == 0) throw new IOException("No compatible saves were found for this worksite and vehicle selection.");
+                                using (var sourceDialog = new Form {Text="Copy into slot "+slot.ToString("00"), BackColor=Sidebar,
+                                        ForeColor=Ink, StartPosition=FormStartPosition.CenterParent, Padding=new Padding(14),
+                                        ClientSize=new Size(735,270), MinimumSize=new Size(520,200), MinimizeBox=false}) {
+                                    var content = Stack(SizeType.AutoSize,SizeType.Percent,SizeType.AutoSize);
+                                    content.Controls.Add(TextLabel("Choose the save to back up and copy into this session.",10,Fade),0,0);
+                                    var list = new ListBox {Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=Ink,
+                                        HorizontalScrollbar=true,AccessibleName="Compatible saves"};
+                                    list.Items.AddRange(sources.Cast<object>().ToArray()); list.SelectedIndex=0;
+                                    content.Controls.Add(list,0,1);
+                                    var buttons=Inline(); var cancel=Action("Cancel"); var accept=Action("Copy save",true);
+                                    cancel.DialogResult=DialogResult.Cancel; accept.DialogResult=DialogResult.OK;
+                                    buttons.Controls.Add(cancel); buttons.Controls.Add(accept); content.Controls.Add(buttons,0,2);
+                                    sourceDialog.Controls.Add(content); sourceDialog.CancelButton=cancel; sourceDialog.AcceptButton=accept;
+                                    if (sourceDialog.ShowDialog(dialog)!=DialogResult.OK) return;
+                                    var selected=(Store.CopySource)list.SelectedItem;
+                                    await Task.Run(() => {
+                                        string sessionMap = null;
+                                        if (staged) {
+                                            string runtime = store.PrepareCurrentMap(settings, site.Map, placements, vehicles, dial,
+                                                preserveStockIdentity: site.Kind == WorksiteKind.Stock);
+                                            sessionMap = Path.Combine(Path.GetDirectoryName(runtime), "assets", "maps", "main-map.groundwork-simulator-map");
+                                        }
+                                        store.CopyVehicleSave(selected, slot, vehicles, sessionMap);
+                                    });
+                                }
+                                if (dialog.IsDisposed) return;
+                                SelectSaveSlot(selector,slot); dialog.Close(); PreloadSaves(true);
+                            } catch (Exception error) { if (!dialog.IsDisposed) ShowMessages("Could not copy save",new[] {error.Message}); }
+                            finally { if (!dialog.IsDisposed) actions.Enabled=rows.Enabled=true; }
+                        };
+                        actions.Controls.Add(copy);
+                    }
                 }
                 layout.Controls.Add(actions, 0, 2);
                 dialog.Controls.Add(layout);

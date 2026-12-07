@@ -6,6 +6,7 @@ from struct import pack, unpack_from
 
 from man_drag_geometry import sample_bind_pose_assembly
 from man_drag_hooklift import RENDER_STEPS, native_track_tables
+from man_drawbar_01410 import DRAWBAR_PREFIX, matching
 
 PLATFORM_TABLE = 0xA249668
 PLATFORM_ENTRY = PLATFORM_TABLE + 4
@@ -49,7 +50,7 @@ def checked_track(track, drawbar_model):
     return prefix, count, render_table
 
 
-def install(image, track, embed, thunk, patch, rel, compare, match):
+def install(image, track, embed, thunk, patch, rel, compare):
     prefix, count, data = track
     base = image.OPTIONAL_HEADER.ImageBase
     for address, expected in ((PREPARE_MOVING_PART, PREPARE_STOCK), (COMPOSE_BIND_POSE, COMPOSE_STOCK)):
@@ -62,10 +63,8 @@ def install(image, track, embed, thunk, patch, rel, compare, match):
         return f"""
             cmp byte ptr [rsi+0x230], 1
             jne {fallback}
-            {match('rsi', 0x48, 0x50, 'rax', DRAWBAR_IDS[0], 'legacy_drawbar')}
-            jmp match_node
-            legacy_drawbar:
-            {match('rsi', 0x48, 0x50, 'rax', DRAWBAR_IDS[1], fallback)}
+            {matching(compare, 'rsi', 0x48, 0x50, 'rax', (*DRAWBAR_IDS, DRAWBAR_PREFIX),
+                      'match_node', fallback, 'drawbar_model_id')}
             match_node:
             mov rax, qword ptr [rsp+0x60]
             test rax, rax

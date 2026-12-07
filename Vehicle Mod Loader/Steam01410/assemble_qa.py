@@ -86,7 +86,7 @@ def main():
 def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
              previews=False, pto=False, pto_imports=False, man_pto=False, drawbar=False,
              legacy_drawbar=False, drawbar_track=None, hook_track=None, custom_dial=True,
-             man=True, volvo=True, uk_tipper=True, scania=False, consume_source=False):
+             man=True, volvo=True, uk_tipper=True, scania=False, ec530el=False, consume_source=False):
     with TemporaryDirectory(dir=target.resolve().parent) as stage_path:
         stage = Path(stage_path)
         prepared = stage / "models.exe"
@@ -138,7 +138,8 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
         intermediate = stage / "dealer.exe"
         build_dealer(prepared, intermediate, expected_sha=expected_sha,
                      equipment=pto or pto_imports or (man and uk_tipper),
-                     uk_tipper=uk_tipper, previews=previews, man=man, volvo=volvo, scania=scania, **dealer_options)
+                     uk_tipper=uk_tipper, previews=previews, man=man, volvo=volvo, scania=scania,
+                     ec530el=ec530el, man_drawbar=bool(drawbar_track), **dealer_options)
         prepared.unlink()
         dial_target = intermediate
         if custom_dial:

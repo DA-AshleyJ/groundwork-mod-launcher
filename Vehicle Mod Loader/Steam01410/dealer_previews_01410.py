@@ -56,23 +56,26 @@ def install_previews(write, append, machine, jump, *, catalogue, count, mask, en
     """,refs)
     jump(0x4C80B40,"89d0ba0a000000",leaf)
 
-    for category,kind,index,_ in entries:
-        if category!=2:
-            continue
-        for site,source,reg,end,setup,signature in (
-            (0x4C920DB,"byte ptr [rbp+0x798]","edx",0x4C92100,"","ba16000000"),
-            (0x3EA18B0,"byte ptr [r9+1]","r9d",0x3EA1903,"","41b916000000"),
-            (0x3EA18CB,"byte ptr [r9+0x227]","r9d",0x3EA1951,
-             "mov r9,qword ptr [rbp+0x38]","41b916000000"),
-        ):
-            leaf=machine(f"""
-                {setup}
-                cmp {source},{kind}
-                jne stock
-                mov {reg},{index}
-                jmp {BASE+end}
-            stock:
-                mov {reg},22
-                jmp {BASE+end}
-            """,{},site)
-            jump(site,signature,leaf)
+    platform_cards = [(kind, index) for category, kind, index, _ in entries if category == 2]
+    if not platform_cards:
+        return
+    for site, source, reg, end, setup, signature in (
+        (0x4C920DB, "byte ptr [rbp+0x798]", "edx", 0x4C92100, "", "ba16000000"),
+        (0x3EA18B0, "byte ptr [r9+1]", "r9d", 0x3EA1903, "", "41b916000000"),
+        (0x3EA18CB, "byte ptr [r9+0x227]", "r9d", 0x3EA1951,
+         "mov r9,qword ptr [rbp+0x38]", "41b916000000"),
+    ):
+        cases = "".join(f"""
+            cmp {source},{kind}
+            jne next_card_{index}
+            mov {reg},{index}
+            jmp {BASE+end}
+        next_card_{index}:
+        """ for kind, index in platform_cards)
+        leaf = machine(f"""
+            {setup}
+            {cases}
+            mov {reg},22
+            jmp {BASE+end}
+        """, {}, site)
+        jump(site, signature, leaf)

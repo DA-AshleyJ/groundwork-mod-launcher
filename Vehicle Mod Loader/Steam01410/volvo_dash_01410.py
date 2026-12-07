@@ -38,7 +38,7 @@ def initial_state():
     return state
 
 
-def install(base, state, embed, patch, add_unwind, art=ART):
+def install(base, state, embed, patch, add_unwind, art=ART, *, shared_display=False):
     """Install separate texture uploads. All entry RVAs are validated at the call sites."""
     def jump(op, site, target):
         return op + pack("<i", target - site - 5)
@@ -78,10 +78,13 @@ def install(base, state, embed, patch, add_unwind, art=ART):
         add_unwind(hook, embed(b"", 1), hook_inside=site)
         patch(site, native, jump(b"\xe9", site, hook).ljust(len(native), b"\x90"))
 
+    prepare_hooks = []
     for i, (site, image_slot) in enumerate(PREPARE_SITES, 1):
         hook = emit(lambda address: probe_stub(address, base + state, base + PREPARE, image_slot,
                                              i, secondary_tag=DASH_TAG, secondary_offset=DASH_OFFSET))
-        call(site, PREPARE, hook)
+        prepare_hooks.append(hook)
+        if not shared_display:
+            call(site, PREPARE, hook)
 
     descriptor = embed(pack("<Q4I3I", 0, 1, BYTES_PER_ROW, 1, HEIGHT, WIDTH, HEIGHT, 1))
     dash_art, tablet_art = base + embed(dash), base + embed(tablet)
@@ -96,8 +99,13 @@ def install(base, state, embed, patch, add_unwind, art=ART):
         end = embed(b"", 1)
         add_unwind(address, end, UNWIND_UPLOAD)
         upload_rvas.append(address)
-    scheduler = emit(lambda address: schedule(address, base, *(base + rva for rva in upload_rvas)))
-    add_unwind(scheduler, embed(b"", 1), UNWIND_SCHEDULER)
-    call(SCHEDULER_SITE, RESOURCE_READ, scheduler)
-    return {"telemetry_state": state, "dashboard_upload": upload_rvas[0],
-            "tablet_upload": upload_rvas[1], "display_scheduler": scheduler}
+    witness = {"telemetry_state": state, "dashboard_upload": upload_rvas[0],
+               "tablet_upload": upload_rvas[1]}
+    if shared_display:
+        witness["prepare_hooks"] = prepare_hooks
+    else:
+        scheduler = emit(lambda address: schedule(address, base, *(base + rva for rva in upload_rvas)))
+        add_unwind(scheduler, embed(b"", 1), UNWIND_SCHEDULER)
+        call(SCHEDULER_SITE, RESOURCE_READ, scheduler)
+        witness["display_scheduler"] = scheduler
+    return witness

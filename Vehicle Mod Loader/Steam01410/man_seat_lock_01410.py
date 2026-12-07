@@ -6,6 +6,7 @@ from struct import iter_unpack,pack,pack_into
 from keystone import KS_ARCH_X86,KS_MODE_64,Ks
 import pefile
 
+from man_drawbar_01410 import TIPPER_PREFIX, compare_bytes, matching
 from uk_solver_01410 import append_uk_section,relative_call,section_origin
 
 TRUCK_POSE=0x784D450
@@ -68,7 +69,8 @@ def seat_callback(site):
         jne original
         cmp byte ptr [{body}+0x232],2
         jne original
-        {exact(body,0x48,0x50,BODY_ID)}
+        {matching(compare_bytes,body,0x48,0x50,'r10',(BODY_ID,TIPPER_PREFIX),'seat_body','original','seat_body_id')}
+    seat_body:
         mov rdx,[{body}+8]
         cmp rdx,{site.count}
         jae original

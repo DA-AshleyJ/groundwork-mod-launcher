@@ -507,12 +507,12 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
         resources = Path(frozen) / "Steam01410" if frozen else HERE / "Steam01410" / "build"
         artwork = Path(frozen) if frozen else PROJECT / "docs/mod-screenshots"
         builder = builder_fingerprint or sha256(b"".join(
-            path.read_bytes() for path in sorted((HERE / "Steam01410").glob("*.py"))
+            path.read_bytes() for path in sorted((HERE / "Steam01410").rglob("*.py"))
         )).hexdigest()
         return prepare(stock, library, vehicles, addons, package_hashes, profile_name,
                        resources, artwork, builder)
-    if any(v.runtime == "tt64-tractor" for v, _ in vehicles):
-        raise ValueError("The tractor runtime requires Groundwork Steam 0.1.4.10.")
+    if any(v.runtime in {"tt64-tractor", "ex76-excavator"} for v, _ in vehicles):
+        raise ValueError("The selected tractor or excavator requires Groundwork Steam 0.1.4.10.")
     if dial_package is not None:
         raise ValueError("Apply the Control Dial after preparing the Steam 0.1.4.8 runtime.")
     tipper = addons.get(TIPPER)

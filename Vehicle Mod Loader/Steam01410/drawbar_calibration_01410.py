@@ -2,7 +2,7 @@
 from hashlib import sha256
 from struct import pack, pack_into
 
-from man_drawbar_01410 import BASE, DRAWBAR_ID, LEGACY_ID, matching
+from man_drawbar_01410 import BASE, drawbar_ids, matching
 
 STOCK_ROW = 0xB2785E8
 PHYSICS_TABLE = 0xB3D97E8
@@ -82,7 +82,7 @@ def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=
     for offset,value in CALIBRATION.items():
         pack_into("<f",payload,offset,value)
     row=append(payload,16)
-    names=(DRAWBAR_ID,LEGACY_ID) if allow_legacy else (DRAWBAR_ID,)
+    names=drawbar_ids(allow_legacy)
     sites=[]
     for site,opcode,destination,record in DIRECT:
         signature=bytes.fromhex(opcode)+pack("<i",STOCK_ROW-site-7)

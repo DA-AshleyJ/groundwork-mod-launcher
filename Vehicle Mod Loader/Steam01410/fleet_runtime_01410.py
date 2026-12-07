@@ -13,7 +13,9 @@ from build_playthrough_models import build, check_glb, fleet_payloads, unpack_mo
 from drawbar_motion_01410 import checked_track
 from steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
 from volvo_dash_01410 import ART
+from EC530EL.runtime_live import DLL as EXCAVATOR_DLL
 from vehicle_man import MAN, drawbar_assets
+from vehicle_package import EC530EL_ID
 from vehicle_tipper import DIAL, PTO, TIPPER, validate_cargo_pair
 
 UK_TIPPER_FILES = ("tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll")
@@ -51,10 +53,11 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     )
 
     by_id = {vehicle.mod_id: vehicle for vehicle, _ in vehicles}
-    if len(by_id) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4"}:
-        raise ValueError("Select one package per supported vehicle: Volvo L120H or Scania XT 6x4.")
+    if len(by_id) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID}:
+        raise ValueError("Select one package per supported vehicle: Volvo L120H, Scania XT 6x4 or Volvo EC530EL.")
     volvo = by_id.get("volvo-l120h")
     scania = by_id.get("scania-xt-6x4")
+    ec530el = by_id.get(EC530EL_ID)
     man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
     if not (man or tipper or vehicles):
         raise ValueError("Choose a vehicle or trailer that uses Groundwork PTO.")
@@ -69,6 +72,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     native_files = (
         (("GroundworkPTO.dll",) if man or tipper else ())
         + (MAN_FILES if man else ()) + (UK_TIPPER_FILES if tipper else ())
+        + ((EXCAVATOR_DLL,) if ec530el else ())
     )
     if any(not (resources / name).is_file() for name in native_files):
         raise ValueError("The launcher needs its Steam 0.1.4.10 native runtime files.")
@@ -84,6 +88,11 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         "steam_appid.txt": b"5306540\r\n",
         "save-profile.txt": profile.encode("ascii"),
     }
+    if ec530el:
+        from camera_scenery_01410 import SCENERY_FILE, bake
+
+        sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
+        sidecars[SCENERY_FILE] = bake(stock / "assets/maps/main-map.groundwork-simulator-map", stock / "assets")
     if scania:
         if not scania.rig:
             raise ValueError("The Scania XT package requires its articulated tractor rig.")
@@ -132,7 +141,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
-        artwork, rigged_man=True, scania=scania,
+        artwork, rigged_man=True, scania=scania, ec530el=ec530el,
+        drawbar_art=drawbar.art if drawbar else None,
     )
     library.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=library) as temporary:
@@ -149,7 +159,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
                  man_seat=bool(man), previews=True, pto=bool(man or tipper), man_pto=bool(man),
                  legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                  hook_track=hook_track,
-                 custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania), uk_tipper=bool(tipper),
+                 custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
+                 ec530el=bool(ec530el), uk_tipper=bool(tipper),
                  consume_source=True)
         for name in REQUIRED_FILES:
             shutil.copy2(stock / name, stage / name)

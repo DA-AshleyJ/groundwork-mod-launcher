@@ -79,7 +79,7 @@ namespace GroundworkLauncher {
                 return Store.Field(manifest, "slug", "");
             }
         }
-        public static void Build(string stockMap, string map, List<Mod> overlays, string folder) {
+        public static void Build(string stockMap, string map, List<Mod> overlays, string folder, bool preserveIdentity = false) {
             Dictionary<string, object> stock;
             using (var zip = ZipFile.OpenRead(stockMap)) stock = Read(zip, ProjectEntry, 64 * 1024 * 1024);
             var props = new HashSet<string>(List(stock, "entities").Select(e => Store.Field(Object(e), "assetId", "")));
@@ -146,11 +146,13 @@ namespace GroundworkLauncher {
                         }
                     }
                 }
-                string name = Store.Field(manifest, "name", baseSlug) + " · Worksite Mods";
-                string id = "map-" + new Guid(key.Take(16).ToArray()).ToString();
-                project["name"] = manifest["name"] = name;
-                project["id"] = manifest["id"] = id;
-                project["slug"] = manifest["slug"] = slug;
+                if (!preserveIdentity) {
+                    string name = Store.Field(manifest, "name", baseSlug) + " · Worksite Mods";
+                    string id = "map-" + new Guid(key.Take(16).ToArray()).ToString();
+                    project["name"] = manifest["name"] = name;
+                    project["id"] = manifest["id"] = id;
+                    project["slug"] = manifest["slug"] = slug;
+                }
                 project["entities"] = entities; project["spawns"] = spawns;
                 var counts = Object(manifest["counts"]);
                 counts["entities"] = entities.Count; counts["spawns"] = spawns.Count;
