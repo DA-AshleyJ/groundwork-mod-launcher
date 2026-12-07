@@ -2,6 +2,8 @@
 
 An articulated wheel loader for scooping loose material, moving it around a worksite and loading trucks or trailers.
 
+![Volvo L120H beside a haul road with its bucket raised](../mod-screenshots/volvo-l120h.jpg)
+
 ## Install
 
 In the current launcher, open **Mods → GitHub mods**, select **Volvo L120H** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/volvo-l120h.gwsvehicle) and choose **Mods → Install from file**.

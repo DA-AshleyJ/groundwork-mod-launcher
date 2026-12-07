@@ -2,6 +2,8 @@
 
 A tri-axle trailer for carrying loose material. The hydraulic ram and tailgate move as the bed tips.
 
+![UK Aggregate Tipper hitched to a tractor, with the hydraulic ram holding the bed raised](../mod-screenshots/uk-aggregate-tipper.jpg)
+
 ## Install
 
 In the current launcher, open **Mods → GitHub mods**, select **UK Aggregate Tipper** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/uk-aggregate-tipper.gwsmod) and choose **Mods → Install from file**.

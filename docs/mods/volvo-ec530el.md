@@ -4,6 +4,8 @@ A tracked excavator for digging, loading and grading. Its Dig Assist panel can h
 
 The EC530EL model was ported to Groundwork Simulator from the Farming Simulator 25 Volvo EC530EL & EC950EL mod, credited to FS Miner and CYSG. [Original mod on Mod Network](https://mod-network.com/en/fs25-mods/detail/104394/volvo-ec530el-amp-ec950el-v1000)
 
+![View from the Volvo EC530EL cab in the test yard, showing the Dig Assist readout and the rear camera monitor](../mod-screenshots/volvo-ec530el-cab.jpg)
+
 ## Install
 
 In the current launcher, open **Mods → GitHub mods**, select **Volvo EC530EL** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/volvo-ec530el.gwsvehicle) and choose **Mods → Install from file**.

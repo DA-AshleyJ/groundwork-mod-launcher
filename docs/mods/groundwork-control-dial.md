@@ -2,6 +2,8 @@
 
 An optional interface mod that changes the in-game Control Dial's icons and selection highlights.
 
+![The modified Control Dial open in Groundwork, showing the icons and blue selection highlight](../mod-screenshots/groundwork-control-dial.png)
+
 ## Install
 
 In the current launcher, open **Mods → GitHub mods**, select **Groundwork Control Dial** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-control-dial.gwsmod) and choose **Mods → Install from file**.

@@ -2,6 +2,8 @@
 
 A MAN TGS truck with a hydraulic hooklift for swapping bodies, plus a matching drawbar trailer.
 
+![In-game sequence showing the MAN hooklift lowering its tipper body to the ground and lifting it back onto the chassis](../mod-screenshots/man-hooklift-body-swap.jpg)
+
 ## Install
 
 In the current launcher, open **Mods → GitHub mods**, select **MAN TGS Hooklift** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/man-hooklift.gwsmod) and choose **Mods → Install from file**.

@@ -2,6 +2,8 @@
 
 A three-axle road tractor with a fifth wheel for hauling compatible semi-trailers around a worksite.
 
+![Scania G500 XT 6x4 hitched to a low-loader in the Groundwork yard](../mod-screenshots/scania-xt-6x4-hitched.png)
+
 ## Install
 
 In the current launcher, open **Mods → GitHub mods**, select **Scania G500 XT 6x4** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-8/scania-xt-6x4.gwsvehicle) and choose **Mods → Install from file**.

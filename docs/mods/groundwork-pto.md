@@ -2,6 +2,8 @@
 
 The power take-off module supplies the hydraulic controls for supported tipper and hooklift equipment. It provides the control panel and follows the equipment you are operating.
 
+![Full Tipper PTO panel showing bed angle, raise, hold and lower controls, and hydraulic oil readings](../mod-screenshots/groundwork-pto-full.png)
+
 ## Install
 
 In the current launcher, open **Mods → GitHub mods**, select **Groundwork PTO** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/groundwork-pto.gwsmod) and choose **Mods → Install from file**.

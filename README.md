@@ -55,6 +55,14 @@ The bundled Vehicle Runtime Builder can protect a vehicle or runtime add-on. Run
 
 Use [**Mods → Build mod…**](MOD-AUTHORING.md#build-and-import-in-the-launcher) to build and import a vehicle GLB, extracted map export or placement manifest. The [CLI developer tools](MOD-AUTHORING.md#developer-tools) also support batch packaging, asset conversion and optional payloads. The [format reference](MOD-AUTHORING.md#file-formats-at-a-glance) lists the required files, vehicle nodes and supported asset IDs.
 
+## Mod guides
+
+Each guide covers installation and how to use the mod.
+
+- **Vehicles and equipment** — [Volvo EC530EL](docs/mods/volvo-ec530el.md), [Volvo EC950EL](docs/mods/volvo-ec950el.md), [Volvo L120H](docs/mods/volvo-l120h.md), [Scania G500 XT 6x4](docs/mods/scania-xt-6x4.md), [MAN TGS Hooklift](docs/mods/man-hooklift.md), [UK Aggregate Tipper](docs/mods/uk-aggregate-tipper.md).
+- **Tools and interface** — [Groundwork PTO](docs/mods/groundwork-pto.md), [Groundwork Control Dial](docs/mods/groundwork-control-dial.md).
+- **Maps** — [Blackridge Quarry](docs/mods/blackridge-quarry.md), [High Fell Quarries v7](docs/mods/high-fell-quarries-v7.md).
+
 ## Download mods
 
 The [current launcher release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) brings the launcher, mod downloads and install steps together. The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) records earlier scans by exact file hash.
