@@ -292,27 +292,42 @@ In **Play**, choose the target map, tick the packages under **Session mods**, th
 
 ### Prepare your own static prop
 
-Use these steps to prepare an original mesh, such as a site office, fence or storage crate. **You can export and check the model today. Custom prop import into Groundwork is planned.** The current prefab importer uses assets already registered by the game.
+Use these steps to prepare an original mesh, such as a site office, fence or storage crate. You can export and check the model with any launcher version. The custom GLB workflow below requires a launcher build with Custom prop support.
 
 1. **Set the size and pivot in Blender.** Work at real-world size in metres. Centre the prop horizontally around its placement origin and put its base at ground level. Apply rotation and scale, and check the dimensions before exporting. For an office, use the bottom centre of the building footprint as the origin.
 2. **Prepare the materials.** UV-unwrap the mesh and use image textures with Principled BSDF. Bake procedural materials to image textures before export. Check the surface from all sides and make sure the normals face outwards. [Blender glTF material and export guide](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html)
 3. **Export one self-contained GLB.** Select the prop's visible meshes. Choose **File → Export → glTF 2.0**, set **Format** to **glTF Binary (.glb)** and enable **Selected Objects**. Import the exported file into a blank Blender scene to verify the scale, pivot and materials. The GLB should open on its own with all textures present. [Blender glTF export guide](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html)
-4. **Describe how collision should work.** For a solid crate or sealed shed, note the physical footprint and height for a simple box. For an enterable office, show where the doorway and interior must stay clear. Keep any simplified collision geometry in the Blender source for reference until the importer specifies a supported format.
+4. **Check the collision footprint.** The importer derives a single solid box from the model bounds. Use solid props such as crates or sealed sheds. Doorways and cavities within that box are blocked.
 5. **Keep a stable identity.** Give the prop a display name and choose a stable ID such as `my-quarry-office`. Keep the Blender project and exported GLB in your project folder. Reuse the ID when updating the model so existing placements can continue to refer to it.
 
-#### Planned launcher import
+#### Import and test on a save copy
 
-1. In **Mods → Build mod…**, choose **Custom Prop (GLB)**, select your GLB and enter its display name and stable ID. The launcher packages the model and its metadata, including collision settings. The runtime registers the model under that ID so it appears in **Placeables**.
-2. Open a copy of an existing save. Preview the prop on the ground, rotate it and place it. Check that it sits at the expected height and that collision matches the visible model. For an enterable office, walk through the doorway and check the walls from inside.
-3. Save and reopen the copy with the same mod enabled. Check that the prop appears once at the same position and heading. Remove it, save and reopen again to check that it stays removed. The map archive should have the same hash throughout.
+1. In **Mods → Build mod…**, choose **Custom prop (GLB)**. Select your model and enter its name and stable ID. Use a static triangle mesh with embedded textures and no required glTF extensions. The maximum GLB size is 64 MiB. **Build and import** creates a `.gwsprop` package in the Prefabs library.
+2. Create a `slot-02.placements.json` file beside the numbered checkpoint you want to copy. Match its slot number and use the worksite ID from the map manifest. Give each placement a unique 32-character lowercase hexadecimal ID. The `asset` value is the package ID. Set the position in world metres and the heading to an integer from 0 to 359 degrees. Groundwork samples the terrain height at the X and Z coordinates.
+3. Select the prop in **Prefabs** and choose **Play on save copy…**. Select the checkpoint and the prepared Steam 0.1.4.10 fleet executable for that Playthrough. Save and reopen the copy with the same package to check that the object returns in the same place.
 
-The model package provides the mesh, textures and collision settings. The save's placement JSON records which registered asset each instance uses and where it sits. Package fields for custom meshes will be documented once the importer supports them.
+```json
+{
+  "version": 1,
+  "map_id": "<worksite ID from the map manifest>",
+  "placements": [
+    {
+      "id": "98765432112345678901234567891234",
+      "asset": "my-quarry-office",
+      "position": [-49, 0, 102],
+      "heading_degrees": 0
+    }
+  ]
+}
+```
+
+This development build supports the verified Steam 0.1.4.10 Playthrough map. It stages an isolated save and loads the prop into the existing worksite. The map archive keeps the same bytes. The launcher detail opens one custom prop package at a time. The launcher command `--placement-copy` takes the fleet executable, numbered checkpoint and up to three distinct `.gwsprop` packages. Live placement through the in-game tool menu is still planned.
 
 ### Save-scoped placement design
 
 Open **Placeables** from Groundwork's on-foot tool menu. A small, temporary list shows the items available from enabled mods for this worksite. Choose an item to close the list and equip the placement tool. Aim at the ground to see the preview, rotate it, then use the primary action to place it. Cancel clears the preview. Show an obstruction reason beside the preview when placement is blocked. Use Groundwork's bound inputs for the menu and primary action so the same flow works on keyboard and controller.
 
-The native Building menu is the reference for supported items. Custom props require a runtime adapter that creates the visible object and its collision after the world loads. The existing quarry office adapter reads a fixed JSON layout at worksite load, so that adapter still needs a live placement action before the office can be offered in the quick menu.
+The native Building menu is the reference for supported items. The quarry office and custom prop adapters read a fixed JSON layout at worksite load. The quick menu still needs a live placement action before it can offer those props.
 
 The package supplies a catalogue with stable asset IDs, names and placement settings. A versioned JSON file beside each save stores instance IDs, catalogue references, positions and headings. It belongs to that save and map ID. The launcher supplies the active catalogue and the sidecar path. Placement changes are committed after the game accepts them. On load, the runtime restores each instance once, with native items resolved by their native IDs and custom props rebuilt from the sidecar. Unavailable mods leave their records intact for a later session.
 
