@@ -25,36 +25,6 @@ $application = Join-Path $OutputRoot "Vehicle Mod Loader"
 $build = Join-Path $application "NativeLauncher/build"
 $dist = Join-Path $application "NativeLauncher/dist"
 New-Item -ItemType Directory -Path $build,$dist -Force | Out-Null
-$rsp = Join-Path $build "launcher.rsp"
-$artwork = Join-Path $root "docs/mod-screenshots"
-$previews = @{
-    "volvo-l120h" = "volvo-l120h.jpg"
-    "uk-aggregate-tipper" = "uk-aggregate-tipper.jpg"
-    "groundwork-pto" = "groundwork-pto-full.png"
-    "blackridge-quarry" = "blackridge-quarry.jpg"
-    "high-fell-quarries-v7" = "high-fell-quarries-v7.jpg"
-}
-$dealer = @("volvo-l120h", "uk-aggregate-tipper")
-$resources = @(foreach ($entry in $previews.GetEnumerator()) {
-    '/resource:"' + (Join-Path $artwork $entry.Value) + '",ModPreview.' + $entry.Key
-})
-$resources += foreach ($id in $dealer) {
-    '/resource:"' + (Join-Path $artwork ($id + "-dealer.png")) + '",DealerPreview.' + $id
-}
-@(
-    "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
-    "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
-    "/reference:System.Web.Extensions.dll", "/reference:System.IO.Compression.dll",
-    "/reference:System.IO.Compression.FileSystem.dll",
-    ('/out:"' + (Join-Path $application "Groundwork Mod Launcher.exe") + '"'),
-    ('"' + (Join-Path $native "Launcher.cs") + '"'),
-    ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
-    ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
-    ('"' + (Join-Path $native "Authoring.cs") + '"'),
-    ('"' + (Join-Path $native "MapPlacements.cs") + '"')
-) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
-& $csc "@$rsp"
-if ($LASTEXITCODE -ne 0) { throw "The native launcher did not compile." }
 $ptoBuild = Join-Path $build "PTO"
 New-Item -ItemType Directory -Path $ptoBuild -Force | Out-Null
 $vcvars = ""
@@ -80,6 +50,7 @@ $steamBinaries = foreach ($name in @("GroundworkPTO.dll", "tipper_bed.dll", "tip
     "--add-binary"
     (Join-Path $steamBuild $name) + ";Steam01410"
 }
+$artwork = Join-Path $root "docs/mod-screenshots"
 $manArtwork = Join-Path $artwork "man-hooklift-dealer.png"
 $tipperArtwork = Join-Path $artwork "man-tipper-dealer.png"
 $flatbedArtwork = Join-Path $artwork "man-flatbed-dealer.png"
@@ -90,3 +61,35 @@ $hookMotion = Join-Path $launcher "Steam01410/truck-hook-motion.bin"
 $volvoDash = Join-Path $launcher "Steam01410/volvo-dash-art.zip"
 & $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }
+
+$rsp = Join-Path $build "launcher.rsp"
+$builder = Join-Path $dist "Vehicle Runtime Builder.exe"
+$previews = @{
+    "volvo-l120h" = "volvo-l120h.jpg"
+    "uk-aggregate-tipper" = "uk-aggregate-tipper.jpg"
+    "groundwork-pto" = "groundwork-pto-full.png"
+    "blackridge-quarry" = "blackridge-quarry.jpg"
+    "high-fell-quarries-v7" = "high-fell-quarries-v7.jpg"
+}
+$dealer = @("volvo-l120h", "uk-aggregate-tipper")
+$resources = @(foreach ($entry in $previews.GetEnumerator()) {
+    '/resource:"' + (Join-Path $artwork $entry.Value) + '",ModPreview.' + $entry.Key
+})
+$resources += foreach ($id in $dealer) {
+    '/resource:"' + (Join-Path $artwork ($id + "-dealer.png")) + '",DealerPreview.' + $id
+}
+@(
+    "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+    "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
+    "/reference:System.Web.Extensions.dll", "/reference:System.IO.Compression.dll",
+    "/reference:System.IO.Compression.FileSystem.dll",
+    ('/resource:"' + $builder + '",VehicleRuntimeBuilder'),
+    ('/out:"' + (Join-Path $application "Groundwork Mod Launcher.exe") + '"'),
+    ('"' + (Join-Path $native "Launcher.cs") + '"'),
+    ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
+    ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
+    ('"' + (Join-Path $native "Authoring.cs") + '"'),
+    ('"' + (Join-Path $native "MapPlacements.cs") + '"')
+) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
+& $csc "@$rsp"
+if ($LASTEXITCODE -ne 0) { throw "The native launcher did not compile." }

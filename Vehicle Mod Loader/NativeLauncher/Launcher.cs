@@ -49,13 +49,24 @@ namespace GroundworkLauncher {
         public readonly string Home;
         public readonly string Base;
         readonly string saves;
+        readonly object builderLock = new object();
+        string builderPath;
         public Store(string home = null, string application = null, string saveRoot = null) {
             Home = home ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GroundworkLauncher");
             Base = application ?? AppDomain.CurrentDomain.BaseDirectory;
             saves = saveRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         }
-        public string Project { get { return Directory.GetParent(Base.TrimEnd(Path.DirectorySeparatorChar)).FullName; } }
-        public string Builder { get { return Path.Combine(Base, "NativeLauncher", "dist", "Vehicle Runtime Builder.exe"); } }
+        public string Project {
+            get { var folder = new DirectoryInfo(Base); return (folder.Parent ?? folder).FullName; }
+        }
+        string Builder {
+            get {
+                lock (builderLock) {
+                    if (builderPath == null) builderPath = ExtractBuilder();
+                    return builderPath;
+                }
+            }
+        }
         public readonly JavaScriptSerializer Json = new JavaScriptSerializer();
         string Config { get { return Path.Combine(Home, "launcher.json"); } }
 
@@ -383,8 +394,32 @@ namespace GroundworkLauncher {
         }
         public static string Hash(string path) {
             using (var file = File.OpenRead(path))
+                return Hash(file);
+        }
+        static string Hash(Stream stream) {
             using (var sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+                return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+        }
+        string ExtractBuilder() {
+            using (var resource = typeof(Store).Assembly.GetManifestResourceStream("VehicleRuntimeBuilder")) {
+                if (resource == null) throw new InvalidDataException("The launcher is missing its embedded vehicle runtime builder.");
+                string digest = Hash(resource);
+                string folder = Path.Combine(Home, "Runtime Builder", digest);
+                string path = Path.Combine(folder, "Vehicle Runtime Builder.exe");
+                if (File.Exists(path) && Hash(path) == digest) return path;
+
+                Directory.CreateDirectory(folder);
+                string pending = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
+                try {
+                    resource.Position = 0;
+                    using (var output = new FileStream(pending, FileMode.CreateNew)) resource.CopyTo(output);
+                    if (File.Exists(path)) File.Replace(pending, path, null);
+                    else File.Move(pending, path);
+                } catch (IOException) {
+                    if (!File.Exists(path) || Hash(path) != digest) throw;
+                } finally { File.Delete(pending); }
+                return path;
+            }
         }
         internal static string OnlineSetupCode(string executable, IEnumerable<Mod> packages) {
             var mods = packages.OrderBy(Key, StringComparer.Ordinal).ToList();
@@ -415,7 +450,6 @@ namespace GroundworkLauncher {
             return "\"" + Regex.Replace(escaped, @"(\\+)$", "$1$1") + "\"";
         }
         public string CallBuilder(params string[] args) {
-            if (!File.Exists(Builder)) throw new FileNotFoundException("The bundled vehicle runtime builder is missing.", Builder);
             var info = new ProcessStartInfo(Builder, String.Join(" ", args.Select(Quote))) {
                 CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
                 RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8, StandardOutputEncoding = Encoding.UTF8

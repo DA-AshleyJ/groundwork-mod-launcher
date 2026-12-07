@@ -12,6 +12,6 @@ A .gwsmod archive can carry manifest.json at its root with format groundwork-mod
 
 The supported prototypes are gold-table for Items, mobile-trommel and small-conveyor for Production Facilities, and stock prop IDs found in the supplied base map for Prefabs. The placement adapter uses stock meshes and gameplay behaviour. Existing worlds retain their original placements.
 
-The C# desktop application uses the bundled Vehicle Runtime Builder.exe for vehicle preparation. The helper carries the existing Python runtime internally. Running the launcher does not require Python installed. Keep this file beside NativeLauncher and the existing game test resources in the project.
+Groundwork Mod Launcher.exe includes the vehicle runtime builder. You can move the launcher EXE to another folder and open it there. No Python installation is required.
 
 Map selector source and compatibility notes are available from [SetAName’s Groundwork Simulator mods page](https://groundworksimulatorwiki.com/mods/). Official mod support and Map Studio are listed on the [developer roadmap](https://groundworksimulator.com/).

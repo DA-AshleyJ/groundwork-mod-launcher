@@ -6,7 +6,7 @@ Making a mod? Start with the [illustrated developer guide](../MOD-AUTHORING.md).
 
 ## First launch
 
-Extract the entire [Windows launcher ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest), or [build from source](../README.md#build-locally). Keep the `NativeLauncher` folder beside the EXE.
+Download and run [Groundwork Mod Launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Windows-x64.exe). The EXE contains its runtime builder and works on its own. No Python installation is required. Developers can also [build from source](../README.md#build-locally).
 
 Open **Launcher settings** in the top-right corner.
 
@@ -69,7 +69,9 @@ Download a starter from the [package list](../README.md#download-starter-package
 4. **Recent saves** shows the latest saves for the current setup. Click a save to select it. **View saves** lists every slot with its map, difficulty, time played and last saved date.
 5. **Play solo** or **Play map solo** starts the selected session. **Online co-op…** opens the game menu for hosting or joining.
 
-- **Vehicle** → select the package under **Session mods**, then open **Field Journal → Machine Dealer** in the game. Buy **Starter Loader** or **Volvo L120H**, then use **Tab** to cycle to the delivered vehicle. The Volvo has its own offer alongside the stock WL-19.
+For your first solo session, choose an empty slot and click **Play solo** or **Play map solo**. To add vehicle mods to an existing worksite, select the new mods, open **View saves**, select an empty slot and choose **Copy an existing save**. Pick a compatible save for the same worksite and play the copied slot.
+
+- **Vehicle** → select the package under **Session mods**, then open **Field Journal → Machine Dealer** in the game. Buy **Volvo L120H**, then use **Tab** to cycle to the delivered vehicle. The Volvo has its own offer alongside the stock WL-19. Use the **Starter Loader** example on the supported Steam 0.1.4.8 build.
 - **Custom map** → choose its name under **Map**, such as **Starter Worksite**. The game opens on that worksite.
 - **Item, facility or prefab** → choose its target map first. The starter placements target **MAIN MAP v2**. Tick the package in **Session mods**, then look for the placed asset in the world.
 - **Stock game** → choose **MAIN MAP v2** and clear the session mods. Select a save slot or leave **Game menu** selected.
@@ -162,6 +164,6 @@ Edit `[Keys]` to change the bindings. PTO defaults to `P` or `NUMPAD0`. The pane
 | The game rejects a selected map | Check the Steam build, the map export's terrain entries, byte counts and checksum. Launch a fresh map or placement combination from the launcher. |
 | A placement variant fails to build | Check `target_map`, enable the target if it is custom, and confirm that every asset ID and X/Z position is valid for that map. |
 | Windows cannot create or write Mods | Check that the configured game directory is writable by your Windows account. The game can also be installed through Steam in a writable library. |
-| Launch says the shared-loader runtime template is missing or changed | Extract the full [current Windows launcher release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest), including the bundled builder, and select your Steam game folder. |
+| Launch says the shared-loader runtime template is missing or changed | Download the [current Windows EXE](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Windows-x64.exe) and confirm that **Steam game folder** points to your Steam installation. |
 
 The [mod authoring guide](../MOD-AUTHORING.md) documents package fields, exact model names and pre-release checks.

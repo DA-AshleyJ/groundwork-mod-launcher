@@ -20,12 +20,14 @@ $inputs = [ordered]@{
 }
 $entries = [ordered]@{
     "Groundwork Mod Launcher.exe" = Join-Path $launcher "Groundwork Mod Launcher.exe"
-    "NativeLauncher/dist/Vehicle Runtime Builder.exe" = $builder
     "Read me.md" = Join-Path $PSScriptRoot "docs/COMBINED-VEHICLE-PREVIEW.md"
     "Launcher licence.txt" = Join-Path $PSScriptRoot "LICENSE"
 }
-foreach ($path in $entries.Values) {
+foreach ($path in @($entries.Values) + @($builder)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing release input $path. Run build.ps1 first." }
+}
+if (-not [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($entries["Groundwork Mod Launcher.exe"])).GetManifestResourceInfo("VehicleRuntimeBuilder")) {
+    throw "Run build.ps1 to produce the standalone launcher."
 }
 
 $packages = [ordered]@{}

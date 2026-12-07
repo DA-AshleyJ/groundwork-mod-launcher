@@ -2,16 +2,21 @@
 
 [Full VirusTotal report](docs/VIRUSTOTAL-RESULTS.md)
 
-A Windows C# launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools. The executable uses a bundled build helper for vehicle preparation.
+A standalone Windows x64 launcher for Groundwork Simulator mods. It manages map sessions, shared vehicle sessions and on-demand tools.
 
-[Download the Windows launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) and extract the whole ZIP before opening the EXE. The archive includes the vehicle runtime helper.
+## Play your first mod
+
+1. Download and run [Groundwork Mod Launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Windows-x64.exe). No Python installation is required.
+2. In **Launcher settings**, select the Steam folder containing `game.exe` and click **Save settings**. In Steam, use **Manage → Browse local files** to find the folder.
+3. On Steam 0.1.4.10, try the [Volvo L120H package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/volvo-l120h.gwsvehicle). Use **Mods → Import mods** to add it.
+4. Open **Play**, choose **MAIN MAP v2** or an imported worksite, tick the packages under **Session mods**, choose an empty save slot and click **Play solo** or **Play map solo**. In game, buy mod vehicles from **Field Journal → Machine Dealer**.
 
 [Make a mod with the illustrated developer guide](MOD-AUTHORING.md) · [Install and play a mod with screenshots](docs/INSTALLING-MODS.md) · [Download working examples](#download-starter-packages)
 
 ## Build locally
 
-1. Install Python 3.14 and the packages in requirements-build.txt for the build. The shipped launcher and builder run as EXEs.
-2. Run build.ps1 on Windows. The launcher is written to Vehicle Mod Loader/Groundwork Mod Launcher.exe.
+1. Install Python 3.14 and the packages in `requirements-build.txt` to build from source.
+2. Run `build.ps1` on Windows. The standalone executable is written to `Vehicle Mod Loader/Groundwork Mod Launcher.exe`.
 3. Point Settings at your own game copies. The game archives and executables come from your local installation.
 
 To bundle a key for your own public release, pass its absolute path to the build with `-ReleaseKeyFile`. Use the 32-byte, SHA-256-named file emitted by `--generate-package-key`. Anyone with the resulting build can retrieve the bundled key.
