@@ -169,9 +169,14 @@ namespace GroundworkLauncher {
         public void InitialiseSessionSettings(string executable, bool mapSession, bool vehicles, bool localVehicleProfile = false) {
             if (!mapSession && !vehicles) return;
             const string steam = "groundwork-simulator";
-            string profile = vehicles ? VehicleProfile(executable) : Path.GetFileName(Path.GetDirectoryName(executable));
-            if (!vehicles && !Regex.IsMatch(profile, @"\Agws-map-[0-9a-f]{12}\z"))
-                throw new InvalidDataException("The map runtime has an invalid settings profile.");
+            string profile;
+            if (vehicles) profile = VehicleProfile(executable);
+            else {
+                var directory = Path.GetFileName(Path.GetDirectoryName(executable));
+                var match = Regex.Match(directory, @"\A(gws-map-[0-9a-f]{12})(?:-main-map)?\z");
+                if (!match.Success) throw new InvalidDataException("The map runtime has an invalid settings profile.");
+                profile = match.Groups[1].Value;
+            }
             string source = Path.Combine(saves, steam, steam, "config", "settings.ron");
             string folder = Path.Combine(saves, profile, profile, "config");
             string target = Path.Combine(folder, "settings.ron");
@@ -594,6 +599,14 @@ namespace GroundworkLauncher {
         }
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool CreateHardLink(string newFile, string existingFile, IntPtr unused);
+
+        public bool CanOpenLegacyMapMenu(Settings settings) {
+            if (String.IsNullOrWhiteSpace(settings.MapRuntime)) return false;
+            var patch = Path.Combine(Base, "NativeLauncher", "MapPatch");
+            return File.Exists(Path.Combine(patch, "menu-patch-data.json")) &&
+                File.Exists(Path.Combine(settings.MapRuntime, "game.exe")) &&
+                File.Exists(Path.Combine(settings.MapRuntime, "assets", "assets.pak"));
+        }
 
         public string PrepareMaps(Settings settings, List<Mod> maps, List<Mod> placements = null) {
             placements = placements ?? new List<Mod>();
@@ -1077,7 +1090,7 @@ namespace GroundworkLauncher {
             worksites.AddRange(settings.Mods.Where(mod => mod.Category == "Maps")
                 .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(map => new Worksite(WorksiteKind.Custom, map.Name, map.Id, map)));
-            if (!String.IsNullOrWhiteSpace(settings.MapRuntime))
+            if (store.CanOpenLegacyMapMenu(settings))
                 worksites.Add(new Worksite(WorksiteKind.Legacy, "Legacy map menu (0.1.4.7)"));
             int index = Math.Max(0, worksites.FindIndex(site => site.SameAs(previous)));
             launchTarget.SetChoices(worksites.Select(site => site.Name).ToArray(), index);
@@ -1423,10 +1436,11 @@ namespace GroundworkLauncher {
                     throw new IOException("A selected package is missing. Refresh the Mods folder before launching.");
                 if (Process.GetProcesses().Any(process => process.MainWindowTitle == "Groundwork Simulator"))
                     throw new InvalidOperationException("Close Groundwork before starting another session.");
-                bool manSession = vehicles.Any(mod => mod.RuntimeRole == "man-hooklift");
-                bool vehicleSlot = !manSession && !online && !legacy && vehicles.Count > 0;
-                if (!manSession && !online && !legacy && (slot < 0 || (slot == 0 && slotSelector != stockSlot)))
+                bool openManMenu = !mapSession && vehicles.Any(mod => mod.RuntimeRole == "man-hooklift");
+                if (!openManMenu && !online && !legacy && (slot < 0 || (slot == 0 && slotSelector != stockSlot)))
                     throw new InvalidOperationException("Choose a save slot before starting solo play.");
+                bool openSoloSlot = !openManMenu && !online && !legacy && slot > 0;
+                bool vehicleSlot = openSoloSlot && vehicles.Count > 0;
                 var selectedSave = slot > 0 && loadedSlots != null ? loadedSlots[slot - 1] : null;
                 bool preserveStockIdentity = worksite.Kind == WorksiteKind.Stock && (online || selectedSave == null ||
                     !selectedSave.Exists || selectedSave.Map == worksite.Name);
@@ -1444,7 +1458,7 @@ namespace GroundworkLauncher {
                     footer.Text = "Launch cancelled.";
                     return;
                 }
-                string args = SessionArguments(legacy, !manSession && !online && slot > 0, slot, difficulty.ToLowerInvariant(), options);
+                string args = SessionArguments(legacy, openSoloSlot, slot, difficulty.ToLowerInvariant(), options);
                 if (!legacy) store.InitialiseSessionSettings(path, mapSession, vehicles.Count > 0,
                     localVehicleProfile: vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" ||
                         vehicle.Id == "volvo-ec950el"));
@@ -1452,7 +1466,7 @@ namespace GroundworkLauncher {
                 Process.Start(new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false });
                 footer.Text = online ? "Open Multiplayer (Beta) in Groundwork to host or join." :
                     legacy ? "Game started. Choose your map in New Game." :
-                    manSession ? "MAN session started. Select your slot in Load Existing Game." :
+                    openManMenu ? "MAN session started. Select your slot in Load Existing Game." :
                     slot == 0 ? "Opened the Groundwork menu." :
                     "Started " + worksite.Name + " in slot " + slot.ToString("00") +
                         (window == Store.UseGameDisplaySetting ? "." : " at " + window + ".");

@@ -98,7 +98,7 @@ For a new game, choose an empty slot and click **Play solo**. To use a personal 
 
 To back up a save without starting a session, open **Your saves**, select the slot and choose **Back up slot**. Backups are stored under `%LOCALAPPDATA%\GroundworkLauncher\Save Backups`. A backup includes the slot, its index and any companion files.
 
-The MAN Hooklift opens the Groundwork menu. Choose **Load Existing Game** and select the slot shown in the launcher, or choose **New Game** for an empty slot.
+**Play solo** opens a selected custom map and slot directly, including when the MAN Hooklift is enabled. For a MAIN MAP v2 session with the MAN Hooklift and no placement mods, choose your slot from the Groundwork menu.
 
 - **Vehicle** → select the package under **Session mods**, then open **Field Journal → Machine Dealer → Machines & Equipment**. Order the named model. The Volvo L120H and EC530EL have their own entries. Use **Tab** after delivery to cycle to vehicles you own. The Starter Loader example uses the supported Steam 0.1.4.8 build.
 - **Custom map** → choose its name under **Map**, such as **Starter Worksite**. The game opens on that worksite.
