@@ -49,9 +49,7 @@
       "tag": "launcher-preview-13",
       "sha256": "07b6def5806eb712a2180fc77ed2a4d811d662ac41a9917333fa6dd855097ae8",
       "content": "1fcfdb5785fc4a88c32a8b4adaf7b5cb83409f45b1c4cc7d420b7b3bcbe36ecb",
-      "requires": [
-        "groundwork-pto"
-      ]
+      "requires": []
     },
     {
       "id": "uk-aggregate-tipper",
