@@ -163,7 +163,9 @@ namespace GroundworkLauncher {
             };
             refreshMods = Action("Refresh");
             refreshMods.Click += async delegate { await RefreshLibrary(false); };
-            libraryToolbar.Controls.AddRange(new Control[] {githubMods, import, uninstall, authorMod, openMods, refreshMods});
+            checkUpdates = Action("Check for updates");
+            checkUpdates.Click += async delegate { await OpenLauncherUpdate(); };
+            libraryToolbar.Controls.AddRange(new Control[] {githubMods, import, uninstall, authorMod, openMods, refreshMods, checkUpdates});
             library.Controls.Add(libraryToolbar, 0, 2);
 
             var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,

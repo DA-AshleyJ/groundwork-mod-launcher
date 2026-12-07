@@ -142,6 +142,30 @@ namespace GroundworkLauncher {
             return Path.Combine(saves, profile, profile,
                 "data", "saves", "slots", "slot-" + slot.ToString("00") + ".groundwork-simulator");
         }
+        // Groundwork writes these three fields together inside ControlBindingOverrides.
+        static readonly Regex UsbControls = new Regex(
+            @"(?ms)^(?<manual> {8}joystick:.*?^ {8}joystick_machine_contexts:.*?)^(?<dual> {8}dual_joystick: DualJoystickSettings\(.*?^ {8}\),)",
+            RegexOptions.CultureInvariant);
+        static readonly Regex UsbEnabled = new Regex(@"(?m)^ {12}enabled: true,", RegexOptions.CultureInvariant);
+        static readonly Regex UsbAssigned = new Regex(
+            @"(?ms)^ {12}devices:(?:(?!^ {12}[a-z_]+:).)*?\bSome\(", RegexOptions.CultureInvariant);
+        static readonly Regex NoManualUsbBindings = new Regex(
+            @"\A\s*joystick:\s*\{\s*\},\s*joystick_machine_contexts:\s*\{\s*\},\s*\z",
+            RegexOptions.CultureInvariant);
+
+        internal static string InheritUsbControls(string session, string steam) {
+            var target = UsbControls.Match(session);
+            var source = UsbControls.Match(steam);
+            if (!target.Success || !source.Success) return session;
+            string dual = target.Groups["dual"].Value;
+            string steamDual = source.Groups["dual"].Value;
+            if ((!UsbEnabled.IsMatch(dual) || !UsbAssigned.IsMatch(dual)) &&
+                UsbEnabled.IsMatch(steamDual) && UsbAssigned.IsMatch(steamDual)) dual = steamDual;
+            string manual = target.Groups["manual"].Value;
+            if (NoManualUsbBindings.IsMatch(manual)) manual = source.Groups["manual"].Value;
+            return session.Substring(0, target.Index) + manual + dual + session.Substring(target.Index + target.Length);
+        }
+
         public void InitialiseSessionSettings(string executable, bool mapSession, bool vehicles, bool localVehicleProfile = false) {
             if (!mapSession && !vehicles) return;
             const string steam = "groundwork-simulator";
@@ -152,17 +176,18 @@ namespace GroundworkLauncher {
             string folder = Path.Combine(saves, profile, profile, "config");
             string target = Path.Combine(folder, "settings.ron");
             bool existing = File.Exists(target);
-            if ((!existing && !File.Exists(source)) || (existing && !localVehicleProfile)) return;
+            bool steamExists = File.Exists(source);
+            if (!existing && !steamExists) return;
+            string original = File.ReadAllText(existing ? target : source);
+            string settingsText = existing && steamExists
+                ? InheritUsbControls(original, File.ReadAllText(source)) : original;
+            if (localVehicleProfile)
+                settingsText = Regex.Replace(settingsText, @"(?m)^(\s*steam_cloud:\s*)true,", "${1}false,");
+            if (existing && settingsText == original) return;
             Directory.CreateDirectory(folder);
             string temporary = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
             try {
-                if (localVehicleProfile) {
-                    string original = File.ReadAllText(existing ? target : source);
-                    string settingsText = Regex.Replace(original, @"(?m)^(\s*steam_cloud:\s*)true,", "${1}false,");
-                    if (existing && settingsText == original) return;
-                    File.WriteAllText(temporary, settingsText, new UTF8Encoding(false));
-                }
-                else File.Copy(source, temporary);
+                File.WriteAllText(temporary, settingsText, new UTF8Encoding(false));
                 if (existing) File.Replace(temporary, target, null);
                 else {
                     try { File.Move(temporary, target); }
@@ -943,6 +968,7 @@ namespace GroundworkLauncher {
             Shown += async delegate {
                 WindowState = FormWindowState.Maximized;
                 if (message == null) await RefreshLibrary(true);
+                if (!IsDisposed) await CheckForGitHubUpdates(false);
             };
             Activated += delegate { if (worksites != null && !busy) PreloadSaves(true); };
         }

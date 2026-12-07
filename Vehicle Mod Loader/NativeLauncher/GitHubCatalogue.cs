@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Cache;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
@@ -22,26 +24,53 @@ namespace GroundworkLauncher {
     internal sealed class GitHubCatalogue {
         const string CatalogueUrl = "https://raw.githubusercontent.com/DA-AshleyJ/groundwork-mod-launcher/main/downloads/mod-catalogue.json";
         const string ReleaseUrl = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/";
+        const string LatestReleaseApi = "https://api.github.com/repos/DA-AshleyJ/groundwork-mod-launcher/releases/latest";
+        const string ReleasePage = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/";
+        internal const int LauncherPreview = 14;
 
         public int Version { get; set; }
         public GitHubPackage[] Packages { get; set; }
 
         sealed class GitHubClient : WebClient {
-            public GitHubClient() {
+            readonly int timeout;
+            public GitHubClient(bool refresh = false) {
                 ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                 Headers[HttpRequestHeader.UserAgent] = "Groundwork Mod Launcher";
+                Encoding = Encoding.UTF8;
+                timeout = refresh ? 8000 : 90000;
+                if (refresh) CachePolicy = new RequestCachePolicy(RequestCacheLevel.NoCacheNoStore);
             }
             protected override WebRequest GetWebRequest(Uri address) {
                 var request = base.GetWebRequest(address);
-                request.Timeout = 90000;
+                request.Timeout = timeout;
                 var http = request as HttpWebRequest;
-                if (http != null) http.ReadWriteTimeout = 90000;
+                if (http != null) http.ReadWriteTimeout = timeout;
                 return request;
             }
         }
 
         internal static GitHubCatalogue Read() {
-            using (var client = new GitHubClient()) return Parse(client.DownloadString(CatalogueUrl));
+            using (var client = new GitHubClient(true))
+                return Parse(client.DownloadString(CatalogueUrl + "?refresh=" + Guid.NewGuid().ToString("N")));
+        }
+
+        internal static string ReadLauncherUpdate() {
+            using (var client = new GitHubClient(true)) {
+                client.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
+                return ParseLauncherUpdate(client.DownloadString(LatestReleaseApi));
+            }
+        }
+
+        internal static string ParseLauncherUpdate(string json) {
+            var release = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+            object value;
+            string tag = release != null && release.TryGetValue("tag_name", out value) ? value as string : null;
+            const string prefix = "launcher-preview-";
+            int preview;
+            if (!Matches(tag, @"\Alauncher-preview-[0-9]{1,6}\z") ||
+                !Int32.TryParse(tag.Substring(prefix.Length), out preview))
+                throw new InvalidDataException("GitHub returned an unsupported launcher version.");
+            return preview > LauncherPreview ? ReleasePage + tag : null;
         }
 
         internal static GitHubCatalogue Parse(string json) {

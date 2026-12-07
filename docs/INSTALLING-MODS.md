@@ -61,6 +61,12 @@ Leave the legacy folder blank for Steam 0.1.4.8 or 0.1.4.10. The launcher does n
 
 Open **Mods → GitHub mods**. Select a package and click **Install**, or **Update** when a newer version is available. The catalogue checks the release download and installs its required packages.
 
+The launcher checks GitHub for launcher and installed mod updates at startup. Opening **GitHub mods** fetches the catalogue again. Use **Check for updates** to run both checks on demand. If a launcher update is available, the button opens its download page.
+
+### USB joystick controls
+
+Configure and calibrate your USB joysticks in Groundwork launched directly from Steam, then close the game so it saves the bindings. Start your mod session from Launcher Preview 14 or later. The launcher copies the Steam joystick bindings into a mod profile that needs them and keeps joystick setups already configured for that profile. If needed, use Groundwork's normal Controls menu to check the assigned devices and axes.
+
 To remove a mod, select it and click **Uninstall**. The launcher moves copies of the package into **Uninstalled Mods** under the launcher data folder. Saves and their mod records stay in place. Reinstall required packages before reopening a save that uses them.
 
 For an individual file, choose **Install from file**. You can use a [release download](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-8) or a [starter package](../README.md#download-starter-packages). If a download comes inside a ZIP, extract the package from that outer ZIP and keep its original extension.

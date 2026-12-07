@@ -1,11 +1,60 @@
 using System;
 using System.Drawing;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace GroundworkLauncher {
     internal sealed partial class Launcher {
+        Button checkUpdates;
+        string launcherUpdateUrl;
+
+        async Task CheckForGitHubUpdates(bool manual) {
+            if (!checkUpdates.Enabled) return;
+            checkUpdates.Enabled = false;
+            if (manual) footer.Text = "Checking GitHub for updates…";
+            var release = Task.Run(() => GitHubCatalogue.ReadLauncherUpdate());
+            var catalogue = Task.Run(() => GitHubCatalogue.Read());
+            bool launcherChecked = false, modsChecked = false;
+            int updates = 0;
+            try {
+                launcherUpdateUrl = await release;
+                launcherChecked = true;
+            } catch (Exception) { }
+            try {
+                var latest = await catalogue;
+                if (IsDisposed) return;
+                updates = ShowGitHubUpdateCount(latest);
+                modsChecked = true;
+            } catch (Exception) { }
+            if (IsDisposed) return;
+            checkUpdates.Text = launcherUpdateUrl == null ? "Check for updates" : "Launcher update available";
+            checkUpdates.Enabled = true;
+            if (manual) {
+                if (!launcherChecked || !modsChecked) footer.Text = "Could not complete the GitHub update check. Try again.";
+                else if (launcherUpdateUrl != null) footer.Text = "A new launcher is available. Open the release to download it.";
+                else footer.Text = updates == 0 ? "Your launcher and installed mods are current."
+                    : updates + (updates == 1 ? " mod update available in GitHub mods." : " mod updates available in GitHub mods.");
+            }
+        }
+
+        int ShowGitHubUpdateCount(GitHubCatalogue catalogue) {
+            int count = catalogue.Packages.Count(package => {
+                var installed = InstalledPackage(package);
+                return installed != null && !Store.MatchesRelease(installed, package);
+            });
+            githubMods.Text = count == 0 ? "GitHub mods" : "GitHub mods (" + count + " updates)";
+            return count;
+        }
+
+        async Task OpenLauncherUpdate() {
+            if (launcherUpdateUrl == null) await CheckForGitHubUpdates(true);
+            if (launcherUpdateUrl == null || IsDisposed) return;
+            try { Process.Start(new ProcessStartInfo(launcherUpdateUrl) { UseShellExecute = true }); }
+            catch (Exception error) { footer.Text = error.Message; }
+        }
+
         Mod InstalledPackage(GitHubPackage package) {
             return package == null ? null : settings.Mods.FirstOrDefault(mod => Store.Key(mod) == package.Key);
         }
@@ -74,6 +123,7 @@ namespace GroundworkLauncher {
                     working = true; status.Text = "Checking GitHub…"; buttonsState();
                     try {
                         catalogue = await Task.Run(() => GitHubCatalogue.Read());
+                        ShowGitHubUpdateCount(catalogue);
                         status.Text = "Choose a mod to install, update or uninstall.";
                     } catch (Exception error) {
                         status.Text = "Could not reach the GitHub catalogue. " + error.Message;
