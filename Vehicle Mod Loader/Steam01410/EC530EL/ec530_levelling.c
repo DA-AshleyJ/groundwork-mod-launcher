@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "cab_panel.h"
+#include "ec950_audio.h"
 
 #ifdef EC530_MIRRORS
 #include "ec950_camera.h"
@@ -305,6 +306,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         const char *machine_suffix,unsigned machine_kind) {
     const unsigned char *m=selected_machine(ctx,machine_suffix);
     if (!m || !input) {
+        if (machine_kind==950) ec950_audio_off();
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         if (!(test&TEST_ENABLED)) ec530_panel_hide();
         publish(s,rig,OFF);
@@ -316,6 +318,13 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         s->stick_rate=0;
         s->machine_kind=machine_kind;
         ec530_panel_hide();
+    }
+    if (machine_kind==950 && !(test&TEST_ENABLED)) {
+        float demand=0;
+        for (unsigned char key=BOOM_UP;key<=DUMP;++key)
+            if (key!=RECALL_BUTTON && key!=PANEL_BUTTON)
+                demand=fmaxf(demand,action(input,key));
+        ec950_audio_update(demand,fmaxf(action(input,9),action(input,10)));
     }
     struct Survey *survey=(struct Survey *)((unsigned char *)s+0x380);
     if ((test&8) && !survey->fixture_set) {
@@ -465,6 +474,7 @@ __declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *
             return assisted_input(ctx,input,s,scratch,test,dt,large,ec950_suffix,950);
         return input;
     }
+    ec950_audio_off();
     if (!cameras->ec530_enabled) return input;
     return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
                           ec530_suffix,530);
