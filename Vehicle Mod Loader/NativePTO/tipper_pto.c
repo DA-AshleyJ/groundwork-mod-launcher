@@ -64,6 +64,9 @@ typedef struct {
     volatile unsigned driver_hash;
     volatile unsigned attached_hash;
 #endif
+#ifdef GROUNDWORK_STEAM_01410
+    volatile float tip_axis;
+#endif
 } PtoEngine;
 
 static volatile LONG64 hitch_valid_until;
@@ -162,6 +165,19 @@ static int key_code(const wchar_t *value) {
     const int base = base_key_code(value+5);
     return base > 0 ? base | CTRL_KEY : INVALID_KEY;
 }
+
+#ifdef GROUNDWORK_STEAM_01410
+static BOOL held_direction(enum PtoAction action) {
+    for (int i = 0; i < 2; ++i) {
+        const int key = config.keys[action][i];
+        if (key <= 0 || (key & ~CTRL_KEY) == NUMPAD_ENTER) continue;
+        const BOOL ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+        if (ctrl == ((key & CTRL_KEY) != 0) && (GetAsyncKeyState(key & ~CTRL_KEY) & 0x8000))
+            return TRUE;
+    }
+    return FALSE;
+}
+#endif
 
 static unsigned read_rpm(const wchar_t *ini, const wchar_t *name, unsigned fallback) {
     unsigned rpm = GetPrivateProfileIntW(L"Engine", name, (INT)fallback, ini);
@@ -269,6 +285,7 @@ static LRESULT CALLBACK read_input(int code, WPARAM action, LPARAM message) {
                     .direction = (int)(event->lParam & 3) - 1,
                     .pto = (event->lParam & 4) != 0,
                     .payload_unit = (enum PtoPayloadUnit)((event->lParam >> 4) & 3),
+                    .equipment_control = ((UINT_PTR)event->wParam >> 34) != 0,
                     .cargo_only = (event->lParam & 64) != 0,
                 };
                 const DWORD payload_bits = (DWORD)((UINT_PTR)event->lParam >> 32);
@@ -369,7 +386,8 @@ static void update_gauges(double now, float dt, BOOL visible, BOOL cargo_only,
                               | (cargo_only ? 64 : 0)
                               | ((UINT_PTR)(InterlockedCompareExchange(&handoff_epoch, 0, 0) & 0x1ffffff) << 7);
         PostMessageW(input_window, PTO_STATUS_MESSAGE,
-                     angle | (air << 10) | (oil << 18) | (temperature << 26),
+                     angle | (air << 10) | (oil << 18) | (temperature << 26) |
+                     ((UINT_PTR)(radial_managed != 0) << 34),
                      (LPARAM)(flags | ((UINT_PTR)payload_bits << 32)));
         controller.last_panel = now;
         controller.panel_was_visible = visible;
@@ -488,6 +506,18 @@ static float update_pto(float native_phase, PtoEngine *engine,
     else if (pressed & (1L << START_RAISE) && controller.pto)
         controller.direction = RAISE;
 
+#ifdef GROUNDWORK_STEAM_01410
+    if (radial_managed) {
+        const float axis = engine->tip_axis;
+        controller.direction = HOLD;
+        if (controller.pto && axis >= -1.0f && axis <= 1.0f) {
+            const BOOL raising = axis > .12f || held_direction(START_RAISE);
+            const BOOL lowering = axis < -.12f || held_direction(START_LOWER);
+            if (raising != lowering)
+                controller.direction = raising ? RAISE : LOWER;
+        }
+    }
+#endif
     tipper_pto_step(&controller.position, &controller.direction, dt);
     if (!_finite((double)payload) || payload < 0.0f)
         payload_unit = PTO_PAYLOAD_UNAVAILABLE;

@@ -67,7 +67,16 @@ struct ControlRow { const wchar_t *binding, *action; };
 
 static int control_rows(const PtoReading *reading, struct ControlRow rows[9]) {
     if (!panel.hooklift) {
-        rows[0] = (struct ControlRow){L"Equipment", reading->pto ? L"Stop PTO to return to driving" : L"Engage PTO"};
+        if (reading->equipment_control) {
+            rows[0] = (struct ControlRow){L"Right stick up", L"Raise bed"};
+            rows[1] = (struct ControlRow){L"Right stick down", L"Lower bed"};
+            rows[2] = (struct ControlRow){panel.bindings.key[START_RAISE], L"Raise bed (keyboard)"};
+            rows[3] = (struct ControlRow){panel.bindings.key[START_LOWER], L"Lower bed (keyboard)"};
+            rows[4] = (struct ControlRow){NULL, L"Release input to hold the bed"};
+            rows[5] = (struct ControlRow){L"Equipment", L"Stop PTO to return to driving"};
+            return 6;
+        }
+        rows[0] = (struct ControlRow){panel.bindings.key[TOGGLE_PTO], L"Toggle PTO"};
         rows[1] = (struct ControlRow){panel.bindings.key[START_RAISE], L"Raise bed"};
         rows[2] = (struct ControlRow){panel.bindings.key[SELECT_HOLD], L"Hold bed"};
         rows[3] = (struct ControlRow){panel.bindings.key[START_LOWER], L"Lower bed"};
@@ -211,8 +220,9 @@ static void paint_controls(HDC dc, HFONT title, HFONT small, HFONT value_font) {
                    reading->drawbar_pto ? L"FLATBED TRAVEL" : reading->tipper_pto ? L"TIPPER TRAVEL" : L"ARM TRAVEL",
                    reading->angle_tenths / 10);
     label(dc, travel, (RECT){14, 79, 228, 100}, small, muted, DT_LEFT);
-    const wchar_t *direction = reading->direction > 0 ? L"LOWER" :
-        reading->direction < 0 ? (aggregate || reading->tipper_pto ? L"RAISE" : L"LOAD") : L"HOLD";
+    const int direction_sign = aggregate ? -reading->direction : reading->direction;
+    const wchar_t *direction = direction_sign > 0 ? L"LOWER" :
+        direction_sign < 0 ? (aggregate || reading->tipper_pto ? L"RAISE" : L"LOAD") : L"HOLD";
     label(dc, direction,
           (RECT){226, 79, 306, 100}, small, yellow, DT_RIGHT);
     meter(dc, 14, 106, 292, 5, progress, yellow);
@@ -240,8 +250,8 @@ static void paint_controls(HDC dc, HFONT title, HFONT small, HFONT value_font) {
         if (reading->payload_unit == PTO_PAYLOAD_KG)
             swprintf_s(payload, _countof(payload), L"%.2f t", (double)reading->payload/1000.0);
         else
-            swprintf_s(payload, _countof(payload), L"%.2f / %.1f m\x00b3",
-                       (double)reading->payload, (double)TIPPER_CAPACITY_M3);
+            swprintf_s(payload, _countof(payload), L"%.2f m\x00b3 / est. %.2f t",
+                       (double)reading->payload, (double)reading->payload*29.0/TIPPER_CAPACITY_M3);
         label(dc, L"Payload", (RECT){14, top, 117, top+CONTROL_LINE_HEIGHT}, small, muted, DT_LEFT);
         label(dc, payload, (RECT){123, top, 306, top+CONTROL_LINE_HEIGHT}, small, ink, DT_LEFT);
     }

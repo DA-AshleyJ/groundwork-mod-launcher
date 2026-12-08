@@ -14,7 +14,7 @@ The catalogue installs [Groundwork PTO](groundwork-pto.md) with the trailer. For
 
 1. Tick **UK Aggregate Tipper** in **Play → Session mods** on Steam 0.1.4.10. Order it from **Field Journal → Machine Dealer → Machines & Equipment**.
 2. Hitch it to a compatible tractor. Park with the bed down and put loose material inside the sides with an excavator.
-3. Open **Equipment** from the towing vehicle while parked and engage PTO. The PTO panel highlights **Trailer** and shows bed travel, payload and the configured raise, hold and lower keys. Lower the bed and use **Equipment → Stop PTO** before driving.
+3. Open **Equipment → Engage PTO** from the towing vehicle while parked. Hold the right stick up to raise the bed or down to lower it. Release it to hold. The panel also shows the configured keyboard fallback, measured volume and estimated weight. Lower the bed and use **Equipment → Stop PTO** before driving.
 
 While the trailer is hitched, choose **Lock trailer steering** from the **Equipment** radial menu to keep its axles straight through turns. Choose **Unlock trailer steering** to restore self-steering.
 

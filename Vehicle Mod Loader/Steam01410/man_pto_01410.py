@@ -77,7 +77,7 @@ def transfer_guard(compare, actor, allow_legacy, hold, resume):
 
 
 def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_legacy_drawbar=False,
-                       truck_hooklift=False):
+                       truck_hooklift=False,uk_sample=None):
     # While PTO owns the controls, use native analogue steering first.
     # The stock signed tip axis remains the keyboard fallback.
     drawbar_source = ""
@@ -152,6 +152,12 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
             mov qword ptr [rbp+0x5e70],0
             mov qword ptr [rbp+0x5e78],0
         """
+    sample = """
+        lea r10,[rip+uk_sample]
+        movss dword ptr [r10],xmm9
+        mov qword ptr [r10+4],r13
+    """ if uk_sample is not None else ""
+    sample_refs = {"uk_sample": uk_sample} if uk_sample is not None else {}
     route=machine(f"""
         movss dword ptr [rbp+0x5e84],xmm9
         pushfq
@@ -159,6 +165,7 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
         push rdx
         push r10
         push r11
+        {sample}
         lea r11,[rip+state]
         cmp byte ptr [r11+{MAN_POWER}],1
         jne {inactive}
@@ -255,7 +262,7 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
         pop rax
         popfq
         jmp {BASE+MAN_TIP_INPUT+9}
-    """,{"state":state},MAN_TIP_INPUT,extra_stack=(16,40))
+    """,{"state":state,**sample_refs},MAN_TIP_INPUT,extra_stack=(16,40))
     jump(MAN_TIP_INPUT,"f3440f118d845e0000",route)
 
     guard=""

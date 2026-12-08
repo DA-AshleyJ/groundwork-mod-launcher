@@ -31,9 +31,11 @@ typedef struct {
     Quaternion soil_rotation;
     unsigned soil_draws;
     float drawn_soil_y;
+    const unsigned char *trailer;
 } Bed;
 _Static_assert(sizeof(Bed)<=0x100,"bed state");
 _Static_assert(offsetof(Bed,soil_position)==208 && offsetof(Bed,soil_rotation)==220,"soil render ABI");
+_Static_assert(offsetof(Bed,trailer)==248,"sampled trailer ABI");
 
 static uint64_t read64(const unsigned char *where) {
     uint64_t result;
@@ -87,6 +89,9 @@ static const unsigned char *find_tipper(const unsigned char *world) {
     const unsigned char *trailers=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_TRAILERS);
     uint64_t count=read64(world+GW_WORLD_TRAILER_COUNT);
     if (!trailers || count>16) return 0;
+    const uint64_t active=read64(world+GW_WORLD_ACTIVE_MACHINE);
+    const int driving=!world[GW_WORLD_ON_FOOT] && active<read64(world+GW_WORLD_FLEET_COUNT);
+    const unsigned char *first=0;
     for (uint64_t i=0;i<count;i++) {
         const unsigned char *record=trailers+i*GW_TRAILER_STRIDE;
         const uint64_t size=read64(record+0x50);
@@ -97,9 +102,11 @@ static const unsigned char *find_tipper(const unsigned char *world) {
         while (j<prefix_size && id[j]==prefix[j]) ++j;
         if (j!=prefix_size) continue;
         while (j<size && id[j]>='0' && id[j]<='9') ++j;
-        if (j==size) return record;
+        if (j!=size) continue;
+        if (driving && read64(record)==1 && read64(record+8)==active) return record;
+        if (!first) first=record;
     }
-    return 0;
+    return first;
 }
 static int in_bed(Vec local_point,float radius) {
     return local_point.x>=TipperRig.cargo_left-radius*.25f && local_point.x<=TipperRig.cargo_right+radius*.25f
@@ -153,6 +160,13 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
         bed->discharged=0;
         bed->volume=0;
     }
+    const unsigned char *tipper=find_tipper(world);
+    if (bed->trailer!=tipper) {
+        bed->has_pose=0;
+        bed->discharged=0;
+        bed->volume=0;
+    }
+    bed->trailer=0;
     const float last_volume=bed->volume;
     bed->volume=0;
     bed->settled=0;
@@ -160,7 +174,6 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
     bed->mound_height=0;
     bed->loading_view=0;
     bed->filled_cells=0;
-    const unsigned char *tipper=find_tipper(world);
     if (!tipper || !(dt>0 && dt<=.2f)) {
         bed->has_pose=0;
         return;
@@ -172,6 +185,7 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
         bed->has_pose=0;
         return;
     }
+    bed->trailer=tipper;
     const uint64_t active=read64(world+GW_WORLD_ACTIVE_MACHINE), machine_count=read64(world+GW_WORLD_FLEET_COUNT);
     const unsigned char *machines=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_FLEET);
     if (world[GW_WORLD_ON_FOOT]==0 && machines && active<machine_count && machine_count<=512) {

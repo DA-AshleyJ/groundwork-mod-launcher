@@ -15,6 +15,7 @@ WORLDFRAME = 0x6cc8
 TRAILER_LAST = 0x40
 RPM_DRIVER = 0x48
 STATE_RUNTIME_SIZE = 0x50
+UK_AXIS = 0x194  # Engine block input, followed by the sampled driver pointer.
 
 UI_GATE = (
     (0x4925638,"8b461c488b4e10",1,"mov eax,dword ptr [rsi+0x1c]; mov rcx,qword ptr [rsi+0x10]"),
@@ -116,16 +117,20 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         raise ValueError("Drawbar PTO requires MAN PTO and native drawbar support")
     if truck_hook_track and not man_drawbar_pto:
         raise ValueError("The truck hooklift uses the shared MAN hydraulic update")
+    if man_pto or uk_tipper:
+        from man_pto_01410 import install_man_inputs
+
+        install_man_inputs(machine,jump,compare,state=state,drawbar_pto=man_drawbar_pto,
+                           allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track),
+                           uk_sample=phase_data+UK_AXIS if uk_tipper else None)
     if man_pto:
-        from man_pto_01410 import install_man_inputs, man_tick
+        from man_pto_01410 import man_tick
         from man_tipper_visual_01410 import omit_man_stock_hoist
 
         omit_man_stock_hoist(append,machine,jump)
         if truck_hook_track:
             from man_truck_hooklift_01410 import install_truck_hooklift
             install_truck_hooklift(read,append,machine,jump,state=state,track=truck_hook_track)
-        install_man_inputs(machine,jump,compare,state=state,drawbar_pto=man_drawbar_pto,
-                           allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track))
         man_code,man_refs=man_tick(compare,state=state,phase=phase_data,
                                    gameplay=gameplay_view,imports=imports,
                                    drawbar_pto=man_drawbar_pto,
@@ -205,6 +210,10 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         mov qword ptr [r11+{OFFER_WORLD}],rcx
         mov qword ptr [r11+{OFFER_VEHICLE}],rdx
         lea r10,[rip+phase]
+        cmp qword ptr [r10+{UK_AXIS+4}],r8
+        je uk_axis_ready
+        mov dword ptr [r10+{UK_AXIS}],0
+    uk_axis_ready:
         mov rax,qword ptr [r9+0x48]
         mov r8,rax
         shr r8,32
@@ -221,6 +230,8 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         movd xmm0,eax
         mov eax,0x7fc00000
         cmp qword ptr [r10+0x80],rcx
+        jne load_volume
+        cmp qword ptr [r10+0x178],r9
         jne load_volume
         mov eax,dword ptr [r10+0xa8]
     load_volume:
@@ -287,6 +298,7 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         "phase":phase_data,"lost_phase":phase_data,"phase_import":imports[PHASE_DLL],
         "equipment_after":state,"phase_after":phase_data,"equipment_power":state,
         "radial_import":imports[RADIAL_DLL],
+        "uk_sample_done":phase_data+UK_AXIS+4,
     } if uk_tipper else {}
     route = machine(f"""
         sub rsp,{stack_size}
@@ -322,6 +334,7 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         {request_reset}
         {uk_update}
     finish:
+        {"lea r11,[rip+uk_sample_done]; mov qword ptr [r11],0" if uk_tipper else ""}
         {man_code}
     man_finish:
         lea r11,[rip+wheel_state]

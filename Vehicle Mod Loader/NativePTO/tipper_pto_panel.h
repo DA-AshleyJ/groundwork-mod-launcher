@@ -18,7 +18,7 @@ typedef struct {
     BOOL pto;
     enum PtoPayloadUnit payload_unit;
     float payload;
-    BOOL cargo_only;
+    BOOL cargo_only, equipment_control;
     unsigned hooklift_actions;
     enum PtoControlTarget control_target;
     BOOL tipper_pto;

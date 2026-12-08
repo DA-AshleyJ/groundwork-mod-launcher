@@ -112,6 +112,14 @@ __declspec(dllexport) int TipperVisualNode(const unsigned char *record,
             || !matches(name,node_prefix,sizeof node_prefix-1) || !uk_identity(record))
         return 0;
     const char node=name[name_length-1];
+    if (node=='7') {
+        if (!private_phase) return 0;
+        const unsigned char *bed=(const unsigned char *)private_phase+0x80;
+        if (read_u64(bed+248)!=(uintptr_t)record) return 0;
+        memcpy(output->xyz,bed+208,sizeof output->xyz);
+        memcpy(output->q,bed+220,sizeof output->q);
+        return 1;
+    }
     if (node!='L' && node!='R' && (node<'0' || node>'6')) return 0;
 
     float phase;

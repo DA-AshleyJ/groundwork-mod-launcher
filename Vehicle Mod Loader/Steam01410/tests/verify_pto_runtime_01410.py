@@ -1,10 +1,14 @@
 """Execute the integrated Equipment-to-PTO branch with checked call ABI."""
 from struct import pack
 
-from unicorn.x86_const import UC_X86_REG_XMM0 as XMM0, UC_X86_REG_XMM2 as XMM2
+from unicorn.x86_const import (
+    UC_X86_REG_R13 as R13, UC_X86_REG_XMM0 as XMM0,
+    UC_X86_REG_XMM2 as XMM2, UC_X86_REG_XMM9 as XMM9,
+)
 
 from man_drag_equipment_01410 import OFFER_PRIMARY, REQUEST_ACTION, REQUEST_WORLD
-from pto_equipment_runtime_01410 import PHASE_DLL, RADIAL_DLL, TICK_SITE, TRAILER_LAST, WORLDFRAME
+from man_pto_01410 import MAN_TIP_INPUT
+from pto_equipment_runtime_01410 import PHASE_DLL, RADIAL_DLL, TICK_SITE, TRAILER_LAST, UK_AXIS, WORLDFRAME
 from uk_tipper_dealer_01410 import UK_PREFIX
 from verify_dealer_01410 import BASE, RAX, RBP, RCX, RDX, R9, fleet, frame, identifier, image, run, world
 
@@ -18,7 +22,8 @@ phase_api=frame+0x1000
 radial_api=frame+0x1010
 float_integer = lambda value:int.from_bytes(pack("<f",value),"little")
 
-def exercise(identity, owner, previous, request, expectation, *, blocked=False, journal=False, request_world=world):
+def exercise(identity, owner, previous, request, expectation, *, blocked=False, journal=False,
+             request_world=world, matching_driver=True):
     observed=[]
     def phase_step(cpu):
         assert cpu.reg_read(RDX)==phase+0x180
@@ -31,6 +36,7 @@ def exercise(identity, owner, previous, request, expectation, *, blocked=False, 
             assert driver!=0 and snapshot[:4]==snapshot[4:]
             assert cpu.reg_read(XMM0)==float_integer(.75)
             assert cpu.reg_read(XMM2)==float_integer(3.25)
+            assert cpu.mem_read(phase+UK_AXIS,4)==pack("<f",.75 if matching_driver else 0)
         observed.append(("phase",driver!=0))
         cpu.reg_write(XMM0,float_integer(.625))
     def radial(cpu):
@@ -44,6 +50,8 @@ def exercise(identity, owner, previous, request, expectation, *, blocked=False, 
         (fleet,pack("<QQ",1,owner)),(fleet+0x230,b"\x01"),(fleet+0x1e4,pack("<f",.75)),
         (fleet+0x48,pack("<QQ",identifier,len(identity))),(identifier,identity),
         (phase+0x80,pack("<Q",world)),(phase+0xa8,pack("<f",3.25)),
+        (phase+0x178,pack("<Q",fleet)),
+        (phase+UK_AXIS,pack("<fQ",.75,frame+0xe000+2*0x620+int(not matching_driver))),
         (phase+0x3f0,bytes((blocked,journal))),
         (state+REQUEST_WORLD,pack("<QQB",request_world,3,request)),
         (state+TRAILER_LAST,pack("<Q",previous)),
@@ -52,6 +60,7 @@ def exercise(identity, owner, previous, request, expectation, *, blocked=False, 
               {phase_api:phase_step,radial_api:radial})
     assert cpu.reg_read(RAX)==777 and cpu.reg_read(XMM0)==456
     assert cpu.mem_read(state+REQUEST_ACTION,1)==b"\0"
+    assert cpu.mem_read(phase+UK_AXIS+4,8)==bytes(8)
     if expectation is None:
         assert cpu.mem_read(state+OFFER_PRIMARY,1)==b"\0"
         assert observed==([("phase",False)] if previous else [])
@@ -63,9 +72,17 @@ def exercise(identity, owner, previous, request, expectation, *, blocked=False, 
         assert cpu.mem_read(phase+8,8)==pack("<Q",fleet)
 
 valid=UK_PREFIX+b"58"
+for axis in (.75,0,-.5):
+    cpu,_=run(MAN_TIP_INPUT,[BASE+MAN_TIP_INPUT+9],
+              {RBP:frame,R13:fleet,XMM9:float_integer(axis),XMM0:123})
+    assert cpu.mem_read(phase+UK_AXIS,12)==pack("<fQ",axis,fleet)
+    assert cpu.mem_read(frame+0x5e84,4)==pack("<f",axis)
+    assert cpu.reg_read(XMM0)==123
+
 exercise(valid,2,0,0,0)
 exercise(valid,2,fleet,5,1)
 exercise(valid,2,fleet,6,2)
+exercise(valid,2,fleet,0,0,matching_driver=False)
 exercise(valid,2,fleet,5,0,request_world=world+8)
 exercise(valid,2,fleet+0x238,5,0)
 exercise(valid,3,fleet,5,None)
