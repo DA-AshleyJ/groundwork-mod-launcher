@@ -54,6 +54,11 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
         raise ValueError("Pass the full 40-character target commit SHA")
+    source = (Path(__file__).resolve().parents[1] / "Vehicle Mod Loader" /
+              "NativeLauncher" / "GitHubCatalogue.cs").read_text(encoding="utf-8")
+    version = re.search(r"\binternal const int LauncherPreview = ([0-9]+);", source)
+    if version is None or args.tag != f"launcher-preview-{version.group(1)}":
+        raise ValueError("The release tag must match the launcher's compiled preview version")
     files = sorted(path for path in args.assets.iterdir() if path.is_file())
     if len(files) != 16:
         raise ValueError(f"Expected 16 release assets, found {len(files)}")
