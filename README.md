@@ -14,6 +14,8 @@ Use the Windows Steam edition of Groundwork Simulator 0.1.4.10 for the current f
 
 For individual mods, open **Mods → GitHub mods** in the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). Choose a mod and click **Install**. The GitHub catalogue also installs Groundwork PTO when you select the MAN TGS Hooklift or UK Aggregate Tipper.
 
+Use **Update launcher** as well as **Update installed mods** before starting a session. Vehicle physics, controls and model integration fixes can arrive in the launcher while the source package stays current.
+
 To add mods to an existing **MAIN MAP v2** save, select your mods and open **Your saves → Use existing save…**. Choose the source save and confirm the slot shown for the copy. The launcher backs up the original first. To resume a modded world, select its map and the same session mods. With MAN TGS Hooklift enabled, the launcher opens the Groundwork menu. Choose **New Game** for a new world, or **Load Existing Game** and the slot shown in the launcher to resume.
 
 **Your saves → Copy without mod…** makes a new slot without a supported vehicle mod. See the [save-copy requirements](docs/INSTALLING-MODS.md#copy-a-save-without-a-vehicle-mod).
@@ -46,7 +48,7 @@ The bundled Vehicle Runtime Builder can protect a vehicle or runtime add-on. Run
 
 ## Runtime support
 
-- The Steam 0.1.4.10 runtime supports the MAN TGS Hooklift, Volvo L120H, Volvo EC530EL, Scania G500 XT 6x4 and UK Aggregate Tipper. The launcher stages the dealer entries and runtime files for the selected packages. The UK Aggregate Tipper requires Groundwork PTO. The MAN uses the launcher's shared PTO runtime for hooklift hydraulics. Groundwork Control Dial is optional.
+- The Steam 0.1.4.10 runtime supports the MAN TGS Hooklift, Volvo L120H, Volvo EC530EL, Volvo EC950EL, Scania G500 XT 6x4 and UK Aggregate Tipper. The launcher stages the dealer entries and runtime files for the selected packages. The UK Aggregate Tipper requires Groundwork PTO. The MAN uses the launcher's shared PTO runtime for hooklift hydraulics. Groundwork Control Dial is optional.
 - Steam 0.1.4.8 supports the legacy shared vehicle packages and the optional private live-display template for `volvo-full-dash` packages.
 - Maps and placements use the Steam 0.1.4.8 and 0.1.4.10 runtimes. Placement mods create a map variant with its own saves. To keep playing an existing map, use the original map and its placement selection.
 - A copied stock-map save can run with stock vehicles in 0.1.4.8. The Volvo L120H falls back to the WL-19 and the UK Aggregate Tipper falls back to the Platform Trailer. [Tested vehicle save compatibility](docs/INSTALLING-MODS.md#play-a-copied-save-with-stock-vehicles)

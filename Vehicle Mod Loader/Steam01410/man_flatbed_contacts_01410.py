@@ -1,0 +1,69 @@
+"""Bind shared flatbed geometry to the native surface and solid contact paths."""
+from struct import pack
+from keystone import Ks, KS_ARCH_X86, KS_MODE_64
+
+QUERY = 0x791AF10
+QUERY_BYTES = bytes.fromhex("41574156565753")
+SOLIDS = 0x7918BB0
+SOLIDS_BYTES = bytes.fromhex("55415741564155")
+
+
+def append_contacts(image, pe, dll, content, origin):
+    exports = {s.name:s.address for s in dll.DIRECTORY_ENTRY_EXPORT.symbols}
+    assembler = Ks(KS_ARCH_X86, KS_MODE_64)
+    wrappers = []
+    def append(code, unwind):
+        address = origin + len(content)
+        data = bytes(assembler.asm(code, address)[0])
+        content.extend(data)
+        content.extend(bytes(-len(content) % 4))
+        metadata = origin + len(content)
+        content.extend(bytes.fromhex(unwind))
+        wrappers.append((address, address + len(data), metadata))
+        return address
+    original_query = append(f"""
+        .byte {','.join(map(str,QUERY_BYTES))}
+        jmp {QUERY + len(QUERY_BYTES)}
+    """, "0107050007300670056004e002f00000")
+    query = append(f"""
+        sub rsp,0x58
+        mov [rsp+0x20],rcx
+        movss [rsp+0x28],xmm1
+        movss [rsp+0x2c],xmm2
+        lea r9,[rsp+0x30]
+        call {origin + exports[b'ManFlatbedSurface']}
+        cmp eax,-1
+        jne authored
+        mov rcx,[rsp+0x20]
+        movss xmm1,[rsp+0x28]
+        movss xmm2,[rsp+0x2c]
+        call {original_query}
+        jmp done
+    authored:
+        movss xmm0,[rsp+0x30]
+    done:
+        add rsp,0x58
+        ret
+    """, "0104010004a20000")
+    original_solids = append(f"""
+        .byte {','.join(map(str,SOLIDS_BYTES))}
+        jmp {SOLIDS + len(SOLIDS_BYTES)}
+    """, "0107040007d005e003f00150")
+    solids = append(f"""
+        sub rsp,0x38
+        mov [rsp+0x20],rcx
+        mov [rsp+0x28],rdx
+        call {original_solids}
+        mov rcx,[rsp+0x28]
+        mov rdx,[rsp+0x20]
+        call {origin + exports[b'ManFlatbedSolids']}
+        mov rax,[rsp+0x20]
+        add rsp,0x38
+        ret
+    """, "0104010004620000")
+    for site, expected, target in ((QUERY,QUERY_BYTES,query),(SOLIDS,SOLIDS_BYTES,solids)):
+        at = pe.get_offset_from_rva(site)
+        if image[at:at+len(expected)] != expected:
+            raise ValueError(f"Unexpected native flatbed contact entry at {site:#x}")
+        image[at:at+len(expected)] = (b"\xe9"+pack("<i",target-site-5)).ljust(len(expected),b"\x90")
+    return wrappers

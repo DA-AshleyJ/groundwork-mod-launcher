@@ -36,6 +36,8 @@ static float root(float value) {
     return _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(value)));
 }
 
+#include "man_flatbed.h"
+
 static void move_with_skid(DrawPose *out,const TransferPose *rest,const TransferPose *pose) {
     const float half_sine=pose->q[0],half_cosine=pose->q[3];
     const float pitch_sine=2*half_sine*half_cosine;
@@ -52,6 +54,12 @@ static void move_with_skid(DrawPose *out,const TransferPose *rest,const Transfer
 __declspec(dllexport) int ManTipperDraw(const unsigned char *body,const char *node,
         uint64_t length,const unsigned char *world,DrawPose *out,const TransferPose *transfer) {
     static const char prefix[]="Lowboy_Trailer_ArmAnim";
+    static const char ramp_name[]="Lowboy_Trailer_Ramp";
+    if (out && length==sizeof ramp_name-1 && same(node,ramp_name,sizeof ramp_name-1)
+            && flatbed_identity(body)) {
+        flatbed_ramp_pose(body,out);
+        return 1;
+    }
     if (!body || !world || !out || length!=sizeof prefix+1 || !same(node,prefix,sizeof prefix-1)
             || body[0x230]!=0 || body[0x232]<2 || body[0x232]>5 || read64(body)!=1
             || !(identity(body,0x48,body_id,sizeof body_id-1)

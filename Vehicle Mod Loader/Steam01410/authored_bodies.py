@@ -103,6 +103,8 @@ def body_model(source, slots):
     root["mesh"] = len(doc["meshes"]) - 1
     native_nodes = [n for n in doc["nodes"] if not n["name"].startswith("Lowboy_Trailer_ArmAnim")]
     doc["nodes"] = native_nodes
+    if tuple(slots) == (21,):
+        _flatbed_ramp(doc, binary)
     doc["scenes"] = [{"name": "MAN detachable body", "nodes": list(range(len(native_nodes)))}]
     doc.pop("animations", None)
     doc["buffers"][0]["byteLength"] = len(binary)
@@ -116,3 +118,54 @@ def body_model(source, slots):
         + pack("<I4s", len(binary), b"BIN\0")
         + binary
     )
+
+
+def _flatbed_ramp(doc, binary):
+    """Add a rear folding steel ramp to the donor's empty native ramp node."""
+    positions, normals, indices = [], [], []
+    def box(low, high):
+        for axis, sign, u, v in ((0,-1,2,1),(0,1,1,2),(1,-1,0,2),
+                                 (1,1,2,0),(2,-1,1,0),(2,1,0,1)):
+            first = len(positions)
+            normal = [0, 0, 0]
+            normal[axis] = sign
+            for a, b in ((0,0),(1,0),(1,1),(0,1)):
+                point = [0, 0, 0]
+                point[axis] = high[axis] if sign > 0 else low[axis]
+                point[u] = (low[u], high[u])[a]
+                point[v] = (low[v], high[v])[b]
+                positions.append(point)
+                normals.append(normal)
+            indices.extend((first, first+1, first+2, first, first+2, first+3))
+    box((-1.231,-.07,-1.7),(1.231,-.035,0))
+    for x in (-1.201, 1.201):
+        box((x-.03,-.035,-1.7),(x+.03,0,0))
+    for index in range(11):
+        z = -1.65 + index * .16
+        box((-1.171,-.035,z),(1.171,0,z+.035))
+    def accessor(values, component, kind, target):
+        binary.extend(bytes(-len(binary) % 4))
+        start = len(binary)
+        fmt = "<3f" if kind == "VEC3" else "<I"
+        for value in values:
+            binary.extend(pack(fmt, *value) if kind == "VEC3" else pack(fmt, value))
+        view = len(doc["bufferViews"])
+        doc["bufferViews"].append({"buffer":0,"byteOffset":start,
+                                  "byteLength":len(binary)-start,"target":target})
+        result = {"bufferView":view,"componentType":component,"count":len(values),"type":kind}
+        if values is positions:
+            result["min"] = [min(p[i] for p in positions) for i in range(3)]
+            result["max"] = [max(p[i] for p in positions) for i in range(3)]
+        doc["accessors"].append(result)
+        return len(doc["accessors"])-1
+    position = accessor(positions,5126,"VEC3",34962)
+    normal = accessor(normals,5126,"VEC3",34962)
+    index = accessor(indices,5125,"SCALAR",34963)
+    material = len(doc["materials"])
+    doc["materials"].append({"name":"MAN ramp / traction steel",
+        "pbrMetallicRoughness":{"baseColorFactor":[.16,.18,.19,1],
+                              "metallicFactor":.75,"roughnessFactor":.7}})
+    node, = (n for n in doc["nodes"] if n.get("name") == "Lowboy_Trailer_Ramp")
+    node["mesh"] = len(doc["meshes"])
+    doc["meshes"].append({"name":"MAN folding loading ramp","primitives":[{
+        "attributes":{"POSITION":position,"NORMAL":normal},"indices":index,"material":material}]})

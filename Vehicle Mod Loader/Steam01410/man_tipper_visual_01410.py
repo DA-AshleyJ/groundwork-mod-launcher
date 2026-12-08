@@ -174,9 +174,12 @@ def apply_man_tipper_visual(image,compiled,hook_track=None):
     content.extend(bytes.fromhex("0107020007011f00"))
     trampoline_unwind = origin + len(content)
     content.extend(bytes.fromhex("210000") + outer_frame + pack("<III", *parent))
+    from man_flatbed_contacts_01410 import append_contacts
+    contact_wrappers = append_contacts(image, pe, dll, content, origin)
     fields = append_unwind_table(pe, dll, content, origin,
                                  [(bridge, bridge + len(stub), bridge_unwind),
-                                  (trampoline, trampoline + len(entry), trampoline_unwind)])
+                                  (trampoline, trampoline + len(entry), trampoline_unwind),
+                                  *contact_wrappers])
     pack_into("<II", image, *fields)
     at = pe.get_offset_from_rva(SITE)
     image[at:at + len(STOCK)] = (b"\xe9" + pack("<i", trampoline - SITE - 5)).ljust(len(STOCK), b"\x90")

@@ -184,4 +184,25 @@ def install(base, read, embed, thunk, patch, rel, match_numbered, *, wheel_half_
     """, hook_inside=site, refs=force_refs)
     patch(site, original, rel(b"\xe9", site, entry).ljust(len(original), b"\x90"))
     result["scania-contact-helper-tables"] = entry
+    # Solid tyre contacts and individual tyre queries use separate native
+    # dispatches. They must share the same axle positions as the ground solver.
+    for site, signature, record, target in (
+        (0x7984681, "4c8d05e8f9a303", "rcx", "r8"),
+        (0x7985087, "4c8d3de2efa303", "rdi", "r15"),
+    ):
+        original = bytes.fromhex(signature)
+        select = match_numbered(record, 8, 0x10, b"runtime-spawn-", b"-scania-xt-6x4",
+                                "scan_digits", "stock")
+        entry = thunk(f"""
+            cmp byte ptr [{record}+0x616], 18
+            jne stock
+            {select}
+            lea {target}, [rip+scania_tyres]
+            jmp {base+site+len(original):#x}
+        stock:
+            lea {target}, [rip+stock_tyres]
+            jmp {base+site+len(original):#x}
+        """, hook_inside=site, refs={"scania_tyres":tyre_table,"stock_tyres":STOCK_TYRES})
+        patch(site, original, rel(b"\xe9", site, entry).ljust(len(original), b"\x90"))
+        result[f"scania-solid-tyres-{site:x}"] = entry
     return result
