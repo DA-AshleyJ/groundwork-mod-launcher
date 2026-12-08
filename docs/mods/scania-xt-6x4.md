@@ -6,7 +6,7 @@ A three-axle road tractor with a fifth wheel for hauling compatible semi-trailer
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **Scania G500 XT 6x4** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-21/scania-xt-6x4.gwsvehicle) and choose **Mods → Install from file**.
+In the current launcher, open **Mods → GitHub mods**, select **Scania G500 XT 6x4** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/scania-xt-6x4.gwsvehicle) and choose **Mods → Install from file**.
 
 ## Drive and tow
 

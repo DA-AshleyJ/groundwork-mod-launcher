@@ -6,7 +6,7 @@ A MAN TGS truck with a hydraulic hooklift for swapping bodies, plus a matching d
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **MAN TGS Hooklift** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-21/man-hooklift.gwsmod) and choose **Mods → Install from file**.
+In the current launcher, open **Mods → GitHub mods**, select **MAN TGS Hooklift** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/man-hooklift.gwsmod) and choose **Mods → Install from file**.
 
 The catalogue installs [Groundwork PTO](groundwork-pto.md) with the MAN. For manual installation, import both packages.
 

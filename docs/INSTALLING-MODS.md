@@ -169,7 +169,7 @@ Install **Volvo EC950EL** from **Mods → GitHub mods**, tick it under **Session
 
 ### Scania G500 XT 6x4
 
-Import [scania-xt-6x4.gwsvehicle](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-13/scania-xt-6x4.gwsvehicle) through **Mods → Install from file**, or install **Scania G500 XT 6x4** from **GitHub mods**, then tick it in **Play → Session mods**. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order **Scania G500 XT 6x4**. Use **Tab** after delivery to cycle to vehicles you own. Drive it with the normal Groundwork road-tractor controls.
+Import [scania-xt-6x4.gwsvehicle](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/scania-xt-6x4.gwsvehicle) through **Mods → Install from file**, or install **Scania G500 XT 6x4** from **GitHub mods**, then tick it in **Play → Session mods**. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order **Scania G500 XT 6x4**. Use **Tab** after delivery to cycle to vehicles you own. Drive it with the normal Groundwork road-tractor controls.
 
 ### MAN Hooklift bodies and drawbar
 

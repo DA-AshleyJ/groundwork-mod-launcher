@@ -6,7 +6,7 @@ The power take-off module supplies the hydraulic controls for supported tipper a
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **Groundwork PTO** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-21/groundwork-pto.gwsmod) and choose **Mods → Install from file**.
+In the current launcher, open **Mods → GitHub mods**, select **Groundwork PTO** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/groundwork-pto.gwsmod) and choose **Mods → Install from file**.
 
 ## Use the controls
 

@@ -6,7 +6,7 @@ An optional interface mod that changes the in-game Control Dial's icons and sele
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **Groundwork Control Dial** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-21/groundwork-control-dial.gwsmod) and choose **Mods → Install from file**.
+In the current launcher, open **Mods → GitHub mods**, select **Groundwork Control Dial** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/groundwork-control-dial.gwsmod) and choose **Mods → Install from file**.
 
 ## Use the dial
 

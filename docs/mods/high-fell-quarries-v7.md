@@ -6,7 +6,7 @@ A worksite with several quarry areas joined by mountain haul roads around a rese
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **High Fell Quarries v7** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-21/high-fell-quarries-v7.groundwork-simulator-map) and choose **Mods → Install from file**.
+In the current launcher, open **Mods → GitHub mods**, select **High Fell Quarries v7** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/high-fell-quarries-v7.groundwork-simulator-map) and choose **Mods → Install from file**.
 
 To bring an existing v7 save across, select High Fell and the same session mods in **Play**. Open **Saves → Use existing save…**, select your save and copy it into an empty slot. The copy has the new freight-yard diesel station. The original stays in its previous profile.
 
