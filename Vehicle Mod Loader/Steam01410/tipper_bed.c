@@ -82,18 +82,22 @@ static void soil_pose(Bed *bed,Tilt tilt,Tilt half_tilt,float volume) {
     bed->soil_rotation=(Quaternion){-half_tilt.sine,0,0,half_tilt.cosine};
 }
 static const unsigned char *find_tipper(const unsigned char *world) {
-    static const char target[]="runtime-aggregate-tipper-0";
+    static const char prefix[]="runtime-aggregate-tipper-";
+    const unsigned prefix_size=sizeof prefix-1;
     const unsigned char *trailers=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_TRAILERS);
     uint64_t count=read64(world+GW_WORLD_TRAILER_COUNT);
     if (!trailers || count>16) return 0;
     for (uint64_t i=0;i<count;i++) {
         const unsigned char *record=trailers+i*GW_TRAILER_STRIDE;
-        if (read64(record+0x50)!=sizeof target-1) continue;
+        const uint64_t size=read64(record+0x50);
+        if (size<=prefix_size || size>prefix_size+20) continue;
         const char *id=(const char *)(uintptr_t)read64(record+0x48);
         if (!id) continue;
         unsigned j=0;
-        while (j<sizeof target-1 && id[j]==target[j]) ++j;
-        if (j==sizeof target-1) return record;
+        while (j<prefix_size && id[j]==prefix[j]) ++j;
+        if (j!=prefix_size) continue;
+        while (j<size && id[j]>='0' && id[j]<='9') ++j;
+        if (j==size) return record;
     }
     return 0;
 }
