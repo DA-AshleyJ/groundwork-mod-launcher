@@ -8,7 +8,7 @@ import sys
 import vehicle_runtime
 from vehicle_man import save_profile as man_save_profile
 from vehicle_tipper import read_addon
-from runtime.control_dial import MOD_ID as DIAL, build_dial
+from control_dial import MOD_ID as DIAL, build_dial
 from package_protection import generate_key, package_digest, seal_package
 
 
@@ -27,8 +27,6 @@ def main():
     parser.add_argument("--key-file", type=Path)
     parser.add_argument("--control-dial", type=Path, nargs=3, metavar=("PACKAGE", "SOURCE", "OUTPUT"))
     parser.add_argument("--isolate-map", type=Path, nargs=2, metavar=("SOURCE", "OUTPUT"))
-    parser.add_argument("--copy-without-vehicle-mod", nargs=3, metavar=("SOURCE", "COPY", "MOD_ID"))
-    parser.add_argument("--copy-high-fell-update", nargs=3, metavar=("SOURCE", "COPY", "MAP"))
     parser.add_argument("--prepare-worksite-resources", type=Path, metavar="RUNTIME")
     parser.add_argument("--quarry-placement-runtime", type=Path, nargs=4,
                         metavar=("SOURCE", "OUTPUT", "MAP", "JSON"))
@@ -51,24 +49,11 @@ def main():
         seal_package(source, output, args.key_file)
         return
     if args.isolate_map:
-        from runtime.steam_01410_layout import isolate_profile
+        from steam_01410_layout import isolate_profile
 
         if args.profile is None:
             parser.error("--isolate-map requires --profile")
         isolate_profile(*args.isolate_map, args.profile)
-        return
-    if args.copy_without_vehicle_mod:
-        from remove_save_vehicle import copy_without_vehicle
-
-        try:
-            copy_without_vehicle(*args.copy_without_vehicle_mod)
-        except ValueError as error:
-            parser.exit(1, str(error) + "\n")
-        return
-    if args.copy_high_fell_update:
-        from upgrade_high_fell_save import upgrade
-
-        upgrade(*args.copy_high_fell_update)
         return
     if args.prepare_worksite_resources:
         from EC530EL.runtime_live import DLL
@@ -97,14 +82,14 @@ def main():
         return
     if args.save_profile_only:
         if args.steam_01410_fleet_profile:
-            from runtime.steam_01410_layout import fleet_save_profile
+            from steam_01410_layout import fleet_save_profile
 
             print(fleet_save_profile(map(str, args.packages)))
             return
         if args.has_man:
             print(man_save_profile(args.profile, (str(item) for item in args.packages), tipper=args.has_tipper))
             return
-        from runtime.vehicle_dealer_ids import loader_offers, runtime_save_profile
+        from vehicle_dealer_ids import loader_offers, runtime_save_profile
         print(runtime_save_profile(args.profile, loader_offers(str(item) for item in args.packages), args.has_tipper))
         return
     if not args.game or not args.library or not args.packages:

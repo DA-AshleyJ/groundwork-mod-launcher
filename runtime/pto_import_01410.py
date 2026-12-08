@@ -8,7 +8,8 @@ from runtime.pto_gameplay_gate import reserve_gameplay_view
 
 
 PTO_DLL = b"GroundworkPTO.dll"
-PTO_EXPORTS = (b"GroundworkHookliftPtoView", b"GroundworkTipperPhaseWithCargoView", b"GroundworkTipperRadialPto")
+PTO_EXPORTS = (b"GroundworkHookliftPtoView", b"GroundworkTipperPhaseWithCargoView",
+               b"GroundworkTipperRadialPto", b"GroundworkTipperStick")
 
 
 def align(value, alignment):

@@ -30,12 +30,14 @@ def dirt_png():
             grain = (a*(1-ty)+b*ty)*19+rng.uniform(-12,12)
             if rng.random()<.055:
                 grain += rng.uniform(15,45)
-            pixels.extend(max(0,min(255,round(base+grain))) for base in (112,79,51))
+            pixels.extend((*[max(0,min(255,round(base+grain))) for base in (112,79,51)], 255))
 
     def chunk(name, data):
         return pack(">I",len(data))+name+data+pack(">I",zlib.crc32(name+data))
 
-    return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",pack(">IIBBBBB",size,size,8,2,0,0,0))
+    # Keep an explicit opaque alpha mask. Some Groundwork material paths
+    # reject the old RGB-only dirt image and render the soil as missing.
+    return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",pack(">IIBBBBB",size,size,8,6,0,0,0))
             +chunk(b"IDAT",zlib.compress(pixels,9))+chunk(b"IEND",b""))
 
 

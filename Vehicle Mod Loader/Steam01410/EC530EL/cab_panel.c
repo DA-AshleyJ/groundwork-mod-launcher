@@ -19,7 +19,6 @@ static volatile LONG commands,shown,pointer_key;
 static HHOOK input_hook;
 static HWND input_window;
 static volatile LONG *panel_snapshot;
-static volatile LONG panel_ec950;
 static HFONT title_font,label_font,number_font,button_font;
 static LONG previous_word=-1;
 static RECT previous_clip;
@@ -66,7 +65,7 @@ static void paint(HDC target) {
     fill(dc,(RECT){0,0,W,H},bg);
     fill(dc,(RECT){0,0,W,3},cyan);
     text(dc,23,20,L"Dig Assist",title_font,ink);
-    text(dc,25,54,panel_ec950?L"EC950EL  /  ACTIVE CONTROL":L"EC530EL  /  ACTIVE CONTROL",label_font,dim);
+    text(dc,25,54,L"EC530EL  /  ACTIVE CONTROL",label_font,dim);
     text(dc,410,29,states[status],button_font,status==5?RGB(247,172,125):cyan);
     fill(dc,(RECT){24,90,263,226},card);
     text(dc,40,103,L"CUTTING EDGE TO GRADE",label_font,dim);
@@ -220,7 +219,7 @@ static DWORD WINAPI run_panel(void *unused) {
     cls.lpfnWndProc=panel_proc;
     cls.hCursor=LoadCursorW(NULL,MAKEINTRESOURCEW(32512));
     RegisterClassW(&cls);
-    HWND window=CreateWindowExW(WS_EX_TOOLWINDOW,cls.lpszClassName,L"Volvo Dig Assist",
+    HWND window=CreateWindowExW(WS_EX_TOOLWINDOW,cls.lpszClassName,L"EC530EL Dig Assist",
                                  WS_POPUP|WS_CLIPCHILDREN,0,0,W,H,game,NULL,instance,NULL);
     if (!window) return 0;
     InterlockedExchangePointer((void *volatile *)&screen,window);
@@ -241,7 +240,7 @@ static DWORD WINAPI run_panel(void *unused) {
     return 0;
 }
 
-void ec530_panel_toggle(HWND game_window,volatile LONG *snapshot,int ec950) {
+void ec530_panel_toggle(HWND game_window,volatile LONG *snapshot) {
     HWND window=InterlockedCompareExchangePointer((void *volatile *)&screen,NULL,NULL);
     if (window) {
         PostMessageW(window,SHOW_PANEL,0,0);
@@ -251,7 +250,6 @@ void ec530_panel_toggle(HWND game_window,volatile LONG *snapshot,int ec950) {
     if (thread) CloseHandle(thread);
     game=game_window;
     panel_snapshot=snapshot;
-    InterlockedExchange(&panel_ec950,ec950);
     thread=CreateThread(NULL,0,run_panel,NULL,0,NULL);
 }
 

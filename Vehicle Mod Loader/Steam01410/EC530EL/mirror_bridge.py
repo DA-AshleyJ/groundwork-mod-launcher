@@ -17,30 +17,17 @@ REAR_TAG=bytes.fromhex('324652ff354857ff364a59ff374d5aff')
 REAR_RECORD=SIZE
 REAR_IMAGE=REAR_RECORD+0x100
 REAR_SIZE=REAR_IMAGE+BYTE_COUNT
-EC950_PROC=0x200
-EC950_FRAME=REAR_SIZE
-EC950_INSTRUMENT_RECORD=EC950_FRAME+0x100
-EC950_REAR_RECORD=EC950_INSTRUMENT_RECORD+0x100
-EC950_INSTRUMENT_IMAGE=EC950_REAR_RECORD+0x100
-EC950_REAR_IMAGE=EC950_INSTRUMENT_IMAGE+BYTE_COUNT
-EC950_SIZE=EC950_REAR_IMAGE+BYTE_COUNT
 
 
 def assemble(code,origin):
     return bytes(Ks(KS_ARCH_X86,KS_MODE_64).asm(code,origin)[0])
 
 
-def prepare(origin, state, stock, asset_slot, site, *, ec530=True, ec950=None):
-    surfaces=list(zip(TAGS+(REAR_TAG,), (0,LEFT_RECORD,RIGHT_RECORD,REAR_RECORD), strict=True)) if ec530 else []
-    if ec950:
-        surfaces.extend((
-            (bytes.fromhex(ec950["instrument_tag"]),EC950_INSTRUMENT_RECORD),
-            (bytes.fromhex(ec950["rear_tag"]),EC950_REAR_RECORD),
-        ))
-    if len({tag for tag,_ in surfaces})!=len(surfaces):
-        raise ValueError("Cab displays need distinct texture tags")
+def prepare(origin, state, stock, asset_slot, site, *, rear_camera=False):
+    tags=TAGS+(REAR_TAG,) if rear_camera else TAGS
+    records=(0,LEFT_RECORD,RIGHT_RECORD,REAR_RECORD) if rear_camera else (0,LEFT_RECORD,RIGHT_RECORD)
     branches=[]
-    for n,(tag,offset) in enumerate(surfaces):
+    for n,(tag,offset) in enumerate(zip(tags,records,strict=True)):
         lo,hi=unpack('<QQ',tag)
         branches.append(f'''
         tag_{n}:
@@ -71,7 +58,7 @@ def prepare(origin, state, stock, asset_slot, site, *, ec530=True, ec950=None):
         test r11,r11
         jz resume
         {''.join(branches)}
-        tag_{len(surfaces)}:
+        tag_{len(tags)}:
         jmp resume
       matched:
         movzx r10d,byte ptr [rbp+{asset_slot:#x}]
@@ -104,54 +91,42 @@ def prepare(origin, state, stock, asset_slot, site, *, ec530=True, ec950=None):
     return assemble(assembly,origin)
 
 
-def upload_image(origin,base,state,record,texture,layout,*,frame=MIRROR_FRAME):
-    sample='mov eax,[r10]\nmov [rsp+0x74],eax'
-    if frame==EC950_FRAME:
-        sample+='\ntest eax,eax\njz done'
-    panel={'sample':sample,'changed':'je done','paint':'','publish':'','references':{}}
-    return make_stub(origin,base,state+record,state+frame,layout,layout+24,panel,state+texture)
+def upload_image(origin,base,state,record,texture,layout):
+    panel={'sample':'mov eax,[r10]\nmov [rsp+0x74],eax',
+           'changed':'je done','paint':'','publish':'','references':{}}
+    return make_stub(origin,base,state+record,state+MIRROR_FRAME,layout,layout+24,panel,state+texture)
 
 
-def schedule_mirrors(origin,base,state,uploads,*,ec530=True,ec950=False):
-    offsets=[]
-    def rip(offset):
-        offsets.append(offset)
-        return f"[rip+{0x71580000+len(offsets):#x}]"
-
-    callbacks=[]
-    if ec530:
-        callbacks.append((MIRROR_PROC,(LEFT_IMAGE,RIGHT_IMAGE,REAR_IMAGE,MIRROR_FRAME)))
-    if ec950:
-        callbacks.append((EC950_PROC,(EC950_INSTRUMENT_IMAGE,EC950_REAR_IMAGE,EC950_FRAME)))
-    render=[]
-    for index,(function,pointers) in enumerate(callbacks):
-        arguments="\n".join(
-            f"lea {reg},{rip(offset)}" for reg,offset in zip(("rcx","rdx","r8","r9"),pointers)
-        )
-        render.append(f"""
-            mov rax,{rip(function)}
-            test rax,rax
-            jz next_callback_{index}
-            {arguments}
-            call rax
-        next_callback_{index}:
-        """)
-    render.extend(f"mov rcx,[rsp+0x20]\ncall {upload:#x}\n" for upload in uploads)
-    code=assemble(f"""
+def schedule_mirrors(origin,base,state,uploads,*,rear_camera=False):
+    position='lea r8,[rip+0x71580004]'
+    offsets=(MIRROR_PROC,LEFT_IMAGE,RIGHT_IMAGE,MIRROR_FRAME)
+    if rear_camera:
+        position='lea r8,[rip+0x71580004]\nlea r9,[rip+0x71580005]'
+        offsets=(MIRROR_PROC,LEFT_IMAGE,RIGHT_IMAGE,REAR_IMAGE,MIRROR_FRAME)
+    render=''.join(f'mov rcx,[rsp+0x20]\ncall {upload:#x}\n' for upload in uploads)
+    code=assemble(f'''
         sub rsp,0x38
         mov [rsp+0x20],rcx
         call {base+RESOURCE_READ:#x}
         mov [rsp+0x28],rax
-        {''.join(render)}
+        mov rax,[rip+0x71580001]
+        test rax,rax
+        jz upload
+        lea rcx,[rip+0x71580002]
+        lea rdx,[rip+0x71580003]
+        {position}
+        call rax
+    upload:
+        {render}
         mov rax,[rsp+0x28]
         add rsp,0x38
         ret
-    """,origin)
+    ''',origin)
     result=bytearray(code)
     for i,offset in enumerate(offsets,1):
         marker=pack('<I',0x71580000+i)
         if result.count(marker)!=1:
-            raise ValueError("Unexpected camera reference encoding")
+            raise ValueError('Unexpected mirror reference encoding')
         at=result.index(marker)
         result[at:at+4]=pack('<i',state+offset-origin-at-4)
     return result

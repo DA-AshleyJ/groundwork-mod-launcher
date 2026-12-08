@@ -116,21 +116,24 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         raise ValueError("Drawbar PTO requires MAN PTO and native drawbar support")
     if truck_hook_track and not man_drawbar_pto:
         raise ValueError("The truck hooklift uses the shared MAN hydraulic update")
-    if man_pto:
+    if man_pto or uk_tipper:
         from man_pto_01410 import install_man_inputs, man_tick
-        from man_tipper_visual_01410 import omit_man_stock_hoist
 
-        omit_man_stock_hoist(append,machine,jump)
-        if truck_hook_track:
-            from man_truck_hooklift_01410 import install_truck_hooklift
-            install_truck_hooklift(read,append,machine,jump,state=state,track=truck_hook_track)
+        if man_pto:
+            from man_tipper_visual_01410 import omit_man_stock_hoist
+            omit_man_stock_hoist(append,machine,jump)
+            if truck_hook_track:
+                from man_truck_hooklift_01410 import install_truck_hooklift
+                install_truck_hooklift(read,append,machine,jump,state=state,track=truck_hook_track)
         install_man_inputs(machine,jump,compare,state=state,drawbar_pto=man_drawbar_pto,
-                           allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track))
-        man_code,man_refs=man_tick(compare,state=state,phase=phase_data,
-                                   gameplay=gameplay_view,imports=imports,
-                                   drawbar_pto=man_drawbar_pto,
-                                   allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track))
-        request_reset=""
+                           allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track),
+                           uk_tipper=uk_tipper,uk_stick=imports.get("GroundworkTipperStick"))
+        if man_pto:
+            man_code,man_refs=man_tick(compare,state=state,phase=phase_data,
+                                       gameplay=gameplay_view,imports=imports,
+                                       drawbar_pto=man_drawbar_pto,
+                                       allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track))
+            request_reset=""
     stack_size = 0xd0
     if drawbar or uk_tipper:
         from drawbar_steering_01410 import install_steering_solver, tipper_steering_tick

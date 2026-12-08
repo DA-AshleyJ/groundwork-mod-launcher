@@ -2,22 +2,21 @@
 
 from struct import pack, unpack
 
-from ec530_rig import RELEASED_LIFT_RAM_HALF_SPACING
 from scania_wheel_binding_01410 import mark_model
 
 MARKER = '!GWS_VOLVO_530EL'
 DESCRIPTORS = 0x47FD37F
 STOCK = bytes.fromhex('488d8540080000')
-HALF_SPACING = RELEASED_LIFT_RAM_HALF_SPACING
+HALF_SPACING = 0.255
 
 
 def tag_excavator(model):
     return mark_model(model, MARKER)
 
 
-def install(base, thunk, patch, rel, *, half_spacing=HALF_SPACING):
+def install(base, thunk, patch, rel):
     first, second = unpack('<QQ', MARKER.encode('ascii'))
-    left, right = (unpack('<I', pack('<f', spacing))[0] for spacing in (-half_spacing, half_spacing))
+    left, right = (unpack('<I', pack('<f', spacing))[0] for spacing in (-HALF_SPACING, HALF_SPACING))
     # The checked EX-76 branch already has two per-instance descriptors on the
     # stack. Only their X components move. The shared stock pin table stays intact.
     branch = thunk(f'''

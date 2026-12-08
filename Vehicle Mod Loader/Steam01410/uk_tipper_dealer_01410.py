@@ -1,10 +1,8 @@
 """Distinct UK Aggregate Tipper dealer routes for Steam 0.1.4.10."""
-from dataclasses import dataclass
 from struct import pack, pack_into
 
-from runtime.vehicle_dealer_ids import MAN_TRAILER_DEALER_IDS, TIPPER_DEALER_ID
-
 BASE = 0x140000000
+from dataclasses import dataclass
 
 STOCK_CATEGORY = 2
 STOCK_ROW = 22
@@ -26,13 +24,13 @@ class TrailerOffer:
         return b"runtime-" + self.slug + b"-"
 
 
-UK = TrailerOffer(TIPPER_DEALER_ID, 0x81, 1, b"aggregate-tipper", b"UK Aggregate Tipper",
+UK = TrailerOffer(0xFE, 0x81, 1, b"aggregate-tipper", b"UK Aggregate Tipper",
                   b"Bulk aggregate trailer", b"gwm02")
-MAN_TIPPER = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-tipper-body"], 0x90, 0, b"man-hooklift-tipper", b"MAN Hooklift Tipper Body",
+MAN_TIPPER = TrailerOffer(0xFD, 0x90, 0, b"man-hooklift-tipper", b"MAN Hooklift Tipper Body",
                           b"Detachable hooklift tipper body", b"gwm05", (b"runtime-low-loader-0",))
-MAN_FLATBED = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-flatbed-body"], 0x91, 0, b"man-hooklift-flatbed", b"MAN Hooklift Flatbed Body",
+MAN_FLATBED = TrailerOffer(0xFC, 0x91, 0, b"man-hooklift-flatbed", b"MAN Hooklift Flatbed Body",
                            b"Detachable hooklift flatbed body", b"gwm06", (b"runtime-low-loader-1",))
-MAN_DRAWBAR = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-drawbar"], 0x92, 1, b"man-hooklift-drawbar", b"MAN Hooklift Drawbar",
+MAN_DRAWBAR = TrailerOffer(0xFB, 0x92, 1, b"man-hooklift-drawbar", b"MAN Hooklift Drawbar",
                            b"Drawbar trailer for hooklift bodies", b"gwm07",
                            (b"man-hooklift-drag-0", b"runtime-platform-trailer-3"))
 UK_KIND, UK_TOKEN, UK_TITLE, UK_DESCRIPTION, UK_SLUG, UK_PREFIX = (

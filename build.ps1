@@ -1,8 +1,7 @@
 param(
     [string]$Python = "python",
     [string]$OutputRoot = $PSScriptRoot,
-    [string]$ReleaseKeyFile,
-    [string]$FleetPackagesDirectory
+    [string]$ReleaseKeyFile
 )
 $ErrorActionPreference = "Stop"
 function Invoke-BuildBatch([string]$File, [string[]]$Arguments) {
@@ -87,53 +86,18 @@ $resources = @(foreach ($entry in $previews.GetEnumerator()) {
 $resources += foreach ($id in $dealer) {
     '/resource:"' + (Join-Path $artwork ($id + "-dealer.png")) + '",DealerPreview.' + $id
 }
-$launcherName = "Groundwork Mod Launcher.exe"
-if ($FleetPackagesDirectory) {
-    $fleet = Get-ChildItem -LiteralPath $FleetPackagesDirectory -File |
-        Where-Object { $_.Extension -in ".gwsvehicle", ".gwsmod", ".groundwork-simulator-map" }
-    if (!$fleet) { throw "No Groundwork packages were found for the installer." }
-    $launcherName = "Groundwork-Mod-Launcher-Fleet-Setup.exe"
-    $uninstaller = Join-Path $application "Groundwork-Mod-Launcher-Uninstall.exe"
-    $uninstallResponse = Join-Path $build "uninstaller.rsp"
-    @(
-        "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
-        "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.Web.Extensions.dll",
-        ('/out:"' + $uninstaller + '"'),
-        ('"' + (Join-Path $native "Installation.cs") + '"'),
-        ('"' + (Join-Path $native "LauncherUninstall.cs") + '"')
-    ) | Set-Content -LiteralPath $uninstallResponse -Encoding utf8
-    & $csc "@$uninstallResponse"
-    if ($LASTEXITCODE -ne 0) { throw "The native uninstaller did not compile." }
-    $resources += '/resource:"' + $uninstaller + '",FleetUninstaller'
-    $resources += foreach ($package in $fleet) {
-        if ($package.Name -cnotmatch '^[a-z0-9][a-z0-9-]*\.(gwsvehicle|gwsmod|groundwork-simulator-map)$') {
-            throw "Use the mod ID as the installer package filename: $($package.Name)"
-        }
-        if ($package.Extension -eq ".groundwork-simulator-map") {
-            & $builder --author check $package.FullName | Out-Host
-        } else {
-            & $builder --project $application --validate $package.FullName | Out-Host
-        }
-        if ($LASTEXITCODE -ne 0) { throw "Installer package validation failed for $($package.Name)." }
-        '/resource:"' + $package.FullName + '",FleetPackage.' + $package.Name
-    }
-}
 @(
     "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
     "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
     "/reference:System.Web.Extensions.dll", "/reference:System.IO.Compression.dll",
     "/reference:System.IO.Compression.FileSystem.dll",
     ('/resource:"' + $builder + '",VehicleRuntimeBuilder'),
-    ('/out:"' + (Join-Path $application $launcherName) + '"'),
+    ('/out:"' + (Join-Path $application "Groundwork Mod Launcher.exe") + '"'),
     ('"' + (Join-Path $native "Launcher.cs") + '"'),
     ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
     ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
     ('"' + (Join-Path $native "Authoring.cs") + '"'),
-    ('"' + (Join-Path $native "MapPlacements.cs") + '"'),
-    ('"' + (Join-Path $native "FleetSetup.cs") + '"'),
-    ('"' + (Join-Path $native "Installation.cs") + '"'),
-    ('"' + (Join-Path $native "GitHubCatalogue.cs") + '"'),
-    ('"' + (Join-Path $native "GitHubMods.cs") + '"')
+    ('"' + (Join-Path $native "MapPlacements.cs") + '"')
 ) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
 & $csc "@$rsp"
 if ($LASTEXITCODE -ne 0) { throw "The native launcher did not compile." }

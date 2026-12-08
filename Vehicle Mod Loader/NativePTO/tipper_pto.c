@@ -40,6 +40,7 @@ static struct {
     unsigned reported_dash_rpm, reported_audio_rpm;
     unsigned driver;
     enum Direction direction;
+    float stick_axis;
     BOOL pto;
     BOOL ready, panel_was_visible;
     FILE *log;
@@ -163,6 +164,23 @@ static int key_code(const wchar_t *value) {
     return base > 0 ? base | CTRL_KEY : INVALID_KEY;
 }
 
+/* The unified Equipment path mirrors the MAN tipper's held stick: releasing
+ * the direction returns the hydraulic valve to neutral. Legacy standalone
+ * PTO bindings retain their existing latched behaviour. */
+#ifdef GROUNDWORK_UNIFIED_PTO
+static BOOL binding_down(const int binding[2]) {
+    for (int alias = 0; alias < 2; ++alias) {
+        const int key = binding[alias];
+        if (key <= 0) continue;
+        const int base = key & 0xff;
+        if (!(GetAsyncKeyState(base) & 0x8000)) continue;
+        if ((key & CTRL_KEY) && !(GetAsyncKeyState(VK_CONTROL) & 0x8000)) continue;
+        return TRUE;
+    }
+    return FALSE;
+}
+#endif
+
 static unsigned read_rpm(const wchar_t *ini, const wchar_t *name, unsigned fallback) {
     unsigned rpm = GetPrivateProfileIntW(L"Engine", name, (INT)fallback, ini);
     return rpm >= 600 && rpm <= 1800 ? rpm : fallback;
@@ -270,6 +288,7 @@ static LRESULT CALLBACK read_input(int code, WPARAM action, LPARAM message) {
                     .pto = (event->lParam & 4) != 0,
                     .payload_unit = (enum PtoPayloadUnit)((event->lParam >> 4) & 3),
                     .cargo_only = (event->lParam & 64) != 0,
+                    .stick_control = (event->lParam & 32) != 0,
                 };
                 const DWORD payload_bits = (DWORD)((UINT_PTR)event->lParam >> 32);
                 memcpy(&reading.payload, &payload_bits, sizeof reading.payload);
@@ -366,6 +385,7 @@ static void update_gauges(double now, float dt, BOOL visible, BOOL cargo_only,
         memcpy(&payload_bits, &payload, sizeof payload_bits);
         const UINT_PTR flags = (UINT_PTR)(controller.direction + 1 + (controller.pto ? 4 : 0) +
                                          (visible ? 8 : 0)) | ((UINT_PTR)payload_unit << 4)
+                              | (radial_managed ? 32 : 0)
                               | (cargo_only ? 64 : 0)
                               | ((UINT_PTR)(InterlockedCompareExchange(&handoff_epoch, 0, 0) & 0x1ffffff) << 7);
         PostMessageW(input_window, PTO_STATUS_MESSAGE,
@@ -386,6 +406,7 @@ static void update_engine(PtoEngine *engine, float dt) {
 
 static void release_controls(PtoEngine *engine) {
     controller.direction = HOLD;
+    controller.stick_axis = 0.0f;
     controller.pto = FALSE;
     controller.engine_rpm_floor = 0;
     engine->floor = 0;
@@ -488,6 +509,23 @@ static float update_pto(float native_phase, PtoEngine *engine,
     else if (pressed & (1L << START_RAISE) && controller.pto)
         controller.direction = RAISE;
 
+#ifdef GROUNDWORK_UNIFIED_PTO
+    if (radial_managed) {
+        if (!controller.pto) {
+            controller.direction = HOLD;
+        } else {
+            const float stick = controller.stick_axis;
+            if (stick > 0.12f) controller.direction = RAISE;
+            else if (stick < -0.12f) controller.direction = LOWER;
+            else {
+                const BOOL raise = binding_down(config.keys[START_RAISE]);
+                const BOOL lower = binding_down(config.keys[START_LOWER]);
+                controller.direction = raise == lower ? HOLD : raise ? RAISE : LOWER;
+            }
+        }
+    }
+#endif
+
     tipper_pto_step(&controller.position, &controller.direction, dt);
     if (!_finite((double)payload) || payload < 0.0f)
         payload_unit = PTO_PAYLOAD_UNAVAILABLE;
@@ -532,4 +570,10 @@ __declspec(dllexport) unsigned GroundworkTipperRadialPto(unsigned command) {
         InterlockedExchange(&input_events, 0);
     }
     return controller.pto ? 1u : 0u;
+}
+
+/* The Steam vehicle input bridge supplies the right-stick vertical axis.
+ * Positive raises the bed, negative lowers it. */
+__declspec(dllexport) void GroundworkTipperStick(float axis) {
+    controller.stick_axis = _finite((double)axis) ? axis : 0.0f;
 }

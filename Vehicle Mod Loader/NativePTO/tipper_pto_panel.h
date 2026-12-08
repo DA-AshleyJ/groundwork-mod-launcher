@@ -23,6 +23,7 @@ typedef struct {
     enum PtoControlTarget control_target;
     BOOL tipper_pto;
     BOOL drawbar_pto;
+    BOOL stick_control;
 } PtoReading;
 
 enum PtoCorner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT };

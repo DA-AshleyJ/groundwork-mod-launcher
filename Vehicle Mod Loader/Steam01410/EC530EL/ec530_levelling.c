@@ -5,12 +5,9 @@
 #include <stdint.h>
 #include <string.h>
 #include "cab_panel.h"
-#include "ec950_audio.h"
 
 #ifdef EC530_MIRRORS
-#include "ec950_camera.h"
 void ec530_mirror_sample(const unsigned char *ctx,const unsigned char *m,unsigned ticks);
-void ec950_assist_sample(LONG word);
 #endif
 
 #define INPUT_BYTES 0x1220
@@ -30,10 +27,10 @@ void ec950_assist_sample(LONG word);
 enum Action {BOOM_UP, BOOM_DOWN, RECALL_BUTTON, PANEL_BUTTON, STICK_IN, STICK_OUT, CURL, DUMP};
 enum Status {OFF, READY, GRADE, MANUAL, RECALL, LIMIT, STANDBY, SAVED_ANGLE};
 enum TestKeys {TEST_ENABLED=1, TEST_BENCH=2, TEST_RECALL_PAD=4};
+static const float boom_min=-.87f, boom_max=.45f, bucket_min=-3.05f, bucket_max=.15f;
 static const float pitch_tolerance=.010f, height_tolerance=.022f;
 static const char spawn_prefix[]="runtime-spawn-";
-static const char ec530_suffix[]="-volvo-ec530el";
-static const char ec950_suffix[]="-volvo-ec950el";
+static const char model_suffix[]="-volvo-ec530el";
 
 /* The first word is a single atomic render snapshot. The rest belongs to the
    vehicle tick, including the unrounded values used by private verification. */
@@ -44,24 +41,22 @@ struct Control {
     float boom_target, boom_command, bucket_command, stick_rate, previous_stick;
     uint32_t previous_status, pad;
     ULONGLONG next_pad_scan;
-    uint32_t was_screen_button, panel_recall;
-    uint16_t grade_saved, machine_kind;
+    uint32_t was_screen_button, panel_recall, grade_saved;
     float arm_command;
 };
-_Static_assert(sizeof(struct Control)==112,"Control overlaps native resolver state");
 
 static float clamp(float x,float lo,float hi) {
     return fmaxf(lo,fminf(x,hi));
 }
 
-static const unsigned char *selected_machine(const unsigned char *ctx,const char *model_suffix) {
+static const unsigned char *selected_machine(const unsigned char *ctx) {
     if (!ctx || U8(ctx,0x100c)) return NULL;
     uint64_t index=U64(ctx,0x3178), count=U64(ctx,0x2e58);
     const unsigned char *fleet=(const unsigned char *)U64(ctx,0x2e50);
     if (!fleet || index>=count) return NULL;
     const unsigned char *m=fleet+index*0x620;
     const char *id=(const char *)U64(m,8);
-    const size_t prefix_length=sizeof(spawn_prefix)-1, suffix_length=sizeof(ec530_suffix)-1;
+    const size_t prefix_length=sizeof(spawn_prefix)-1, suffix_length=sizeof(model_suffix)-1;
     uint64_t length=U64(m,0x10);
     if (!id || U8(m,0x616)!=25 || length<=prefix_length+suffix_length || length>prefix_length+suffix_length+20)
         return NULL;
@@ -127,36 +122,29 @@ static float vertical(float y,float z,float angle) {
     return y*cosf(angle)-z*sinf(angle);
 }
 
-struct RigPoint { float y,z; };
-struct DigRig {
-    uint32_t version;
-    float boom_min,boom_max,bucket_min,bucket_max;
-    struct RigPoint pivot,boom,arm,tooth,heel;
-    float edge_bind_pitch;
-};
-_Static_assert(sizeof(struct DigRig)==64,"Unexpected EC530EL Dig Assist rig layout");
+/* Native EX-76 pins in the sagittal plane. The EC530EL's central tooth tip
+   follows the native EX-76 lip envelope at (2.65430,5.52019). Its working face to tip vector
+   has its resting pitch measured from the floor edge of the exported bucket. */
+static const float pivot_y=2.499845f, pivot_z=.032649f;
+static const float boom_y=.104435f, boom_z=7.747815f;
+static const float arm_y=-2.054904f, arm_z=-2.908890f;
+static const float tooth_y=2.104928f, tooth_z=.648619f;
+static const float edge_bind_pitch=.354f;
 
-/* The released boom and bucket share the native EX-76 motion envelope. The
-   machine's central tooth and heel provide the cutting face reference. */
-static const struct DigRig released_rig={
-    1,-.87f,.45f,-3.05f,.15f,
-    {2.499845f,.032649f},{.104435f,7.747815f},{-2.054904f,-2.908890f},
-    {2.104928f,.648619f},{1.5296f,-.9046f},.354f,
-};
-
-static float floor_offset(const struct DigRig *rig,float pitch) {
-    return fminf(vertical(rig->tooth.y,rig->tooth.z,pitch),vertical(rig->heel.y,rig->heel.z,pitch));
+static float floor_offset(float pitch) {
+    const float heel_y=1.5296f, heel_z=-.9046f;
+    return fminf(vertical(tooth_y,tooth_z,pitch),vertical(heel_y,heel_z,pitch));
 }
 
-static float cutting_height(const struct DigRig *rig,float root_y,float slope,float boom,float stick,float bucket) {
-    return root_y+vertical(rig->pivot.y,rig->pivot.z,slope)+vertical(rig->boom.y,rig->boom.z,slope+boom)
-        +vertical(rig->arm.y,rig->arm.z,slope+boom+stick)+floor_offset(rig,slope+boom+stick+bucket);
+static float cutting_height(float root_y,float slope,float boom,float stick,float bucket) {
+    return root_y+vertical(pivot_y,pivot_z,slope)+vertical(boom_y,boom_z,slope+boom)
+        +vertical(arm_y,arm_z,slope+boom+stick)+floor_offset(slope+boom+stick+bucket);
 }
 
-static float solve_boom(const struct DigRig *rig,float grade,float root,float slope,float initial,float stick,float bucket_pitch) {
-    float target=grade-root-vertical(rig->pivot.y,rig->pivot.z,slope)-floor_offset(rig,bucket_pitch);
-    float y=rig->boom.y+vertical(rig->arm.y,rig->arm.z,stick);
-    float z=rig->boom.z+rig->arm.y*sinf(stick)+rig->arm.z*cosf(stick);
+static float solve_boom(float grade,float root,float slope,float initial,float stick,float bucket_pitch) {
+    float target=grade-root-vertical(pivot_y,pivot_z,slope)-floor_offset(bucket_pitch);
+    float y=boom_y+vertical(arm_y,arm_z,stick);
+    float z=boom_z+arm_y*sinf(stick)+arm_z*cosf(stick);
     float a=initial+slope;
     for (int i=0;i<4;++i) {
         float derivative=-y*sinf(a)-z*cosf(a);
@@ -171,17 +159,14 @@ static unsigned signed_value(float value) {
     return magnitude|((value<0 && magnitude)?BIT(8):0);
 }
 
-static void publish(struct Control *s,const struct DigRig *rig,enum Status status) {
+static void publish(struct Control *s,enum Status status) {
     unsigned delta=s->enabled?signed_value((s->height-s->grade)*100):0;
-    float angle=remainderf(rig->edge_bind_pitch-s->pitch,3.141592654f);
-    float saved=remainderf(rig->edge_bind_pitch-s->saved_pitch,3.141592654f);
+    float angle=remainderf(edge_bind_pitch-s->pitch,3.141592654f);
+    float saved=remainderf(edge_bind_pitch-s->saved_pitch,3.141592654f);
     unsigned word=signed_value(angle*57.2957795f)|(delta<<9)|((unsigned)status<<18);
     if (s->enabled) word|=signed_value(saved*57.2957795f)<<21;
     s->previous_status=status;
     InterlockedExchange(&s->screen,(LONG)word);
-#ifdef EC530_MIRRORS
-    if (s->machine_kind==950) ec950_assist_sample((LONG)word);
-#endif
 }
 
 static void set_value(unsigned char *leaf,unsigned *length,unsigned char key,float value) {
@@ -251,10 +236,10 @@ static const void *merge(const unsigned char *input,unsigned char *scratch,
 /* Keep a reserve of boom/bucket flow for grade and pitch correction. A
    pull starts slowly while the cutting edge is being brought to the saved
    plane, then follows the stick within the available cylinder travel. */
-static float arm_for_grade(const struct DigRig *rig,float arm,float height_error,float b,float a,float slope,float root,
+static float arm_for_grade(float arm,float height_error,float b,float a,float slope,float root,
         float grade,float pitch,float boom_at_grade,int *limit) {
     float delta=copysignf(.075f,arm);
-    float ahead=solve_boom(rig,grade,root,slope,b,a+delta,pitch);
+    float ahead=solve_boom(grade,root,slope,b,a+delta,pitch);
     float pitch_now=pitch-a-boom_at_grade-slope;
     float pitch_ahead=pitch-(a+delta)-ahead-slope;
     float boom_change=fabsf(ahead-boom_at_grade)/fabsf(delta);
@@ -263,10 +248,10 @@ static float arm_for_grade(const struct DigRig *rig,float arm,float height_error
     float recovery=clamp((.22f-height_error)/.15f,0,1)
         *clamp((height_error+.105f)/.07f,0,1);
     float room=1.0f;
-    if (ahead<boom_at_grade) room=fminf(room,clamp((boom_at_grade-rig->boom_min)/.065f,0,1));
-    if (ahead>boom_at_grade) room=fminf(room,clamp((rig->boom_max-boom_at_grade)/.065f,0,1));
-    if (pitch_ahead<pitch_now) room=fminf(room,clamp((pitch_now-rig->bucket_min)/.085f,0,1));
-    if (pitch_ahead>pitch_now) room=fminf(room,clamp((rig->bucket_max-pitch_now)/.085f,0,1));
+    if (ahead<boom_at_grade) room=fminf(room,clamp((boom_at_grade-boom_min)/.065f,0,1));
+    if (ahead>boom_at_grade) room=fminf(room,clamp((boom_max-boom_at_grade)/.065f,0,1));
+    if (pitch_ahead<pitch_now) room=fminf(room,clamp((pitch_now-bucket_min)/.085f,0,1));
+    if (pitch_ahead>pitch_now) room=fminf(room,clamp((bucket_max-pitch_now)/.085f,0,1));
     *limit|=room<.15f;
     /* When cutting above grade, allow a slow peel even if the pile
        prevents the boom from lining up before the material moves. */
@@ -302,30 +287,14 @@ static void survey_yard(const unsigned char *ctx,struct Control *s,const unsigne
     InterlockedIncrement(&survey->revision);
 }
 
-static const void *assisted_input(const unsigned char *ctx,const unsigned char *input,
-        struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig,
-        const char *machine_suffix,unsigned machine_kind) {
-    const unsigned char *m=selected_machine(ctx,machine_suffix);
+__declspec(dllexport) const void *ec530_input(const unsigned char *ctx,const unsigned char *input,
+        struct Control *s,unsigned char *scratch,unsigned test,float dt) {
+    const unsigned char *m=selected_machine(ctx);
     if (!m || !input) {
-        if (machine_kind==950) ec950_audio_off();
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         if (!(test&TEST_ENABLED)) ec530_panel_hide();
-        publish(s,rig,OFF);
+        publish(s,OFF);
         return input;
-    }
-    if (s->machine_kind!=machine_kind) {
-        s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
-        s->ticks=0;
-        s->stick_rate=0;
-        s->machine_kind=(uint16_t)machine_kind;
-        ec530_panel_hide();
-    }
-    if (machine_kind==950 && !(test&TEST_ENABLED)) {
-        float demand=0;
-        for (unsigned char key=BOOM_UP;key<=DUMP;++key)
-            if (key!=RECALL_BUTTON && key!=PANEL_BUTTON)
-                demand=fmaxf(demand,action(input,key));
-        ec950_audio_update(demand,fmaxf(action(input,9),action(input,10)));
     }
     struct Survey *survey=(struct Survey *)((unsigned char *)s+0x380);
     if ((test&8) && !survey->fixture_set) {
@@ -333,7 +302,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         unsigned char *fixture=(unsigned char *)m;
         const float arm=-1.68f, pitch=-2.74f, swing=-1.570796327f;
         const float slope=-F32(m,0x5a8);
-        const float fill=solve_boom(rig,0.0f,F32(m,0x598),slope,-.17f,arm,pitch);
+        const float fill=solve_boom(0.0f,F32(m,0x598),slope,-.17f,arm,pitch);
         *(float *)(fixture+0x5c8)=fill;
         *(float *)(fixture+0x5d4)=arm;
         *(float *)(fixture+0x5d8)=pitch-fill-arm-slope;
@@ -345,14 +314,14 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     float root=F32(m,0x598);
     if (!isfinite(b+a+k+slope+root) || fabsf(b+a+k+slope)>12 || fabsf(root)>20000) return input;
     float pitch=b+a+k+slope;
-    float height=cutting_height(rig,root,slope,b,a,k);
+    float height=cutting_height(root,slope,b,a,k);
     float step=isfinite(dt)?clamp(dt,.01f,.05f):.0333f;
     float velocity=s->ticks?clamp((a-s->previous_stick)/step,-1.5f,1.5f):0;
     s->stick_rate=.60f*s->stick_rate+.40f*velocity;
     s->previous_stick=a;
     ++s->ticks;
 #ifdef EC530_MIRRORS
-    if (machine_kind==530 && !(test&TEST_ENABLED)) ec530_mirror_sample(ctx,m,s->ticks);
+    ec530_mirror_sample(ctx,m,s->ticks);
 #endif
     if (test&8) survey_yard(ctx,s,m);
     s->height=height; s->pitch=pitch; s->boom=b; s->stick=a; s->bucket=k;
@@ -365,7 +334,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     int show_screen=!(test&TEST_ENABLED) && (action(input,PANEL_BUTTON)>.12f ||
         ec530_panel_take_hotkey() || (ctrl && (GetAsyncKeyState('M')&0x8000)));
     if (show_screen && !s->was_screen_button && !ec530_panel_visible() && focus)
-        ec530_panel_toggle(GetForegroundWindow(),&s->screen,machine_kind==950);
+        ec530_panel_toggle(GetForegroundWindow(),&s->screen);
     s->was_screen_button=show_screen;
     LONG panel_keys=ec530_panel_take_command();
     int recall=action(input,RECALL_BUTTON)>.12f || (test&TEST_RECALL_PAD)!=0
@@ -388,42 +357,42 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     if (panel_keys&PANEL_RECALL) s->panel_recall=s->enabled;
     recall|=s->panel_recall;
     if (ec530_panel_visible()) {
-        publish(s,rig,s->enabled?(s->needs_recall?SAVED_ANGLE:READY):OFF);
+        publish(s,s->enabled?(s->needs_recall?SAVED_ANGLE:READY):OFF);
         memcpy(scratch,input,INPUT_BYTES);
         memset(scratch+DIGITAL_ROOT,0,0x60);
         return scratch;
     }
-    if (!s->enabled) { publish(s,rig,OFF); return input; }
+    if (!s->enabled) { publish(s,OFF); return input; }
     if (action(input,CURL)>.12f || action(input,DUMP)>.12f) {
         s->needs_recall=1;
         s->panel_recall=0;
         ++s->manual_ticks;
-        publish(s,rig,MANUAL);
+        publish(s,MANUAL);
         return input;
     }
     for (unsigned char key=11;key<=19;++key) {
-        if (action(input,key)>.12f) { publish(s,rig,STANDBY); return input; }
+        if (action(input,key)>.12f) { publish(s,STANDBY); return input; }
     }
     float arm=action(input,STICK_IN)-action(input,STICK_OUT);
     int moving=fabsf(arm)>.10f;
     int boom_manual=action(input,BOOM_UP)>.12f || action(input,BOOM_DOWN)>.12f;
     int run_grade=(moving || s->previous_status==GRADE || s->previous_status==LIMIT)
         && !boom_manual && !s->needs_recall && !recall;
-    if (s->needs_recall && !recall) { publish(s,rig,SAVED_ANGLE); return input; }
-    if (!recall && !run_grade) { publish(s,rig,boom_manual?MANUAL:READY); return input; }
+    if (s->needs_recall && !recall) { publish(s,SAVED_ANGLE); return input; }
+    if (!recall && !run_grade) { publish(s,boom_manual?MANUAL:READY); return input; }
 
     float requested_k=s->saved_pitch-a-b-slope;
-    float target_k=clamp(requested_k,rig->bucket_min,rig->bucket_max);
+    float target_k=clamp(requested_k,bucket_min,bucket_max);
     float e_k=target_k-k;
     float boom_command=0, bucket_command=0, feed_boom=0, applied_arm=arm;
     int limit=fabsf(requested_k-target_k)>pitch_tolerance;
     if (run_grade) {
-        float desired_b=solve_boom(rig,s->grade,root,slope,b,a,s->saved_pitch);
-        if (!isfinite(desired_b)) { publish(s,rig,STANDBY); return input; }
-        s->boom_target=clamp(desired_b,rig->boom_min,rig->boom_max);
-        if (moving) applied_arm=arm_for_grade(rig,arm,height-s->grade,b,a,slope,root,s->grade,s->saved_pitch,desired_b,&limit);
-        float future_b=solve_boom(rig,s->grade,root,slope,s->boom_target,a+s->stick_rate*.12f,s->saved_pitch);
-        feed_boom=(clamp(future_b,rig->boom_min,rig->boom_max)-s->boom_target)/.12f;
+        float desired_b=solve_boom(s->grade,root,slope,b,a,s->saved_pitch);
+        if (!isfinite(desired_b)) { publish(s,STANDBY); return input; }
+        s->boom_target=clamp(desired_b,boom_min,boom_max);
+        if (moving) applied_arm=arm_for_grade(arm,height-s->grade,b,a,slope,root,s->grade,s->saved_pitch,desired_b,&limit);
+        float future_b=solve_boom(s->grade,root,slope,s->boom_target,a+s->stick_rate*.12f,s->saved_pitch);
+        feed_boom=(clamp(future_b,boom_min,boom_max)-s->boom_target)/.12f;
         float error_b=s->boom_target-b;
         limit|=fabsf(desired_b-s->boom_target)>.012f;
         if (moving || fabsf(height-s->grade)>height_tolerance)
@@ -436,48 +405,17 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     if (recall) {
         ++s->recall_ticks;
         if (!limit && fabsf(e_k)<.025f && !moving) s->needs_recall=s->panel_recall=0;
-        publish(s,rig,limit?LIMIT:RECALL);
+        publish(s,limit?LIMIT:RECALL);
     } else {
         ++s->grade_ticks;
-        publish(s,rig,limit?LIMIT:(moving || boom_command || bucket_command?GRADE:READY));
+        publish(s,limit?LIMIT:(moving || boom_command || bucket_command?GRADE:READY));
     }
     int govern_arm=run_grade && moving && fabsf(applied_arm-arm)>.0001f;
     if (boom_command==0 && bucket_command==0 && !govern_arm) return input;
     const void *assisted=merge(input,scratch,boom_command,bucket_command,govern_arm,applied_arm);
-    if (!assisted) { publish(s,rig,STANDBY); return input; }
+    if (!assisted) { publish(s,STANDBY); return input; }
     s->arm_command=applied_arm;
     s->boom_command=boom_command;
     s->bucket_command=bucket_command;
     return assisted;
 }
-
-__declspec(dllexport) const void *ec530_input(const unsigned char *ctx,const unsigned char *input,
-        struct Control *s,unsigned char *scratch,unsigned test,float dt) {
-    return assisted_input(ctx,input,s,scratch,test,dt,&released_rig,ec530_suffix,530);
-}
-
-__declspec(dllexport) const void *ec530_input_with_rig(const unsigned char *ctx,const unsigned char *input,
-        struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig) {
-    return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
-                          ec530_suffix,530);
-}
-
-
-#ifdef EC530_MIRRORS
-__declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *ctx,const unsigned char *input,
-        struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig,
-        const struct CameraConfig *cameras) {
-    const unsigned char *ec950=selected_machine(ctx,ec950_suffix);
-    if (ec950 && !(test&TEST_ENABLED)) ec950_camera_sample(ctx,ec950,&cameras->ec950_rear);
-    if (ec950) {
-        const struct DigRig *large=(const struct DigRig *)((const unsigned char *)cameras+sizeof(*cameras));
-        if (large->version==1)
-            return assisted_input(ctx,input,s,scratch,test,dt,large,ec950_suffix,950);
-        return input;
-    }
-    ec950_audio_off();
-    if (!cameras->ec530_enabled) return input;
-    return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
-                          ec530_suffix,530);
-}
-#endif

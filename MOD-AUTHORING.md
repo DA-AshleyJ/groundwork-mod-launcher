@@ -45,7 +45,11 @@ Open **Mods → Build mod…**. Choose the source type, browse to your file or f
 - **Map export folder** → choose the folder that directly contains `manifest.json`, `project.json` and the terrain files. The builder recalculates the export content hash. If you already have a complete `.groundwork-simulator-map` archive, import it directly.
 - **Placement or tool manifest (JSON)** → choose your [placement manifest](#complete-package-example) for an item, facility or prefab, or a Scripts / Tools manifest. To run a stand-alone script, use **Install from file** under **Scripts / Tools**.
 
-After a successful build, use **Show file** on the library row to locate the distributable package. Switch to **Play** to choose the map and review **Session mods**. Use an empty slot for a new test. For existing saves, restore their map and package selection before opening them.
+After a successful build, use **Show file** on the library row to locate the distributable package. Share the package you tested. Players import it from **Mods** and pick the worksite, enabled packages and save slot in **Play**. The Windows launcher carries the runtime builder, so players can use its normal workflow without installing Python.
+
+Keep the manifest ID stable when updating a published mod. Allocate a separate dealer identity for a new vehicle and test it alongside the stock model in a separate save slot. Check purchase, save and reload with the same enabled packages. Use **View saves** to copy a compatible existing slot when adding a vehicle mod.
+
+Distribute the validated mod package on its own, or use `package-windows.ps1` after `build.ps1` to ship one archive with the native launcher and the same importable packages. Pass `-Package` with the files to include and `-Output` with the Windows ZIP path. The script validates each package with the bundled builder and writes a SHA-256 checksum.
 
 The Windows launcher bundles the packer. Check the [game build and vehicle runtime prerequisites](README.md#runtime-support) before playtesting. The CLI examples below cover batch builds and optional payloads such as audio and dealer artwork.
 

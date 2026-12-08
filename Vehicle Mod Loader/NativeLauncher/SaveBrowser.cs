@@ -44,7 +44,7 @@ namespace GroundworkLauncher {
         }
 
         private string ResolveSaveProfile(string source, bool steam01410, bool stagedMap, Mod map,
-                List<Mod> placements, List<Mod> vehicles, bool previousMap = false) {
+                List<Mod> placements, List<Mod> vehicles) {
             string profile = null;
             if (stagedMap) {
                 string stock = Path.Combine(source, "assets", "maps", "main-map.groundwork-simulator-map");
@@ -52,7 +52,7 @@ namespace GroundworkLauncher {
                 string slug = MapPlacements.Slug(selected);
                 var overlays = placements.Where(p => p.MapTarget == slug)
                     .OrderBy(p => p.Category, StringComparer.Ordinal).ThenBy(p => p.Id, StringComparer.Ordinal);
-                profile = MapSaveProfile(stock, selected, overlays, vehicles, steam01410, previousMap);
+                profile = MapSaveProfile(stock, selected, overlays, vehicles, steam01410);
             }
             if (vehicles.Count == 0) return profile ?? "groundwork-simulator";
             var args = new List<string> {"--project", Project, "--save-profile-only"};
@@ -128,21 +128,11 @@ namespace GroundworkLauncher {
         internal static void CopyVehicleSlot(string previousFolder, int sourceSlot, string destinationFolder,
                 int destinationSlot, Dictionary<string,string> before, Dictionary<string,string> after, string stockMap,
                 string sessionMap = null) {
-            CopyVehicleSlotCore(previousFolder, sourceSlot, destinationFolder, destinationSlot,
-                before, after, stockMap, sessionMap, null, null);
-        }
-
-        static void CopyVehicleSlotCore(string previousFolder, int sourceSlot, string destinationFolder,
-                int destinationSlot, Dictionary<string,string> before, Dictionary<string,string> after, string stockMap,
-                string sessionMap, string removedKey, Action<string,string> transform, bool preserveCargo = false) {
             if (sourceSlot < 1 || sourceSlot > 10 || destinationSlot < 1 || destinationSlot > 10 ||
                     String.Equals(Path.GetFullPath(previousFolder), Path.GetFullPath(destinationFolder), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Choose separate source and destination profiles.");
-            if (removedKey == null && before.Keys.Any(key => !after.ContainsKey(key)))
+            if (before.Keys.Any(key => !after.ContainsKey(key)))
                 throw new InvalidDataException("The destination must keep every previous vehicle mod.");
-            if (removedKey != null && (!before.ContainsKey(removedKey) ||
-                    !new HashSet<string>(before.Keys.Where(key => key != removedKey)).SetEquals(after.Keys)))
-                throw new InvalidDataException("This copy must keep every other package from the selected save.");
             string oldName = "slot-" + sourceSlot.ToString("00");
             string newName = "slot-" + destinationSlot.ToString("00");
             string extension = ".groundwork-simulator";
@@ -164,7 +154,7 @@ namespace GroundworkLauncher {
             if (stockMap != null) {
                 var path = Regex.Match(entry.Value, @"(?m)^\s*map_package:\s*""(?<path>(?:[^""\\]|\\.)*)"",");
                 string recordedMap = path.Success ? ReadRonText(path.Groups["path"].Value) : "";
-                if (!File.Exists(recordedMap) || !SameSaveMap(Hash(recordedMap), Hash(stockMap)))
+                if (!File.Exists(recordedMap) || !String.Equals(Hash(recordedMap), Hash(stockMap), StringComparison.Ordinal))
                     throw new IOException("This save uses a different map. Select its matching worksite first.");
             }
             var number = entry.Groups["slot"];
@@ -196,37 +186,24 @@ namespace GroundworkLauncher {
                 bool movedSave = false, movedReceipt = false;
                 var movedCargo = new List<string>();
                 try {
-                    using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                    using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    using (var output = new FileStream(stagedSave, FileMode.CreateNew)) {
                         if (input.Length == 0) throw new IOException("The source save is empty.");
-                        if (transform != null) transform(source, stagedSave);
-                        else using (var output = new FileStream(stagedSave, FileMode.CreateNew)) input.CopyTo(output);
+                        input.CopyTo(output);
                     }
                     File.WriteAllText(stagedIndex, original.Insert(header.Index+header.Length,"\n"+newEntry), new System.Text.UTF8Encoding(false));
                     string stagedReceipt = Path.Combine(stage,"receipt");
                     File.WriteAllText(stagedReceipt,json.Serialize(after), new System.Text.UTF8Encoding(false));
                     var cargoFiles = Directory.GetFiles(previousFolder, oldName + extension + ".tipper-cargo-*.dat");
-                    string oldCargoHash = null, newCargoHash = null;
-                    if (transform != null && cargoFiles.Length != 0) {
-                        string sourceHash = Hash(source);
-                        if (cargoFiles.Any(file => file.EndsWith(sourceHash + ".dat", StringComparison.OrdinalIgnoreCase))) {
-                            string updatedHash = Hash(stagedSave);
-                            if (updatedHash != sourceHash) {
-                                if (!preserveCargo)
-                                    throw new IOException("This checkpoint has an active companion cargo file. The original was kept.");
-                                oldCargoHash = sourceHash;
-                                newCargoHash = updatedHash;
-                            }
-                        }
+                    foreach (string cargo in cargoFiles) {
+                        string name = newName + Path.GetFileName(cargo).Substring(oldName.Length);
+                        File.Copy(cargo, Path.Combine(stage, name));
                     }
-                    for (int i = 0; i < cargoFiles.Length; i++)
-                        File.Copy(cargoFiles[i], Path.Combine(stage, "cargo-" + i.ToString(CultureInfo.InvariantCulture)));
                     if (hadIndex && original != File.ReadAllText(index)) throw new IOException("The destination changed during the copy.");
-                    for (int i = 0; i < cargoFiles.Length; i++) {
-                        string name = newName + Path.GetFileName(cargoFiles[i]).Substring(oldName.Length);
-                        if (oldCargoHash != null && name.EndsWith(oldCargoHash + ".dat", StringComparison.OrdinalIgnoreCase))
-                            name = name.Substring(0, name.Length - oldCargoHash.Length - 4) + newCargoHash + ".dat";
+                    foreach (string cargo in cargoFiles) {
+                        string name = newName + Path.GetFileName(cargo).Substring(oldName.Length);
                         string destination = Path.Combine(destinationFolder, name);
-                        File.Move(Path.Combine(stage, "cargo-" + i.ToString(CultureInfo.InvariantCulture)), destination);
+                        File.Move(Path.Combine(stage, name), destination);
                         movedCargo.Add(destination);
                     }
                     File.Move(stagedSave,target); movedSave = true;
@@ -243,38 +220,6 @@ namespace GroundworkLauncher {
                     Directory.Delete(stage);
                 }
             }
-        }
-
-        internal static bool CanRemoveFromSave(Mod mod) {
-            return mod.Category == "Vehicles" && (mod.Id == "volvo-l120h" ||
-                mod.Id == "volvo-ec530el" || mod.Id == "scania-xt-6x4");
-        }
-
-        internal int CopyWithoutVehicleMod(Settings settings, Mod map, List<Mod> placements, bool staged,
-                List<Mod> vehicles, Mod dial, int sourceSlot, Mod target) {
-            if (!CanRemoveFromSave(target) || !vehicles.Any(mod => Key(mod) == Key(target)))
-                throw new InvalidDataException("Select a supported vehicle mod used in this save.");
-            var game = CompatibleGame(settings, allowSteam01410: true);
-            if (Hash(Path.Combine(game,"game.exe")) != Steam01410)
-                throw new InvalidDataException("Removing a vehicle from a copy requires Steam Groundwork 0.1.4.10.");
-
-            var reduced = vehicles.Where(mod => Key(mod) != Key(target)).ToList();
-            string before = PreviewSaveProfile(settings, false, staged, map, placements, vehicles);
-            string after = PreviewSaveProfile(settings, false, staged, map, placements, reduced);
-            var empty = ReadSaveSlots(after).FirstOrDefault(row => !row.Exists);
-            if (empty == null) throw new IOException("There is no empty slot for this mod selection.");
-            string sourceFolder = Path.Combine(saves,before,before,"data","saves","slots");
-            string destinationFolder = Path.Combine(saves,after,after,"data","saves","slots");
-            string stockMap = Path.Combine(game,"assets","maps","main-map.groundwork-simulator-map");
-            string sessionMap = stockMap;
-            if (staged) {
-                string runtime = PrepareCurrentMap(settings,map,placements,reduced,dial,preserveStockIdentity: map == null);
-                sessionMap = Path.Combine(Path.GetDirectoryName(runtime),"assets","maps","main-map.groundwork-simulator-map");
-            }
-            CopyVehicleSlotCore(sourceFolder,sourceSlot,destinationFolder,empty.Slot,VehicleSelection(vehicles),
-                VehicleSelection(reduced),staged ? null : stockMap,sessionMap,Key(target),
-                (source,copy) => CallBuilder("--project",Project,"--copy-without-vehicle-mod",source,copy,target.Id));
-            return empty.Slot;
         }
 
         internal string BackupSave(string profile, int slot) {
@@ -302,7 +247,7 @@ namespace GroundworkLauncher {
 
         internal sealed class CopySource {
             public SaveSummary Save;
-            public string Profile, Folder, Destination, StockMap, WorksiteUpgrade;
+            public string Profile, Folder, Destination, StockMap;
             public Dictionary<string,string> Previous;
             public override string ToString() {
                 string owners = Previous.Count == 0 ? "No vehicle mods" : String.Join(", ", Previous.Values.OrderBy(s => s));
@@ -316,19 +261,17 @@ namespace GroundworkLauncher {
             bool fixedDealerIds = Hash(Path.Combine(game, "game.exe")) == Steam01410;
             var enabled = vehicles.ToDictionary(Key, StringComparer.Ordinal);
             var profiles = new Dictionary<string,string>(StringComparer.Ordinal);
-            bool previousMapAvailable = fixedDealerIds && staged && placements.Count == 0 && HasPreviousMapVersion(map);
-            Func<List<Mod>,bool,string> profileFor = (parts, previousMap) => {
-                string key = (previousMap ? "previous\n" : "") + String.Join("\n", parts.Select(Key).OrderBy(k => k,StringComparer.Ordinal));
+            Func<List<Mod>,string> profileFor = parts => {
+                string key = String.Join("\n", parts.Select(Key).OrderBy(k => k,StringComparer.Ordinal));
                 string profile;
                 if (!profiles.TryGetValue(key,out profile)) {
-                    profile = ResolveSaveProfile(game,fixedDealerIds,staged,map,placements,parts,previousMap);
+                    profile = ResolveSaveProfile(game,fixedDealerIds,staged,map,placements,parts);
                     profiles.Add(key,profile);
                 }
                 return profile;
             };
-            string target = profileFor(vehicles, false);
-            var baseProfiles = new HashSet<string>(StringComparer.Ordinal) { profileFor(new List<Mod>(), false) };
-            if (previousMapAvailable) baseProfiles.Add(profileFor(new List<Mod>(), true));
+            string target = profileFor(vehicles);
+            string baseProfile = profileFor(new List<Mod>());
             string targetFolder = Path.Combine(saves,target,target,"data","saves","slots");
             var choices = new List<CopySource>();
             string mapPath = map == null ? Path.Combine(game,"assets","maps","main-map.groundwork-simulator-map") : map.File;
@@ -343,13 +286,12 @@ namespace GroundworkLauncher {
                 if (profile == target || !Regex.IsMatch(profile, @"\A(?:gws-map-[0-9a-f]{12}|groundwork-simulator)\z")) continue;
                 bool stock = profile == "groundwork-simulator";
                 if (stock && placements.Count != 0 && (!fixedDealerIds || map != null)) continue;
-                if (!stock && !baseProfiles.Contains(profile) && !fixedDealerIds) continue;
+                if (!stock && profile != baseProfile && !fixedDealerIds) continue;
                 string folder = Path.Combine(root,profile,"data","saves","slots");
                 if (!File.Exists(Path.Combine(folder,"slots.ron"))) continue;
                 foreach (var row in ReadSaveSlots(profile).Where(s => s.Exists)) {
                     string receipt = Path.Combine(folder,"slot-"+row.Slot.ToString("00")+".groundwork-simulator.launcher-mods.json");
                     var before = new Dictionary<string,string>();
-                    bool previousMap = previousMapAvailable && profile == profileFor(new List<Mod>(), true);
                     if (File.Exists(receipt)) {
                         try { before = Json.Deserialize<Dictionary<string,string>>(File.ReadAllText(receipt)); }
                         catch (ArgumentException) { continue; }
@@ -358,20 +300,13 @@ namespace GroundworkLauncher {
                                 before.Keys.Any(k => !enabled.ContainsKey(k))) continue;
                         if (!fixedDealerIds) continue;
                         var previousVehicles = before.Keys.Select(k => enabled[k]).ToList();
-                        previousMap = previousMapAvailable && profile == profileFor(previousVehicles, true);
-                        if (!previousMap && previousMapAvailable && !String.IsNullOrEmpty(row.MapPackage) &&
-                                Path.IsPathRooted(row.MapPackage) && File.Exists(row.MapPackage))
-                            previousMap = mapHash(row.MapPackage) == PreviousHighFell;
-                        if (profile != profileFor(previousVehicles, false) &&
-                                !previousMap &&
-                                (map != null || placements.Count == 0 ||
+                        if (profile != profileFor(previousVehicles) && (map != null || placements.Count == 0 ||
                                 profile != ResolveSaveProfile(game, true, false, null, new List<Mod>(), previousVehicles))) continue;
-                    } else if (!stock && !baseProfiles.Contains(profile)) continue;
+                    } else if (!stock && profile != baseProfile) continue;
                     if (stock && (String.IsNullOrEmpty(row.MapPackage) || !Path.IsPathRooted(row.MapPackage) ||
-                            !File.Exists(row.MapPackage) || !SameSaveMap(mapHash(row.MapPackage), mapHash(mapPath)))) continue;
-                    if (stock && previousMapAvailable && mapHash(row.MapPackage) == PreviousHighFell) previousMap = true;
+                            !File.Exists(row.MapPackage) || mapHash(row.MapPackage) != mapHash(mapPath))) continue;
                     choices.Add(new CopySource {Save=row, Profile=profile, Folder=folder, Destination=targetFolder,
-                        Previous=before, StockMap=stock ? mapPath : null, WorksiteUpgrade=previousMap ? mapPath : null});
+                        Previous=before, StockMap=stock ? mapPath : null});
                 }
             }
             return choices.OrderByDescending(c => c.Save.LastSavedAt).ToList();
@@ -379,13 +314,6 @@ namespace GroundworkLauncher {
 
         internal void CopyVehicleSave(CopySource source, int slot, List<Mod> vehicles, string sessionMap) {
             BackupSave(source.Profile, source.Save.Slot);
-            if (source.WorksiteUpgrade != null) {
-                CopyVehicleSlotCore(source.Folder, source.Save.Slot, source.Destination, slot, source.Previous,
-                    VehicleSelection(vehicles), source.StockMap, sessionMap, null,
-                    (original, copy) => CallBuilder("--project", Project, "--copy-high-fell-update", original, copy,
-                        source.WorksiteUpgrade), preserveCargo: true);
-                return;
-            }
             CopyVehicleSlot(source.Folder,source.Save.Slot,source.Destination,slot,source.Previous,
                             VehicleSelection(vehicles),source.StockMap,sessionMap);
         }
@@ -577,32 +505,6 @@ namespace GroundworkLauncher {
             }
         }
 
-        Mod ChooseVehicleToRemove(IWin32Window owner, List<Mod> removable) {
-            using (var dialog = new Form { Text = "Copy a save without a mod", StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(475, 248), Padding = new Padding(16), BackColor = Sidebar, ForeColor = Ink,
-                FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
-                var layout = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
-                var detail = TextLabel("Choose a vehicle mod to remove from the copy. The launcher keeps your original save.", 10, Ink);
-                detail.MaximumSize = new Size(438,0);
-                var list = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
-                    DisplayMember = "Name", AccessibleName = "Vehicle mod to remove" };
-                list.Items.AddRange(removable.Cast<object>().ToArray());
-                list.SelectedIndex = 0;
-                var actions = Inline();
-                var cancel = Action("Cancel");
-                var copy = Action("Create copy", true);
-                cancel.DialogResult = DialogResult.Cancel;
-                copy.DialogResult = DialogResult.OK;
-                actions.Controls.AddRange(new Control[] {copy,cancel});
-                layout.Controls.Add(detail,0,0);
-                layout.Controls.Add(list,0,1);
-                layout.Controls.Add(actions,0,2);
-                dialog.Controls.Add(layout);
-                dialog.CancelButton = cancel;
-                return dialog.ShowDialog(owner) == DialogResult.OK ? list.SelectedItem as Mod : null;
-            }
-        }
-
         void ShowSaveSlots(string worksite, List<SaveSummary> saves, LauncherSelector selector) {
             using (var dialog = new Form { Text = "Saves · " + worksite, StartPosition = FormStartPosition.CenterParent,
                 ClientSize = new Size(790, 458), MinimumSize = new Size(665, 380), Padding = new Padding(18),
@@ -660,36 +562,6 @@ namespace GroundworkLauncher {
                     finally { if (!dialog.IsDisposed) actions.Enabled = rows.Enabled = true; }
                 };
                 actions.Controls.Add(backup);
-                var removable = vehicles.Where(Store.CanRemoveFromSave).ToList();
-                if (removable.Count > 0 && site.Kind != WorksiteKind.Legacy) {
-                    var remove = Action("Copy without mod…");
-                    remove.Enabled = saves[selectedRow].Exists;
-                    rows.SelectionChanged += delegate {
-                        remove.Enabled = rows.CurrentRow != null && saves[rows.CurrentRow.Index].Exists;
-                    };
-                    remove.Click += async delegate {
-                        if (rows.CurrentRow == null) return;
-                        int sourceSlot = saves[rows.CurrentRow.Index].Slot;
-                        var target = ChooseVehicleToRemove(dialog, removable);
-                        if (target == null) return;
-                        actions.Enabled = rows.Enabled = false;
-                        var dial = DialFor(site);
-                        try {
-                            int destination = await Task.Run(() => store.CopyWithoutVehicleMod(settings,site.Map,
-                                placements,staged,vehicles,dial,sourceSlot,target));
-                            sessionSelections[Store.Key(target)] = false;
-                            var reducedSelector = SlotSelector(site,VehiclesFor(site));
-                            if (reducedSelector != null) SelectSaveSlot(reducedSelector,destination);
-                            ShowMessages("Save copy created", new[] {"Use slot " + destination.ToString("00") +
-                                " to play without " + target.Name + ". The original save stays with the original mod selection."});
-                            dialog.Close();
-                            PreloadSaves(true);
-                        } catch (Exception error) {
-                            if (!dialog.IsDisposed) ShowMessages("Could not remove the mod from this copy", new[] {error.Message});
-                        } finally { if (!dialog.IsDisposed) actions.Enabled = rows.Enabled = true; }
-                    };
-                    actions.Controls.Add(remove);
-                }
                 if (selector != null) {
                     var use = Action("Use this slot", true);
                     use.Click += delegate {
@@ -698,7 +570,7 @@ namespace GroundworkLauncher {
                         dialog.Close();
                     };
                     actions.Controls.Add(use);
-                    if (vehicles.Count > 0 || (staged && (site.Kind == WorksiteKind.Stock || Store.HasPreviousMapVersion(site.Map)))) {
+                    if (vehicles.Count > 0 || (staged && site.Kind == WorksiteKind.Stock)) {
                         var copy = Action("Use existing save…");
                         copy.Enabled = saves.Any(save => !save.Exists);
                         copy.Click += async delegate {

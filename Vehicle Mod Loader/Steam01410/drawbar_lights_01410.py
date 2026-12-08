@@ -1,11 +1,11 @@
-"""Register private trailer light layouts on Steam 0.1.4.10."""
+"""Register private drawbar and detachable-body light layouts on Steam 0.1.4.10."""
 
 from hashlib import sha256
 import json
 
-from runtime.man_drag_lamps import default_drag_lamp_layout
-from man_drawbar_01410 import compare_bytes, matching, numbered
-from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
+from man_drag_lamps import default_drag_lamp_layout
+from man_drawbar_01410 import compare_bytes, matching
+from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER
 
 TABLE_ADDRESS = 0xA00C510
 TABLE_SIZE = 0x280C
@@ -18,44 +18,19 @@ KEY_STOCK = bytes.fromhex("0fb64210c1e003")
 KEY_RESTART = 0x3C45F20
 
 
-def aggregate_lamp_layout():
-    # Lens centres in the sealed UK model after applying the chassis root
-    # translation (1.298 m) and its 180° yaw.
-    return [
-        {"kind": kind, "position": [side*x, y, z], "yaw_degrees": yaw if yaw != 90 else side*yaw,
-         "mount": "Body", "size": size}
-        for side in (-1, 1)
-        for kind, x, y, z, yaw, size in (
-            ("TailBrake", .625, .775, -3.571, 180, [.11, .11]),
-            ("TailBrake", .769, .775, -3.571, 180, [.11, .11]),
-            ("FrontMarker", 1.110, 1.520, 5.783, 0, [.11, .057]),
-            ("SideMarker", 1.081, .600, 1.398, 90, [.11, .034]),
-            ("SideMarker", 1.233, .970, -2.682, 90, [.11, .034]),
-            ("SideMarker", 1.233, .970, -.622, 90, [.11, .034]),
-            ("SideMarker", 1.233, .970, 3.398, 90, [.11, .034]),
-        )
-    ]
-
-
-def install(image, trailer_routes, embed, thunk, patch, rel, literal, *, man, aggregate):
+def install(image, trailer_routes, embed, thunk, patch, rel, literal):
     original = image.get_data(TABLE_ADDRESS, TABLE_SIZE)
     if sha256(original).hexdigest() != TABLE_SHA256:
         raise ValueError("Unexpected 0.1.4.10 trailer lamp table")
     stock = json.loads(original)
-    layouts = []
-    if man:
-        layouts.extend(((MAN_DRAWBAR, 0, default_drag_lamp_layout()), (MAN_TIPPER, 2, []), (MAN_FLATBED, 3, [])))
-    if aggregate:
-        layouts.append((UK, 1, aggregate_lamp_layout()))
-    routes = []
-    for offer, route_index, layout in layouts:
-        _, kind, _, path, _ = trailer_routes[route_index]
-        key = path.removeprefix(b"models/")
+    routes = [(offer, route[1], route[3].removeprefix(b"models/"))
+              for offer, route in zip((MAN_DRAWBAR, MAN_TIPPER, MAN_FLATBED),
+                                      (trailer_routes[i] for i in (0, 2, 3)), strict=True)]
+    for n, (_, _, key) in enumerate(routes):
         name = key.decode("ascii")
         if name in stock:
             raise ValueError("The private trailer lamp key is already assigned")
-        stock[name] = layout
-        routes.append((offer, kind, key))
+        stock[name] = default_drag_lamp_layout() if n == 0 else []
     payload = json.dumps(stock, separators=(",", ":"), allow_nan=False).encode("ascii")
     table = embed(payload)
     base = image.OPTIONAL_HEADER.ImageBase
@@ -77,19 +52,13 @@ def install(image, trailer_routes, embed, thunk, patch, rel, literal, *, man, ag
     for n, (offer, kind, key) in enumerate(routes):
         label = f"try_next_{n}"
         name = f"lamp_name_{n}"
-        if offer == UK:
-            # UK save records carry a numeric suffix just like the MAN trailers.
-            identity = numbered(compare_bytes, "qword ptr [rax+0x48]", "qword ptr [rax+0x50]",
-                                "rcx", UK.prefix, label, f"lamp_id_{n}_digit")
-        else:
-            identity = matching(compare_bytes, "rax", 0x48, 0x50, "rcx", (*offer.legacy, offer.prefix),
-                                f"lamp_match_{n}", label, f"lamp_id_{n}")
         tests.append(f"""
             cmp byte ptr [rdx+0x10], {kind}
             jne {label}
             cmp byte ptr [rax+0x230], {kind}
             jne {label}
-            {identity}
+            {matching(compare_bytes, 'rax', 0x48, 0x50, 'rcx', (*offer.legacy, offer.prefix),
+                      f'lamp_match_{n}', label, f'lamp_id_{n}')}
         lamp_match_{n}:
             lea rax, [rip+{name}]
             mov r12d, {len(key)}
