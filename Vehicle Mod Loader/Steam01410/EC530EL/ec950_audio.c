@@ -15,6 +15,7 @@
    excavator sound. No external recording or short repeating sample is used.
    The two independent noise sequences repeat only after many hours. */
 static volatile LONG requested_hydraulic,requested_slew,requested_active;
+static volatile LONG64 last_update_ms;
 static INIT_ONCE once=INIT_ONCE_STATIC_INIT;
 static struct {
     float rpm,gain,hydraulic,slew,combustion,pump,swing,exhaust,air,wander;
@@ -31,7 +32,17 @@ static float noise(uint32_t *state) {
 }
 
 void ec950_audio_render(int16_t *samples,size_t count) {
-    const int active=InterlockedCompareExchange(&requested_active,0,0)!=0;
+#ifndef EC950_AUDIO_TEST
+    const ULONGLONG now=GetTickCount64();
+    const ULONGLONG last=(ULONGLONG)InterlockedCompareExchange64(&last_update_ms,0,0);
+#endif
+    /* A paused game stops calling the controller. Fade the separate audio
+       device out rather than leaving the last engine demand sounding. */
+    const int active=InterlockedCompareExchange(&requested_active,0,0)!=0
+#ifndef EC950_AUDIO_TEST
+                     && last!=0 && now-last<500
+#endif
+                     ;
     if(!active && voice.gain<.0001f) {
         memset(samples,0,count*sizeof(*samples));
         return;
@@ -123,6 +134,7 @@ void ec950_audio_update(float hydraulic,float slew) {
     const float clamped_slew=fmaxf(0,fminf(1,slew));
     InterlockedExchange(&requested_hydraulic,(LONG)lrintf(clamped*1000));
     InterlockedExchange(&requested_slew,(LONG)lrintf(clamped_slew*1000));
+    InterlockedExchange64(&last_update_ms,(LONG64)GetTickCount64());
     InterlockedExchange(&requested_active,1);
     InitOnceExecuteOnce(&once,start,NULL,NULL);
 }
@@ -138,5 +150,6 @@ __declspec(dllexport) void ec950_audio_test_levels(float hydraulic,float slew,in
     InterlockedExchange(&requested_hydraulic,(LONG)lrintf(fmaxf(0,fminf(1,hydraulic))*1000));
     InterlockedExchange(&requested_slew,(LONG)lrintf(fmaxf(0,fminf(1,slew))*1000));
     InterlockedExchange(&requested_active,active);
+    InterlockedExchange64(&last_update_ms,(LONG64)GetTickCount64());
 }
 #endif
