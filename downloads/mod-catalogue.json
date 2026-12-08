@@ -88,9 +88,9 @@
       "name": "Blackridge Quarry",
       "category": "Maps",
       "file": "blackridge-quarry.groundwork-simulator-map",
-      "tag": "launcher-preview-22",
-      "sha256": "1766b026765c62da337a35aa4a5f8e16f88273615cea2e3ee3d0c017bc21258e",
-      "content": "1766b026765c62da337a35aa4a5f8e16f88273615cea2e3ee3d0c017bc21258e",
+      "tag": "blackridge-quarry-fuel-fix",
+      "sha256": "171bd7b55a10dbba3143b3c0c77f4b7e9708d18edfef62c80f9af3a9312354a7",
+      "content": "171bd7b55a10dbba3143b3c0c77f4b7e9708d18edfef62c80f9af3a9312354a7",
       "requires": []
     },
     {
