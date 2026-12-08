@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 import json
-from math import hypot
+from math import atan2, hypot
 from struct import Struct
 
 from excavator_rig import mapping, number, unique_keys
@@ -67,3 +67,26 @@ def read_ec530_rig(data):
         geometry.append(vector)
     edge_pitch = number(dig.get("bucket_edge_pitch_rad"), "bucket edge pitch", -1.57, 1.57)
     return EC530Rig(half_spacing, DigAssistRig(boom, bucket, *geometry, edge_pitch))
+
+
+def ec950_dig_assist(rig):
+    """Use the EC950EL's packaged pivots and cutting contour for grade control."""
+    pivots = rig["pivots"]
+    upper, boom, stick, tool = (pivots[name] for name in ("upper", "boom", "stick", "tool"))
+    links = rig["bucket_linkage"]
+    tooth = links["teeth_contact"]
+    contour = links["collision_contour"]
+    # The back corner at the first lower contour rise is the second contact
+    # point on the bucket's cutting face. It moves with the tool joint.
+    heel = min(contour, key=lambda point: abs(point[1] - (tool[1] - .09))
+               + abs(point[2] - (tool[2] - 1.84)))
+    local_tooth = (tooth[1] - tool[1], tooth[2] - tool[2])
+    local_heel = (heel[1] - tool[1], heel[2] - tool[2])
+    return DigAssistRig(
+        (-.87, .45), tuple(links["travel_rad"]),
+        (boom[1] - upper[1], boom[2] - upper[2]),
+        (stick[1] - boom[1], stick[2] - boom[2]),
+        (tool[1] - stick[1], tool[2] - stick[2]),
+        local_tooth, local_heel,
+        atan2(local_tooth[0] - local_heel[0], local_tooth[1] - local_heel[1]),
+    )

@@ -34,7 +34,8 @@ def initial_state(*,ec950=False):
     return data
 
 
-def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec950=None):
+def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec950=None,
+               ec950_rig=None):
     def symbol(name):
         return imports[name]-base
 
@@ -64,8 +65,10 @@ def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec
             pass_args.extend(('lea rax,[rip+dig_rig]','mov [rsp+0x30],rax'))
     if ec950:
         saved_rdx=0x68
+        from ec530_rig import ec950_dig_assist
         refs['camera_config']=embed(pack('<I9f',ec530,*ec950["rear_eye"],
-                                        *ec950["rear_forward"],*ec950["rear_up"]),4)
+                                        *ec950["rear_forward"],*ec950["rear_up"])
+                                    + ec950_dig_assist(ec950_rig).pack(),4)
         pass_args.extend(('lea rax,[rip+camera_config]','mov [rsp+0x38],rax'))
 
     render_exports=[]

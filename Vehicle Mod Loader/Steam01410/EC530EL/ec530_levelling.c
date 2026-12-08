@@ -9,6 +9,7 @@
 #ifdef EC530_MIRRORS
 #include "ec950_camera.h"
 void ec530_mirror_sample(const unsigned char *ctx,const unsigned char *m,unsigned ticks);
+void ec950_assist_sample(LONG word);
 #endif
 
 #define INPUT_BYTES 0x1220
@@ -44,6 +45,7 @@ struct Control {
     ULONGLONG next_pad_scan;
     uint32_t was_screen_button, panel_recall, grade_saved;
     float arm_command;
+    uint32_t machine_kind;
 };
 
 static float clamp(float x,float lo,float hi) {
@@ -175,6 +177,9 @@ static void publish(struct Control *s,const struct DigRig *rig,enum Status statu
     if (s->enabled) word|=signed_value(saved*57.2957795f)<<21;
     s->previous_status=status;
     InterlockedExchange(&s->screen,(LONG)word);
+#ifdef EC530_MIRRORS
+    if (s->machine_kind==950) ec950_assist_sample((LONG)word);
+#endif
 }
 
 static void set_value(unsigned char *leaf,unsigned *length,unsigned char key,float value) {
@@ -296,13 +301,21 @@ static void survey_yard(const unsigned char *ctx,struct Control *s,const unsigne
 }
 
 static const void *assisted_input(const unsigned char *ctx,const unsigned char *input,
-        struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig) {
-    const unsigned char *m=selected_machine(ctx,ec530_suffix);
+        struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig,
+        const char *machine_suffix,unsigned machine_kind) {
+    const unsigned char *m=selected_machine(ctx,machine_suffix);
     if (!m || !input) {
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         if (!(test&TEST_ENABLED)) ec530_panel_hide();
         publish(s,rig,OFF);
         return input;
+    }
+    if (s->machine_kind!=machine_kind) {
+        s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
+        s->ticks=0;
+        s->stick_rate=0;
+        s->machine_kind=machine_kind;
+        ec530_panel_hide();
     }
     struct Survey *survey=(struct Survey *)((unsigned char *)s+0x380);
     if ((test&8) && !survey->fixture_set) {
@@ -329,7 +342,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     s->previous_stick=a;
     ++s->ticks;
 #ifdef EC530_MIRRORS
-    ec530_mirror_sample(ctx,m,s->ticks);
+    if (!(test&TEST_ENABLED)) ec530_mirror_sample(ctx,m,s->ticks);
 #endif
     if (test&8) survey_yard(ctx,s,m);
     s->height=height; s->pitch=pitch; s->boom=b; s->stick=a; s->bucket=k;
@@ -342,7 +355,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     int show_screen=!(test&TEST_ENABLED) && (action(input,PANEL_BUTTON)>.12f ||
         ec530_panel_take_hotkey() || (ctrl && (GetAsyncKeyState('M')&0x8000)));
     if (show_screen && !s->was_screen_button && !ec530_panel_visible() && focus)
-        ec530_panel_toggle(GetForegroundWindow(),&s->screen);
+        ec530_panel_toggle(GetForegroundWindow(),&s->screen,machine_kind==950);
     s->was_screen_button=show_screen;
     LONG panel_keys=ec530_panel_take_command();
     int recall=action(input,RECALL_BUTTON)>.12f || (test&TEST_RECALL_PAD)!=0
@@ -430,12 +443,13 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
 
 __declspec(dllexport) const void *ec530_input(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt) {
-    return assisted_input(ctx,input,s,scratch,test,dt,&released_rig);
+    return assisted_input(ctx,input,s,scratch,test,dt,&released_rig,ec530_suffix,530);
 }
 
 __declspec(dllexport) const void *ec530_input_with_rig(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig) {
-    return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig);
+    return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
+                          ec530_suffix,530);
 }
 
 
@@ -444,8 +458,15 @@ __declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig,
         const struct CameraConfig *cameras) {
     const unsigned char *ec950=selected_machine(ctx,ec950_suffix);
-    if (ec950) ec950_camera_sample(ctx,ec950,&cameras->ec950_rear);
+    if (ec950 && !(test&TEST_ENABLED)) ec950_camera_sample(ctx,ec950,&cameras->ec950_rear);
+    if (ec950) {
+        const struct DigRig *large=(const struct DigRig *)((const unsigned char *)cameras+sizeof(*cameras));
+        if (large->version==1)
+            return assisted_input(ctx,input,s,scratch,test,dt,large,ec950_suffix,950);
+        return input;
+    }
     if (!cameras->ec530_enabled) return input;
-    return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig);
+    return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
+                          ec530_suffix,530);
 }
 #endif

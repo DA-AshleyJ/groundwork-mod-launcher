@@ -327,7 +327,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         from EC530EL.runtime_live import controller, display
 
         live = controller(base, excavator_rva, imports, embed, thunk, patch, rel, rig=ec530_rig,
-                          ec530=excavator, ec950=ec950_display)
+                          ec530=excavator, ec950=ec950_display, ec950_rig=ec950_rig)
         if excavator:
             witness["ec530_controller"] = live
         if ec950_display:

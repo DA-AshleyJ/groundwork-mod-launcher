@@ -46,6 +46,7 @@ static struct Scene {
     float arm_pose[3];
     const struct RearCamera *rear_camera;
     int payload, bucket_angle;
+    LONG assist_word;
     unsigned serial;
     struct YardTerrain soil;
     struct LooseSoil loose;
@@ -177,6 +178,12 @@ void ec530_mirror_sample(const unsigned char *ctx,const unsigned char *m,unsigne
 void ec950_camera_sample(const unsigned char *ctx,const unsigned char *m,const struct RearCamera *camera) {
     static unsigned ticks;
     sample_machine(ctx,m,++ticks,camera);
+}
+
+void ec950_assist_sample(LONG word) {
+    AcquireSRWLockExclusive(&mutex);
+    scene.assist_word=word;
+    ReleaseSRWLockExclusive(&mutex);
 }
 
 static float ground(const struct YardTerrain *s,float x,float z) {
@@ -514,6 +521,7 @@ static DWORD WINAPI mirror_worker(void *unused) {
 #ifdef EC530_REAR
     static uint32_t instrument[WIDTH*HEIGHT];
     int last_payload=-1,last_bucket_angle=999;
+    LONG last_assist_word=-1;
 #endif
     InitOnceExecuteOnce(&scenery_init,load_scenery,NULL,NULL);
     while(WaitForSingleObject(work_event,INFINITE)==WAIT_OBJECT_0) {
@@ -524,6 +532,7 @@ static DWORD WINAPI mirror_worker(void *unused) {
         snapshot.rear_camera=scene.rear_camera;
         snapshot.payload=scene.payload;
         snapshot.bucket_angle=scene.bucket_angle;
+        snapshot.assist_word=scene.assist_word;
         memcpy(snapshot.arm_pose,scene.arm_pose,sizeof(snapshot.arm_pose));
         snapshot.serial=scene.serial;
         copy_loose_soil(&snapshot.loose,&scene.loose);
@@ -537,10 +546,13 @@ static DWORD WINAPI mirror_worker(void *unused) {
         const struct Frame *old=&completed[active_buffer];
         next->rear_camera=snapshot.rear_camera;
         if (snapshot.rear_camera) {
-            if (snapshot.payload!=last_payload || snapshot.bucket_angle!=last_bucket_angle) {
-                draw_ec950_instrument(instrument,snapshot.payload,snapshot.bucket_angle);
+            if (snapshot.payload!=last_payload || snapshot.bucket_angle!=last_bucket_angle ||
+                snapshot.assist_word!=last_assist_word) {
+                draw_ec950_instrument(instrument,snapshot.payload,snapshot.bucket_angle,
+                                      snapshot.assist_word);
                 last_payload=snapshot.payload;
                 last_bucket_angle=snapshot.bucket_angle;
+                last_assist_word=snapshot.assist_word;
             }
             memcpy(next->images[0],instrument,sizeof(instrument));
         } else
