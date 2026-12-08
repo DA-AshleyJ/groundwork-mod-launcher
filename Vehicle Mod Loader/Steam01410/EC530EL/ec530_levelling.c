@@ -44,10 +44,11 @@ struct Control {
     float boom_target, boom_command, bucket_command, stick_rate, previous_stick;
     uint32_t previous_status, pad;
     ULONGLONG next_pad_scan;
-    uint32_t was_screen_button, panel_recall, grade_saved;
+    uint32_t was_screen_button, panel_recall;
+    uint16_t grade_saved, machine_kind;
     float arm_command;
-    uint32_t machine_kind;
 };
+_Static_assert(sizeof(struct Control)==112,"Control overlaps native resolver state");
 
 static float clamp(float x,float lo,float hi) {
     return fmaxf(lo,fminf(x,hi));
@@ -316,7 +317,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         s->ticks=0;
         s->stick_rate=0;
-        s->machine_kind=machine_kind;
+        s->machine_kind=(uint16_t)machine_kind;
         ec530_panel_hide();
     }
     if (machine_kind==950 && !(test&TEST_ENABLED)) {
@@ -351,7 +352,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     s->previous_stick=a;
     ++s->ticks;
 #ifdef EC530_MIRRORS
-    if (!(test&TEST_ENABLED)) ec530_mirror_sample(ctx,m,s->ticks);
+    if (machine_kind==530 && !(test&TEST_ENABLED)) ec530_mirror_sample(ctx,m,s->ticks);
 #endif
     if (test&8) survey_yard(ctx,s,m);
     s->height=height; s->pitch=pitch; s->boom=b; s->stick=a; s->bucket=k;
