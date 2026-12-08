@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 from urllib.error import HTTPError
@@ -34,8 +35,14 @@ def request(url, token, *, method="GET", payload=None, content_type="application
     }
     if payload is not None:
         headers["Content-Type"] = content_type
-    with urlopen(Request(url, data=payload, headers=headers, method=method), timeout=180) as response:
-        return json.load(response)
+    try:
+        with urlopen(Request(url, data=payload, headers=headers, method=method), timeout=180) as response:
+            return json.load(response)
+    except HTTPError as error:
+        if error.code == 404:
+            raise
+        detail = error.read(2048).decode("utf-8", errors="replace")
+        raise RuntimeError(f"GitHub returned HTTP {error.code}: {detail}") from error
 
 
 def main():
@@ -45,6 +52,8 @@ def main():
     parser.add_argument("notes", type=Path)
     parser.add_argument("assets", type=Path)
     args = parser.parse_args()
+    if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
+        raise ValueError("Pass the full 40-character target commit SHA")
     files = sorted(path for path in args.assets.iterdir() if path.is_file())
     if len(files) != 16:
         raise ValueError(f"Expected 16 release assets, found {len(files)}")
