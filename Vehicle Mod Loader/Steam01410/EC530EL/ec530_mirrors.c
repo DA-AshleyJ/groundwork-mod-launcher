@@ -279,6 +279,14 @@ static uint32_t soil_color(const struct YardTerrain *s,Vec p,float height) {
     /* Bank colour and normals come from the reflected live heightfield. */
     float relief=height-s->datum;
     uint32_t base=relief>.10f?0xff385e91:relief<-.09f?0xff3e516b:0xff4d7293;
+    if(surface_layer.indices) {
+        int x=(int)floorf((p.x-surface_layer.x0)/surface_layer.cell+.5f);
+        int z=(int)floorf((p.z-surface_layer.z0)/surface_layer.cell+.5f);
+        if(x>=0 && z>=0 && (unsigned)x<surface_layer.columns && (unsigned)z<surface_layer.rows) {
+            unsigned index=surface_layer.indices[(unsigned)z*surface_layer.columns+(unsigned)x]&63u;
+            if(index<8) base=scenery_rgba(surface_layer.palette[index],0x76543a);
+        }
+    }
     uint32_t grain=(uint32_t)(int32_t)floorf(p.x*14)*1664525u
                   +(uint32_t)(int32_t)floorf(p.z*14)*1013904223u;
     brightness+=((float)((grain^(grain>>16))&63)-31.5f)*.0016f;

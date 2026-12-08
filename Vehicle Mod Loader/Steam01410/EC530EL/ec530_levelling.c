@@ -307,7 +307,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         const char *machine_suffix,unsigned machine_kind) {
     const unsigned char *m=selected_machine(ctx,machine_suffix);
     if (!m || !input) {
-        if (machine_kind==950) ec950_audio_off();
+        ec950_audio_off();
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         if (!(test&TEST_ENABLED)) ec530_panel_hide();
         publish(s,rig,OFF);
@@ -320,7 +320,8 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         s->machine_kind=(uint16_t)machine_kind;
         ec530_panel_hide();
     }
-    if (machine_kind==950 && !(test&TEST_ENABLED)) {
+    /* Both Volvo sizes share the continuous engine, pump and slew layer. */
+    if (!(test&TEST_ENABLED)) {
         float demand=0;
         for (unsigned char key=BOOM_UP;key<=DUMP;++key)
             if (key!=RECALL_BUTTON && key!=PANEL_BUTTON)
@@ -475,8 +476,10 @@ __declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *
             return assisted_input(ctx,input,s,scratch,test,dt,large,ec950_suffix,950);
         return input;
     }
-    ec950_audio_off();
-    if (!cameras->ec530_enabled) return input;
+    if (!cameras->ec530_enabled) {
+        ec950_audio_off();
+        return input;
+    }
     return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
                           ec530_suffix,530);
 }

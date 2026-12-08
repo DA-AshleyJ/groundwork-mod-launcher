@@ -24,6 +24,12 @@ static struct Scenery scenery[SCENERY_LIMIT];
 static unsigned scenery_count;
 static INIT_ONCE scenery_init=INIT_ONCE_STATIC_INIT;
 _Static_assert(sizeof(struct SceneryRecord)==40,"scenery record format");
+struct SurfaceLayer {
+    float x0,z0,cell;
+    uint32_t columns,rows,palette[8];
+    unsigned char *indices;
+};
+static struct SurfaceLayer surface_layer;
 
 /* The launcher writes one immutable list next to each map runtime's EXE. */
 static BOOL CALLBACK load_scenery(PINIT_ONCE once,PVOID first,PVOID *context) {
@@ -45,11 +51,14 @@ static BOOL CALLBACK load_scenery(PINIT_ONCE once,PVOID first,PVOID *context) {
     DWORD n;
     if(GetFileSizeEx(file,&filesize)
         && ReadFile(file,&header,sizeof(header),&n,NULL) && n==sizeof(header)
-        && !memcmp(header.magic,"GWSRCN01",8) && header.version==1 && header.count<=SCENERY_LIMIT
-        && filesize.QuadPart==(LONGLONG)(sizeof(header)+(uint64_t)header.count*sizeof(struct SceneryRecord))) {
+        && !memcmp(header.magic,"GWSRCN01",8) && (header.version==1 || header.version==2)
+        && header.count<=SCENERY_LIMIT
+        && filesize.QuadPart>=(LONGLONG)(sizeof(header)+(uint64_t)header.count*sizeof(struct SceneryRecord))
+        && (header.version==2 || filesize.QuadPart==(LONGLONG)(sizeof(header)
+                                  +(uint64_t)header.count*sizeof(struct SceneryRecord)))) {
         static struct SceneryRecord records[SCENERY_LIMIT];
         DWORD length=header.count*sizeof(records[0]);
-        if(ReadFile(file,records,length,&n,NULL) && n==length)
+        if(ReadFile(file,records,length,&n,NULL) && n==length) {
             for(unsigned i=0;i<header.count;++i) {
                 struct SceneryRecord r=records[i];
                 if(r.kind<CONIFER || r.kind>BUSH
@@ -59,6 +68,28 @@ static BOOL CALLBACK load_scenery(PINIT_ONCE once,PVOID first,PVOID *context) {
                 scenery[scenery_count++]=(struct Scenery){r,.5f*sqrtf(dot(r.size,r.size)),
                                                           sinf(r.yaw),cosf(r.yaw)};
             }
+            if(header.version==2) {
+                struct {float x0,z0,cell;uint32_t columns,rows,palette[8];} layer;
+                if(ReadFile(file,&layer,sizeof(layer),&n,NULL) && n==sizeof(layer)
+                    && isfinite(layer.x0+layer.z0+layer.cell) && layer.cell>=.1f && layer.cell<=64
+                    && layer.columns>=2 && layer.rows>=2
+                    && (uint64_t)layer.columns*layer.rows<=4u*1024u*1024u
+                    && filesize.QuadPart==(LONGLONG)(sizeof(header)+(uint64_t)length+sizeof(layer)
+                                                    +(uint64_t)layer.columns*layer.rows)) {
+                    DWORD bytes=layer.columns*layer.rows;
+                    unsigned char *indices=HeapAlloc(GetProcessHeap(),0,bytes);
+                    if(indices && ReadFile(file,indices,bytes,&n,NULL) && n==bytes) {
+                        surface_layer.x0=layer.x0;
+                        surface_layer.z0=layer.z0;
+                        surface_layer.cell=layer.cell;
+                        surface_layer.columns=layer.columns;
+                        surface_layer.rows=layer.rows;
+                        memcpy(surface_layer.palette,layer.palette,sizeof(layer.palette));
+                        surface_layer.indices=indices;
+                    } else if(indices) HeapFree(GetProcessHeap(),0,indices);
+                }
+            }
+        }
     }
     CloseHandle(file);
     return TRUE;
