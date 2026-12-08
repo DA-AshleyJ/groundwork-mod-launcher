@@ -17,7 +17,7 @@ API = "https://api.github.com/repos/DA-AshleyJ/groundwork-mod-launcher"
 def credential():
     result = subprocess.run(
         ["git", "credential", "fill"],
-        input="protocol=https\nhost=github.com\n\n",
+        input="protocol=https\nhost=github.com\nusername=DA-AshleyJ\n\n",
         text=True, capture_output=True, check=True,
     )
     values = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
