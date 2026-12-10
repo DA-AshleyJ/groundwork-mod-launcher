@@ -26,6 +26,31 @@ static unsigned peak(void) {
     return max;
 }
 int main(void) {
+    wchar_t exe[1024],profile_file[1024],expected[1024];
+    assert(GetModuleFileNameW(NULL,exe,1024)>0);
+    wchar_t *slash=wcsrchr(exe,L'\\');
+    assert(slash);
+    *slash=0;
+    assert(swprintf_s(profile_file,1024,L"%ls\\save-profile.txt",exe)>0);
+    HANDLE sidecar=CreateFileW(profile_file,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+    assert(sidecar!=INVALID_HANDLE_VALUE);
+    const char profile[]="gws-map-123456abcdef\n";
+    DWORD written=0;
+    assert(WriteFile(sidecar,profile,sizeof(profile)-1,&written,NULL) && written==sizeof(profile)-1);
+    CloseHandle(sidecar);
+    assert(SetEnvironmentVariableW(L"APPDATA",L"C:\\GroundworkAudioTestRoaming"));
+    assert(resolve_settings_path());
+    assert(swprintf_s(expected,1024,L"C:\\GroundworkAudioTestRoaming\\gws-map-123456abcdef\\gws-map-123456abcdef\\config\\settings.ron")>0);
+    assert(!wcscmp(settings_path,expected));
+    LONG volume=-1;
+    const char *normal="sound_muted: false,\nmaster_volume: 0.25,\nvehicle_volume: 0.8,\n";
+    const char *muted="sound_muted: true,\nmaster_volume: 0.25,\nvehicle_volume: 0.8,\n";
+    assert(settings_volume(normal,&volume) && volume==200);
+    assert(settings_volume(muted,&volume) && volume==0);
+    assert(!settings_volume("sound_muted: false,\nmaster_volume: 4.0,\nvehicle_volume: 1.0,\n",&volume));
+    assert(!settings_volume("sound_muted: false,\nmaster_volume: 1.0,\n",&volume));
+    assert(!profile_name("../wrong-profile"));
+    assert(profile_name("gws-map-1b3546c67f23"));
     unsigned last=0;
     assert(peak()==0);
     demand();
@@ -41,5 +66,5 @@ int main(void) {
     ec950_audio_off();
     for(unsigned i=0;i<18;++i) last=peak();
     assert(last==0);
-    puts("PASS production waveform: startup silence, positive work audio, 500 ms stale update fade, explicit off fade to silence.");
+    puts("PASS profile and volume parser, master mute, production waveform fade and stale update silence.");
 }

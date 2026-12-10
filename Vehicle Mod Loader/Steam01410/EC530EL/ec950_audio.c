@@ -3,7 +3,10 @@
 #include <mmsystem.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 #include "ec950_audio.h"
 
 #define RATE 48000
@@ -15,7 +18,10 @@
    excavator sound. No external recording or short repeating sample is used.
    The two independent noise sequences repeat only after many hours. */
 static volatile LONG requested_hydraulic,requested_slew,requested_active,requested_lighter_engine;
+static volatile LONG requested_volume=1000;
 static volatile LONG64 last_update_ms;
+static ULONGLONG last_settings_check_ms;
+static wchar_t settings_path[1024];
 static INIT_ONCE once=INIT_ONCE_STATIC_INIT;
 static struct {
     float rpm,gain,hydraulic,slew,combustion,pump,swing,exhaust,air,wander;
@@ -29,6 +35,110 @@ static float smooth(float value,float target,float rate) {
 static float noise(uint32_t *state) {
     *state=*state*1664525u+1013904223u;
     return ((float)(*state>>8)*(1.0f/8388608.0f))-1.0f;
+}
+
+static int read_small_file(const wchar_t *path,char *buffer,DWORD capacity) {
+    HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                            NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    if(file==INVALID_HANDLE_VALUE) return 0;
+    DWORD size=GetFileSize(file,NULL),read=0;
+    int ok=size!=INVALID_FILE_SIZE && size<capacity && ReadFile(file,buffer,size,&read,NULL) && read==size;
+    CloseHandle(file);
+    if(ok) buffer[read]=0;
+    return ok;
+}
+
+static int profile_name(const char *name) {
+    size_t length=strlen(name);
+    if(length<1 || length>63) return 0;
+    for(size_t i=0;i<length;++i)
+        if(!((name[i]>='a' && name[i]<='z') || (name[i]>='A' && name[i]<='Z') ||
+             (name[i]>='0' && name[i]<='9') || name[i]=='-' || name[i]=='_')) return 0;
+    return 1;
+}
+
+static int resolve_settings_path(void) {
+    wchar_t exe[1024],profile_file[1024],roaming[512],profile_w[64];
+    char profile[128];
+    DWORD length=GetModuleFileNameW(NULL,exe,1024);
+    if(length==0 || length>=1024) return 0;
+    wchar_t *slash=wcsrchr(exe,L'\\');
+    if(!slash) return 0;
+    *slash=0;
+    if(swprintf_s(profile_file,1024,L"%ls\\save-profile.txt",exe)<0 ||
+       !read_small_file(profile_file,profile,sizeof(profile))) return 0;
+    profile[strcspn(profile,"\r\n")]=0;
+    if(!profile_name(profile)) return 0;
+    if(MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,profile,-1,profile_w,64)==0) return 0;
+    DWORD root=GetEnvironmentVariableW(L"APPDATA",roaming,512);
+    if(root==0 || root>=512) return 0;
+    return swprintf_s(settings_path,1024,L"%ls\\%ls\\%ls\\config\\settings.ron",
+                      roaming,profile_w,profile_w)>0;
+}
+
+static int setting_float(const char *text,const char *key,float *out) {
+    size_t key_length=strlen(key);
+    const char *line=text;
+    while(*line) {
+        while(*line==' ' || *line=='\t') ++line;
+        if(!strncmp(line,key,key_length) && line[key_length]==':') {
+            const char *value=line+key_length+1;
+            while(*value==' ' || *value=='\t') ++value;
+            char *end;
+            float parsed=strtof(value,&end);
+            if(end==value || parsed<0.0f || parsed>1.0f) return 0;
+            while(*end==' ' || *end=='\t') ++end;
+            if(*end!=',') return 0;
+            *out=parsed;
+            return 1;
+        }
+        line=strchr(line,'\n');
+        if(!line) break;
+        ++line;
+    }
+    return 0;
+}
+
+static int setting_bool(const char *text,const char *key,int *out) {
+    size_t key_length=strlen(key);
+    const char *line=text;
+    while(*line) {
+        while(*line==' ' || *line=='\t') ++line;
+        if(!strncmp(line,key,key_length) && line[key_length]==':') {
+            const char *value=line+key_length+1;
+            while(*value==' ' || *value=='\t') ++value;
+            if(!strncmp(value,"true,",5)) { *out=1; return 1; }
+            if(!strncmp(value,"false,",6)) { *out=0; return 1; }
+            return 0;
+        }
+        line=strchr(line,'\n');
+        if(!line) break;
+        ++line;
+    }
+    return 0;
+}
+
+static int settings_volume(const char *text,LONG *volume) {
+    float master,vehicle;
+    int muted;
+    if(!setting_bool(text,"sound_muted",&muted) ||
+       !setting_float(text,"master_volume",&master) ||
+       !setting_float(text,"vehicle_volume",&vehicle)) return 0;
+    *volume=muted?0:(LONG)lrintf(master*vehicle*1000.0f);
+    return 1;
+}
+
+static void refresh_settings(void) {
+#ifndef EC950_AUDIO_TEST
+    ULONGLONG now=GetTickCount64();
+    if(now-last_settings_check_ms<500) return;
+    last_settings_check_ms=now;
+    if(!settings_path[0] && !resolve_settings_path()) return;
+    char text[65536];
+    LONG volume;
+    if(read_small_file(settings_path,text,sizeof(text)) && settings_volume(text,&volume))
+        InterlockedExchange(&requested_volume,volume);
+#endif
 }
 
 void ec950_audio_render(int16_t *samples,size_t count) {
@@ -49,11 +159,12 @@ void ec950_audio_render(int16_t *samples,size_t count) {
     }
     const float demand=(float)InterlockedCompareExchange(&requested_hydraulic,0,0)/1000.0f;
     const float swing=(float)InterlockedCompareExchange(&requested_slew,0,0)/1000.0f;
+    const float volume=(float)InterlockedCompareExchange(&requested_volume,0,0)/1000.0f;
     const int lighter=InterlockedCompareExchange(&requested_lighter_engine,0,0)!=0;
     const float target_rpm=800.0f+550.0f*fminf(1.0f,demand/.65f)
                            +450.0f*fmaxf(0,(demand-.65f)/.35f);
     for(size_t i=0;i<count;++i) {
-        voice.gain=smooth(voice.gain,active?.43f:0.0f,.00013f);
+        voice.gain=smooth(voice.gain,active?.43f*volume:0.0f,.00013f);
         const float raw_air=noise(&voice.noise_a);
         voice.wander=smooth(voice.wander,raw_air,.00002f);
         voice.rpm=smooth(voice.rpm,target_rpm*(1.0f+15.0f*voice.wander),.000055f);
@@ -135,6 +246,7 @@ static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {
 }
 
 void ec950_audio_update(float hydraulic,float slew,unsigned machine_kind) {
+    refresh_settings();
     InterlockedExchange(&requested_lighter_engine,machine_kind==530);
     const float clamped=fmaxf(0,fminf(1,hydraulic));
     const float clamped_slew=fmaxf(0,fminf(1,slew));
