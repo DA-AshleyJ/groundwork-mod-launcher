@@ -13,6 +13,7 @@
 #define SAMPLES 4096
 #define BUFFERS 4
 #define TAU 6.283185307179586f
+#define LOOP_FRAMES (7*RATE)
 
 /* Original continuous synthesis layered quietly over Groundwork's stock
    excavator sound. No external recording or short repeating sample is used.
@@ -23,6 +24,10 @@ static volatile LONG64 last_update_ms;
 static ULONGLONG last_settings_check_ms;
 static wchar_t settings_path[1024];
 static INIT_ONCE once=INIT_ONCE_STATIC_INIT;
+static INIT_ONCE recording_once=INIT_ONCE_STATIC_INIT;
+static const int16_t *recording_idle,*recording_work;
+static unsigned recording_frame;
+static float recording_load;
 static struct {
     float rpm,gain,hydraulic,slew,combustion,pump,swing,exhaust,air,wander;
     uint32_t noise_a,noise_b;
@@ -141,6 +146,26 @@ static void refresh_settings(void) {
 #endif
 }
 
+static BOOL CALLBACK load_recording(PINIT_ONCE marker,void *parameter,void **context) {
+    (void)marker;
+    (void)parameter;
+    (void)context;
+    HMODULE module=NULL;
+    if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCWSTR)(const void *)&requested_volume,&module)) return TRUE;
+    HRSRC idle=FindResourceW(module,MAKEINTRESOURCEW(101),MAKEINTRESOURCEW(10));
+    HRSRC work=FindResourceW(module,MAKEINTRESOURCEW(102),MAKEINTRESOURCEW(10));
+    if(!idle || !work || SizeofResource(module,idle)!=LOOP_FRAMES*sizeof(int16_t) ||
+       SizeofResource(module,work)!=LOOP_FRAMES*sizeof(int16_t)) return TRUE;
+    HGLOBAL a=LoadResource(module,idle),b=LoadResource(module,work);
+    if(!a || !b) return TRUE;
+    const int16_t *first=(const int16_t *)LockResource(a);
+    const int16_t *second=(const int16_t *)LockResource(b);
+    if(first && second) { recording_idle=first; recording_work=second; }
+    return TRUE;
+}
+
 void ec950_audio_render(int16_t *samples,size_t count) {
 #ifndef EC950_AUDIO_TEST
     const ULONGLONG now=GetTickCount64();
@@ -199,7 +224,17 @@ void ec950_audio_render(int16_t *samples,size_t count) {
         const float raw_valve=noise(&voice.noise_b);
         const float pump=(.095f*sinf(TAU*voice.pump)+.030f*raw_valve)*voice.hydraulic;
         const float slew_motor=.075f*sinf(TAU*voice.swing)*voice.slew;
-        const float mixed=(engine+pump+slew_motor)*voice.gain;
+        /* The recorded cab rumble is a soft texture underneath the responsive
+           engine and pump model. It is optional: the synth remains the fallback. */
+        float recorded=0.0f;
+        if(recording_idle && recording_work) {
+            recording_load=smooth(recording_load,fminf(1.0f,voice.hydraulic/.75f),.00007f);
+            const float idle=(float)recording_idle[recording_frame]/32768.0f;
+            const float work=(float)recording_work[recording_frame]/32768.0f;
+            recorded=(idle+(work-idle)*recording_load)*(lighter?.31f:.36f);
+            if(++recording_frame==LOOP_FRAMES) recording_frame=0;
+        }
+        const float mixed=(engine+pump+slew_motor+recorded)*voice.gain;
         const float bounded=fmaxf(-.95f,fminf(.95f,mixed));
         samples[i]=(int16_t)lrintf(bounded*32767.0f);
     }
@@ -238,6 +273,7 @@ static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {
     (void)marker;
     (void)parameter;
     (void)context;
+    InitOnceExecuteOnce(&recording_once,load_recording,NULL,NULL);
     HANDLE thread=CreateThread(NULL,0,play,NULL,0,NULL);
     if(!thread) return FALSE;
     SetThreadPriority(thread,THREAD_PRIORITY_BELOW_NORMAL);
@@ -264,6 +300,10 @@ void ec950_audio_off(void) {
 }
 
 #ifdef EC950_AUDIO_TEST
+__declspec(dllexport) int ec950_audio_test_recording(void) {
+    InitOnceExecuteOnce(&recording_once,load_recording,NULL,NULL);
+    return recording_idle!=NULL && recording_work!=NULL;
+}
 __declspec(dllexport) void ec950_audio_test_machine(unsigned kind) {
     InterlockedExchange(&requested_lighter_engine,kind==530);
 }
