@@ -340,11 +340,12 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
 
     scania_enabled = MACHINES[2][2] in payloads
-    if scania_enabled or ec950el:
+    if scania_enabled or ec950el or (ec530_rig is not None and ec530_rig.cabin_camera_m is not None):
         from scania_cab_binding_01410 import DEFAULT_CAB_RIG, install as install_cab_placements
 
         witness.update(install_cab_placements(
-            base, thunk, patch, rel, literal, match_numbered, ec950_rig=ec950_rig,
+            base, thunk, patch, rel, literal, match_numbered, ec530_rig=ec530_rig,
+            ec950_rig=ec950_rig,
             cab_rig=(scania_cab_rig or DEFAULT_CAB_RIG) if scania_enabled else None,
         ))
     if scania_enabled:
