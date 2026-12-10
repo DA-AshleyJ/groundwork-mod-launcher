@@ -75,31 +75,31 @@ int main(void) {
     assert(starts==2 && current_kind==530 && stops==0 && current_hydraulic==.6f && current_slew==.75f);
     focused=FALSE;
     tick(input);
-    assert(starts==2 && stops==1 && current_hydraulic==0 && current_slew==0);
+    assert(starts==3 && stops==0 && current_hydraulic==.6f && current_slew==.75f);
     focused=TRUE;
     context[0x100c]=1; /* Not running in-world (menu/free mode). */
     tick(input);
-    assert(starts==2 && stops==2);
+    assert(starts==3 && stops==1);
     context[0x100c]=0;
     tick(NULL);
-    assert(starts==2 && stops==3);
+    assert(starts==3 && stops==2);
     set_id("runtime-spawn-1-volvo-ec950el");
     tick(input);
-    assert(starts==3 && current_kind==950 && stops==3 && current_hydraulic==.6f && current_slew==.75f);
+    assert(starts==4 && current_kind==950 && stops==2 && current_hydraulic==.6f && current_slew==.75f);
     focused=FALSE; /* The existing EC950 has always updated regardless of foreground. */
     tick(input);
-    assert(starts==4 && current_kind==950 && stops==3);
+    assert(starts==5 && current_kind==950 && stops==2);
     focused=TRUE;
     config.rig.version=0;
     tick(input);
-    assert(starts==4 && stops==4);
+    assert(starts==5 && stops==3);
     config.rig=released_rig;
     set_id("runtime-spawn-2-man-hooklift");
     tick(input);
-    assert(starts==4 && stops==5);
+    assert(starts==5 && stops==4);
     set_id("runtime-spawn-0-volvo-ec530el");
     config.camera.ec530_enabled=0;
     tick(input);
-    assert(starts==4 && stops==6);
-    puts("PASS EC530 standalone/fleet and EC950 audio routing, neutral and working controls, menu/focus/seat loss, invalid rig, disabled EC530.");
+    assert(starts==5 && stops==5);
+    puts("PASS EC530 standalone/fleet and EC950 audio routing, neutral and working controls, menu/seat loss, invalid rig, disabled EC530.");
 }

@@ -320,9 +320,8 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         s->machine_kind=(uint16_t)machine_kind;
         ec530_panel_hide();
     }
-    /* Preserve the original EC950 activation; opt the separately identified
-       EC530 into the shared synth while the game has foreground input. */
-    if (!(test&TEST_ENABLED) && (machine_kind==950 || (machine_kind==530 && foreground()))) {
+    /* Keep both Volvo engines active while their vehicle is selected. */
+    if (!(test&TEST_ENABLED)) {
         float demand=0;
         for (unsigned char key=BOOM_UP;key<=DUMP;++key)
             if (key!=RECALL_BUTTON && key!=PANEL_BUTTON)

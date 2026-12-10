@@ -15,10 +15,9 @@
 #define TAU 6.283185307179586f
 #define LOOP_FRAMES (7*RATE)
 
-/* Original continuous synthesis layered quietly over Groundwork's stock
-   excavator sound. No external recording or short repeating sample is used.
-   The two independent noise sequences repeat only after many hours. */
-static volatile LONG requested_hydraulic,requested_slew,requested_active,requested_lighter_engine;
+/* Continuous engine and hydraulic synthesis with crossfaded recorded cab
+   texture. The independent noise sequences do not expose a short loop. */
+static volatile LONG requested_hydraulic,requested_slew,requested_active;
 static volatile LONG requested_volume=1000;
 static volatile LONG64 last_update_ms;
 static ULONGLONG last_settings_check_ms;
@@ -185,7 +184,6 @@ void ec950_audio_render(int16_t *samples,size_t count) {
     const float demand=(float)InterlockedCompareExchange(&requested_hydraulic,0,0)/1000.0f;
     const float swing=(float)InterlockedCompareExchange(&requested_slew,0,0)/1000.0f;
     const float volume=(float)InterlockedCompareExchange(&requested_volume,0,0)/1000.0f;
-    const int lighter=InterlockedCompareExchange(&requested_lighter_engine,0,0)!=0;
     const float target_rpm=800.0f+550.0f*fminf(1.0f,demand/.65f)
                            +450.0f*fmaxf(0,(demand-.65f)/.35f);
     for(size_t i=0;i<count;++i) {
@@ -209,10 +207,6 @@ void ec950_audio_render(int16_t *samples,size_t count) {
                           +.31f*sinf(2.0f*TAU*voice.combustion+.3f);
         voice.exhaust=smooth(voice.exhaust,raw_air,.065f);
         float engine=.13f*crank+.095f*pulse+.095f*voice.exhaust;
-        /* EC530 alone loses a little load-weighted fundamental/exhaust growl.
-           No level, RPM, pump, slew, or idle adjustment; retain the exact EC950 equation. */
-        if(lighter)
-            engine-=.15f*voice.hydraulic*(.13f*sinf(TAU*voice.combustion)+.095f*voice.exhaust);
         engine*=1.0f+.24f*voice.hydraulic;
 
         /* The two main pumps and separate slew circuit have distinct voices.
@@ -231,7 +225,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
             recording_load=smooth(recording_load,fminf(1.0f,voice.hydraulic/.75f),.00007f);
             const float idle=(float)recording_idle[recording_frame]/32768.0f;
             const float work=(float)recording_work[recording_frame]/32768.0f;
-            recorded=(idle+(work-idle)*recording_load)*(lighter?.31f:.36f);
+            recorded=(idle+(work-idle)*recording_load)*.36f;
             if(++recording_frame==LOOP_FRAMES) recording_frame=0;
         }
         const float mixed=(engine+pump+slew_motor+recorded)*voice.gain;
@@ -282,8 +276,8 @@ static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {
 }
 
 void ec950_audio_update(float hydraulic,float slew,unsigned machine_kind) {
+    (void)machine_kind;
     refresh_settings();
-    InterlockedExchange(&requested_lighter_engine,machine_kind==530);
     const float clamped=fmaxf(0,fminf(1,hydraulic));
     const float clamped_slew=fmaxf(0,fminf(1,slew));
     InterlockedExchange(&requested_hydraulic,(LONG)lrintf(clamped*1000));
@@ -305,7 +299,7 @@ __declspec(dllexport) int ec950_audio_test_recording(void) {
     return recording_idle!=NULL && recording_work!=NULL;
 }
 __declspec(dllexport) void ec950_audio_test_machine(unsigned kind) {
-    InterlockedExchange(&requested_lighter_engine,kind==530);
+    (void)kind;
 }
 __declspec(dllexport) void ec950_audio_test_levels(float hydraulic,float slew,int active) {
     InterlockedExchange(&requested_hydraulic,(LONG)lrintf(fmaxf(0,fminf(1,hydraulic))*1000));
