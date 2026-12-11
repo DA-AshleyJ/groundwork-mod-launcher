@@ -121,6 +121,8 @@ __declspec(dllexport) int ec950_cut_contact(double *a,double *b,double *descript
     }
     return 1;
 }
+static const unsigned char *audio_machine;
+static float audio_x,audio_z;
 
 static float mapped_action(const unsigned char *input, unsigned char action, int analog) {
     const unsigned char *node=(const unsigned char *)U64(input,analog?ANALOG_ROOT:DIGITAL_ROOT);
@@ -358,6 +360,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     const unsigned char *m=selected_machine(ctx,machine_suffix);
     if (!m || !input) {
         ec950_audio_off();
+        audio_machine=NULL;
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         if (!(test&TEST_ENABLED)) ec530_panel_hide();
         publish(s,rig,OFF);
@@ -376,7 +379,13 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         for (unsigned char key=BOOM_UP;key<=DUMP;++key)
             if (key!=RECALL_BUTTON && key!=PANEL_BUTTON)
                 demand=fmaxf(demand,action(input,key));
-        ec950_audio_update(demand,fmaxf(action(input,9),action(input,10)),machine_kind);
+        const float x=F32(m,0x594),z=F32(m,0x59c);
+        float track=0;
+        if (audio_machine==m && dt>.001f && dt<.2f)
+            track=clamp(hypotf(x-audio_x,z-audio_z)/(dt*1.5f),0,1);
+        audio_machine=m; audio_x=x; audio_z=z;
+        ec950_audio_update(demand,fmaxf(action(input,9),action(input,10)),track,
+                           fmaxf(action(input,CURL),action(input,DUMP)),machine_kind);
     } else if (!(test&TEST_ENABLED)) {
         ec950_audio_off();
     }

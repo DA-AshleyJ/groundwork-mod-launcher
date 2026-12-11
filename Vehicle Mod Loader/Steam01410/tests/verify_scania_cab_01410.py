@@ -69,7 +69,7 @@ if __name__ == "__main__":
     ec950_eye = (1.45346, 3.6982, 1.30602)
     ec950_trim = (0.13846, 0.9982, 0.44802)
     ec950_camera = (ec950_eye[0], ec950_eye[1] - EX76_CAMERA_PIVOT_Y, ec950_eye[2])
-    ec530_eye = (1.02, 2.70, 0.60)
+    ec530_eye = (1.116, 2.88875, 0.557)
     ec530_camera = (ec530_eye[0], ec530_eye[1] - EX76_CAMERA_PIVOT_Y, ec530_eye[2])
     ec950_rig = {"cameras": {"cabin": ec950_eye}, "driver_seat_trim": ec950_trim}
     install(BASE, thunk, lambda s,o,p: sites.update({s:(o,p)}),
