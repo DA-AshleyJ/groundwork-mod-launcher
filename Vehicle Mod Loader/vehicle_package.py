@@ -19,6 +19,7 @@ import zipfile
 import zlib
 
 from package_protection import open_package
+from stock_rigs import STOCK
 
 
 FORMAT = "groundwork-vehicle"
@@ -35,7 +36,7 @@ EC530EL_ID = "volvo-ec530el"
 EC950EL_ID = "volvo-ec950el"
 EC530EL_RUNTIME = "ex76-excavator"
 EX76_IDS = frozenset((EC530EL_ID, EC950EL_ID))
-RUNTIMES = frozenset(("wl19", "volvo-full-dash", "tt64-tractor", EC530EL_RUNTIME))
+RUNTIMES = frozenset((*STOCK, "wl19", "volvo-full-dash", "tt64-tractor", EC530EL_RUNTIME))
 WL19_PARTS = ("wheel_4", "door", "wheel_2", "front", "a2", "p2", "p1", "a1", "h2", "h3",
               "wheel_1", "body", "ground", "wheel_3")
 EX76_PARTS = frozenset(("a1", "a2", "a3", "body", "cabin", "chassis", "door", "h1", "h2", "p1", "p2", "p3",
@@ -58,12 +59,13 @@ AUDIO_TARGETS = {
 }
 MAX_MANIFEST = 16 * 1024
 MAX_MODEL = 128 * 1024 * 1024
+MAX_STOCK_MODEL = 160 * 1024 * 1024
 MAX_MODEL_JSON = 8 * 1024 * 1024
 MAX_AUDIO = 8 * 1024 * 1024
 MAX_TOTAL_AUDIO = 32 * 1024 * 1024
-MAX_ZIP = MAX_RIG + MAX_MODEL + MAX_TOTAL_AUDIO + MAX_THUMBNAIL + 1024 * 1024
+MAX_ZIP = MAX_RIG + MAX_STOCK_MODEL + MAX_TOTAL_AUDIO + MAX_THUMBNAIL + 1024 * 1024
 MAX_DIRECTORY = 64 * 1024
-MEMBER_LIMITS = {MANIFEST_PATH: MAX_MANIFEST, MODEL_PATH: MAX_MODEL, THUMBNAIL_PATH: MAX_THUMBNAIL}
+MEMBER_LIMITS = {MANIFEST_PATH: MAX_MANIFEST, MODEL_PATH: MAX_STOCK_MODEL, THUMBNAIL_PATH: MAX_THUMBNAIL}
 MEMBER_LIMITS[RIG_PATH] = MAX_RIG
 MEMBER_LIMITS[EXCAVATOR_RIG_PATH] = MAX_RIG
 MEMBER_LIMITS.update({f"audio/{name}": MAX_AUDIO for name in AUDIO_TARGETS})
@@ -101,6 +103,9 @@ def _metadata(name, mod_id, runtime):
         raise ValueError("Vehicle ID must use 1 to 64 lower-case letters, digits, hyphens or underscores")
     if not isinstance(runtime, str) or runtime not in RUNTIMES:
         raise ValueError("Unsupported vehicle runtime")
+    if runtime in STOCK and mod_id in {"volvo-l120h", "scania-xt-6x4", "man-hooklift", "uk-aggregate-tipper",
+                                      "groundwork-pto", "groundwork-control-dial"}:
+        raise ValueError("Use a new mod ID for a stock vehicle replacement.")
     if (runtime == EC530EL_RUNTIME) != (mod_id in EX76_IDS):
         raise ValueError("The excavator runtime requires a supported Volvo excavator package ID")
 
@@ -158,7 +163,8 @@ def _at(items, index):
 
 
 def _model_layout(data, runtime="wl19"):
-    if not 32 <= len(data) <= MAX_MODEL or struct.unpack_from("<4sII", data) != (b"glTF", 2, len(data)):
+    limit = MAX_STOCK_MODEL if runtime in STOCK else MAX_MODEL
+    if not 32 <= len(data) <= limit or struct.unpack_from("<4sII", data) != (b"glTF", 2, len(data)):
         raise ValueError("Expected a bounded binary glTF 2.0 model")
     json_size, kind = struct.unpack_from("<I4s", data, 12)
     binary_at = 20 + json_size
@@ -181,7 +187,32 @@ def _model_parts(document, binary, runtime="wl19"):
     meshes = document["meshes"]
     if document["asset"]["version"] != "2.0":
         raise ValueError("Vehicle model must use glTF 2.0")
-    if runtime == EC530EL_RUNTIME:
+    if runtime in STOCK:
+        _, required, optional = STOCK[runtime]
+        bindings = set(required + optional)
+        scene = _at(document["scenes"], document.get("scene", 0))
+        pending = list(scene["nodes"])
+        found, visited = set(), set()
+        while pending:
+            index = pending.pop()
+            node = _at(nodes, index)
+            if index in visited:
+                raise ValueError("Vehicle scene repeats a node")
+            visited.add(index)
+            part = node.get("name")
+            if part in bindings:
+                if part in found:
+                    raise ValueError(f"More than one node is named {part}. Rename the duplicate before packing.")
+                found.add(part)
+            if "mesh" in node:
+                _at(meshes, node["mesh"])
+            pending.extend(node.get("children", []))
+        if not meshes or len(visited) != len(nodes) or not any("mesh" in node for node in nodes):
+            raise ValueError("Use a single connected vehicle scene with mesh geometry.")
+        missing = [part for part in required if part not in found]
+        if missing:
+            raise ValueError("Missing " + runtime[6:] + " nodes: " + ", ".join(missing))
+    elif runtime == EC530EL_RUNTIME:
         scene = _at(document["scenes"], document.get("scene", 0))
         root_names = [_at(nodes, index)["name"] for index in scene["nodes"]]
         if len(set(root_names)) != len(root_names) or not EX76_PARTS.issubset(root_names):
@@ -248,7 +279,7 @@ def _model_parts(document, binary, runtime="wl19"):
     accessors = document["accessors"]
     for accessor in accessors:
         if "sparse" in accessor:
-            raise ValueError("Sparse accessors are outside the native WL-19 model layout")
+            raise ValueError("Sparse accessors are unsupported in vehicle models")
         view = _at(views, accessor["bufferView"])
         component_size = _COMPONENT_BYTES[accessor["componentType"]]
         element_size = component_size*_COMPONENT_COUNTS[accessor["type"]]
@@ -259,21 +290,21 @@ def _model_parts(document, binary, runtime="wl19"):
             raise ValueError("GLB accessor is outside its buffer view")
     for mesh in meshes:
         if not mesh["primitives"]:
-            raise ValueError("WL-19 part has no mesh primitives")
+            raise ValueError("Vehicle part has no mesh primitives")
         for primitive in mesh["primitives"]:
             attributes = primitive["attributes"]
             position = _at(accessors, attributes["POSITION"])
             if position["type"] != "VEC3" or position["componentType"] != 5126:
-                raise ValueError("Expected a floating-point position vector in each WL-19 part")
+                raise ValueError("Expected a floating-point position vector in each vehicle part")
             if primitive.get("mode", 4) != 4:
-                raise ValueError("WL-19 meshes must use triangle primitives")
+                raise ValueError("Vehicle meshes must use triangle primitives")
             for accessor in attributes.values():
                 if _at(accessors, accessor)["count"] != position["count"]:
                     raise ValueError("GLB vertex attribute counts differ")
             if "indices" in primitive:
                 indices = _at(accessors, primitive["indices"])
                 if indices["type"] != "SCALAR" or indices["componentType"] not in _INDEX_STRUCTS:
-                    raise ValueError("Expected an unsigned index accessor in the WL-19 model")
+                    raise ValueError("Expected an unsigned index accessor in the vehicle model")
                 view = views[indices["bufferView"]]
                 if "byteStride" in view or indices["count"] % 3:
                     raise ValueError("GLB triangle indices must be contiguous triples")
@@ -303,8 +334,10 @@ def _wave_clip(data, name):
 def _bounded_file(path, limit):
     with Path(path).open("rb") as stream:
         data = stream.read(limit+1)
-    if not data or len(data) > limit:
-        raise ValueError(f"File is empty or too large: {path}")
+    if not data:
+        raise ValueError(f"File is empty: {path}")
+    if len(data) > limit:
+        raise ValueError(f"{Path(path).name} exceeds the {limit / 1048576:g} MiB limit.")
     return data
 
 
@@ -350,7 +383,7 @@ def _thumbnail(data):
 def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None, thumbnail_path=None, rig_path=None):
     """Validate authoring inputs and assemble the files for a vehicle archive."""
     _metadata(name, mod_id, runtime)
-    model = _bounded_file(model_path, MAX_MODEL)
+    model = _bounded_file(model_path, MAX_STOCK_MODEL if runtime in STOCK else MAX_MODEL)
     _model_layout(model, runtime)
     audio = _audio_sources(audio_dir)
     manifest = {"format": FORMAT, "version": VERSION, "name": name, "mod_id": mod_id, "runtime": runtime,

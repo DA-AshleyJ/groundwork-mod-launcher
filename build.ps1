@@ -132,6 +132,8 @@ if ($FleetPackagesDirectory) {
     ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
     ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
     ('"' + (Join-Path $native "Authoring.cs") + '"'),
+    ('"' + (Join-Path $native "VehicleNodeReview.cs") + '"'),
+    ('"' + (Join-Path $native "VehicleExplorer.cs") + '"'),
     ('"' + (Join-Path $native "MapPlacements.cs") + '"'),
     ('"' + (Join-Path $native "FleetSetup.cs") + '"'),
     ('"' + (Join-Path $native "Installation.cs") + '"'),

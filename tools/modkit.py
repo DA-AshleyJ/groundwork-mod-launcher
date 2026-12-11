@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "Vehicle Mod Loader")]
 from vehicle_package import AUDIO_TARGETS, RUNTIMES, WL19_PARTS, _json, pack_vehicle, read_package, vehicle_payloads
 from package_protection import is_protected
+from stock_rigs import STOCK
 from runtime.vehicle_dealer_ids import (
     MAN_DEALER_ID, MAN_TRAILER_DEALER_IDS, RELEASE_DEALER_IDS,
     STEAM_01410_LOADER_IDS, TIPPER_DEALER_ID, loader_offers,
@@ -357,13 +358,21 @@ def vehicle(args):
         if ignored:
             print("Skipped unrecognised audio directory entries: " + ", ".join(ignored), file=sys.stderr)
     options = dict(mod_id=args.id, runtime=args.runtime, audio_dir=args.audio, thumbnail_path=args.thumbnail, rig_path=args.rig)
-    if args.normalise:
+    if args.normalise or args.node_map:
         from convert_assets import normalise_glb
-        from vehicle_package import _bounded_file, MAX_MODEL
+        from vehicle_package import _bounded_file, MAX_MODEL, MAX_STOCK_MODEL
+        from vehicle_nodes import apply_nodes
 
         if args.model.suffix.casefold() != ".glb":
             raise ValueError("Export a GLB or use convert_assets.py model for Blender and other source formats")
-        data = normalise_glb(_bounded_file(args.model, MAX_MODEL))
+        limit = MAX_STOCK_MODEL if args.runtime in STOCK else MAX_MODEL
+        data = _bounded_file(args.model, limit)
+        if args.node_map:
+            data = apply_nodes(data, args.runtime, _json(_bounded_file(args.node_map, 65536)))
+        if args.normalise:
+            if args.runtime not in {"wl19", "volvo-full-dash"}:
+                raise ValueError("Only WL-19 loader profiles use --normalise")
+            data = normalise_glb(data)
         with TemporaryDirectory() as temp:
             prepared = Path(temp) / "model.glb"
             prepared.write_bytes(data)
@@ -452,6 +461,10 @@ def legacy_dealer_ids(loaders, addons):
 
 
 def steam_01410_dealer_ids(loaders, addons):
+    routes = [STOCK[p.runtime][0] for p in loaders.values() if p.runtime in STOCK]
+    if len(set(routes)) != len(routes):
+        raise ValueError("Select only one replacement per stock vehicle type.")
+    loaders = {key: p for key, p in loaders.items() if p.runtime not in STOCK}
     unsupported = sorted(loaders.keys() - STEAM_01410_LOADER_IDS.keys())
     if unsupported:
         raise ValueError("No Steam 0.1.4.10 dealer slot reserved for " + ", ".join(unsupported))
@@ -472,6 +485,12 @@ def steam_01410_dealer_ids(loaders, addons):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    inspect = commands.add_parser("inspect-vehicle", help="suggest stock node matches without editing the GLB")
+    inspect.add_argument("--runtime", choices=["wl19", *STOCK], required=True)
+    inspect.add_argument("model", type=Path)
+    preview = commands.add_parser("preview-vehicle", help="write a bounded 3D node preview")
+    preview.add_argument("--output", type=Path, required=True)
+    preview.add_argument("model", type=Path)
     requirements = commands.add_parser("requirements", help="list required inputs")
     requirements.add_argument("category", choices=REQUIREMENTS)
     verify = commands.add_parser("check", help="validate existing packages")
@@ -493,6 +512,7 @@ def main(argv=None):
             action.add_argument("--name", required=True)
             action.add_argument("--id", required=True)
         if command == "pack-vehicle":
+            action.add_argument("--node-map", type=Path, help="reviewed GLB node assignments")
             action.add_argument("--normalise", action="store_true", help="put GLB parts in WL-19 order before validation")
             action.add_argument("--audio", type=Path)
             action.add_argument("--thumbnail", type=Path)
@@ -517,6 +537,22 @@ def main(argv=None):
                 failed = True
                 print(f"ERROR {path}: {error}", file=sys.stderr)
         return int(failed)
+    if args.command == "preview-vehicle":
+        from vehicle_preview import preview
+        try:
+            print(preview(args.model, args.output))
+            return 0
+        except errors as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            return 1
+    if args.command == "inspect-vehicle":
+        from vehicle_nodes import inspect_nodes
+        try:
+            print(json.dumps(inspect_nodes(args.model, args.runtime)))
+            return 0
+        except errors as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            return 1
     action = {"pack-vehicle": vehicle, "pack-map": pack_map, "pack-mod": pack_mod,
               "pack-placements": pack_mod, "check-vehicle-ids": release_vehicle_ids}[args.command]
     try:

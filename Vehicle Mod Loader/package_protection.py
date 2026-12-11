@@ -13,7 +13,7 @@ import sys
 MAGIC = b"GWSEAL01"
 HEADER = Struct("<8s32s12sQ")
 TAG_BYTES = 16
-MAX_PACKAGE = 164 * 1024**2
+MAX_PACKAGE = 200 * 1024**2
 PACKAGE_SUFFIXES = frozenset({".gwsmod", ".gwsvehicle"})
 
 

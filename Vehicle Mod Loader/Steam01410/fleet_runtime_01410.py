@@ -9,6 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from assemble_qa import assemble
+from stock_rigs import STOCK
 from build_playthrough_models import build, check_glb, fleet_payloads, unpack_model
 from drawbar_motion_01410 import checked_track
 from runtime.steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
@@ -49,8 +50,17 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         REQUIRED_FILES, SHARED_EXE, copy_asset, digest, pack_stamp, stock_asset_ignore,
     )
 
-    by_id = {vehicle.mod_id: vehicle for vehicle, _ in vehicles}
-    if len(by_id) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID}:
+    replacements = {}
+    by_id = {}
+    for vehicle, _ in vehicles:
+        if vehicle.runtime in STOCK:
+            asset = STOCK[vehicle.runtime][0]
+            if asset in replacements:
+                raise ValueError("Select only one replacement for " + vehicle.runtime[6:])
+            replacements[asset] = check_glb(vehicle.model)
+        else:
+            by_id[vehicle.mod_id] = vehicle
+    if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     volvo = by_id.get("volvo-l120h")
     scania = by_id.get("scania-xt-6x4")
@@ -162,6 +172,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el,
         drawbar_art=drawbar.art if drawbar else None,
     )
+    # Stock asset keys already exist in the native index. The existing decoder
+    # serves the GLB, retaining the stock constructor, controls, rig and dealer ID.
+    payloads.update(replacements)
     library.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=library) as temporary:
         folder = Path(temporary)
@@ -174,14 +187,17 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
               ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig)
         executable = stage / SHARED_EXE
-        assemble(model_exe, executable, resources, walk=bool(tipper), visual=bool(tipper),
-                 man_seat=bool(man), previews=True, pto=bool(man or tipper), man_pto=bool(man),
-                 legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
-                 hook_track=hook_track,
-                 custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
-                 ec530el=bool(ec530el), ec950el=bool(ec950el), uk_tipper=bool(tipper),
-                 tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
-                 consume_source=True)
+        if not (by_id or addons):
+            model_exe.rename(executable)
+        else:
+            assemble(model_exe, executable, resources, walk=bool(tipper), visual=bool(tipper),
+                     man_seat=bool(man), previews=True, pto=bool(man or tipper), man_pto=bool(man),
+                     legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
+                     hook_track=hook_track,
+                     custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
+                     ec530el=bool(ec530el), ec950el=bool(ec950el), uk_tipper=bool(tipper),
+                     tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
+                     consume_source=True)
         for name in REQUIRED_FILES:
             shutil.copy2(stock / name, stage / name)
         shutil.copytree(stock / "assets", stage / "assets",

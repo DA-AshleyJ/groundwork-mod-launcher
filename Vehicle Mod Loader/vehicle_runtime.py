@@ -511,6 +511,8 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
         )).hexdigest()
         return prepare(stock, library, vehicles, addons, package_hashes, profile_name,
                        resources, artwork, builder)
+    if any(v.runtime.startswith("stock-") for v, _ in vehicles):
+        raise ValueError("Stock model replacements require Steam 0.1.4.10.")
     if any(v.runtime in {"tt64-tractor", "ex76-excavator"} for v, _ in vehicles):
         raise ValueError("The selected tractor or excavator requires Groundwork Steam 0.1.4.10.")
     if dial_package is not None:

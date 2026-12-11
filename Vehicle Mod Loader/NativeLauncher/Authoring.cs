@@ -1,5 +1,7 @@
 using System;
 using System.Drawing;
+using System.Linq;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -13,48 +15,62 @@ namespace GroundworkLauncher {
             string output = null;
             try {
                 using (var dialog = new Form { Text = "Build mod", StartPosition = FormStartPosition.CenterParent,
-                    BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(680, 365), Padding = new Padding(20),
+                    BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(724, 442), Padding = new Padding(20),
                     FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
-                    var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 7 };
+                    var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 8 };
                     table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 103));
                     table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
                     table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-                    for (int i = 0; i < 7; i++)
-                        table.RowStyles.Add(i == 5 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
+                    for (int i = 0; i < 8; i++)
+                        table.RowStyles.Add(i == 6 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
                     dialog.Controls.Add(table);
                     var kind = Selector("Package type", "Vehicle model (GLB)", "Map export folder", "Placement or tool manifest (JSON)");
                     table.Controls.Add(TextLabel("Package type", 10, Ink), 0, 0);
                     table.Controls.Add(kind, 1, 0);
-                    var source = AuthorField(table, "Source", 2);
-                    var name = AuthorField(table, "Display name", 3);
-                    var id = AuthorField(table, "Mod ID", 4);
+                    var vehicleType = Selector("Vehicle type", VehicleTypes.Select(v => v[0]).ToArray());
+                    vehicleType.SelectedIndex = Array.FindIndex(VehicleTypes, v => v[1] == "stock-wl-19");
+                    var typeLabel = TextLabel("Vehicle type", 10, Ink);
+                    table.Controls.Add(typeLabel, 0, 1); table.Controls.Add(vehicleType, 1, 1);
+                    var review = Action("Match nodes");
+                    table.Controls.Add(review, 2, 1);
+                    var source = AuthorField(table, "Source", 3);
+                    var name = AuthorField(table, "Display name", 4);
+                    var id = AuthorField(table, "Mod ID", 5);
                     var browse = Action("Browse");
-                    table.Controls.Add(browse, 2, 2);
+                    table.Controls.Add(browse, 2, 3);
                     var guide = TextLabel("", 9, Fade);
                     guide.MaximumSize = new Size(480, 0);
                     guide.Margin = new Padding(3, 7, 3, 11);
-                    table.Controls.Add(guide, 1, 1); table.SetColumnSpan(guide, 2);
+                    table.Controls.Add(guide, 1, 2); table.SetColumnSpan(guide, 2);
                     var message = TextLabel("", 9, Gold);
                     message.MaximumSize = new Size(480, 0);
-                    table.Controls.Add(message, 1, 5); table.SetColumnSpan(message, 2);
+                    table.Controls.Add(message, 1, 6); table.SetColumnSpan(message, 2);
                     var build = Action("Build and import", true);
-                    table.Controls.Add(build, 1, 6);
+                    table.Controls.Add(build, 1, 7);
                     dialog.AcceptButton = build;
 
                     if (category == "Maps") kind.SelectedIndex = 1;
                     else if (category != "All mods" && category != "Vehicles") kind.SelectedIndex = 2;
+                    NodeReview report = null;
+                    var choices = new Dictionary<string, int[]>();
+                    Action resetNodes = delegate { report = null; choices.Clear(); message.Text = ""; };
                     Action updateType = delegate {
                         bool vehicle = kind.SelectedIndex == 0;
+                        typeLabel.Visible = vehicleType.Visible = review.Visible = vehicle;
                         name.Parent.Visible = id.Parent.Visible = vehicle;
-                        table.GetControlFromPosition(0, 3).Visible = vehicle;
                         table.GetControlFromPosition(0, 4).Visible = vehicle;
+                        table.GetControlFromPosition(0, 5).Visible = vehicle;
                         guide.Text = new[] {
-                            "Use a GLB with the 14 named WL-19 meshes. The packer orders the roots for you.",
+                            VehicleTypes[vehicleType.SelectedIndex][1] == "wl19"
+                                ? "Legacy WL-19 packer. Use 14 separate mesh roots, up to 128 MiB."
+                                : "Replaces the selected model in this session using its stock rig and controls. " +
+                                  "GLB up to 160 MiB. Match nodes to check names before building.",
                             "Choose the extracted map folder with manifest.json, project.json and its terrain files.",
                             "Choose a JSON manifest for items, production facilities, prefabs or a stored tool."
                         }[kind.SelectedIndex];
                     };
                     updateType();
+                    vehicleType.SelectedIndexChanged += delegate { resetNodes(); updateType(); };
                     kind.SelectedIndexChanged += delegate {
                         source.Clear(); name.Clear(); id.Clear(); message.Text = "";
                         updateType();
@@ -72,6 +88,7 @@ namespace GroundworkLauncher {
                         }
                     };
                     source.TextChanged += delegate {
+                        resetNodes();
                         if (kind.SelectedIndex != 0 || name.TextLength != 0 || !File.Exists(source.Text.Trim())) return;
                         name.Text = Path.GetFileNameWithoutExtension(source.Text.Trim()).Replace('_', ' ').Replace('-', ' ');
                     };
@@ -86,23 +103,55 @@ namespace GroundworkLauncher {
 
                     bool building = false;
                     dialog.FormClosing += delegate(object sender, FormClosingEventArgs e) { e.Cancel = building; };
-                    build.Click += async delegate {
+                    Func<bool, Task> run = async reviewOnly => {
                         var input = source.Text.Trim();
                         int type = kind.SelectedIndex;
+                        if (String.IsNullOrWhiteSpace(input)) { message.Text = "Choose a source to build."; return; }
                         var command = new[] { "pack-vehicle", "pack-map", "pack-mod" }[type];
                         var extension = new[] { ".gwsvehicle", ".groundwork-simulator-map", ".gwsmod" }[type];
                         string candidate = Path.Combine(stage, Guid.NewGuid().ToString("N") + extension);
-                        string[] args = type == 0
-                            ? new[] { "--author", command, "--normalise", "--name", name.Text.Trim(), "--id", id.Text.Trim(), "-o", candidate, "--", input }
-                            : new[] { "--author", command, "-o", candidate, "--", input };
-                        if (String.IsNullOrWhiteSpace(input)) { message.Text = "Choose a source to build."; return; }
+                        var args = new List<string> { "--author", command };
                         building = true;
                         table.Enabled = false;
-                        message.Text = "Checking the source and building the package…";
                         try {
-                            store.EnsureModsFolder(settings);
                             Directory.CreateDirectory(stage);
-                            await Task.Run(() => store.CallBuilder(args));
+                            if (type == 0) {
+                                string runtime = VehicleTypes[vehicleType.SelectedIndex][1];
+                                message.Text = "Checking model nodes…";
+                                var result = await Task.Run(() => store.CallBuilder("--author", "inspect-vehicle",
+                                    "--runtime", runtime, "--", input));
+                                var scan = store.Json.Deserialize<NodeReview>(result);
+                                bool fresh = report == null || report.identity != scan.identity || report.runtime != runtime;
+                                if (fresh) {
+                                    choices.Clear();
+                                    foreach (var row in scan.rows)
+                                        if (row.index >= 0) choices.Add(row.target, new[] { row.index });
+                                }
+                                report = scan;
+                                bool missing = scan.rows.Any(r => r.required && !choices.ContainsKey(r.target));
+                                bool renamed = scan.rows.Any(r => r.status == "Rename");
+                                if (reviewOnly || missing || (fresh && renamed)) {
+                                    var draft = new Dictionary<string, int[]>(choices);
+                                    bool accepted = ReviewNodes(dialog, scan, draft, store, input, stage);
+                                    if (!accepted) {
+                                        report = null;
+                                        message.Text = "Node review cancelled. Your source is unchanged.";
+                                        return;
+                                    }
+                                    choices = draft;
+                                    message.Text = choices.Count + " parts matched. Changes apply to the package copy only.";
+                                    if (reviewOnly) return;
+                                }
+                                string nodeMap = Path.Combine(stage, "nodes.json");
+                                File.WriteAllText(nodeMap, store.Json.Serialize(new { scan.identity, runtime, choices }));
+                                args.AddRange(new[] { "--runtime", runtime, "--node-map", nodeMap,
+                                    "--name", name.Text.Trim(), "--id", id.Text.Trim() });
+                                if (runtime == "wl19") args.Add("--normalise");
+                            }
+                            args.AddRange(new[] { "-o", candidate, "--", input });
+                            message.Text = "Checking the source and building the package…";
+                            store.EnsureModsFolder(settings);
+                            await Task.Run(() => store.CallBuilder(args.ToArray()));
                             if (!File.Exists(candidate)) throw new IOException("The mod builder did not produce a package.");
                             output = candidate;
                         } catch (Exception error) {
@@ -113,6 +162,8 @@ namespace GroundworkLauncher {
                         }
                         if (output != null) dialog.Close();
                     };
+                    review.Click += async delegate { await run(true); };
+                    build.Click += async delegate { await run(false); };
                     dialog.ShowDialog(this);
                 }
                 if (output != null) await ImportFiles(new[] { output }, "All mods");
