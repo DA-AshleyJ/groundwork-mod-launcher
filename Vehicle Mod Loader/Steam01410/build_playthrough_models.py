@@ -335,6 +335,9 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(display(base, excavator_rva, embed, patch, add_unwind,
                                loader_display=witness if volvo_dash else None,
                                ec530=excavator, ec950=ec950_display))
+        from volvo_audio_cues_01410 import install as install_volvo_audio_cues
+
+        witness.update(install_volvo_audio_cues(base, thunk, patch, rel))
 
     machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]

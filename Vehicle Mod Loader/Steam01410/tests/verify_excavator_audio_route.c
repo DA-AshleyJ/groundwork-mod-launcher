@@ -5,7 +5,7 @@
 
 static BOOL focused=TRUE;
 static unsigned starts,stops,current_kind;
-static float current_hydraulic,current_slew;
+static float current_hydraulic,current_slew,current_track,current_bucket;
 static HWND WINAPI fixture_foreground(void) { return focused?(HWND)(UINT_PTR)1:NULL; }
 static DWORD WINAPI fixture_window_process(HWND window,LPDWORD process) {
     (void)window;
@@ -19,8 +19,9 @@ static SHORT WINAPI fixture_key(int key) { (void)key; return 0; }
 #define EC530_MIRRORS
 #include "../EC530EL/ec530_levelling.c"
 
-void ec950_audio_update(float hydraulic,float slew,unsigned kind) {
-    ++starts; current_hydraulic=hydraulic; current_slew=slew; current_kind=kind;
+void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned kind) {
+    ++starts; current_hydraulic=hydraulic; current_slew=slew;
+    current_track=track; current_bucket=bucket; current_kind=kind;
 }
 void ec950_audio_off(void) { ++stops; current_hydraulic=current_slew=0; }
 void ec530_panel_toggle(HWND w,volatile LONG *s,int m) { (void)w; (void)s; (void)m; }
@@ -47,14 +48,15 @@ static void set_id(const char *name) {
 }
 static void set_actions(void) {
     const void *leaf=analog;
-    const unsigned short count=3;
-    const float demand[3]={.6f,1.f,.75f};
+    const unsigned short count=4;
+    const float demand[4]={.6f,1.f,.4f,.75f};
     memcpy(input+ANALOG_ROOT,&leaf,sizeof leaf);
     memcpy(analog+0x36,&count,sizeof count);
     memcpy(analog+8,demand,sizeof demand);
     analog[0x38]=BOOM_UP;
     analog[0x39]=PANEL_BUTTON;
-    analog[0x3a]=9;
+    analog[0x3a]=CURL;
+    analog[0x3b]=9;
 }
 static void tick(const void *controls) {
     ec530_input_with_cameras(context,controls,&state.control,scratch,0,.033f,NULL,&config.camera);
@@ -101,5 +103,14 @@ int main(void) {
     config.camera.ec530_enabled=0;
     tick(input);
     assert(starts==5 && stops==5);
+    config.camera.ec530_enabled=1;
+    tick(input);
+    const float x=.04f;
+    memcpy(machine+0x594,&x,sizeof x);
+    tick(input);
+    if (!(current_track>.5f && current_bucket==.4f))
+        fprintf(stderr,"track %.3f bucket %.3f starts %u stops %u\n",
+                current_track,current_bucket,starts,stops);
+    assert(current_track>.5f && current_bucket==.4f);
     puts("PASS EC530 standalone/fleet and EC950 audio routing, neutral and working controls, menu/seat loss, invalid rig, disabled EC530.");
 }

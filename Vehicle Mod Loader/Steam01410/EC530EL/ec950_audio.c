@@ -17,7 +17,7 @@
 
 /* Continuous engine and hydraulic synthesis with crossfaded recorded cab
    texture. The independent noise sequences do not expose a short loop. */
-static volatile LONG requested_hydraulic,requested_slew,requested_active;
+static volatile LONG requested_hydraulic,requested_slew,requested_track,requested_bucket,requested_active;
 static volatile LONG requested_volume=1000;
 static volatile LONG64 last_update_ms;
 static ULONGLONG last_settings_check_ms;
@@ -28,9 +28,9 @@ static const int16_t *recording_idle,*recording_work;
 static unsigned recording_frame;
 static float recording_load;
 static struct {
-    float rpm,gain,hydraulic,slew,combustion,pump,swing,exhaust,air,wander;
-    uint32_t noise_a,noise_b;
-} voice={800.0f,0,0,0,0,0,0,0,0,0,0x5e3ab721u,0x8cd42913u};
+    float rpm,gain,hydraulic,slew,track,bucket,combustion,pump,swing,track_phase,bucket_phase,exhaust,air,wander;
+    uint32_t noise_a,noise_b,noise_c;
+} voice={.rpm=800.0f,.noise_a=0x5e3ab721u,.noise_b=0x8cd42913u,.noise_c=0x41af209du};
 
 static float smooth(float value,float target,float rate) {
     return value+(target-value)*rate;
@@ -183,6 +183,8 @@ void ec950_audio_render(int16_t *samples,size_t count) {
     }
     const float demand=(float)InterlockedCompareExchange(&requested_hydraulic,0,0)/1000.0f;
     const float swing=(float)InterlockedCompareExchange(&requested_slew,0,0)/1000.0f;
+    const float track=(float)InterlockedCompareExchange(&requested_track,0,0)/1000.0f;
+    const float bucket=(float)InterlockedCompareExchange(&requested_bucket,0,0)/1000.0f;
     const float volume=(float)InterlockedCompareExchange(&requested_volume,0,0)/1000.0f;
     const float target_rpm=800.0f+550.0f*fminf(1.0f,demand/.65f)
                            +450.0f*fmaxf(0,(demand-.65f)/.35f);
@@ -193,6 +195,8 @@ void ec950_audio_render(int16_t *samples,size_t count) {
         voice.rpm=smooth(voice.rpm,target_rpm*(1.0f+15.0f*voice.wander),.000055f);
         voice.hydraulic=smooth(voice.hydraulic,demand,.00011f);
         voice.slew=smooth(voice.slew,swing,.00009f);
+        voice.track=smooth(voice.track,track,.00009f);
+        voice.bucket=smooth(voice.bucket,bucket,.00012f);
 
         /* Six cylinders produce three combustion pulses per crank revolution.
            The rhythmic engine partials drift with load and independent air
@@ -218,6 +222,15 @@ void ec950_audio_render(int16_t *samples,size_t count) {
         const float raw_valve=noise(&voice.noise_b);
         const float pump=(.095f*sinf(TAU*voice.pump)+.030f*raw_valve)*voice.hydraulic;
         const float slew_motor=.075f*sinf(TAU*voice.swing)*voice.slew;
+        /* Ground-contact track rumble and bucket pin/valve load follow real
+           motion. Independent noise prevents a repeating short sample. */
+        voice.track_phase+=(61.0f+25.0f*voice.track)/RATE;
+        if(voice.track_phase>=1.0f) voice.track_phase-=1.0f;
+        voice.bucket_phase+=(310.0f+125.0f*voice.bucket)/RATE;
+        if(voice.bucket_phase>=1.0f) voice.bucket_phase-=1.0f;
+        const float raw_track=noise(&voice.noise_c);
+        const float track_motor=(.063f*sinf(TAU*voice.track_phase)+.022f*raw_track)*voice.track;
+        const float bucket_valve=(.036f*sinf(TAU*voice.bucket_phase)+.015f*raw_valve)*voice.bucket;
         /* The recorded cab rumble is a soft texture underneath the responsive
            engine and pump model. It is optional: the synth remains the fallback. */
         float recorded=0.0f;
@@ -228,7 +241,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
             recorded=(idle+(work-idle)*recording_load)*.36f;
             if(++recording_frame==LOOP_FRAMES) recording_frame=0;
         }
-        const float mixed=(engine+pump+slew_motor+recorded)*voice.gain;
+        const float mixed=(engine+pump+slew_motor+track_motor+bucket_valve+recorded)*voice.gain;
         const float bounded=fmaxf(-.95f,fminf(.95f,mixed));
         samples[i]=(int16_t)lrintf(bounded*32767.0f);
     }
@@ -275,13 +288,17 @@ static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {
     return TRUE;
 }
 
-void ec950_audio_update(float hydraulic,float slew,unsigned machine_kind) {
+void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned machine_kind) {
     (void)machine_kind;
     refresh_settings();
     const float clamped=fmaxf(0,fminf(1,hydraulic));
     const float clamped_slew=fmaxf(0,fminf(1,slew));
+    const float clamped_track=fmaxf(0,fminf(1,track));
+    const float clamped_bucket=fmaxf(0,fminf(1,bucket));
     InterlockedExchange(&requested_hydraulic,(LONG)lrintf(clamped*1000));
     InterlockedExchange(&requested_slew,(LONG)lrintf(clamped_slew*1000));
+    InterlockedExchange(&requested_track,(LONG)lrintf(clamped_track*1000));
+    InterlockedExchange(&requested_bucket,(LONG)lrintf(clamped_bucket*1000));
     InterlockedExchange64(&last_update_ms,(LONG64)GetTickCount64());
     InterlockedExchange(&requested_active,1);
     InitOnceExecuteOnce(&once,start,NULL,NULL);
@@ -291,6 +308,8 @@ void ec950_audio_off(void) {
     InterlockedExchange(&requested_active,0);
     InterlockedExchange(&requested_hydraulic,0);
     InterlockedExchange(&requested_slew,0);
+    InterlockedExchange(&requested_track,0);
+    InterlockedExchange(&requested_bucket,0);
 }
 
 #ifdef EC950_AUDIO_TEST
