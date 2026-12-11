@@ -19,6 +19,7 @@
    texture. The independent noise sequences do not expose a short loop. */
 static volatile LONG requested_hydraulic,requested_slew,requested_track,requested_bucket,requested_active;
 static volatile LONG requested_volume=1000;
+static volatile LONG device_ready;
 static volatile LONG64 last_update_ms;
 static ULONGLONG last_settings_check_ms;
 static wchar_t settings_path[1024];
@@ -252,28 +253,62 @@ static DWORD WINAPI play(void *unused) {
     WAVEFORMATEX format={WAVE_FORMAT_PCM,1,RATE,RATE*2,2,16,0};
     HANDLE ready=CreateEventW(NULL,FALSE,FALSE,NULL);
     if(!ready) return 1;
-    HWAVEOUT device=NULL;
-    if(waveOutOpen(&device,WAVE_MAPPER,&format,(DWORD_PTR)ready,0,CALLBACK_EVENT)!=MMSYSERR_NOERROR) {
-        CloseHandle(ready);
-        return 1;
-    }
     static int16_t buffers[BUFFERS][SAMPLES];
     static WAVEHDR headers[BUFFERS];
-    for(unsigned i=0;i<BUFFERS;++i) {
-        headers[i].lpData=(char *)buffers[i];
-        headers[i].dwBufferLength=sizeof(buffers[i]);
-        ec950_audio_render(buffers[i],SAMPLES);
-        if(waveOutPrepareHeader(device,&headers[i],sizeof(headers[i]))==MMSYSERR_NOERROR)
-            waveOutWrite(device,&headers[i],sizeof(headers[i]));
-    }
     for(;;) {
-        WaitForSingleObject(ready,100);
-        for(unsigned i=0;i<BUFFERS;++i)
-            if(headers[i].dwFlags&WHDR_DONE) {
-                ec950_audio_render(buffers[i],SAMPLES);
-                waveOutWrite(device,&headers[i],sizeof(headers[i]));
+        HWAVEOUT device=NULL;
+        if(waveOutOpen(&device,WAVE_MAPPER,&format,(DWORD_PTR)ready,0,CALLBACK_EVENT)!=MMSYSERR_NOERROR) {
+            InterlockedExchange(&device_ready,0);
+            WaitForSingleObject(ready,500);
+            continue;
+        }
+        memset(headers,0,sizeof(headers));
+        unsigned prepared=0;
+        int failed=0;
+        for(unsigned i=0;i<BUFFERS;++i) {
+            headers[i].lpData=(char *)buffers[i];
+            headers[i].dwBufferLength=sizeof(buffers[i]);
+            ec950_audio_render(buffers[i],SAMPLES);
+            if(waveOutPrepareHeader(device,&headers[i],sizeof(headers[i]))!=MMSYSERR_NOERROR) {
+                failed=1;
+                break;
             }
+            ++prepared;
+            if(waveOutWrite(device,&headers[i],sizeof(headers[i]))!=MMSYSERR_NOERROR) {
+                failed=1;
+                break;
+            }
+        }
+        if(!failed) {
+            InterlockedExchange(&device_ready,1);
+            for(;;) {
+                if(WaitForSingleObject(ready,100)==WAIT_FAILED) break;
+                for(unsigned i=0;i<BUFFERS;++i)
+                    if(headers[i].dwFlags&WHDR_DONE) {
+                        ec950_audio_render(buffers[i],SAMPLES);
+                        if(waveOutWrite(device,&headers[i],sizeof(headers[i]))!=MMSYSERR_NOERROR) {
+                            failed=1;
+                            break;
+                        }
+                    }
+                if(failed) break;
+            }
+        }
+        InterlockedExchange(&device_ready,0);
+        waveOutReset(device);
+        for(unsigned i=0;i<prepared;++i)
+            waveOutUnprepareHeader(device,&headers[i],sizeof(headers[i]));
+        waveOutClose(device);
+        WaitForSingleObject(ready,500);
     }
+}
+
+__declspec(dllexport) int ec950_audio_ready(void) {
+    if(!InterlockedCompareExchange(&device_ready,0,0) ||
+       !InterlockedCompareExchange(&requested_active,0,0)) return 0;
+    const ULONGLONG now=GetTickCount64();
+    const ULONGLONG last=(ULONGLONG)InterlockedCompareExchange64(&last_update_ms,0,0);
+    return last && now-last<500;
 }
 
 static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {

@@ -51,6 +51,18 @@ int main(void) {
     assert(!settings_volume("sound_muted: false,\nmaster_volume: 1.0,\n",&volume));
     assert(!profile_name("../wrong-profile"));
     assert(profile_name("gws-map-1b3546c67f23"));
+    assert(ec950_audio_ready()==0);
+    demand();
+    assert(ec950_audio_ready()==0);
+    InterlockedExchange(&device_ready,1);
+    assert(ec950_audio_ready()==1);
+    fixture_now+=500;
+    assert(ec950_audio_ready()==0);
+    demand();
+    assert(ec950_audio_ready()==1);
+    ec950_audio_off();
+    assert(ec950_audio_ready()==0);
+    InterlockedExchange(&device_ready,0);
     unsigned last=0;
     assert(peak()==0);
     demand();

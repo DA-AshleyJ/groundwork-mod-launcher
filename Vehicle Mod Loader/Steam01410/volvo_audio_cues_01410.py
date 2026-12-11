@@ -9,7 +9,7 @@ ORIGINAL = bytes.fromhex("4801c14c89b570050000")
 RESUME = SITE + len(ORIGINAL)
 
 
-def install(base, thunk, patch, rel):
+def install(base, thunk, patch, rel, audio_ready_proc):
     # The native sound loop has already selected a fleet machine (r13) and
     # its cue range (rax..rcx). Emptying the range skips its six EX-76 voices.
     # Guard with the exact runtime-spawn ID format; stock kind 25 remains live.
@@ -64,6 +64,28 @@ def install(base, thunk, patch, rel):
         inc r8
         jmp digit_loop
     suppress:
+        push rax
+        push rcx
+        push rbx
+        mov rbx,rsp
+        and rsp,-16
+        sub rsp,32
+        lea r11,[rip+audio_ready]
+        mov rax,[r11]
+        test rax,rax
+        jz no_custom
+        call rax
+        mov r11d,eax
+        jmp restore
+    no_custom:
+        xor r11d,r11d
+    restore:
+        mov rsp,rbx
+        pop rbx
+        pop rcx
+        pop rax
+        test r11d,r11d
+        jz keep
         mov rcx,rax
     keep:
         pop r11
@@ -74,6 +96,6 @@ def install(base, thunk, patch, rel):
     finish:
         mov [rbp+0x570],r14
         jmp {base + RESUME:#x}
-    """, hook_inside=SITE)
+    """, hook_inside=SITE, refs={"audio_ready": audio_ready_proc})
     patch(SITE, ORIGINAL, rel(b"\xe9", SITE, branch).ljust(len(ORIGINAL), b"\x90"))
     return {"volvo-native-cue-suppression": branch}
