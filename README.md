@@ -8,7 +8,7 @@ A standalone Windows x64 launcher for Groundwork Simulator mods. It manages map 
 
 1. Download and run [Groundwork Mod Launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Windows-x64.exe). No Python installation is required.
 2. In **Launcher settings**, select the Steam folder containing `game.exe` and click **Save settings**. In Steam, use **Manage → Browse local files** to find the folder.
-3. On Steam 0.1.4.10, try the [Volvo L120H package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/volvo-l120h.gwsvehicle). Use **Mods → Import mods** to add it.
+3. On Steam 0.1.4.10, try the [Volvo L120H package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-6/volvo-l120h.gwsvehicle). Drop it onto the launcher or use **Mods → Install from file** to add it.
 4. Open **Play**, choose **MAIN MAP v2** or an imported worksite, tick the packages under **Session mods**, choose an empty save slot and click **Play solo** or **Play map solo**. In game, buy mod vehicles from **Field Journal → Machine Dealer**.
 
 For an existing **MAIN MAP v2** save, tick the mods you want, open **Your saves**, and choose **Use existing save…**. Pick your save and confirm the copy. The launcher backs up the original and puts the playable copy in a free slot for that mod setup. Choose the copied slot when you play.
@@ -31,7 +31,7 @@ See the [installation and troubleshooting guide](docs/INSTALLING-MODS.md).
 
 Set **Steam game folder** in **Launcher settings** to the folder containing Groundwork's `game.exe`. The launcher uses its `Mods` subfolder for all six categories. **Open folder** on the **Mods** tab opens that shared folder.
 
-Use **Import mods** to validate and copy a file. You can also drop packages directly into Mods and press **Refresh**. New game packages found this way start disabled. Imported game packages start enabled unless the mod already has a saved state. Scripts and tools are opened on demand.
+Drag a .gwsvehicle, .gwsmod or .groundwork-simulator-map package onto the launcher window, or choose **Mods → Install from file**. You can also drop a ZIP containing up to 32 of those package files. The launcher validates the archive, copies it into the configured game's Mods folder and shows the result. Multiple packages can be dropped together. ZIP bundles may contain only Groundwork packages in safe paths, with a 256 MiB limit per package and a 512 MiB total uncompressed limit. The launcher validates every bundled package before copying any of them. Unsupported files are rejected; dropping a package does not execute it. You can also copy packages directly into Mods and press **Refresh**. New game packages found this way start disabled. Imported game packages start enabled unless the mod already has a saved state. Scripts and tools are opened on demand. Package validation checks structure and integrity, not the trustworthiness of code supplied by a third party.
 
 The library shows installed, enabled, disabled and on-demand or stored counts. **Folder issues** lists packages that failed validation and files with duplicate mod IDs. If two files have the same ID, the current selection stays active until you import the preferred file. Refresh after removing files from Mods. On the first run after upgrading, the launcher copies registered packages into the new folder and preserves their enabled state and original files.
 

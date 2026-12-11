@@ -288,6 +288,8 @@ namespace GroundworkLauncher {
                 category = "Vehicles"; name = Field(data, "name", ""); id = Field(data, "mod_id", "");
                 contentSha256 = Field(data, "content_sha256", null);
             } else if (extension == ".groundwork-simulator-map" || extension == ".gwsmod") {
+                // Use the same full archive checker as the authoring tool before copying a package.
+                CallBuilder("--author", "check", source);
                 var manifest = protectedPackage
                     ? Json.Deserialize<Dictionary<string, object>>(CallBuilder("--project", Project, "--validate", source))
                     : Manifest(source);
@@ -384,6 +386,88 @@ namespace GroundworkLauncher {
             mod.Enabled = GameMod(mod);
             Stamp(mod, new FileInfo(destination));
             return mod;
+        }
+        internal static bool PackageDropFile(string path) {
+            if (String.IsNullOrEmpty(path)) return false;
+            try {
+                string extension = Path.GetExtension(path).ToLowerInvariant();
+                return extension == ".gwsvehicle" || extension == ".gwsmod" ||
+                    extension == ".groundwork-simulator-map" || extension == ".zip";
+            } catch (ArgumentException) { return false; }
+        }
+        static bool GroundworkPackage(string path) {
+            return PackageDropFile(path) && !Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+        }
+        internal static List<string> ExtractPackageBundle(string source, string folder) {
+            const long limit = 512L * 1024 * 1024;
+            const long entryLimit = 256L * 1024 * 1024;
+            var sourceFile = new FileInfo(source);
+            if (!sourceFile.Exists || (sourceFile.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Choose a regular ZIP file, not a link.");
+            if (sourceFile.Length > limit) throw new InvalidDataException("ZIP exceeds the 512 MiB limit.");
+            using (var archive = ZipFile.OpenRead(source)) {
+                if (archive.Entries.Count > 64)
+                    throw new InvalidDataException("ZIP contains too many entries.");
+                var entries = new List<ZipArchiveEntry>();
+                var filenames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                long total = 0;
+                foreach (var entry in archive.Entries) {
+                    string name = entry.FullName;
+                    bool directory = name.EndsWith("/", StringComparison.Ordinal);
+                    string relative = directory ? name.Substring(0, name.Length - 1) : name;
+                    if (relative.Length == 0 || relative.IndexOf('\\') >= 0 ||
+                        relative.IndexOf(':') >= 0 || relative.Any(Char.IsControl) ||
+                        relative.Split('/').Any(part => part.Length == 0 || part == "." || part == ".."))
+                        throw new InvalidDataException("ZIP contains an unsafe path: " + name);
+                    if (directory) continue;
+                    string filename = relative.Split('/').Last();
+                    if (!GroundworkPackage(filename) || filename.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                        filename.EndsWith(" ", StringComparison.Ordinal) || filename.EndsWith(".", StringComparison.Ordinal))
+                        throw new InvalidDataException("ZIP may contain Groundwork package files only: " + name);
+                    if (!filenames.Add(filename))
+                        throw new InvalidDataException("ZIP contains duplicate package filenames: " + filename);
+                    if (entry.Length > entryLimit || total > limit - entry.Length)
+                        throw new InvalidDataException("ZIP package contents exceed the size limit.");
+                    total += entry.Length;
+                    entries.Add(entry);
+                    if (entries.Count > 32) throw new InvalidDataException("ZIP may contain at most 32 packages.");
+                }
+                if (entries.Count == 0) throw new InvalidDataException("ZIP contains no Groundwork packages.");
+                var files = new List<string>();
+                foreach (var entry in entries) {
+                    string destination = Path.Combine(folder, entry.FullName.Split('/').Last());
+                    using (var input = entry.Open())
+                    using (var output = new FileStream(destination, FileMode.CreateNew)) {
+                        var buffer = new byte[65536];
+                        long count = 0;
+                        int length;
+                        while ((length = input.Read(buffer, 0, buffer.Length)) != 0) {
+                            count += length;
+                            if (count > entryLimit || count > entry.Length)
+                                throw new InvalidDataException("ZIP entry exceeds its declared size.");
+                            output.Write(buffer, 0, length);
+                        }
+                        if (count != entry.Length)
+                            throw new InvalidDataException("ZIP entry length does not match its data.");
+                    }
+                    files.Add(destination);
+                }
+                return files;
+            }
+        }
+        internal Mod ValidatePackage(string source) {
+            return Inspect(Path.GetFullPath(source), "All mods");
+        }
+        internal List<string> StagePackageBundle(string source, string folder) {
+            var packages = ExtractPackageBundle(source, folder);
+            // Reject malformed or ambiguous bundles before copying any package into Mods.
+            var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string package in packages) {
+                var mod = ValidatePackage(package);
+                if (!identities.Add(Key(mod)))
+                    throw new InvalidDataException("ZIP contains duplicate mod ID: " + mod.Id);
+            }
+            return packages;
         }
         static void CheckPackageFile(string path) {
             if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
@@ -916,6 +1000,7 @@ namespace GroundworkLauncher {
             Font = new Font("Segoe UI", 10f);
             AutoScaleMode = AutoScaleMode.Dpi;
             Build();
+            EnablePackageDrop(this);
             ShowCategory("All mods");
             footer.Text = startupMessage == "" ? "Mod library ready." : startupMessage;
             ResumeLayout(true);
@@ -1108,7 +1193,7 @@ namespace GroundworkLauncher {
                 case "Items": return "Enable packages that place stock items on a target map.";
                 case "Production Facilities": return "Enable packages that place native trommels and conveyors on a target map.";
                 case "Prefabs": return "Enable packages that place stock prefab assets on a target map.";
-                default: return "Manage the packages installed in your Mods folder.";
+                default: return "Drop Groundwork packages or a package ZIP here, or choose Install from file.";
             }
         }
         void ShowCategory(string value) {
@@ -1147,7 +1232,7 @@ namespace GroundworkLauncher {
             refreshing = false;
             resultCount.Text = grid.Rows.Count + (grid.Rows.Count == 1 ? " package" : " packages");
             emptyLibrary.Text = query.Length > 0 || filter != 0 ? "No packages match these filters." :
-                "No packages in this category. Use Import mods to add one.";
+                "No packages in this category. Drop a package here or choose Install from file.";
             grid.Visible = grid.Rows.Count > 0;
             emptyLibrary.Visible = grid.Rows.Count == 0;
             ShowDetail();
@@ -1274,11 +1359,51 @@ namespace GroundworkLauncher {
                 footer.Text = "Could not refresh Mods. " + error.Message;
             } finally { busy = false; RefreshRows(); }
         }
+        readonly HashSet<Control> packageDropTargets = new HashSet<Control>();
+        void EnablePackageDrop(Control control) {
+            if (!packageDropTargets.Add(control)) return;
+            // Keep native text editing and combo-box behaviour on input controls.
+            if (!(control is TextBoxBase) && !(control is ComboBox)) {
+                control.AllowDrop = true;
+                control.DragEnter += PackageDragEnter;
+                control.DragDrop += PackageDragDrop;
+            }
+            control.ControlAdded += delegate(object sender, ControlEventArgs args) {
+                EnablePackageDrop(args.Control);
+            };
+            foreach (Control child in control.Controls) EnablePackageDrop(child);
+        }
+        static string[] DroppedFiles(IDataObject data) {
+            if (data == null) return null;
+            try {
+                return data.GetDataPresent(DataFormats.FileDrop)
+                    ? data.GetData(DataFormats.FileDrop) as string[] : null;
+            } catch (ExternalException) { return null; }
+        }
+        void PackageDragEnter(object sender, DragEventArgs args) {
+            args.Effect = DragDropEffects.None;
+            if (busy) return;
+            var files = DroppedFiles(args.Data);
+            if (files == null || files.Length == 0) return;
+            bool supported = files.All(Store.PackageDropFile);
+            if (supported && (args.AllowedEffect & DragDropEffects.Copy) != 0)
+                args.Effect = DragDropEffects.Copy;
+            else if (!supported)
+                footer.Text = "Drop Groundwork packages or a ZIP containing them.";
+        }
+        async void PackageDragDrop(object sender, DragEventArgs args) {
+            if (busy) return;
+            var files = DroppedFiles(args.Data);
+            if (files == null || files.Length == 0 || !files.All(Store.PackageDropFile) ||
+                (args.AllowedEffect & DragDropEffects.Copy) == 0) return;
+            ShowWorkspace(true);
+            await ImportFiles(files, "All mods");
+        }
         async Task ImportMods() {
             if (busy) return;
             string[] paths;
             using (var picker = new OpenFileDialog { Title = "Import Groundwork mods", Multiselect = true, CheckFileExists = true,
-                Filter = "Groundwork packages|*.gwsvehicle;*.groundwork-simulator-map;*.gwsmod|All files|*.*", FilterIndex = 1 }) {
+                Filter = "Groundwork packages and ZIP bundles|*.gwsvehicle;*.groundwork-simulator-map;*.gwsmod;*.zip|All files|*.*", FilterIndex = 1 }) {
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
                 paths = picker.FileNames;
             }
@@ -1293,8 +1418,33 @@ namespace GroundworkLauncher {
                 var entries = await Task.Run(() => {
                     var good = new List<Mod>();
                     foreach (string path in paths) {
-                        try { good.Add(store.Import(path, target, settings)); }
-                        catch (Exception error) { errors.Add(Path.GetFileName(path) + ": " + error.Message); }
+                        if (!Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)) {
+                            try { good.Add(store.Import(path, target, settings)); }
+                            catch (Exception error) { errors.Add(Path.GetFileName(path) + ": " + error.Message); }
+                            continue;
+                        }
+                        string staging = Path.Combine(store.Home, "Import Staging", Guid.NewGuid().ToString("N"));
+                        try {
+                            Directory.CreateDirectory(staging);
+                            var packages = store.StagePackageBundle(path, staging);
+                            foreach (string package in packages) {
+                                try { good.Add(store.Import(package, "All mods", settings)); }
+                                catch (Exception error) {
+                                    errors.Add(Path.GetFileName(path) + " / " + Path.GetFileName(package) + ": " + error.Message);
+                                }
+                            }
+                        } catch (Exception error) {
+                            errors.Add(Path.GetFileName(path) + ": " + error.Message);
+                        } finally {
+                            try {
+                                if (Directory.Exists(staging)) {
+                                    foreach (string file in Directory.GetFiles(staging)) File.Delete(file);
+                                    Directory.Delete(staging);
+                                }
+                            } catch (Exception error) {
+                                errors.Add(Path.GetFileName(path) + ": Could not remove temporary files. " + error.Message);
+                            }
+                        }
                     }
                     return good;
                 });

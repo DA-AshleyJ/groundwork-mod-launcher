@@ -44,16 +44,16 @@ Leave the legacy folder blank for Steam 0.1.4.8 or 0.1.4.10. The launcher does n
 
 ## Install, update and disable
 
-Download a starter from the [package list](../README.md#download-starter-packages) or choose a [finished mod](../README.md#download-mods). Keep the mod package's extension. If the download is a release ZIP containing the mod, extract the package from that outer ZIP first.
+Download a starter from the [package list](../README.md#download-starter-packages) or choose a [finished mod](../README.md#download-mods). Keep the mod package's extension. If the download is a ZIP containing Groundwork package files, you can drop the ZIP onto the launcher without extracting it. The ZIP must contain only .gwsvehicle, .gwsmod or .groundwork-simulator-map files in safe paths.
 
 ![Mods screen with markers for Import mods, the category list, Refresh and the package enable checkboxes.](guide-images/mod-library.png)
 
-1. Open **Mods**, click **Import mods** and pick the downloaded package.
-2. Find it under its category on the left. For a stand-alone script or tool, choose **Scripts / Tools** before importing, then use **Run script** or **Run tool** when you need it.
+1. Drag the package or package ZIP onto the launcher window, or open **Mods → Install from file** and pick it.
+2. Find each imported package under its category on the left. For a stand-alone script or tool, choose **Scripts / Tools** and use **Install from file**, then **Run script** or **Run tool** when you need it. Drag and drop accepts Groundwork packages only.
 3. If you copied the file manually, use **Open folder** to check its location and **Refresh** to discover it.
 4. Check that the package says **Enabled**. Use the row checkbox or the **Enable** button if needed.
 
-- **Import mods** validates and copies the selected files. Passing packages appear in their manifest categories. A newly imported game package is enabled. An update with the same category and mod ID keeps the saved enable setting.
+- **Drag and drop** and **Install from file** validate and copy the selected packages. Passing packages appear in their manifest categories. A newly imported game package is enabled. An update with the same category and mod ID keeps the saved enable setting.
 - **Open folder** opens the configured Mods folder. Newly discovered game packages start disabled. A runnable tool appears as **On demand**.
 - **Disable** keeps the package installed and excludes it from future sessions. Steam 0.1.4.10 stages only the selected dealer entries and mod files. Removal from the library means moving the file out of `Mods` and pressing **Refresh**.
 - The header reports valid installed entries, enabled and disabled game packages, and on-demand or stored files. **Folder issues** lists files with invalid contents or duplicate IDs. To update a duplicate, import the preferred file. Use **Show file** to locate the accepted package. Search works across the current category and can be combined with a status filter.

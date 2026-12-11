@@ -180,6 +180,7 @@ namespace GroundworkLauncher {
             githubMods = Action("GitHub mods", true);
             githubMods.Click += delegate { BrowseGitHubMods(); };
             import = Action("Install from file");
+            import.AccessibleDescription = "Choose a Groundwork package, or drag one onto the launcher window.";
             import.Click += async delegate { await ImportMods(); };
             uninstall = Action("Uninstall");
             uninstall.Click += async delegate { await UninstallPackage(Selected, this); };
