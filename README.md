@@ -1,6 +1,6 @@
 # Groundwork Mod Launcher
 
-[Launcher Preview 26 release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-26) list the current downloads, known issues and verification coverage.
+[Launcher Preview 27 release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-27) list the current downloads, known issues and verification coverage.
 
 A Windows x64 launcher for Groundwork Simulator mods. The current fleet targets the Windows Steam 0.1.4.10 build. It prepares separate game sessions from your own Steam installation; no Python installation is needed to run the launcher.
 
@@ -42,7 +42,7 @@ A grader GLB with generic node names is not one of the eleven release packages. 
 
 ## Download starter packages
 
-The [starter examples](examples/starters/) include a loader, a map, three placements and a Windows script. Read the [authoring guide](MOD-AUTHORING.md) before using the examples. The Starter Loader is a Steam 0.1.4.8 rig example. Preview 26's current Steam 0.1.4.10 fleet uses the supported vehicle types and adapters.
+The [starter examples](examples/starters/) include a loader, a map, three placements and a Windows script. Read the [authoring guide](MOD-AUTHORING.md) before using the examples. The Starter Loader is a Steam 0.1.4.8 rig example. Preview 27's current Steam 0.1.4.10 fleet uses the supported vehicle types and adapters.
 
 ## Source build
 

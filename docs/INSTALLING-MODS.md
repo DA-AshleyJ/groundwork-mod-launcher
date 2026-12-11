@@ -81,7 +81,7 @@ To remove a mod, select it and click **Uninstall**. The launcher moves copies of
 
 For an individual file, choose **Install from file**. You can use a [release download](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) or a [starter package](../README.md#download-starter-packages). If a download comes inside a ZIP, extract the package from that outer ZIP and keep its original extension.
 
-The screenshots below use an earlier launcher layout. Follow the control names in the steps for Preview 26.
+The screenshots below use an earlier launcher layout. Follow the control names in the steps for Preview 27.
 
 ![Mods screen with markers for Import mods, the category list, Refresh and the package enable checkboxes.](guide-images/mod-library.png)
 
