@@ -47,3 +47,7 @@ Only the UK tipper declares `requires: ["groundwork-pto"]` in the catalogue. MAN
 ## Integration rule
 
 Carry the verified UI commits forward in an isolated branch. A private source-only UI+Volvo merge exists at `941b3f0999a225142e4805826f45a909405312cf`; no installer has been built from it. Candidate gameplay source can be merged for private combined QA, but its release-gate rows remain pending until the exact installer-built bytes pass the named player journeys. The current maintained repo `/srv/groundwork/source/groundwork-mod-launcher` is dirty on `crane/dr64-adapter`; do not reset, pull over or build a public fleet from it. Keep Preview 25 available as rollback and verify GitHub upload names and SHA-256 after any signed-off publication.
+
+## Rights update (11 December 2026)
+
+Ashley confirmed that he holds redistribution rights for the supplied EC950 audio used by this candidate. The in-game audio checks above remain pending for the exact release build.
