@@ -13,7 +13,7 @@ namespace GroundworkLauncher {
             string output = null;
             try {
                 using (var dialog = new Form { Text = "Build mod", StartPosition = FormStartPosition.CenterParent,
-                    BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(644, 288), Padding = new Padding(20),
+                    BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(680, 365), Padding = new Padding(20),
                     FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
                     var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 7 };
                     table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 103));
@@ -45,7 +45,7 @@ namespace GroundworkLauncher {
                     else if (category != "All mods" && category != "Vehicles") kind.SelectedIndex = 2;
                     Action updateType = delegate {
                         bool vehicle = kind.SelectedIndex == 0;
-                        name.Visible = id.Visible = vehicle;
+                        name.Parent.Visible = id.Parent.Visible = vehicle;
                         table.GetControlFromPosition(0, 3).Visible = vehicle;
                         table.GetControlFromPosition(0, 4).Visible = vehicle;
                         guide.Text = new[] {
@@ -128,7 +128,9 @@ namespace GroundworkLauncher {
             var field = new TextBox { AccessibleName = label, Dock = DockStyle.Fill,
                 BackColor = PanelColor, ForeColor = Ink, Margin = new Padding(3, 4, 3, 5) };
             table.Controls.Add(TextLabel(label, 10, Ink), 0, row);
-            table.Controls.Add(field, 1, row);
+            var frame = InputFrame(field);
+            frame.Margin = new Padding(0, 3, 10, 5);
+            table.Controls.Add(frame, 1, row);
             return field;
         }
     }

@@ -992,10 +992,10 @@ namespace GroundworkLauncher {
 
     internal sealed partial class Launcher : Form {
         static readonly Color Ink = Color.FromArgb(238, 240, 243), Fade = Color.FromArgb(174, 184, 196),
-            BaseColor = Color.FromArgb(20, 24, 31), Sidebar = Color.FromArgb(26, 31, 40),
-            PanelColor = Color.FromArgb(32, 39, 50), Line = Color.FromArgb(52, 61, 74),
-            Selection = Color.FromArgb(60, 70, 84),
-            Gold = Color.FromArgb(252, 188, 76), Green = Color.FromArgb(140, 222, 177);
+            BaseColor = Color.FromArgb(20, 23, 28), Sidebar = Color.FromArgb(28, 32, 38),
+            PanelColor = Color.FromArgb(36, 40, 46), Line = Color.FromArgb(51, 56, 63),
+            Selection = Color.FromArgb(54, 51, 46),
+            Gold = Color.FromArgb(255, 191, 80), Green = Color.FromArgb(140, 222, 177);
         readonly Store store;
         Settings settings;
         string category = "All mods";
@@ -1017,18 +1017,20 @@ namespace GroundworkLauncher {
             }
             SuspendLayout();
             Text = "Groundwork Mod Launcher";
+            if (source == null) Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(1040, 690);
             Size = new Size(1280, 815);
             WindowState = FormWindowState.Maximized;
             BackColor = BaseColor; ForeColor = Ink;
-            Font = new Font("Segoe UI", 10f);
+            Font = new Font("Segoe UI", 11f);
             AutoScaleMode = AutoScaleMode.Dpi;
             Build();
+            gameDetected = File.Exists(Path.Combine(settings.Game ?? "", "game.exe"));
             ShowCategory("All mods");
             footer.Text = startupMessage == "" ? "Mod library ready." : startupMessage;
             ResumeLayout(true);
-            Shown += async delegate {
+            if (source == null) Shown += async delegate {
                 WindowState = FormWindowState.Maximized;
                 if (message == null) await RefreshLibrary(true);
                 if (!IsDisposed) await CheckForGitHubUpdates(false);
@@ -1041,13 +1043,16 @@ namespace GroundworkLauncher {
                 Margin = new Padding(0), BackColor = Color.Transparent };
         }
         static Button Action(string text, bool primary = false) {
-            var b = new Button { Text = text, AutoSize = true, Height = 39, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            var b = new SoftButton { Text = text, AutoSize = true, Height = 39, AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Padding = new Padding(13, 0, 13, 0), FlatStyle = FlatStyle.Flat,
                 BackColor = primary ? Gold : Line, ForeColor = primary ? BaseColor : Ink,
                 Font = new Font("Segoe UI Semibold", 10f), Margin = new Padding(0, 0, 8, 0) };
             b.MinimumSize = new Size(0, 31);
             b.FlatAppearance.BorderSize = 0;
-            b.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(255, 213, 135) : Selection;
+            b.Cursor = Cursors.Hand;
+            b.UseMnemonic = false;
+            b.AutoEllipsis = true;
+            b.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(255, 213, 135) : Hover;
             return b;
         }
         void ShowVehicleSession() {
@@ -1082,7 +1087,7 @@ namespace GroundworkLauncher {
                 var warning = TextLabel("No mods selected for this launch.", 10, Fade);
                 warning.Anchor = AnchorStyles.None;
                 if (stock) layout.Controls.Add(warning, 0, 2);
-                else layout.Controls.Add(list, 0, 2);
+                else layout.Controls.Add(FramedList(list), 0, 2);
                 if (selected.Any(RequiresPto) && !selected.Contains(Pto())) {
                     status.Text = "Groundwork PTO must be enabled.";
                     status.ForeColor = Gold;
@@ -1225,14 +1230,17 @@ namespace GroundworkLauncher {
         void ShowCategory(string value) {
             category = value;
             foreach (var item in navigation) {
-                item.Value.BackColor = item.Key == category ? Line : Sidebar;
-                item.Value.ForeColor = item.Key == category ? Gold : Ink;
+                item.Value.BackColor = BaseColor;
+                ((SoftButton)item.Value).ActiveTab = item.Key == category;
+                item.Value.Invalidate();
+                item.Value.ForeColor = item.Key == category ? Ink : Fade;
             }
-            title.Text = value == "All mods" ? "Mod library" : value;
+            title.Text = "Mod library";
             subtitle.Text = Capability(value);
             RefreshRows();
         }
         void RefreshRows() {
+            if (savesWorkspace != null) ShowWorkspace(false);
             var last = Selected;
             string query = search.Text.Trim();
             int filter = libraryFilter.SelectedIndex;
@@ -1284,6 +1292,7 @@ namespace GroundworkLauncher {
                     (dependency == null ? "missing" : dependency.Enabled ? "enabled" : "disabled");
             }
             UpdateImage(mod);
+            if (savesWorkspace != null) savesWorkspace.Enabled = !busy;
             githubMods.Enabled = !busy;
             pendingMods.Enabled = pendingLauncher.Enabled = !busy;
             uninstall.Enabled = !busy && mod != null;
@@ -1300,8 +1309,10 @@ namespace GroundworkLauncher {
             bool plainStock = !legacy && !mapSession && vehicles.Count == 0;
             bool hasSoloSlot = !legacy;
             session.Enabled = !busy && (mapSession || legacy || vehicles.Count > 0 || DialFor(worksite) != null);
-            onlinePlay.Enabled = !busy && !legacy;
+            onlinePlay.Enabled = coOpTab.Enabled = !busy && !legacy;
+            savesTab.Enabled = recentLink.Enabled = browseTab.Enabled = installTab.Enabled = !busy;
             launch.Enabled = !busy;
+            sessionPackages.Enabled = !busy;
             saveSlot.Visible = !mapSession && !legacy && !plainStock;
             mapSlot.Visible = mapSession;
             stockSlot.Visible = plainStock;
@@ -1319,6 +1330,7 @@ namespace GroundworkLauncher {
             librarySummary.Text = installed + " installed  ·  " + active + " enabled  ·  " + disabled +
                 " disabled  ·  " + (installed - active - disabled) + " tools / stored";
             issuesButton.Visible = issues.Count > 0;
+            detailStatus.ForeColor = mod != null && mod.Enabled ? Green : Fade;
             issuesButton.Text = issues.Count + (issues.Count == 1 ? " folder issue" : " folder issues");
             toggle.Enabled = tool.Enabled = import.Enabled = authorMod.Enabled = configure.Enabled =
                 openMods.Enabled = refreshMods.Enabled = issuesButton.Enabled = !busy;
@@ -1378,11 +1390,16 @@ namespace GroundworkLauncher {
         }
         async Task RefreshLibrary(bool migrate) {
             if (busy) return;
+            ClearThumbnails();
             busy = true; footer.Text = "Checking the Mods folder…"; ShowDetail();
             try {
                 issues = await Task.Run(() => store.RefreshLibrary(settings, migrate));
                 store.Save(settings);
-                footer.Text = store.ModsFolder(settings);
+                var game = Path.Combine(settings.Game ?? "", "game.exe");
+                gameDetected = File.Exists(game);
+                footer.Text = gameDetected ? "●   Groundwork Simulator detected     |     Steam " + FileVersionInfo.GetVersionInfo(game).FileVersion :
+                    "Choose the Steam game folder in Launcher settings.";
+                hints.SetToolTip(footer, store.ModsFolder(settings));
             } catch (Exception error) {
                 footer.Text = "Could not refresh Mods. " + error.Message;
             } finally { busy = false; RefreshRows(); }
@@ -1445,7 +1462,7 @@ namespace GroundworkLauncher {
                     ReadOnly = true, BackColor = PanelColor, ForeColor = Ink, Text = String.Join("\r\n\r\n", messages) };
                 var close = Action("Close"); close.Dock = DockStyle.Bottom;
                 close.Click += delegate { dialog.Close(); };
-                dialog.Controls.Add(textbox); dialog.Controls.Add(close); dialog.ShowDialog(this);
+                dialog.Controls.Add(FramedList(textbox)); dialog.Controls.Add(close); dialog.ShowDialog(this);
             }
         }
         void OpenSelected() {
@@ -1463,7 +1480,7 @@ namespace GroundworkLauncher {
                 } else Process.Start(new ProcessStartInfo(mod.File) { WorkingDirectory = directory, UseShellExecute = true });
             } catch (Exception error) { footer.Text = error.Message; }
         }
-        async Task Launch(bool online = false) {
+        async Task Launch(bool online = false, string joinCode = null, Action<string> prepared = null) {
             if (busy) return;
             var worksite = worksites[launchTarget.SelectedIndex];
             bool legacy = worksite.Kind == WorksiteKind.Legacy;
@@ -1504,7 +1521,12 @@ namespace GroundworkLauncher {
                     : vehicles.Count > 0 ? store.PrepareVehicles(settings, vehicles, dial: dial) : Path.Combine(settings.Game, "game.exe"));
                 if (dial != null) path = await Task.Run(() =>
                     store.PrepareControlDial(settings, path, dial, !mapSession && vehicles.Count == 0));
-                if (online && !await ReviewOnlineSetup(path, packages)) {
+                if (online && prepared != null) {
+                    var code = await Task.Run(() => Store.OnlineSetupCode(path, packages));
+                    if (!IsDisposed) { prepared(code); footer.Text = "Online setup ready."; }
+                    return;
+                }
+                if (online && !await ReviewOnlineSetup(path, packages, joinCode)) {
                     footer.Text = "Online launch cancelled.";
                     return;
                 }
@@ -1539,7 +1561,7 @@ namespace GroundworkLauncher {
             return openSave ? "--no-menu --slot " + slot + " --difficulty " + difficulty + options : options.TrimStart();
         }
 
-        async Task<bool> ReviewOnlineSetup(string executable, List<Mod> mods) {
+        async Task<bool> ReviewOnlineSetup(string executable, List<Mod> mods, string joinCode) {
             var names = mods.OrderBy(Store.Key, StringComparer.Ordinal).ToList();
             var setupCode = await Task.Run(() => Store.OnlineSetupCode(executable, names));
             bool manHooklift = mods.Any(mod => mod.RuntimeRole == "man-hooklift");
@@ -1565,7 +1587,7 @@ namespace GroundworkLauncher {
                 var packages = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
                     BorderStyle = BorderStyle.None, HorizontalScrollbar = true, AccessibleName = "Online setup packages" };
                 packages.Items.AddRange(names.Count == 0 ? new[] { "Stock game" } : names.Select(DescribeMod).ToArray());
-                layout.Controls.Add(packages, 0, 3);
+                layout.Controls.Add(FramedList(packages), 0, 3);
                 var join = Action("Open to join", true);
                 if (mods.Count > 0) {
                     var hostCode = new TextBox { Width = 210, MaxLength = 40, BackColor = PanelColor,
@@ -1573,7 +1595,10 @@ namespace GroundworkLauncher {
                     var codeRow = Inline();
                     codeRow.Margin = new Padding(0, 10, 0, 0);
                     codeRow.Controls.Add(TextLabel("Host setup code", 9, Ink));
-                    codeRow.Controls.Add(hostCode);
+                    var hostFrame = InputFrame(hostCode);
+                    hostFrame.Dock = DockStyle.None;
+                    hostFrame.Width = 238;
+                    codeRow.Controls.Add(hostFrame);
                     layout.Controls.Add(codeRow, 0, 4);
                     join.Enabled = false;
                     hostCode.TextChanged += delegate {
@@ -1584,6 +1609,7 @@ namespace GroundworkLauncher {
                             : join.Enabled ? "Host setup matches. Use their lobby code in Groundwork."
                             : "Host setup differs. Match the game build, worksite and mod packages.";
                     };
+                    if (joinCode != null) hostCode.Text = joinCode;
                 }
                 var actions = Inline();
                 actions.Margin = new Padding(0, 10, 0, 0);
@@ -1620,7 +1646,10 @@ namespace GroundworkLauncher {
                 var list = new ListBox { Width = 488, Height = 120, BackColor = PanelColor, ForeColor = Ink,
                     AccessibleName = "Selected mods" };
                 list.Items.AddRange(vehicles.Select(DescribeMod).ToArray());
-                fields.Controls.Add(list);
+                var selectedMods = FramedList(list);
+                selectedMods.Dock = DockStyle.None;
+                selectedMods.Size = new Size(488, 114);
+                fields.Controls.Add(selectedMods);
                 var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
                 var cancel = Action("Cancel"); cancel.DialogResult = DialogResult.Cancel;
                 var launchConfirmed = Action("Launch with these mods", true); launchConfirmed.DialogResult = DialogResult.OK;
@@ -1634,29 +1663,36 @@ namespace GroundworkLauncher {
         void OpenSettings() {
             if (busy) return;
             using (var dialog = new Form { Text = "Launcher settings", StartPosition = FormStartPosition.CenterParent,
-                BackColor = Sidebar, ForeColor = Ink, Size = new Size(735, 400), Padding = new Padding(20),
+                BackColor = BaseColor, ForeColor = Ink, ClientSize = new Size(585, 410), Padding = new Padding(14),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
-                var table = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 7, ColumnCount = 3 };
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86));
-                for (int i = 0; i < 4; i++) table.RowStyles.Add(new RowStyle(SizeType.Absolute, 39));
-                table.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-                table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-                table.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-                dialog.Controls.Add(table);
-                var game = FolderField(table, 0, "Steam game folder", settings.Game, dialog);
-                var map = FolderField(table, 1, "Legacy map copy (optional)", settings.MapRuntime, dialog);
+                dialog.Controls.Add(BuildSettingsPanel(dialog));
+                dialog.ShowDialog(this);
+            }
+        }
+
+        Control BuildSettingsPanel(Form dialog) {
+                var table = Stack(SizeType.Absolute, SizeType.Absolute, SizeType.Absolute, SizeType.Absolute,
+                    SizeType.Percent, SizeType.Absolute);
+                Card(table);
+                table.RowStyles[0].Height = 37;
+                table.RowStyles[1].Height = table.RowStyles[2].Height = 75;
+                table.RowStyles[3].Height = 68;
+                table.RowStyles[5].Height = 39;
+                table.Controls.Add(TextLabel("Launcher settings", 13.5f, Ink, FontStyle.Bold), 0, 0);
+                var game = FolderField(table, 1, "Steam game folder", settings.Game, dialog ?? this);
+                var map = FolderField(table, 2, "Legacy map copy (optional)", settings.MapRuntime, dialog ?? this);
                 var size = WindowSizeSelector(settings.Window);
-                var safe = new CheckBox { AutoSize = true, Checked = settings.Safe, Text = "Start vehicle sessions in safe mode" };
-                table.Controls.Add(TextLabel("Game window size", 10, Ink), 0, 2); table.Controls.Add(size, 1, 2);
-                table.Controls.Add(safe, 1, 3);
-                var guide = TextLabel("Steam 0.1.4.8 runs maps directly. Add a 0.1.4.7 folder here to reopen legacy map saves.", 9, Ink);
-                guide.MaximumSize = new Size(560, 0);
-                table.Controls.Add(guide, 0, 4); table.SetColumnSpan(guide, 2);
-                var setup = Action("Map setup"); table.Controls.Add(setup, 2, 4);
-                var message = TextLabel("", 9, Gold); message.MaximumSize = new Size(600, 0);
-                table.Controls.Add(message, 0, 5); table.SetColumnSpan(message, 3);
+                var safe = new SafeCheck { Checked = settings.Safe, Text = "Safe mode", Width = 134,
+                    Anchor = AnchorStyles.Left, Margin = new Padding(0, 13, 0, 0) };
+                hints.SetToolTip(safe, "Start vehicle sessions in safe mode");
+                var sizing = Across(-100, 135);
+                sizing.Controls.Add(SessionField("Game window size", SizeFrame(size), true), 0, 0);
+                sizing.Controls.Add(safe, 1, 0);
+                table.Controls.Add(sizing, 0, 3);
+                var setup = Command("Map setup", "\uE707");
+                var message = OneLine("", Gold, 9);
+                message.TextChanged += delegate { hints.SetToolTip(message, message.Text); };
+                table.Controls.Add(message, 0, 4);
                 setup.Click += delegate {
                     try {
                         Process.Start(new ProcessStartInfo(
@@ -1665,9 +1701,14 @@ namespace GroundworkLauncher {
                         });
                     } catch (Exception error) { message.Text = error.Message; }
                 };
-                var apply = Action("Save settings", true); table.Controls.Add(apply, 1, 6);
+                var apply = Command("Save settings", "\uE73E");
+                var buttons = Across(0, -100, 0);
+                buttons.Controls.Add(setup, 0, 0);
+                buttons.Controls.Add(apply, 2, 0);
+                table.Controls.Add(buttons, 0, 5);
                 apply.Click += async delegate {
                     try {
+                        if (busy) return;
                         string window = Store.ParseWindowSize(size.Text);
                         if (window == null) throw new ArgumentException(Store.InvalidWindowSize);
                         if (!File.Exists(Path.Combine(game.Text, "game.exe"))) throw new IOException("Select the Steam folder containing game.exe.");
@@ -1694,17 +1735,28 @@ namespace GroundworkLauncher {
                             sessionSafe.Checked = next.Safe;
                         }
                         if (changedGame) sessionSelections.Clear();
-                        dialog.Close(); await RefreshLibrary(changedGame);
+                        if (dialog != null) dialog.Close();
+                        if (savesWorkspace != null) ShowWorkspace(false);
+                        await RefreshLibrary(changedGame);
                     } catch (Exception error) { message.Text = error.Message; }
                 };
-                dialog.AcceptButton = apply; dialog.ShowDialog(this);
-            }
+                if (dialog != null) dialog.AcceptButton = apply;
+                return table;
         }
         static TextBox FolderField(TableLayoutPanel table, int row, string label, string value, Form owner) {
-            var text = new TextBox { Text = value, Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink };
-            var browse = Action("Browse");
-            table.Controls.Add(TextLabel(label, 10, Ink), 0, row);
-            table.Controls.Add(text, 1, row); table.Controls.Add(browse, 2, row);
+            var text = new TextBox { Text = value, Dock = DockStyle.Top, BackColor = BaseColor, ForeColor = Ink,
+                BorderStyle = BorderStyle.None, AccessibleName = label };
+            var browse = Command("Browse", "\uE8B7");
+            var line = Across(-100, 0);
+            line.Dock = DockStyle.Top;
+            line.Height = 39;
+            var box = InputFrame(text);
+            box.Margin = new Padding(0, 0, 10, 0);
+            line.Controls.Add(box, 0, 0);
+            browse.Margin = Padding.Empty;
+            browse.MinimumSize = new Size(95, 38);
+            line.Controls.Add(browse, 1, 0);
+            table.Controls.Add(SessionField(label, line, false), 0, row);
             browse.Click += delegate {
                 using (var picker = new FolderBrowserDialog { ShowNewFolderButton = false, SelectedPath = text.Text })
                     if (picker.ShowDialog(owner) == DialogResult.OK) text.Text = picker.SelectedPath;
@@ -1717,6 +1769,9 @@ namespace GroundworkLauncher {
             base.OnHandleCreated(e);
             int enabled = 1;
             DwmSetWindowAttribute(Handle, 20, ref enabled, sizeof(int));
+            int round = 2, caption = 0x201B18;
+            DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
+            DwmSetWindowAttribute(Handle, 35, ref caption, sizeof(int));
         }
         [STAThread] static void Main(string[] args) {
             if (args.Length != 0 && (args[0] == "--placement-copy" || args[0] == "--prepare-placement-copy")) {

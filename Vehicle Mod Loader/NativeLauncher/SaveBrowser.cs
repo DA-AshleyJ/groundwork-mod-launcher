@@ -505,6 +505,9 @@ namespace GroundworkLauncher {
                 launch.Text = site.Kind == WorksiteKind.Legacy ? "Open map menu" : slot == 0 ? "Open game menu" : "Play solo";
             var row = loadedSlots != null && slot > 0 ? loadedSlots[slot - 1] : null;
             bool existing = row != null && row.Exists;
+            launchSummary.Text = busy ? "Preparing session…" : site.Name +
+                (slot > 0 ? "   /   Slot " + slot.ToString("00") : "   /   Game menu");
+            recentSaves.Invalidate(true);
             bool placementVariant = AvailablePlacements(site).Any(IsSessionSelected);
             int savedDifficulty = existing ? Array.IndexOf(Difficulties, row.Difficulty) : -1;
             int newDifficulty = UsesMapRuntime(site) ? worksiteDifficulty : stockDifficulty;
@@ -515,7 +518,7 @@ namespace GroundworkLauncher {
                 slot == 0 ? "Game menu opens Groundwork without choosing a save." :
                 !existing && site.Kind == WorksiteKind.Stock && (placementVariant || selector == saveSlot)
                     ? "Open Your saves to use an existing MAIN MAP v2 save with these mods." :
-                existing ? SaveTiming(row) + "  ·  Uses saved difficulty" :
+                existing ? "Last saved " + row.LastSaved + (String.IsNullOrEmpty(row.PlayTime) ? "" : "  ·  " + row.PlayTime + " played") :
                 "Play solo opens this slot. Online co-op opens the game menu.";
         }
 
@@ -523,7 +526,7 @@ namespace GroundworkLauncher {
             recentSaves.SuspendLayout();
             while (recentSaves.Controls.Count > 0) recentSaves.Controls[0].Dispose();
             var latest = (rows ?? new List<SaveSummary>()).Where(row => row.Exists)
-                .OrderByDescending(row => row.LastSavedAt).ThenBy(row => row.Slot).Take(3).ToList();
+                .OrderByDescending(row => row.LastSavedAt).ThenBy(row => row.Slot).Take(2).ToList();
             if (latest.Count == 0) {
                 var hint = TextLabel(emptyMessage, 9, Fade);
                 hint.Margin = new Padding(0, 6, 0, 0);
@@ -533,17 +536,17 @@ namespace GroundworkLauncher {
             var selector = SlotSelector(site, VehiclesFor(site));
             for (int index = 0; index < latest.Count; index++) {
                 var row = latest[index];
-                var button = Action(SlotLabel(row) + row.Name + "\r\n" + SaveTiming(row));
-                button.AutoSize = false;
-                button.UseCompatibleTextRendering = true;
-                button.Dock = DockStyle.Fill;
+                var button = new SaveButton { Save = row, Separator = index > 0,
+                    IsCurrent = () => selector != null && SelectedSoloSlot(selector) == row.Slot,
+                    AccessibleName = SlotLabel(row) + row.Name + " " + SaveTiming(row),
+                    Cursor = Cursors.Hand, FlatStyle = FlatStyle.Flat, Dock = DockStyle.Fill };
                 button.TextAlign = ContentAlignment.MiddleLeft;
                 button.Margin = new Padding(0, 0, 0, 3);
                 button.Enabled = selector != null;
                 button.Click += delegate {
                     if (busy || selector == null) return;
                     SelectSaveSlot(selector, row.Slot);
-                    footer.Text = "Selected " + row.Name + " in slot " + row.Slot.ToString("00") + ".";
+                    recentSaves.Invalidate(true);
                 };
                 recentSaves.Controls.Add(button, 0, index);
             }
@@ -595,7 +598,7 @@ namespace GroundworkLauncher {
                 copy.DialogResult = DialogResult.OK;
                 actions.Controls.AddRange(new Control[] {copy,cancel});
                 layout.Controls.Add(detail,0,0);
-                layout.Controls.Add(list,0,1);
+                layout.Controls.Add(FramedList(list),0,1);
                 layout.Controls.Add(actions,0,2);
                 dialog.Controls.Add(layout);
                 dialog.CancelButton = cancel;
@@ -603,16 +606,101 @@ namespace GroundworkLauncher {
             }
         }
 
+        Control BuildOnlinePanel(Worksite site) {
+            var panel = Stack(SizeType.Absolute, SizeType.Absolute, SizeType.Absolute, SizeType.Absolute,
+                SizeType.Percent, SizeType.Absolute);
+            Card(panel);
+            panel.RowStyles[0].Height = 36;
+            panel.RowStyles[1].Height = 61;
+            panel.RowStyles[2].Height = 51;
+            panel.RowStyles[3].Height = 70;
+            panel.RowStyles[5].Height = 42;
+            panel.Controls.Add(TextLabel("Online co-op", 13.5f, Ink, FontStyle.Bold), 0, 0);
+            panel.Controls.Add(OneLine("Match your mods with the host. The setup code is separate from the lobby code.", Fade, 10), 0, 1);
+            var code = OneLine("Your setup code", Ink);
+            var prepare = Action("Prepare setup");
+            prepare.Padding = new Padding(6,0,6,0);
+            panel.Controls.Add(Header(code, prepare), 0, 2);
+            var host = new TextBox { AccessibleName = "Host setup code", MaxLength = 40, BorderStyle = BorderStyle.None,
+                BackColor = BaseColor, ForeColor = Ink, Dock = DockStyle.Top };
+            var input = InputFrame(host);
+            panel.Controls.Add(SessionField("Host setup code", input, false), 0, 3);
+            panel.Controls.Add(OneLine(site.Kind == WorksiteKind.Legacy ? "Unavailable for legacy maps." :
+                "Mod sync is unverified.", Fade, 9), 0, 4);
+            var join = Action("Open to join");
+            var play = Action("Open to host");
+            var buttons = Across(-50, -50);
+            foreach (var b in new[] {join, play}) {
+                b.AutoSize = false;
+                b.Dock = DockStyle.Fill;
+                b.Margin = new Padding(3, 5, 3, 0);
+                b.Padding = Padding.Empty;
+                buttons.Controls.Add(b);
+            }
+            join.Enabled = false;
+            host.TextChanged += delegate { join.Enabled = !String.IsNullOrWhiteSpace(host.Text); };
+            // The code hashes the prepared executable and its files, never just the UI selection.
+            string shareCode = null;
+            prepare.Click += async delegate {
+                if (shareCode == null) {
+                    await Launch(true, null, delegate(string value) {
+                        if (panel.IsDisposed) return;
+                        shareCode = value;
+                        code.Text = value;
+                        prepare.Text = "Copy setup code";
+                    });
+                } else {
+                    try { Clipboard.SetText(shareCode); footer.Text = "Setup code copied."; }
+                    catch (System.Runtime.InteropServices.ExternalException error) { footer.Text = error.Message; }
+                }
+            };
+            play.Click += async delegate { await Launch(true); };
+            join.Click += async delegate { await Launch(true, host.Text); };
+            panel.Controls.Add(buttons, 0, 5);
+            panel.Enabled = site.Kind != WorksiteKind.Legacy;
+            return panel;
+        }
+
+        void EndSaveView() {
+            ShowWorkspace(false);
+            ShowDetail();
+        }
+
+        void SaveOperation(bool running) {
+            busy = running;
+            if (IsDisposed) return;
+            foreach (Control c in Controls) c.Enabled = !running;
+            UseWaitCursor = running;
+            if (!running) ShowDetail();
+        }
+
         void ShowSaveSlots(string worksite, List<SaveSummary> saves, LauncherSelector selector) {
-            using (var dialog = new Form { Text = "Saves · " + worksite, StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(790, 458), MinimumSize = new Size(665, 380), Padding = new Padding(18),
-                BackColor = Sidebar, ForeColor = Ink, MinimizeBox = false }) {
-                var layout = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
-                var hint = TextLabel(selector == null ? "Choose the save in Groundwork." :
-                    "Select a slot for your next solo launch.", 10, Fade);
-                hint.Margin = new Padding(0, 0, 0, 11);
-                layout.Controls.Add(hint, 0, 0);
-                var rows = new DataGridView { Dock = DockStyle.Fill, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                if (savesWorkspace != null) savesWorkspace.Dispose();
+                var dialog = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = BaseColor };
+                savesWorkspace = dialog;
+                var page = Stack(SizeType.Absolute, SizeType.Percent, SizeType.Absolute);
+                page.Padding = new Padding(25, 0, 25, 18);
+                page.RowStyles[0].Height = 74;
+                page.RowStyles[2].Height = 384;
+                var change = Selector("Save worksite", worksites.Select(w => w.Name).ToArray());
+                change.SelectedIndex = launchTarget.SelectedIndex;
+                change.Width = 238;
+                change.Dock = DockStyle.None;
+                change.SelectedIndexChanged += async delegate {
+                    if (busy || change.SelectedIndex < 0) return;
+                    launchTarget.SelectedIndex = change.SelectedIndex;
+                    ShowWorkspace(false);
+                    await ViewSaves();
+                };
+                var heading = Header(TextLabel("Your saves", 23, Ink, FontStyle.Bold), change);
+                page.Controls.Add(heading, 0, 0);
+                var layout = Stack(SizeType.Absolute, SizeType.Percent, SizeType.Absolute);
+                Card(layout);
+                layout.Padding = new Padding(9, 9, 9, 1);
+                layout.RowStyles[0].Height = 0;
+                layout.RowStyles[2].Height = 56;
+                page.Controls.Add(layout, 0, 1);
+                var rows = new PackageGrid { Dock = DockStyle.Fill, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                     RowHeadersVisible = false, ReadOnly = true, MultiSelect = false, AllowUserToAddRows = false,
                     AllowUserToDeleteRows = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                     BackgroundColor = PanelColor, BorderStyle = BorderStyle.None, EnableHeadersVisualStyles = false,
@@ -620,7 +708,13 @@ namespace GroundworkLauncher {
                 rows.DefaultCellStyle = new DataGridViewCellStyle { ForeColor = Ink, BackColor = PanelColor,
                     SelectionBackColor = Selection, SelectionForeColor = Ink };
                 rows.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { ForeColor = Fade, BackColor = BaseColor };
-                rows.RowTemplate.Height = 30;
+                rows.RowTemplate.Height = 43;
+                rows.ColumnHeadersHeight = 36;
+                rows.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+                rows.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+                rows.DefaultCellStyle.Padding = rows.ColumnHeadersDefaultCellStyle.Padding = new Padding(8,0,0,0);
+                rows.ColumnHeadersDefaultCellStyle.SelectionBackColor = Sidebar;
+                rows.ColumnHeadersDefaultCellStyle.BackColor = PanelColor;
                 foreach (string title in new[] {"Slot", "Save", "Map", "Difficulty", "Played", "Last saved"})
                     rows.Columns.Add(title, title);
                 rows.Columns[0].FillWeight = 40;
@@ -635,10 +729,8 @@ namespace GroundworkLauncher {
                 rows.CurrentCell = rows.Rows[selectedRow].Cells[0];
                 layout.Controls.Add(rows, 0, 1);
                 var actions = Inline();
-                actions.Margin = new Padding(0, 10, 0, 0);
-                var close = Action("Close");
-                close.DialogResult = DialogResult.Cancel;
-                actions.Controls.Add(close);
+                actions.Anchor = AnchorStyles.Left;
+                actions.Margin = new Padding(13, 0, 0, 0);
                 var site = worksites[launchTarget.SelectedIndex];
                 var vehicles = VehiclesFor(site);
                 var placements = MapPackagesFor(site).Where(m => !String.IsNullOrEmpty(m.MapTarget)).ToList();
@@ -651,13 +743,13 @@ namespace GroundworkLauncher {
                 backup.Click += async delegate {
                     if (rows.CurrentRow == null) return;
                     int slot = saves[rows.CurrentRow.Index].Slot;
-                    actions.Enabled = rows.Enabled = false;
+                    SaveOperation(true);
                     try {
                         string folder = await Task.Run(() => store.BackupSave(store.PreviewSaveProfile(settings,
                             site.Kind == WorksiteKind.Legacy, staged, site.Map, placements, vehicles), slot));
                         if (!dialog.IsDisposed) ShowMessages("Save backed up", new[] { folder });
                     } catch (Exception error) { if (!dialog.IsDisposed) ShowMessages("Could not back up save", new[] {error.Message}); }
-                    finally { if (!dialog.IsDisposed) actions.Enabled = rows.Enabled = true; }
+                    finally { SaveOperation(false); }
                 };
                 actions.Controls.Add(backup);
                 var removable = vehicles.Where(Store.CanRemoveFromSave).ToList();
@@ -672,7 +764,7 @@ namespace GroundworkLauncher {
                         int sourceSlot = saves[rows.CurrentRow.Index].Slot;
                         var target = ChooseVehicleToRemove(dialog, removable);
                         if (target == null) return;
-                        actions.Enabled = rows.Enabled = false;
+                        SaveOperation(true);
                         var dial = DialFor(site);
                         try {
                             int destination = await Task.Run(() => store.CopyWithoutVehicleMod(settings,site.Map,
@@ -682,11 +774,11 @@ namespace GroundworkLauncher {
                             if (reducedSelector != null) SelectSaveSlot(reducedSelector,destination);
                             ShowMessages("Save copy created", new[] {"Use slot " + destination.ToString("00") +
                                 " to play without " + target.Name + ". The original save stays with the original mod selection."});
-                            dialog.Close();
+                            EndSaveView();
                             PreloadSaves(true);
                         } catch (Exception error) {
                             if (!dialog.IsDisposed) ShowMessages("Could not remove the mod from this copy", new[] {error.Message});
-                        } finally { if (!dialog.IsDisposed) actions.Enabled = rows.Enabled = true; }
+                        } finally { SaveOperation(false); }
                     };
                     actions.Controls.Add(remove);
                 }
@@ -695,7 +787,7 @@ namespace GroundworkLauncher {
                     use.Click += delegate {
                         if (rows.CurrentRow == null) return;
                         SelectSaveSlot(selector, saves[rows.CurrentRow.Index].Slot);
-                        dialog.Close();
+                        EndSaveView();
                     };
                     actions.Controls.Add(use);
                     if (vehicles.Count > 0 || (staged && (site.Kind == WorksiteKind.Stock || Store.HasPreviousMapVersion(site.Map)))) {
@@ -706,7 +798,7 @@ namespace GroundworkLauncher {
                             var destination = saves[rows.CurrentRow.Index];
                             int slot = (destination.Exists ? saves.First(save => !save.Exists) : destination).Slot;
                             var dial = DialFor(site);
-                            actions.Enabled = rows.Enabled = false;
+                            SaveOperation(true);
                             try {
                                 var sources = await Task.Run(() => store.FindVehicleSaveSources(settings,site.Map,placements,staged,vehicles));
                                 if (dialog.IsDisposed) return;
@@ -719,7 +811,7 @@ namespace GroundworkLauncher {
                                     var list = new ListBox {Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=Ink,
                                         HorizontalScrollbar=true,AccessibleName="Compatible saves"};
                                     list.Items.AddRange(sources.Cast<object>().ToArray()); list.SelectedIndex=0;
-                                    content.Controls.Add(list,0,1);
+                                    content.Controls.Add(FramedList(list),0,1);
                                     var buttons=Inline(); var cancel=Action("Cancel"); var accept=Action("Copy save",true);
                                     cancel.DialogResult=DialogResult.Cancel; accept.DialogResult=DialogResult.OK;
                                     buttons.Controls.Add(cancel); buttons.Controls.Add(accept); content.Controls.Add(buttons,0,2);
@@ -737,18 +829,39 @@ namespace GroundworkLauncher {
                                     });
                                 }
                                 if (dialog.IsDisposed) return;
-                                SelectSaveSlot(selector,slot); dialog.Close(); PreloadSaves(true);
+                                SelectSaveSlot(selector,slot); EndSaveView(); PreloadSaves(true);
                             } catch (Exception error) { if (!dialog.IsDisposed) ShowMessages("Could not copy save",new[] {error.Message}); }
-                            finally { if (!dialog.IsDisposed) actions.Enabled=rows.Enabled=true; }
+                            finally { SaveOperation(false); }
                         };
-                        actions.Controls.Add(copy);
+                        heading.ColumnCount++;
+                        heading.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                        copy.Anchor = AnchorStyles.Right;
+                        copy.Margin = new Padding(10,0,0,0);
+                        heading.Controls.Add(copy, 2, 0);
                     }
                 }
                 layout.Controls.Add(actions, 0, 2);
-                dialog.Controls.Add(layout);
-                dialog.CancelButton = close;
-                dialog.ShowDialog(this);
-            }
+                var lower = Across(-55, -45);
+                lower.Margin = new Padding(0, 17, 0, 0);
+                var settingsPanel = BuildSettingsPanel(null);
+                settingsPanel.Margin = new Padding(0, 0, 9, 0);
+                lower.Controls.Add(settingsPanel, 0, 0);
+                var coOp = BuildOnlinePanel(site);
+                coOp.Margin = new Padding(9, 0, 0, 0);
+                lower.Controls.Add(coOp, 1, 0);
+                page.Controls.Add(lower, 0, 2);
+                page.SizeChanged += delegate {
+                    page.RowStyles[0].Height = page.Height < 720 ? 56 : 74;
+                    page.RowStyles[2].Height = page.Height < 720 ? 360 : 396;
+                    int height = page.Height < 720 ? 32 : 43;
+                    foreach (DataGridViewRow r in rows.Rows) if (r.Height != height) r.Height = height;
+                };
+                dialog.Controls.Add(page);
+                workspace.Controls.Add(dialog);
+                playWorkspace.Visible = libraryWorkspace.Visible = false;
+                savesTab.BackColor = Line;
+                playTab.BackColor = modsTab.BackColor = Sidebar;
+                dialog.BringToFront();
         }
     }
 }

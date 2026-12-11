@@ -80,7 +80,7 @@ $previews = @{
     "blackridge-quarry" = "blackridge-quarry.jpg"
     "high-fell-quarries-v7" = "high-fell-quarries-v7.jpg"
 }
-$dealer = @("volvo-l120h", "uk-aggregate-tipper")
+$dealer = @("volvo-l120h", "uk-aggregate-tipper", "man-hooklift")
 $resources = @(foreach ($entry in $previews.GetEnumerator()) {
     '/resource:"' + (Join-Path $artwork $entry.Value) + '",ModPreview.' + $entry.Key
 })
@@ -122,7 +122,10 @@ if ($FleetPackagesDirectory) {
     "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
     "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
     "/reference:System.Web.Extensions.dll", "/reference:System.IO.Compression.dll",
-    "/reference:System.IO.Compression.FileSystem.dll",
+    "/reference:System.IO.Compression.FileSystem.dll", "/reference:System.Xaml.dll",
+    "/reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationCore.dll",
+    "/reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\WindowsBase.dll",
+    ('/win32icon:"' + (Join-Path $native "Groundwork.ico") + '"'),
     ('/resource:"' + $builder + '",VehicleRuntimeBuilder'),
     ('/out:"' + (Join-Path $application $launcherName) + '"'),
     ('"' + (Join-Path $native "Launcher.cs") + '"'),

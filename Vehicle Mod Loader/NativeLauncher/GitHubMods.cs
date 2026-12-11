@@ -106,7 +106,7 @@ namespace GroundworkLauncher {
                 var refresh = Action("Refresh");
                 var close = Action("Close");
                 buttons.Controls.AddRange(new Control[] { updateAll, install, remove, refresh, close });
-                layout.Controls.Add(packages, 0, 0);
+                layout.Controls.Add(FramedList(packages), 0, 0);
                 layout.Controls.Add(status, 0, 1);
                 layout.Controls.Add(buttons, 0, 2);
                 dialog.Controls.Add(layout);
