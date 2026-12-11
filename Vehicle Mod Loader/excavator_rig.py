@@ -108,6 +108,13 @@ def read_rig(data: bytes, mod_id="volvo-ec950el"):
         links = mapping(rig["bucket_linkage"], "bucket linkage")
         for name in BUCKET_LINK_PINS:
             links[name] = vector(links.get(name), f"bucket linkage {name}")
+        if rig.get("id") == "volvo-ec950el":
+            tooth = vector(links.get("teeth_contact"), "bucket tooth contact")
+            pickup = vector(links.get("pickup_trigger"), "bucket pickup trigger")
+            if dist(tooth, pickup) > 0.3:
+                raise ValueError("EC950EL bucket pickup trigger misses the teeth.")
+            links["teeth_contact"] = tooth
+            links["pickup_trigger"] = pickup
         if "travel_rad" in links:
             limit = links["travel_rad"]
             if not isinstance(limit, list) or len(limit) != 2:
