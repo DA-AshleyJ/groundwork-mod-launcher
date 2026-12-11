@@ -82,7 +82,9 @@ def verify_catalogue(*, previews=False):
     displayed = [image.get_data(display + i * ROW_SIZE + 52, 2) for i in range(count)]
     assert displayed[14:17] == [bytes((0, kind)) for kind in (16, 18, 24)]
     assert displayed.count(bytes((0, 24))) == 1 and displayed[35][0] == 17
-    for index, offer in enumerate(offer for offer in OFFERS if offer.numbered_slug not in EXCAVATORS):
+    for offer in OFFERS:
+        if offer.numbered_slug in EXCAVATORS:
+            continue
         cpu, following = run(0x4C80DF8, [returned], {RDX:offer.kind})
         record = image.get_data(cpu.reg_read(RAX)-BASE, ROW_SIZE)
         assert record[52:54] == bytes((0,offer.kind))
@@ -92,7 +94,7 @@ def verify_catalogue(*, previews=False):
             cpu, following = run(site, [returned], registers)
             assert leaf_cstring(cpu,RAX,RDX) == offer.title
         cpu, following = run(0x4C57A38, [BASE+0x4C57B1C], {RDI:0,RBX:offer.kind})
-        assert cpu.reg_read(RAX) == (ROW_COUNT + index if previews else offer.row)
+        assert cpu.reg_read(RAX) == (ROW_COUNT + OFFERS.index(offer) if previews else offer.row)
 
     for kind in (9,15,17,25,31):
         following = BASE+(0x4C80E0C if kind == 31 else 0x4C80DFD)
