@@ -30,5 +30,8 @@ __declspec(dllexport) float GroundworkCraneReadLiftLength(const void *world, con
 __declspec(dllexport) int GroundworkCraneSolveLiftTip(void *world, const void *record, TaggedPoint *out,
                                                      NativeCarrierPose carrier_pose);
 __declspec(dllexport) float GroundworkCraneOwnedLiftLength(const void *rigging_state);
+/* Desired direct-lift sling span (attach calibration plus payout travel),
+   for the native sling write the refresh otherwise recomputes from lugs. */
+__declspec(dllexport) float GroundworkCraneOwnedSlingLength(const void *rigging_state);
 
 #endif
