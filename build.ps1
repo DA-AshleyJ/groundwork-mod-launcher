@@ -97,7 +97,11 @@ $resources += foreach ($id in $dealer) {
     ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
     ('"' + (Join-Path $native "SaveBrowser.cs") + '"'),
     ('"' + (Join-Path $native "Authoring.cs") + '"'),
-    ('"' + (Join-Path $native "MapPlacements.cs") + '"')
+    ('"' + (Join-Path $native "MapPlacements.cs") + '"'),
+    ('"' + (Join-Path $native "GitHubCatalogue.cs") + '"'),
+    ('"' + (Join-Path $native "GitHubMods.cs") + '"'),
+    ('"' + (Join-Path $native "Installation.cs") + '"'),
+    ('"' + (Join-Path $native "FleetSetup.cs") + '"')
 ) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
 & $csc "@$rsp"
 if ($LASTEXITCODE -ne 0) { throw "The native launcher did not compile." }

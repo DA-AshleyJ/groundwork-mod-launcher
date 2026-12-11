@@ -89,10 +89,10 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         "save-profile.txt": profile.encode("ascii"),
     }
     if ec530el:
-        from camera_scenery_01410 import SCENERY_FILE, bake
+        from camera_scenery_01410 import SCENERY_FILE, worksite_scenery
 
         sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
-        sidecars[SCENERY_FILE] = bake(stock / "assets/maps/main-map.groundwork-simulator-map", stock / "assets")
+        sidecars[SCENERY_FILE] = worksite_scenery(stock / "assets/maps/main-map.groundwork-simulator-map", stock / "assets", library)
     if scania:
         if not scania.rig:
             raise ValueError("The Scania XT package requires its articulated tractor rig.")

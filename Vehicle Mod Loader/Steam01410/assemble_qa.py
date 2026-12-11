@@ -12,7 +12,7 @@ import pefile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from control_dial import build_dial
+from runtime.control_dial import build_dial
 from control_dial_01410 import patch_control_dial_01410
 from dealer_catalogue_01410 import build as build_dealer
 from uk_solver_01410 import apply_uk_solver

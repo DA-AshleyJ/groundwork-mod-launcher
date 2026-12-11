@@ -657,7 +657,8 @@ namespace GroundworkLauncher {
                     Directory.Delete(variantFolder);
                 } else File.Copy(selected, launchMap, true);
                 if (steam01410 && vehicleRuntime != null)
-                    CallBuilder("--project", Project, "--game", source, "--prepare-worksite-resources", stage);
+                    CallBuilder("--project", Project, "--game", source, "--prepare-worksite-resources", stage,
+                        "--library", Path.Combine(Home, "Vehicle Runtimes"));
                 try { Directory.Move(stage, final); }
                 catch (IOException) {
                     if (!File.Exists(output) || !File.Exists(Path.Combine(final, "assets", "maps", Path.GetFileName(stock)))) throw;
@@ -878,7 +879,7 @@ namespace GroundworkLauncher {
         string category = "All mods";
         readonly Dictionary<string, Button> navigation = new Dictionary<string, Button>();
         DataGridView grid;
-        Button launch, import, authorMod, toggle, tool, configure, openMods, refreshMods, issuesButton, session;
+        Button launch, import, authorMod, toggle, tool, configure, openMods, refreshMods, issuesButton, session, githubMods, uninstall;
         Label title, subtitle, detailTitle, detailKind, detailBody, detailStatus, footer;
         List<string> issues = new List<string>();
         CoverImage preview;
@@ -886,9 +887,9 @@ namespace GroundworkLauncher {
         Mod Selected {
             get { return grid.CurrentRow == null ? null : grid.CurrentRow.Tag as Mod; }
         }
-        public Launcher(Store source = null) {
+        public Launcher(Store source = null, string message = null) {
             store = source ?? new Store();
-            string startupMessage = "";
+            string startupMessage = message ?? "";
             try { settings = store.Load(); } catch (Exception error) {
                 settings = new Settings(); startupMessage = "Could not read saved settings. " + error.Message;
             }
@@ -1172,6 +1173,7 @@ namespace GroundworkLauncher {
             session.Enabled = !busy && (mapSession || legacy || vehicles.Count > 0 || DialFor(worksite) != null);
             onlinePlay.Enabled = !busy && !legacy;
             launch.Enabled = !busy;
+            UseWaitCursor = busy;
             saveSlot.Visible = !mapSession && !legacy && !plainStock;
             mapSlot.Visible = mapSession;
             stockSlot.Visible = plainStock;
@@ -1191,7 +1193,8 @@ namespace GroundworkLauncher {
             issuesButton.Visible = issues.Count > 0;
             issuesButton.Text = issues.Count + (issues.Count == 1 ? " folder issue" : " folder issues");
             toggle.Enabled = tool.Enabled = import.Enabled = authorMod.Enabled = configure.Enabled =
-                openMods.Enabled = refreshMods.Enabled = issuesButton.Enabled = !busy;
+                openMods.Enabled = refreshMods.Enabled = issuesButton.Enabled = githubMods.Enabled = !busy;
+            uninstall.Enabled = !busy && mod != null;
         }
         Mod Pto() {
             return settings.Mods.FirstOrDefault(m => m.Id == "groundwork-pto" && m.RuntimeRole == "aggregate-tipper-pto");

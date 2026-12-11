@@ -1,7 +1,11 @@
 """Bake lightweight camera scenery from the worksite's actual placed entities."""
 
 from array import array
+from hashlib import sha256
+from io import BytesIO
 import json
+import os
+from tempfile import NamedTemporaryFile
 from math import isfinite
 from pathlib import Path
 from struct import Struct
@@ -43,15 +47,17 @@ def read_member(archive, name, limit):
     return archive.read(member)
 
 
-def tree_models(assets):
+TREE_INPUTS = ("models/map/new-trees/tree-pack-physics.json", "textures/trees/pine-cross-atlas.json")
+
+
+def tree_models(inputs):
     dimensions = {}
-    physics = assets / "models/map/new-trees/tree-pack-physics.json"
-    if physics.is_file():
-        for model in json.loads(physics.read_bytes())["models"]:
+    physics, atlas = inputs
+    if physics is not None:
+        for model in json.loads(physics)["models"]:
             dimensions[model["assetId"]] = tuple(model["dimensions"])
-    atlas = assets / "textures/trees/pine-cross-atlas.json"
-    if atlas.is_file():
-        for model in json.loads(atlas.read_bytes())["models"]:
+    if atlas is not None:
+        for model in json.loads(atlas)["models"]:
             width = float(model["extent"]) * .56
             dimensions[Path(model["model"]).stem] = (width, float(model["centre"][1]) * 2, width)
     return dimensions
@@ -87,6 +93,14 @@ def elevation(grid, dimensions, x, z):
 
 def bake(map_file, assets):
     """Return an optional camera scenery layer for the currently staged map."""
+    return _bake(map_file, lambda: read_tree_inputs(assets))
+
+
+def read_tree_inputs(assets):
+    return tuple(path.read_bytes() if path.is_file() else None for path in (assets / name for name in TREE_INPUTS))
+
+
+def _bake(map_file, inputs):
     with ZipFile(map_file) as archive:
         map_info = json.loads(read_member(archive, "manifest.json", 128 * 1024))
         paths = map_info["entries"]
@@ -102,7 +116,7 @@ def bake(map_file, assets):
             or not 0 < dimensions["cellSizeM"] <= 64 or len(raw_height) != columns * rows * grid.itemsize):
         raise ValueError("The camera scenery map has an invalid height grid")
     grid.frombytes(raw_height)
-    trees = tree_models(assets)
+    trees = tree_models(inputs())
     records = []
     for item in entities:
         if not isinstance(item, dict) or not isinstance(item.get("assetId"), str):
@@ -134,3 +148,45 @@ def bake(map_file, assets):
         records.sort(key=lambda record: (record[7] in (5, 6), -record[4]))
         records = records[:MAX_ENTITIES]
     return HEADER.pack(b"GWSRCN01", 1, len(records)) + b"".join(INSTANCE.pack(*record) for record in records)
+
+
+def atomic_write(path, data):
+    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        name = Path(temp.name)
+        try:
+            temp.write(data)
+            temp.close()
+            os.replace(name, path)
+        finally:
+            temp.close()
+            name.unlink(missing_ok=True)
+
+
+def worksite_scenery(map_file, assets, library):
+    """Cache only the 0.1.4.10 scenery layer. Vehicle selection affects the outer runtime."""
+    if library is None or os.environ.get("GROUNDWORK_DISABLE_SCENERY_CACHE") == "1" or map_file.stat().st_size > MAX_PROJECT:
+        return bake(map_file, assets)
+    raw_map = map_file.read_bytes()
+    tree_inputs = read_tree_inputs(assets)
+    # Version the generator whenever its representation, palette or placement rules change.
+    key = sha256(b"steam-27121279/scenery-v1" + sha256(raw_map).digest())
+    for data in tree_inputs:
+        key.update(b"-" if data is None else b"+" + sha256(data).digest())
+    record = library / "Camera scenery" / (key.hexdigest() + ".bin")
+    try:
+        with record.open("rb") as stream:
+            checksum = stream.read(32)
+            payload = stream.read(HEADER.size + MAX_ENTITIES * INSTANCE.size + 1)
+        if len(payload) >= HEADER.size and checksum == sha256(key.digest() + payload).digest():
+            magic, version, count = HEADER.unpack_from(payload)
+            if (magic, version) == (b"GWSRCN01", 1) and count <= MAX_ENTITIES and len(payload) == HEADER.size + count * INSTANCE.size:
+                return payload
+    except OSError:
+        pass
+    payload = _bake(BytesIO(raw_map), lambda: tree_inputs)
+    try:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write(record, sha256(key.digest() + payload).digest() + payload)
+    except OSError:
+        pass  # A full or read-only cache still permits the original build.
+    return payload
