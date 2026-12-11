@@ -611,57 +611,32 @@ namespace GroundworkLauncher {
         }
 
         Control BuildOnlinePanel(Worksite site) {
-            var panel = Stack(SizeType.Absolute, SizeType.Absolute, SizeType.Absolute, SizeType.Absolute,
+            var panel = Stack(SizeType.Absolute, SizeType.Absolute, SizeType.Absolute,
                 SizeType.Percent, SizeType.Absolute);
             Card(panel);
-            panel.RowStyles[0].Height = 36;
-            panel.RowStyles[1].Height = 61;
-            panel.RowStyles[2].Height = 51;
-            panel.RowStyles[3].Height = 70;
-            panel.RowStyles[5].Height = 42;
+            panel.Padding = new Padding(19, 14, 19, 15);
+            panel.RowStyles[0].Height = 46;
+            panel.RowStyles[1].Height = 68;
+            panel.RowStyles[2].Height = 67;
+            panel.RowStyles[4].Height = 50;
             panel.Controls.Add(TextLabel("Online co-op", 13.5f, Ink, FontStyle.Bold), 0, 0);
-            panel.Controls.Add(OneLine("Match your mods with the host. The setup code is separate from the lobby code.", Fade, 10), 0, 1);
-            var code = OneLine("Your setup code", Ink);
-            var prepare = Action("Prepare setup");
-            prepare.Padding = new Padding(6,0,6,0);
-            panel.Controls.Add(Header(code, prepare), 0, 2);
-            var host = new TextBox { AccessibleName = "Host setup code", MaxLength = 40, BorderStyle = BorderStyle.None,
-                BackColor = BaseColor, ForeColor = Ink, Dock = DockStyle.Top };
-            var input = InputFrame(host);
-            panel.Controls.Add(SessionField("Host setup code", input, false), 0, 3);
-            panel.Controls.Add(OneLine(site.Kind == WorksiteKind.Legacy ? "Unavailable for legacy maps." :
-                "Mod sync is unverified.", Fade, 9), 0, 4);
-            var join = Action("Open to join");
-            var play = Action("Open to host");
-            var buttons = Across(-50, -50);
-            foreach (var b in new[] {join, play}) {
-                b.AutoSize = false;
-                b.Dock = DockStyle.Fill;
-                b.Margin = new Padding(3, 5, 3, 0);
-                b.Padding = Padding.Empty;
-                buttons.Controls.Add(b);
-            }
-            join.Enabled = false;
-            host.TextChanged += delegate { join.Enabled = !String.IsNullOrWhiteSpace(host.Text); };
-            // The code hashes the prepared executable and its files, never just the UI selection.
-            string shareCode = null;
-            prepare.Click += async delegate {
-                if (shareCode == null) {
-                    await Launch(true, null, delegate(string value) {
-                        if (panel.IsDisposed) return;
-                        shareCode = value;
-                        code.Text = value;
-                        prepare.Text = "Copy setup code";
-                    });
-                } else {
-                    try { Clipboard.SetText(shareCode); footer.Text = "Setup code copied."; }
-                    catch (System.Runtime.InteropServices.ExternalException error) { footer.Text = error.Message; }
-                }
-            };
-            play.Click += async delegate { await Launch(true); };
-            join.Click += async delegate { await Launch(true, host.Text); };
-            panel.Controls.Add(buttons, 0, 5);
-            panel.Enabled = site.Kind != WorksiteKind.Legacy;
+            var help = TextLabel("Choose Host or Join. Check setup codes first, then use the lobby code inside Groundwork.",
+                10, Ink);
+            help.MaximumSize = new Size(490, 0);
+            panel.Controls.Add(help, 0, 1);
+            var safety = TextLabel("Both players need the same game build, worksite and mod packages. Mods are not sent automatically.",
+                9, Fade);
+            safety.MaximumSize = new Size(490, 0);
+            panel.Controls.Add(safety, 0, 2);
+            var guide = Action("Set up co-op", true);
+            guide.Dock = DockStyle.Fill;
+            guide.AutoSize = false;
+            guide.Margin = Padding.Empty;
+            guide.Click += async delegate { await OpenOnlineGuide(); };
+            guide.Enabled = site.Kind != WorksiteKind.Legacy;
+            panel.Controls.Add(guide, 0, 4);
+            if (site.Kind == WorksiteKind.Legacy)
+                help.Text = "Online co-op is unavailable for legacy maps.";
             return panel;
         }
 

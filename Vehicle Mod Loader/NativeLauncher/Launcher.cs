@@ -1744,72 +1744,84 @@ namespace GroundworkLauncher {
         async Task<bool> ReviewOnlineSetup(string executable, List<Mod> mods, string joinCode) {
             var names = mods.OrderBy(Store.Key, StringComparer.Ordinal).ToList();
             var setupCode = await Task.Run(() => Store.OnlineSetupCode(executable, names));
+            bool joining = joinCode != null;
             bool manHooklift = mods.Any(mod => mod.RuntimeRole == "man-hooklift");
-            using (var dialog = new Form { Text = "Online co-op", StartPosition = FormStartPosition.CenterParent,
-                BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(566, 380), Padding = new Padding(20),
+            using (var dialog = new Form { Text = joining ? "Join co-op" : "Host co-op",
+                StartPosition = FormStartPosition.CenterParent, BackColor = Sidebar, ForeColor = Ink,
+                ClientSize = new Size(620, 470), Padding = new Padding(22),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
-                var layout = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent,
-                    SizeType.AutoSize, SizeType.AutoSize);
-                var heading = TextLabel(mods.Count == 0 ? "Play stock co-op" : "Test modded co-op", 17, Ink, FontStyle.Bold);
-                heading.Margin = new Padding(0, 0, 0, 10);
-                layout.Controls.Add(heading, 0, 0);
-                var instructions = TextLabel("Host: open Multiplayer (Beta), choose Host Game and select your save slot. Share the lobby code.\r\n"
-                    + "Guests: open Multiplayer (Beta), choose Join by Code and enter the lobby code."
-                    + (manHooklift ? "\r\nMAN bulk cargo is disabled in multiplayer." : ""), 10, Ink);
-                instructions.MaximumSize = new Size(514, 0);
-                instructions.Margin = new Padding(0, 0, 0, 10);
-                layout.Controls.Add(instructions, 0, 1);
-                var setup = TextLabel(mods.Count == 0 ? "Setup code " + setupCode
-                    : "Setup code " + setupCode + ". Share it separately from the lobby code. Mod sync is unverified.", 9, Fade);
-                setup.MaximumSize = new Size(514, 0);
-                setup.Margin = new Padding(0, 0, 0, 8);
+                var layout = Stack(SizeType.Absolute, SizeType.Absolute, SizeType.Absolute,
+                    SizeType.Percent, SizeType.Absolute, SizeType.Absolute, SizeType.Absolute);
+                layout.RowStyles[0].Height = 51;
+                layout.RowStyles[1].Height = 78;
+                layout.RowStyles[2].Height = 57;
+                layout.RowStyles[4].Height = joining && mods.Count > 0 ? 58 : 0;
+                layout.RowStyles[5].Height = 39;
+                layout.RowStyles[6].Height = 48;
+                layout.Controls.Add(TextLabel(joining ? "Check before joining" : "Check before hosting",
+                    17, Ink, FontStyle.Bold), 0, 0);
+                var instruction = TextLabel(joining
+                    ? "Your game will open to Multiplayer (Beta). Choose Join by Code, then enter the lobby code from your host."
+                    : "Your game will open to Multiplayer (Beta). Choose Host Game and a save slot, then share the lobby code with your guests.",
+                    10, Ink);
+                instruction.MaximumSize = new Size(560, 0);
+                layout.Controls.Add(instruction, 0, 1);
+                var setup = TextLabel("Setup code  " + setupCode +
+                    (mods.Count > 0 ? "    ·    Check this with the other player before opening the game." :
+                    "    ·    Stock game"), 10, Fade);
+                setup.MaximumSize = new Size(560, 0);
                 layout.Controls.Add(setup, 0, 2);
                 var packages = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
-                    BorderStyle = BorderStyle.None, HorizontalScrollbar = true, AccessibleName = "Online setup packages" };
-                packages.Items.AddRange(names.Count == 0 ? new[] { "Stock game" } : names.Select(DescribeMod).ToArray());
+                    BorderStyle = BorderStyle.None, AccessibleName = "Online setup packages" };
+                packages.Items.AddRange(names.Count == 0 ? new[] { "Stock game" } :
+                    names.Select(DescribeMod).ToArray());
                 layout.Controls.Add(FramedList(packages), 0, 3);
-                var join = Action("Open to join", true);
-                if (mods.Count > 0) {
-                    var hostCode = new TextBox { Width = 210, MaxLength = 40, BackColor = PanelColor,
-                        ForeColor = Ink, AccessibleName = "Host setup code" };
-                    var codeRow = Inline();
-                    codeRow.Margin = new Padding(0, 10, 0, 0);
-                    codeRow.Controls.Add(TextLabel("Host setup code", 9, Ink));
-                    var hostFrame = InputFrame(hostCode);
-                    hostFrame.Dock = DockStyle.None;
-                    hostFrame.Width = 238;
-                    codeRow.Controls.Add(hostFrame);
-                    layout.Controls.Add(codeRow, 0, 4);
-                    join.Enabled = false;
+                var note = TextLabel(manHooklift
+                    ? "MAN bulk cargo has not been verified in co-op. Test with an empty MAN body."
+                    : "Setup codes compare prepared files. Mods are not transferred automatically.", 9, Fade);
+                note.MaximumSize = new Size(560, 0);
+                layout.Controls.Add(note, 0, 5);
+                var open = Action(joining ? "Open game to join" : "Open game to host", true);
+                open.DialogResult = DialogResult.OK;
+                if (joining && mods.Count > 0) {
+                    var hostCode = new TextBox { AccessibleName = "Host setup code", MaxLength = 40,
+                        BackColor = PanelColor, ForeColor = Ink };
+                    var row = Inline();
+                    row.Controls.Add(TextLabel("Host setup code", 9, Ink));
+                    var frame = InputFrame(hostCode);
+                    frame.Dock = DockStyle.None; frame.Width = 238;
+                    frame.Margin = new Padding(9, 0, 0, 0);
+                    row.Controls.Add(frame);
+                    layout.Controls.Add(row, 0, 4);
+                    open.Enabled = false;
                     hostCode.TextChanged += delegate {
                         bool empty = String.IsNullOrWhiteSpace(hostCode.Text);
-                        join.Enabled = Store.OnlineCodesMatch(setupCode, hostCode.Text);
-                        hostCode.ForeColor = empty || join.Enabled ? Ink : Gold;
-                        setup.Text = empty ? "Setup code " + setupCode + ". Mod sync is unverified."
-                            : join.Enabled ? "Host setup matches. Use their lobby code in Groundwork."
-                            : "Host setup differs. Match the game build, worksite and mod packages.";
+                        open.Enabled = !empty && Store.OnlineCodesMatch(setupCode, hostCode.Text);
+                        setup.Text = empty ? "Setup code  " + setupCode + "    ·    Enter the host's setup code below." :
+                            open.Enabled ? "Setup matches. You will enter the lobby code inside Groundwork." :
+                            "Setup differs. Match the game build, worksite and packages with the host.";
+                        setup.ForeColor = empty || open.Enabled ? Fade : Gold;
                     };
-                    if (joinCode != null) hostCode.Text = joinCode;
+                    hostCode.Text = joinCode;
+                    dialog.ActiveControl = hostCode;
                 }
                 var actions = Inline();
-                actions.Margin = new Padding(0, 10, 0, 0);
-                var play = Action(mods.Count == 0 ? "Open game menu" : "Open to host", true);
-                play.DialogResult = DialogResult.OK;
-                join.DialogResult = DialogResult.OK;
-                var copy = Action("Copy setup code");
-                copy.Click += delegate {
-                    try { Clipboard.SetText(setupCode); copy.Text = "Copied"; }
-                    catch (System.Runtime.InteropServices.ExternalException error) { setup.Text = error.Message; }
-                };
-                var cancel = Action("Cancel");
+                actions.Controls.Add(open);
+                if (!joining) {
+                    var copy = Action("Copy setup code");
+                    copy.Click += delegate {
+                        try { Clipboard.SetText(setupCode); copy.Text = "Copied"; }
+                        catch (System.Runtime.InteropServices.ExternalException error) { setup.Text = error.Message; }
+                    };
+                    actions.Controls.Add(copy);
+                }
+                var cancel = Action("Back");
                 cancel.DialogResult = DialogResult.Cancel;
-                actions.Controls.Add(play);
-                if (mods.Count > 0) actions.Controls.Add(join);
-                actions.Controls.AddRange(new Control[] { copy, cancel });
-                layout.Controls.Add(actions, 0, 5);
+                actions.Controls.Add(cancel);
+                layout.Controls.Add(actions, 0, 6);
                 dialog.Controls.Add(layout);
-                if (mods.Count == 0) dialog.AcceptButton = play;
                 dialog.CancelButton = cancel;
+                if (open.Enabled) dialog.AcceptButton = open;
                 return dialog.ShowDialog(this) == DialogResult.OK;
             }
         }

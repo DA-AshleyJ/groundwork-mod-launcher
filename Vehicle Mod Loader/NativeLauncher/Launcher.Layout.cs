@@ -667,7 +667,7 @@ namespace GroundworkLauncher {
             playTab = RailButton("Play", "\uE768", delegate { ShowWorkspace(false); });
             modsTab = RailButton("Mod library", "\uE81E", delegate { ShowWorkspace(true); });
             savesTab = RailButton("Your saves", "\uE74E", async delegate { await ViewSaves(); });
-            coOpTab = RailButton("Online co-op", "\uE716", async delegate { await Launch(true); });
+            coOpTab = RailButton("Online co-op", "\uE716", async delegate { await OpenOnlineGuide(); });
             browseTab = RailButton("GitHub mods", "\uE774", delegate { ShowWorkspace(true); BrowseGitHubMods(); });
             installTab = RailButton("Install from file", "\uE896", async delegate { ShowWorkspace(true); await ImportMods(); });
             authorMod = RailButton("Build mod…", "\uE90F", async delegate { ShowWorkspace(true); await BuildAndImportMod(); });
@@ -1311,7 +1311,7 @@ namespace GroundworkLauncher {
             launchSummary = OneLine("", Fade, 11);
             onlinePlay = Command("Online co-op", "\uE716");
             onlinePlay.MinimumSize = new Size(159, 46);
-            onlinePlay.Click += async delegate { await Launch(true); };
+            onlinePlay.Click += async delegate { await OpenOnlineGuide(); };
             launch = Command("Play solo", "\uE768", true);
             launch.MinimumSize = new Size(202, 46);
             launch.Font = new Font("Segoe UI Semibold", 12);
