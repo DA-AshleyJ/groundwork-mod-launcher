@@ -22,6 +22,8 @@ To add mods to an existing **MAIN MAP v2** save, select your mods and open **You
 
 [Make a mod with the illustrated developer guide](MOD-AUTHORING.md) · [Download working examples](#download-starter-packages)
 
+Developers taking over the project can start with the [developer handover](docs/DEVELOPER-HANDOVER.md) and its [post-Preview-25 fix audit](docs/PREVIEW26-FIX-AUDIT.md). They distinguish released packages from private candidates and list the live checks still required.
+
 ## Build locally
 
 1. On Windows, use 64-bit Python 3.14, the .NET Framework 4.x compiler and Visual Studio C++ x64 build tools. Install [the pinned build requirements](requirements-build.txt), or use [the developer requirements](tools/requirements-dev.txt) for the asset converters and dealer tests as well.
@@ -84,9 +86,9 @@ The [current launcher release](https://github.com/DA-AshleyJ/groundwork-mod-laun
   <img src="docs/mod-screenshots/volvo-l120h.jpg" alt="Volvo L120H with its bucket raised beside the haul road in Groundwork Simulator" width="680">
 
 - [Volvo EC530EL](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-ec530el.gwsvehicle). Ported to Groundwork Simulator from the Farming Simulator 25 mod credited to FS Miner and CYSG. Import it for Steam 0.1.4.10 and buy **Volvo EC530EL** in the Machine Dealer. [Original Farming Simulator 25 mod](https://mod-network.com/en/fs25-mods/detail/104394/volvo-ec530el-amp-ec950el-v1000)
-- [Volvo EC950EL](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-ec950el.gwsvehicle). Preview 22 adds Dig Assist status and a continuous engine and hydraulic sound layer. Order **Volvo EC950EL** in the Machine Dealer. Full live hydraulic travel, grade control and cab ram clearance still need checking.
+- [Volvo EC950EL](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-ec950el.gwsvehicle). Preview 22 added Dig Assist status and a continuous engine and hydraulic sound layer. Order **Volvo EC950EL** in the Machine Dealer. The reported early terrain cut, bucket-cylinder linkage and full grade-control travel remain open; later tooth and audio candidates are private pending live checks.
 - [Scania G500 XT 6x4](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/scania-xt-6x4.gwsvehicle). Import the vehicle package, select it under **Session mods** and order **Scania G500 XT 6x4** in the Machine Dealer.
-- [MAN TGS Hooklift](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/man-hooklift.gwsmod). Includes the tipper body, flatbed body, drawbar and Equipment PTO controls. [MAN dealer instructions](docs/INSTALLING-MODS.md#man-hooklift-bodies-and-drawbar)
+- [MAN TGS Hooklift](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/man-hooklift.gwsmod). Includes the tipper body, flatbed body, drawbar and Equipment PTO controls. [MAN dealer instructions](docs/INSTALLING-MODS.md#find-the-man-bodies-and-drawbar)
 - [UK Aggregate Tipper](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/uk-aggregate-tipper.gwsmod) and its required [Groundwork PTO](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/groundwork-pto.gwsmod). Encrypted 0.1.4.10 packages. The [controls guide](docs/INSTALLING-MODS.md#use-the-tipper-and-its-pto-together) also documents the 0.1.4.8 cargo preview. The [standalone ZIP](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/mods-preview-1/UK-Aggregate-Tipper-v2.zip) remains available for legacy standalone saves.
 - [Groundwork Control Dial](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/groundwork-control-dial.gwsmod) changes the control dial icons and highlights. Import the encrypted release file under **Scripts / Tools**, or use the [plain package](downloads/groundwork-control-dial.gwsmod?raw=1).
 
