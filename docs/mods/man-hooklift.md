@@ -19,6 +19,6 @@ The catalogue installs [Groundwork PTO](groundwork-pto.md) with the MAN. For man
 
 The flatbed's rear loading ramp lowers when the body is released and folds when it is coupled for transport. Load equipment from the ramp end and secure it before picking up the body. Preview 21 supplies the ramp model and matching contact surfaces, so update the launcher before starting the save.
 
-Use empty MAN bodies in multiplayer. MAN bulk cargo is disabled there.
+Use empty MAN bodies in multiplayer. MAN bulk cargo has not been verified there.
 
 [All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)

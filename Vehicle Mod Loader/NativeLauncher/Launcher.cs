@@ -1753,7 +1753,6 @@ namespace GroundworkLauncher {
             var names = mods.OrderBy(Store.Key, StringComparer.Ordinal).ToList();
             var setupCode = await Task.Run(() => Store.OnlineSetupCode(executable, names));
             bool joining = joinCode != null;
-            bool manHooklift = mods.Any(mod => mod.RuntimeRole == "man-hooklift");
             using (var dialog = new Form { Text = joining ? "Join co-op" : "Host co-op",
                 StartPosition = FormStartPosition.CenterParent, BackColor = Sidebar, ForeColor = Ink,
                 ClientSize = new Size(620, 470), Padding = new Padding(22),
@@ -1784,9 +1783,7 @@ namespace GroundworkLauncher {
                 packages.Items.AddRange(names.Count == 0 ? new[] { "Stock game" } :
                     names.Select(DescribeMod).ToArray());
                 layout.Controls.Add(FramedList(packages), 0, 3);
-                var note = TextLabel(manHooklift
-                    ? "MAN bulk cargo has not been verified in co-op. Test with an empty MAN body."
-                    : "Setup codes compare prepared files. Mods are not transferred automatically.", 9, Fade);
+                var note = TextLabel("Co-op is unverified with two players. A matching setup code checks files, not multiplayer behaviour. Mods are not transferred automatically.", 9, Fade);
                 note.MaximumSize = new Size(560, 0);
                 layout.Controls.Add(note, 0, 5);
                 var open = Action(joining ? "Open game to join" : "Open game to host", true);

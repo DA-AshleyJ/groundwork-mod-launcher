@@ -37,8 +37,8 @@ namespace GroundworkLauncher {
 
                 body.Controls.Add(TextLabel("Play together", 21, Ink, FontStyle.Bold), 0, 0);
                 var introduction = TextLabel(
-                    "Choose how you want to play. The launcher checks that you have the same game build, map and mod files. " +
-                    "Groundwork then gives the host a separate lobby code to share.", 10.5f, Fade);
+                    "Co-op has not been verified with two players. Choose Host or Join, then compare setup codes. " +
+                    "Groundwork gives the host a separate lobby code for connecting.", 10.5f, Fade);
                 introduction.Dock = DockStyle.Fill;
                 introduction.AutoSize = false;
                 body.Controls.Add(introduction, 0, 1);
