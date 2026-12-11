@@ -7,6 +7,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace GroundworkLauncher {
@@ -238,7 +239,117 @@ namespace GroundworkLauncher {
         [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         static extern int SetWindowTheme(IntPtr handle, string app, string id);
 
+        // A Win32 combo owns a separate ComboLBox window. Inset its client
+        // area so the native row hit tests and scrollbar follow the padding.
+        sealed class DropDownFrame : NativeWindow {
+            const int Inset = 7, Radius = 13, Gap = 5;
+            const int WM_WINDOWPOSCHANGING = 0x46, WM_NCCALCSIZE = 0x83, WM_NCPAINT = 0x85, WM_PRINT = 0x317;
+            const int SWP_NOSIZE = 1, SWP_NOMOVE = 2;
+            [StructLayout(LayoutKind.Sequential)]
+            struct Rect { public int Left, Top, Right, Bottom; }
+            [StructLayout(LayoutKind.Sequential)]
+            struct ComboInfo {
+                public int Size;
+                public Rect Item, Button;
+                public int State;
+                public IntPtr Combo, Edit, List;
+            }
+            [StructLayout(LayoutKind.Sequential)]
+            struct Position {
+                public IntPtr Window, After;
+                public int X, Y, Width, Height, Flags;
+            }
+            [DllImport("user32.dll")] static extern bool GetComboBoxInfo(IntPtr hwnd, ref ComboInfo info);
+            [DllImport("user32.dll")] static extern IntPtr GetWindowDC(IntPtr hwnd);
+            [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+            [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr hwnd, IntPtr region, bool redraw);
+            [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
+            [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr handle);
+
+            Rectangle bounds;
+
+            public void Prepare(DarkCombo owner) {
+                var info = new ComboInfo { Size = Marshal.SizeOf(typeof(ComboInfo)) };
+                if (!GetComboBoxInfo(owner.Handle, ref info) || info.List == IntPtr.Zero) return;
+                if (Handle != info.List) {
+                    if (Handle != IntPtr.Zero) ReleaseHandle();
+                    AssignHandle(info.List);
+                    SetWindowTheme(Handle, "DarkMode_Explorer", null);
+                }
+
+                Control field = owner.DropDownStyle == ComboBoxStyle.DropDown && owner.Parent != null ? owner.Parent : owner;
+                var anchor = field.RectangleToScreen(field.ClientRectangle);
+                var screen = Screen.FromRectangle(anchor).WorkingArea;
+                int below = screen.Bottom - anchor.Bottom - Gap;
+                int above = anchor.Top - screen.Top - Gap;
+                int row = owner.Items.Count > 0 ? owner.GetItemHeight(0) : owner.ItemHeight;
+                int count = Math.Max(1, Math.Min(owner.Items.Count, owner.MaxDropDownItems));
+                int rows = Math.Max(1, Math.Min(count, (Math.Max(below, above) - 2 * Inset) / row));
+                int height = rows * row + 2 * Inset;
+                int width = Math.Max(anchor.Width, owner.DropDownWidth);
+                int gutter = 2 * Inset + 22 + 20 + (rows < owner.Items.Count ? SystemInformation.VerticalScrollBarWidth : 0);
+                foreach (var item in owner.Items)
+                    width = Math.Max(width, TextRenderer.MeasureText(owner.GetItemText(item), owner.Font).Width + gutter);
+                width = Math.Min(screen.Width, width);
+                int x = Math.Max(screen.Left, Math.Min(anchor.Left, screen.Right - width));
+                int y = height <= below ? anchor.Bottom + Gap : anchor.Top - Gap - height;
+                bounds = new Rectangle(x, Math.Max(screen.Top, Math.Min(screen.Bottom - height, y)), width, height);
+            }
+
+            public void RoundCorners() {
+                if (Handle == IntPtr.Zero || bounds.IsEmpty) return;
+                // Windows temporarily replaces the region during its open animation.
+                var region = CreateRoundRectRgn(0, 0, bounds.Width + 1, bounds.Height + 1, Radius * 2, Radius * 2);
+                if (region != IntPtr.Zero && SetWindowRgn(Handle, region, true) == 0) DeleteObject(region);
+            }
+
+            void PaintFrame(IntPtr dc) {
+                if (dc == IntPtr.Zero) return;
+                using (var g = Graphics.FromHdc(dc)) {
+                    var area = new Rectangle(Point.Empty, bounds.Size);
+                    g.ExcludeClip(Rectangle.Inflate(area, -Inset, -Inset));
+                    using (var fill = new SolidBrush(PanelColor)) g.FillRectangle(fill, area);
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    using (var outline = Outline(new RectangleF(.65f, .65f, area.Width - 1.3f, area.Height - 1.3f), Radius))
+                    using (var edge = new Pen(Color.FromArgb(83, 90, 100))) g.DrawPath(edge, outline);
+                }
+            }
+
+            protected override void WndProc(ref Message m) {
+                base.WndProc(ref m);
+                if (bounds.IsEmpty || Handle == IntPtr.Zero) return;
+                if (m.Msg == WM_WINDOWPOSCHANGING) {
+                    var pos = (Position)Marshal.PtrToStructure(m.LParam, typeof(Position));
+                    if ((pos.Flags & SWP_NOSIZE) == 0) {
+                        pos.Width = bounds.Width;
+                        pos.Height = bounds.Height;
+                    }
+                    if ((pos.Flags & SWP_NOMOVE) == 0) {
+                        pos.X = bounds.X;
+                        pos.Y = bounds.Y;
+                    }
+                    Marshal.StructureToPtr(pos, m.LParam, false);
+                } else if (m.Msg == WM_NCCALCSIZE) {
+                    // Both forms of NCCALCSIZE start with the client RECT.
+                    // Keep the native one-pixel border and scrollbar reservation.
+                    var r = (Rect)Marshal.PtrToStructure(m.LParam, typeof(Rect));
+                    r.Left += Inset - 1;
+                    r.Top += Inset - 1;
+                    r.Right -= Inset - 1;
+                    r.Bottom -= Inset - 1;
+                    Marshal.StructureToPtr(r, m.LParam, false);
+                } else if (m.Msg == WM_NCPAINT) {
+                    var dc = GetWindowDC(Handle);
+                    try { PaintFrame(dc); } finally { ReleaseDC(Handle, dc); }
+                } else if (m.Msg == WM_PRINT && (m.LParam.ToInt64() & 2) != 0) {
+                    PaintFrame(m.WParam);
+                }
+            }
+        }
+
+
         class DarkCombo : ComboBox {
+            readonly DropDownFrame popup = new DropDownFrame();
             public string FieldCaption;
             public bool ShowLock;
 
@@ -252,7 +363,11 @@ namespace GroundworkLauncher {
             }
             protected override void OnDropDown(EventArgs e) {
                 confirmedIndex = base.SelectedIndex;
+                popup.Prepare(this);
                 base.OnDropDown(e);
+                BeginInvoke(new Action(delegate {
+                    if (!IsDisposed && IsHandleCreated && DroppedDown) popup.RoundCorners();
+                }));
             }
             protected override void OnSelectedIndexChanged(EventArgs e) {
                 if (confirmedIndex.HasValue) confirmedIndex = base.SelectedIndex;
@@ -277,6 +392,14 @@ namespace GroundworkLauncher {
                 set { base.Text = value; }
             }
 
+            protected override void OnHandleDestroyed(EventArgs e) {
+                if (popup.Handle != IntPtr.Zero) popup.ReleaseHandle();
+                base.OnHandleDestroyed(e);
+            }
+            protected override void OnMeasureItem(MeasureItemEventArgs e) {
+                base.OnMeasureItem(e);
+                if (e.Index >= 0) e.ItemHeight = Math.Max(36, Font.Height + 14);
+            }
             protected override void OnDrawItem(DrawItemEventArgs e) {
                 bool highlighted = (e.State & DrawItemState.Selected) != 0;
                 bool field = (e.State & DrawItemState.ComboBoxEdit) != 0;
@@ -287,10 +410,19 @@ namespace GroundworkLauncher {
                     if (size != null) current = Items.IndexOf(size);
                 }
                 bool chosen = !field && e.Index >= 0 && e.Index == current;
-                var background = field ? Line : highlighted ? Hover : PanelColor;
-                using (var fill = new SolidBrush(background)) e.Graphics.FillRectangle(fill, e.Bounds);
+                using (var fill = new SolidBrush(field ? Line : PanelColor)) e.Graphics.FillRectangle(fill, e.Bounds);
+                if (highlighted && !field && e.Bounds.Width > 6 && e.Bounds.Height > 4) {
+                    var state = e.Graphics.Save();
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    using (var path = Outline(Rectangle.Inflate(e.Bounds, -1, -1), 8)) {
+                        using (var fill = new SolidBrush(Hover)) e.Graphics.FillPath(fill, path);
+                        if (ShowFocusCues && (e.State & DrawItemState.Focus) != 0)
+                            using (var pen = new Pen(Fade)) e.Graphics.DrawPath(pen, path);
+                    }
+                    e.Graphics.Restore(state);
+                }
                 if (e.Index >= 0 && e.Index < Items.Count) {
-                    var text = Rectangle.Inflate(e.Bounds, -9, 0);
+                    var text = Rectangle.Inflate(e.Bounds, -11, 0);
                     if (chosen) {
                         text.Width = Math.Max(0, text.Width - 20);
                         int x = e.Bounds.Right - 22, y = e.Bounds.Top + e.Bounds.Height / 2;
@@ -305,7 +437,6 @@ namespace GroundworkLauncher {
                     TextRenderer.DrawText(e.Graphics, label, Font, text, Enabled ? Ink : Fade,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
-                if (ShowFocusCues) e.DrawFocusRectangle();
             }
 
             public DarkCombo() {
@@ -764,8 +895,8 @@ namespace GroundworkLauncher {
                 AccessibleName = "Game window size",
                 AccessibleDescription = "Choose a preset or type a width and height such as 1920x1080.",
                 DropDownStyle = ComboBoxStyle.DropDown, Dock = DockStyle.Top, Margin = Padding.Empty,
-                DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 22,
-                IntegralHeight = false, DropDownHeight = 12 * 22 + 2, MaxLength = 32
+                DrawMode = DrawMode.OwnerDrawVariable, ItemHeight = 22,
+                IntegralHeight = false, MaxDropDownItems = 10, MaxLength = 32
             };
             selector.Items.AddRange(Store.Sizes);
             selector.Text = (Store.ParseWindowSize(current) ?? Store.DefaultWindowSize).Replace("x", " × ");
@@ -782,7 +913,8 @@ namespace GroundworkLauncher {
                 Margin = Padding.Empty;
                 DropDownStyle = ComboBoxStyle.DropDownList;
                 FlatStyle = FlatStyle.Flat;
-                DrawMode = DrawMode.OwnerDrawFixed;
+                DrawMode = DrawMode.OwnerDrawVariable;
+                IntegralHeight = false;
                 ItemHeight = 32;
                 MaxDropDownItems = 10;
                 BackColor = Color.FromArgb(28,31,36);

@@ -481,9 +481,6 @@ namespace GroundworkLauncher {
                 if (selector.DroppedDown) continue;
                 var choices = selector == stockSlot ? new[] {"Game menu"}.Concat(rows).ToArray() : rows;
                 selector.SetChoices(choices, Math.Max(selector.SelectedIndex, 0));
-                int preferred = choices.Max(choice => TextRenderer.MeasureText(choice, selector.Font).Width) + 45;
-                selector.DropDownWidth = Math.Min(Screen.FromControl(this).WorkingArea.Width - 30,
-                    Math.Max(selector.Width, preferred));
             }
         }
 
