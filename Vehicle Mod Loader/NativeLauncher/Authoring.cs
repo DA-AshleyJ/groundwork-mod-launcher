@@ -154,7 +154,7 @@ namespace GroundworkLauncher {
                             await Task.Run(() => store.CallBuilder(args.ToArray()));
                             if (!File.Exists(candidate)) throw new IOException("The mod builder did not produce a package.");
                             output = candidate;
-                        } catch (Exception error) {
+                        } catch (Exception error) { FaultLog.Record("Authoring.cs", error);
                             message.Text = error.Message;
                         } finally {
                             building = false;

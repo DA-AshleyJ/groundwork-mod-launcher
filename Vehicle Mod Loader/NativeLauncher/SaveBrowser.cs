@@ -575,7 +575,7 @@ namespace GroundworkLauncher {
                     ShowSaveSlots(site.Name, rows, selector);
                     footer.Text = "Local saves checked.";
                 }
-            } catch (Exception error) {
+            } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error);
                 footer.Text = error.Message;
                 ShowMessages("Could not read saves", new[] {error.Message});
             } finally {
@@ -752,7 +752,7 @@ namespace GroundworkLauncher {
                         string folder = await Task.Run(() => store.BackupSave(store.PreviewSaveProfile(settings,
                             site.Kind == WorksiteKind.Legacy, staged, site.Map, placements, vehicles), slot));
                         if (!dialog.IsDisposed) ShowMessages("Save backed up", new[] { folder });
-                    } catch (Exception error) { if (!dialog.IsDisposed) ShowMessages("Could not back up save", new[] {error.Message}); }
+                    } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error); if (!dialog.IsDisposed) ShowMessages("Could not back up save", new[] {error.Message}); }
                     finally { SaveOperation(false); }
                 };
                 actions.Controls.Add(backup);
@@ -780,7 +780,7 @@ namespace GroundworkLauncher {
                                 " to play without " + target.Name + ". The original save stays with the original mod selection."});
                             EndSaveView();
                             PreloadSaves(true);
-                        } catch (Exception error) {
+                        } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error);
                             if (!dialog.IsDisposed) ShowMessages("Could not remove the mod from this copy", new[] {error.Message});
                         } finally { SaveOperation(false); }
                     };
@@ -834,7 +834,7 @@ namespace GroundworkLauncher {
                                 }
                                 if (dialog.IsDisposed) return;
                                 SelectSaveSlot(selector,slot); EndSaveView(); PreloadSaves(true);
-                            } catch (Exception error) { if (!dialog.IsDisposed) ShowMessages("Could not copy save",new[] {error.Message}); }
+                            } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error); if (!dialog.IsDisposed) ShowMessages("Could not copy save",new[] {error.Message}); }
                             finally { SaveOperation(false); }
                         };
                         heading.ColumnCount++;

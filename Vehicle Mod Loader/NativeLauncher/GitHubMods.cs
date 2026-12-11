@@ -77,7 +77,7 @@ namespace GroundworkLauncher {
                     }
                 }
                 Close();
-            } catch (Exception error) { footer.Text = error.Message; }
+            } catch (Exception error) { FaultLog.Record("GitHubMods.cs", error); footer.Text = error.Message; }
             finally { busy = false; if (!IsDisposed) ShowDetail(); }
         }
 
@@ -155,7 +155,7 @@ namespace GroundworkLauncher {
                         catalogue = await Task.Run(() => GitHubCatalogue.Read());
                         int count = ShowGitHubUpdateCount(catalogue);
                         status.Text = count == 0 ? "Installed mods are current." : updateAll.Text + " to update your installed mods.";
-                    } catch (Exception error) {
+                    } catch (Exception error) { FaultLog.Record("GitHubMods.cs", error);
                         status.Text = "Could not reach the GitHub catalogue. " + error.Message;
                     } finally { working = false; update(); }
                 };
@@ -177,7 +177,7 @@ namespace GroundworkLauncher {
                         int remaining = PendingPackages(catalogue).Length;
                         status.Text = remaining == 0 ? "Installed mods are current." :
                             remaining + " mod updates still pending. " + footer.Text;
-                    } catch (Exception error) { status.Text = error.Message; }
+                    } catch (Exception error) { FaultLog.Record("GitHubMods.cs", error); status.Text = error.Message; }
                     finally { working = false; ShowGitHubUpdateCount(catalogue); update(); }
                 };
                 install.Click += async delegate {
@@ -194,7 +194,7 @@ namespace GroundworkLauncher {
                         await ImportFiles(files, "All mods");
                         status.Text = Store.MatchesRelease(InstalledPackage(target), target) ?
                             target.Name + " is installed." : footer.Text;
-                    } catch (Exception error) {
+                    } catch (Exception error) { FaultLog.Record("GitHubMods.cs", error);
                         status.Text = error.Message;
                     } finally { working = false; ShowGitHubUpdateCount(catalogue); update(); }
                 };
@@ -240,7 +240,7 @@ namespace GroundworkLauncher {
                 await Task.Run(() => store.ArchiveMod(settings, mod));
                 sessionSelections.Remove(Store.Key(mod));
                 footer.Text = mod.Name + " was moved to Uninstalled Mods.";
-            } catch (Exception error) { footer.Text = error.Message; }
+            } catch (Exception error) { FaultLog.Record("GitHubMods.cs", error); footer.Text = error.Message; }
             finally { busy = false; RefreshRows(); }
         }
     }

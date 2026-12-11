@@ -15,6 +15,32 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace GroundworkLauncher {
+    internal static class FaultLog {
+        static readonly object Gate = new object();
+        internal static string Folder {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "GroundworkLauncher", "Logs"); }
+        }
+        internal static void Record(string area, Exception error) {
+            if (error == null) return;
+            try {
+                string detail = error.ToString();
+                if (detail.Length > 16384) detail = detail.Substring(0, 16384) + "\n[truncated]";
+                string line = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture) +
+                    " UTC | " + area + Environment.NewLine + detail + Environment.NewLine + Environment.NewLine;
+                lock (Gate) {
+                    Directory.CreateDirectory(Folder);
+                    string current = Path.Combine(Folder, "launcher.log");
+                    string previous = Path.Combine(Folder, "launcher.previous.log");
+                    if (File.Exists(current) && new FileInfo(current).Length + Encoding.UTF8.GetByteCount(line) > 2 * 1024 * 1024) {
+                        if (File.Exists(previous)) File.Delete(previous);
+                        File.Move(current, previous);
+                    }
+                    File.AppendAllText(current, line, new UTF8Encoding(false));
+                }
+            } catch { /* Logging must not mask the original fault. */ }
+        }
+    }
     public sealed class Mod {
         public string Id { get; set; }
         public string Name { get; set; }
@@ -297,7 +323,7 @@ namespace GroundworkLauncher {
                     var installed = Import(old.File, old.Category, settings, old);
                     installed.Enabled = old.Enabled && GameMod(installed);
                     known[installed.File] = installed;
-                } catch (Exception error) {
+                } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                     pending.Add(old);
                     issues.Add("Could not copy " + old.Name + ": " + error.Message);
                 }
@@ -326,7 +352,7 @@ namespace GroundworkLauncher {
                         continue;
                     }
                     selected.Add(Key(mod), mod);
-                } catch (Exception error) {
+                } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                     issues.Add(Path.GetFileName(path) + ": " + error.Message);
                 }
             }
@@ -362,6 +388,7 @@ namespace GroundworkLauncher {
                 category = "Vehicles"; name = Field(data, "name", ""); id = Field(data, "mod_id", "");
                 contentSha256 = Field(data, "content_sha256", null);
             } else if (extension == ".groundwork-simulator-map" || extension == ".gwsmod") {
+                CallBuilder("--author", "check", source);
                 var manifest = protectedPackage
                     ? Json.Deserialize<Dictionary<string, object>>(CallBuilder("--project", Project, "--validate", source))
                     : Manifest(source);
@@ -458,6 +485,88 @@ namespace GroundworkLauncher {
             mod.Enabled = GameMod(mod);
             Stamp(mod, new FileInfo(destination));
             return mod;
+        }
+        internal static bool PackageDropFile(string path) {
+            if (String.IsNullOrEmpty(path)) return false;
+            try {
+                string extension = Path.GetExtension(path).ToLowerInvariant();
+                return extension == ".gwsvehicle" || extension == ".gwsmod" ||
+                    extension == ".groundwork-simulator-map" || extension == ".zip";
+            } catch (ArgumentException) { return false; }
+        }
+        static bool GroundworkPackage(string path) {
+            return PackageDropFile(path) && !Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+        }
+        internal static List<string> ExtractPackageBundle(string source, string folder) {
+            const long limit = 512L * 1024 * 1024;
+            const long entryLimit = 256L * 1024 * 1024;
+            var sourceFile = new FileInfo(source);
+            if (!sourceFile.Exists || (sourceFile.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Choose a regular ZIP file, not a link.");
+            if (sourceFile.Length > limit) throw new InvalidDataException("ZIP exceeds the 512 MiB limit.");
+            using (var archive = ZipFile.OpenRead(source)) {
+                if (archive.Entries.Count > 64)
+                    throw new InvalidDataException("ZIP contains too many entries.");
+                var entries = new List<ZipArchiveEntry>();
+                var filenames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                long total = 0;
+                foreach (var entry in archive.Entries) {
+                    string name = entry.FullName;
+                    bool directory = name.EndsWith("/", StringComparison.Ordinal);
+                    string relative = directory ? name.Substring(0, name.Length - 1) : name;
+                    if (relative.Length == 0 || relative.IndexOf('\\') >= 0 ||
+                        relative.IndexOf(':') >= 0 || relative.Any(Char.IsControl) ||
+                        relative.Split('/').Any(part => part.Length == 0 || part == "." || part == ".."))
+                        throw new InvalidDataException("ZIP contains an unsafe path: " + name);
+                    if (directory) continue;
+                    string filename = relative.Split('/').Last();
+                    if (!GroundworkPackage(filename) || filename.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                        filename.EndsWith(" ", StringComparison.Ordinal) || filename.EndsWith(".", StringComparison.Ordinal))
+                        throw new InvalidDataException("ZIP may contain Groundwork package files only: " + name);
+                    if (!filenames.Add(filename))
+                        throw new InvalidDataException("ZIP contains duplicate package filenames: " + filename);
+                    if (entry.Length > entryLimit || total > limit - entry.Length)
+                        throw new InvalidDataException("ZIP package contents exceed the size limit.");
+                    total += entry.Length;
+                    entries.Add(entry);
+                    if (entries.Count > 32) throw new InvalidDataException("ZIP may contain at most 32 packages.");
+                }
+                if (entries.Count == 0) throw new InvalidDataException("ZIP contains no Groundwork packages.");
+                var files = new List<string>();
+                foreach (var entry in entries) {
+                    string destination = Path.Combine(folder, entry.FullName.Split('/').Last());
+                    using (var input = entry.Open())
+                    using (var output = new FileStream(destination, FileMode.CreateNew)) {
+                        var buffer = new byte[65536];
+                        long count = 0;
+                        int length;
+                        while ((length = input.Read(buffer, 0, buffer.Length)) != 0) {
+                            count += length;
+                            if (count > entryLimit || count > entry.Length)
+                                throw new InvalidDataException("ZIP entry exceeds its declared size.");
+                            output.Write(buffer, 0, length);
+                        }
+                        if (count != entry.Length)
+                            throw new InvalidDataException("ZIP entry length does not match its data.");
+                    }
+                    files.Add(destination);
+                }
+                return files;
+            }
+        }
+        internal Mod ValidatePackage(string source) {
+            return Inspect(Path.GetFullPath(source), "All mods");
+        }
+        internal List<string> StagePackageBundle(string source, string folder) {
+            var packages = ExtractPackageBundle(source, folder);
+            // Reject malformed or ambiguous bundles before copying any package into Mods.
+            var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string package in packages) {
+                var mod = ValidatePackage(package);
+                if (!identities.Add(Key(mod)))
+                    throw new InvalidDataException("ZIP contains duplicate mod ID: " + mod.Id);
+            }
+            return packages;
         }
         static void CheckPackageFile(string path) {
             if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
@@ -566,8 +675,12 @@ namespace GroundworkLauncher {
                 var output = process.StandardOutput.ReadToEndAsync();
                 process.WaitForExit();
                 Task.WaitAll(error, output);
-                if (process.ExitCode != 0)
-                    throw new InvalidOperationException(error.Result.Trim().Length > 0 ? error.Result.Trim() : "Vehicle builder exited with an error.");
+                if (process.ExitCode != 0) {
+                    var failure = new InvalidOperationException(error.Result.Trim().Length > 0
+                        ? error.Result.Trim() : "Vehicle builder exited with an error.");
+                    FaultLog.Record("Runtime builder " + info.FileName + " exit " + process.ExitCode, failure);
+                    throw failure;
+                }
                 return output.Result.Trim();
             }
         }
@@ -1012,7 +1125,7 @@ namespace GroundworkLauncher {
         public Launcher(Store source = null, string message = null) {
             store = source ?? new Store();
             string startupMessage = message ?? "";
-            try { settings = store.Load(); } catch (Exception error) {
+            try { settings = store.Load(); } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                 settings = new Settings(); startupMessage = "Could not read saved settings. " + error.Message;
             }
             SuspendLayout();
@@ -1026,6 +1139,7 @@ namespace GroundworkLauncher {
             Font = new Font("Segoe UI", 11f);
             AutoScaleMode = AutoScaleMode.Dpi;
             Build();
+            EnablePackageDrop(this);
             gameDetected = File.Exists(Path.Combine(settings.Game ?? "", "game.exe"));
             ShowCategory("All mods");
             footer.Text = startupMessage == "" ? "Mod library ready." : startupMessage;
@@ -1380,7 +1494,7 @@ namespace GroundworkLauncher {
             bool previousDependency = dependency != null && dependency.Enabled;
             mod.Enabled = enable;
             if (enable && RequiresPto(mod)) dependency.Enabled = true;
-            try { store.Save(settings); } catch (Exception error) {
+            try { store.Save(settings); } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                 mod.Enabled = !enable;
                 if (dependency != null && dependency != mod) dependency.Enabled = previousDependency;
                 footer.Text = error.Message;
@@ -1400,15 +1514,55 @@ namespace GroundworkLauncher {
                 footer.Text = gameDetected ? "●   Groundwork Simulator detected     |     Steam " + FileVersionInfo.GetVersionInfo(game).FileVersion :
                     "Choose the Steam game folder in Launcher settings.";
                 hints.SetToolTip(footer, store.ModsFolder(settings));
-            } catch (Exception error) {
+            } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                 footer.Text = "Could not refresh Mods. " + error.Message;
             } finally { busy = false; RefreshRows(); }
+        }
+        readonly HashSet<Control> packageDropTargets = new HashSet<Control>();
+        void EnablePackageDrop(Control control) {
+            if (!packageDropTargets.Add(control)) return;
+            // Keep native text editing and combo-box behaviour on input controls.
+            if (!(control is TextBoxBase) && !(control is ComboBox)) {
+                control.AllowDrop = true;
+                control.DragEnter += PackageDragEnter;
+                control.DragDrop += PackageDragDrop;
+            }
+            control.ControlAdded += delegate(object sender, ControlEventArgs args) {
+                EnablePackageDrop(args.Control);
+            };
+            foreach (Control child in control.Controls) EnablePackageDrop(child);
+        }
+        static string[] DroppedFiles(IDataObject data) {
+            if (data == null) return null;
+            try {
+                return data.GetDataPresent(DataFormats.FileDrop)
+                    ? data.GetData(DataFormats.FileDrop) as string[] : null;
+            } catch (ExternalException) { return null; }
+        }
+        void PackageDragEnter(object sender, DragEventArgs args) {
+            args.Effect = DragDropEffects.None;
+            if (busy) return;
+            var files = DroppedFiles(args.Data);
+            if (files == null || files.Length == 0) return;
+            bool supported = files.All(Store.PackageDropFile);
+            if (supported && (args.AllowedEffect & DragDropEffects.Copy) != 0)
+                args.Effect = DragDropEffects.Copy;
+            else if (!supported)
+                footer.Text = "Drop Groundwork packages or a ZIP containing them.";
+        }
+        async void PackageDragDrop(object sender, DragEventArgs args) {
+            if (busy) return;
+            var files = DroppedFiles(args.Data);
+            if (files == null || files.Length == 0 || !files.All(Store.PackageDropFile) ||
+                (args.AllowedEffect & DragDropEffects.Copy) == 0) return;
+            ShowWorkspace(true);
+            await ImportFiles(files, "All mods");
         }
         async Task ImportMods() {
             if (busy) return;
             string[] paths;
             using (var picker = new OpenFileDialog { Title = "Import Groundwork mods", Multiselect = true, CheckFileExists = true,
-                Filter = "Groundwork packages|*.gwsvehicle;*.groundwork-simulator-map;*.gwsmod|All files|*.*", FilterIndex = 1 }) {
+                Filter = "Groundwork packages and ZIP bundles|*.gwsvehicle;*.groundwork-simulator-map;*.gwsmod;*.zip|All files|*.*", FilterIndex = 1 }) {
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
                 paths = picker.FileNames;
             }
@@ -1423,9 +1577,35 @@ namespace GroundworkLauncher {
                 var entries = await Task.Run(() => {
                     var good = new List<Mod>();
                     foreach (string path in paths) {
-                        try { good.Add(store.Import(path, target, settings)); }
-                        catch (Exception error) { errors.Add(Path.GetFileName(path) + ": " + error.Message); }
+                        if (!Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)) {
+                            try { good.Add(store.Import(path, target, settings)); }
+                            catch (Exception error) { FaultLog.Record("Launcher.cs", error); errors.Add(Path.GetFileName(path) + ": " + error.Message); }
+                            continue;
+                        }
+                        string staging = Path.Combine(store.Home, "Import Staging", Guid.NewGuid().ToString("N"));
+                        try {
+                            Directory.CreateDirectory(staging);
+                            var packages = store.StagePackageBundle(path, staging);
+                            foreach (string package in packages) {
+                                try { good.Add(store.Import(package, "All mods", settings)); }
+                                catch (Exception error) { FaultLog.Record("Launcher.cs", error);
+                                    errors.Add(Path.GetFileName(path) + " / " + Path.GetFileName(package) + ": " + error.Message);
+                                }
+                            }
+                        } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
+                            errors.Add(Path.GetFileName(path) + ": " + error.Message);
+                        } finally {
+                            try {
+                                if (Directory.Exists(staging)) {
+                                    foreach (string file in Directory.GetFiles(staging)) File.Delete(file);
+                                    Directory.Delete(staging);
+                                }
+                            } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
+                                errors.Add(Path.GetFileName(path) + ": Could not remove temporary files. " + error.Message);
+                            }
+                        }
                     }
+
                     return good;
                 });
                 foreach (var mod in entries) {
@@ -1446,7 +1626,7 @@ namespace GroundworkLauncher {
                 if (errors.Count != 0) ShowMessages("Import results", errors);
                 if (entries.Count != 0 && target != "All mods" && entries.All(m => m.Category == entries[0].Category))
                     category = entries[0].Category;
-            } catch (Exception error) {
+            } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                 settings.Mods = previous; settings.PendingImports = pending; footer.Text = error.Message;
             }
             finally {
@@ -1478,7 +1658,7 @@ namespace GroundworkLauncher {
                         WorkingDirectory = directory, UseShellExecute = false
                     });
                 } else Process.Start(new ProcessStartInfo(mod.File) { WorkingDirectory = directory, UseShellExecute = true });
-            } catch (Exception error) { footer.Text = error.Message; }
+            } catch (Exception error) { FaultLog.Record("Launcher.cs", error); footer.Text = error.Message; }
         }
         async Task Launch(bool online = false, string joinCode = null, Action<string> prepared = null) {
             if (busy) return;
@@ -1546,7 +1726,7 @@ namespace GroundworkLauncher {
                     slot == 0 ? "Opened the Groundwork menu." :
                     "Started " + worksite.Name + " in slot " + slot.ToString("00") +
                         (window == Store.UseGameDisplaySetting ? "." : " at " + window + ".");
-            } catch (Exception error) {
+            } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                 footer.Text = error.Message; ShowMessages("Could not start Groundwork", new[] {error.Message});
             } finally { busy = false; ShowDetail(); }
         }
@@ -1699,11 +1879,19 @@ namespace GroundworkLauncher {
                             "https://github.com/DA-AshleyJ/groundwork-mod-launcher/blob/main/docs/INSTALLING-MODS.md#map-game-folder-0147") {
                             UseShellExecute = true
                         });
-                    } catch (Exception error) { message.Text = error.Message; }
+                    } catch (Exception error) { FaultLog.Record("Launcher.cs", error); message.Text = error.Message; }
                 };
                 var apply = Command("Save settings", "\uE73E");
                 var buttons = Across(0, -100, 0);
                 buttons.Controls.Add(setup, 0, 0);
+                var openLogs = Command("Open logs", "\uE8A5");
+                openLogs.Click += delegate {
+                    try {
+                        Directory.CreateDirectory(FaultLog.Folder);
+                        Process.Start(new ProcessStartInfo(FaultLog.Folder) { UseShellExecute = true });
+                    } catch (Exception error) { FaultLog.Record("Launcher.cs", error); FaultLog.Record("Open logs", error); message.Text = error.Message; }
+                };
+                buttons.Controls.Add(openLogs, 1, 0);
                 buttons.Controls.Add(apply, 2, 0);
                 table.Controls.Add(buttons, 0, 5);
                 apply.Click += async delegate {
@@ -1738,7 +1926,7 @@ namespace GroundworkLauncher {
                         if (dialog != null) dialog.Close();
                         if (savesWorkspace != null) ShowWorkspace(false);
                         await RefreshLibrary(changedGame);
-                    } catch (Exception error) { message.Text = error.Message; }
+                    } catch (Exception error) { FaultLog.Record("Launcher.cs", error); message.Text = error.Message; }
                 };
                 if (dialog != null) dialog.AcceptButton = apply;
                 return table;
@@ -1774,6 +1962,28 @@ namespace GroundworkLauncher {
             DwmSetWindowAttribute(Handle, 35, ref caption, sizeof(int));
         }
         [STAThread] static void Main(string[] args) {
+            AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs error) {
+                FaultLog.Record("Unhandled launcher fault", error.ExceptionObject as Exception);
+            };
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate(object sender, System.Threading.ThreadExceptionEventArgs error) {
+                FaultLog.Record("UI thread fault", error.Exception);
+                using (var dialog = new Form { Text = "Groundwork Launcher fault",
+                    StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(480, 170),
+                    BackColor = Color.FromArgb(25, 29, 34), ForeColor = Color.White,
+                    FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false }) {
+                    var note = new Label { Text = "The launcher recorded a fault. Open the log for details.",
+                        Dock = DockStyle.Top, Height = 76, Padding = new Padding(18, 20, 18, 0) };
+                    var open = new Button { Text = "Open logs", Left = 18, Top = 105, Width = 125 };
+                    open.Click += delegate { Directory.CreateDirectory(FaultLog.Folder);
+                        Process.Start(new ProcessStartInfo(FaultLog.Folder) { UseShellExecute = true }); };
+                    var close = new Button { Text = "Close", Left = 350, Top = 105, Width = 110,
+                        DialogResult = DialogResult.OK };
+                    dialog.Controls.Add(note); dialog.Controls.Add(open); dialog.Controls.Add(close);
+                    dialog.AcceptButton = close;
+                    dialog.ShowDialog();
+                }
+            };
             if (args.Length != 0 && (args[0] == "--placement-copy" || args[0] == "--prepare-placement-copy")) {
                 try {
                     if (args.Length != 3)
@@ -1787,7 +1997,7 @@ namespace GroundworkLauncher {
                             });
                     }
                     Console.WriteLine(executable);
-                } catch (Exception error) {
+                } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                     Console.Error.WriteLine(error.Message);
                     Environment.ExitCode = 1;
                 }

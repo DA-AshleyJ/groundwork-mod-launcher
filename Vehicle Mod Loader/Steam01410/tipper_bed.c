@@ -193,7 +193,9 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
         Vec location;
         memcpy(&location,machine+0x594,sizeof location);
         const Vec distance=sub(location,pose.position);
-        bed->loading_view=machine[0x616]<=5 && distance.x*distance.x+distance.z*distance.z<=24*24;
+        /* Any active towing vehicle may load the aggregate trailer. The old
+           type <= 5 gate excluded MAN, Scania and other supported trucks. */
+        bed->loading_view=distance.x*distance.x+distance.z*distance.z<=24*24;
     }
     if (!(phase>=0 && phase<=1)) {
         memcpy(&phase,tipper+GW_TRAILER_BED_PHASE,sizeof phase);

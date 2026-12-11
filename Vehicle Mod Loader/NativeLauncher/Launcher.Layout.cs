@@ -673,7 +673,7 @@ namespace GroundworkLauncher {
             authorMod = RailButton("Build mod…", "\uE90F", async delegate { ShowWorkspace(true); await BuildAndImportMod(); });
             openMods = RailButton("Open folder", "\uE8B7", delegate {
                 try { Process.Start("explorer.exe", "\"" + store.EnsureModsFolder(settings) + "\""); }
-                catch (Exception error) { footer.Text = error.Message; }
+                catch (Exception error) { FaultLog.Record("Launcher.Layout.cs", error); footer.Text = error.Message; }
             });
             var tools = TextLabel("MOD TOOLS", 9, Fade, FontStyle.Bold);
             tools.Margin = new Padding(12, 23, 0, 12);

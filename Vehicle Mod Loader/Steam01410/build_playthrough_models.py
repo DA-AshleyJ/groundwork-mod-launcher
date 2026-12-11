@@ -201,7 +201,7 @@ def match_numbered(record, pointer_offset, length_offset, prefix, suffix, label,
 
 def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_hitches=False,
           preserve_restraints=False, man_lights=None, volvo_lights=False, drawbar_track=None,
-          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None):
+          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None, l120h_audio=None):
     # This both verifies the original Steam build hash and keeps the game in
     # the caller-selected test profile.
     with TemporaryDirectory(dir=output.parent) as tmp:
@@ -319,6 +319,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(install_ec950el(
             base, thunk, patch, rel, rig=ec950_rig, with_ec530el=excavator,
             match_numbered=match_numbered,
+            excavator_state=excavator_rva if excavator_display else None,
             **({"ec530_half_spacing": lift_spacing} if excavator else {}),
         ))
     elif excavator:
@@ -335,16 +336,20 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(display(base, excavator_rva, embed, patch, add_unwind,
                                loader_display=witness if volvo_dash else None,
                                ec530=excavator, ec950=ec950_display))
+        from volvo_audio_cues_01410 import install as install_volvo_audio_cues
+
+        witness.update(install_volvo_audio_cues(base, thunk, patch, rel))
 
     machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
 
     scania_enabled = MACHINES[2][2] in payloads
-    if scania_enabled or ec950el:
+    if scania_enabled or ec950el or (ec530_rig is not None and ec530_rig.cabin_camera_m is not None):
         from scania_cab_binding_01410 import DEFAULT_CAB_RIG, install as install_cab_placements
 
         witness.update(install_cab_placements(
-            base, thunk, patch, rel, literal, match_numbered, ec950_rig=ec950_rig,
+            base, thunk, patch, rel, literal, match_numbered, ec530_rig=ec530_rig,
+            ec950_rig=ec950_rig,
             cab_rig=(scania_cab_rig or DEFAULT_CAB_RIG) if scania_enabled else None,
         ))
     if scania_enabled:
@@ -635,6 +640,20 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         ))
 
     aliases = {key: old for _, (_, _, key, old) in machine_routes}
+    if l120h_audio:
+        from l120h_audio_01410 import install as install_l120h_audio
+
+        if MACHINES[1][2] not in payloads:
+            raise ValueError("L120H custom cues require the L120H model")
+        payloads = dict(payloads)
+        for alias, stock_key, clip in l120h_audio.values():
+            if alias in payloads or alias in aliases:
+                raise ValueError("L120H audio alias collides with existing asset")
+            aliases[alias] = stock_key
+            payloads[alias] = clip
+        witness["l120h-audio-lookup"] = install_l120h_audio(
+            pe.get_data, base, embed, thunk, patch, rel, match_numbered, l120h_audio,
+        )
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
     aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD)
                     if key in payloads})

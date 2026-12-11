@@ -163,7 +163,7 @@ namespace GroundworkLauncher {
                             if (position >= 0) sources.SetSelected(position, true);
                             detail.Text = "Selected " + data.names[index] + " #" + index + ". Choose Assign to use it.";
                         }
-                    } catch (Exception error) { detail.Text = error.Message; }
+                    } catch (Exception error) { FaultLog.Record("VehicleNodeReview.cs", error); detail.Text = error.Message; }
                     finally { explore.Enabled = true; }
                 };
                 clear.Click += delegate { choices.Remove(data.rows[targets.SelectedIndex].target); changed(); };

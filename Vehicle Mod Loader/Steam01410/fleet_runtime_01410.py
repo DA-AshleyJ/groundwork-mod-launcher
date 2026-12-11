@@ -4,7 +4,6 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-import shutil
 import sys
 from tempfile import TemporaryDirectory
 
@@ -47,7 +46,7 @@ def scania_cab_placements(stock, cab_rig):
 
 def prepare(stock, library, vehicles, addons, package_hashes, profile, resources, artwork, builder):
     from vehicle_runtime import (
-        REQUIRED_FILES, SHARED_EXE, copy_asset, digest, pack_stamp, stock_asset_ignore,
+        SHARED_EXE, digest, pack_stamp, shared_runtime_folder, stage_stock_files,
     )
 
     replacements = {}
@@ -147,8 +146,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         "man_hook_motion_sha256": sha256(hook_track).hexdigest() if hook_track else None,
         "sidecar_sha256": {name: sha256(data).hexdigest() for name, data in sidecars.items()},
     }
-    identity = sha256(json.dumps(inputs, sort_keys=True).encode("utf-8")).hexdigest()[:24]
-    target = library / identity
+    target = shared_runtime_folder(library, inputs)
 
     def verify():
         record = json.loads((target / "shared.json").read_text(encoding="utf-8"))
@@ -198,12 +196,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
                      ec530el=bool(ec530el), ec950el=bool(ec950el), uk_tipper=bool(tipper),
                      tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
                      consume_source=True)
-        for name in REQUIRED_FILES:
-            shutil.copy2(stock / name, stage / name)
-        shutil.copytree(stock / "assets", stage / "assets",
-                        copy_function=copy_asset, ignore=stock_asset_ignore)
-        if (stock / "shaders").is_dir():
-            shutil.copytree(stock / "shaders", stage / "shaders")
+        stage_stock_files(stock, stage)
         for name, data in sidecars.items():
             destination = stage / name
             destination.parent.mkdir(parents=True, exist_ok=True)

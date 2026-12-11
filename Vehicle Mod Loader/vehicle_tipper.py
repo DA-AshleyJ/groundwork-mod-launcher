@@ -65,6 +65,8 @@ def seed_fingerprint(trailer):
 
 
 def validate_cargo_pair(trailer, pto):
+    if pto is None:
+        raise ValueError("Enable Groundwork PTO. It is required by the UK Aggregate Tipper.")
     if seed_fingerprint(trailer) == CARGO_EXE_SHA:
         if fingerprint(pto.payloads["GroundworkTipperPTO.dll"]) != CARGO_PTO["GroundworkTipperPTO.dll"]:
             raise ValueError("The cargo trailer requires the updated Groundwork PTO package")

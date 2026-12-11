@@ -72,13 +72,14 @@ def main():
         return
     if args.prepare_worksite_resources:
         from EC530EL.runtime_live import DLL
-        from camera_scenery_01410 import SCENERY_FILE, bake
+        from camera_scenery_01410 import SCENERY_FILE, atomic_write, worksite_scenery
 
         runtime = args.prepare_worksite_resources
         if (runtime / DLL).is_file():
             assets = runtime / "assets"
             game_assets = args.game / "assets" if args.game else assets
-            (runtime / SCENERY_FILE).write_bytes(bake(assets / "maps/main-map.groundwork-simulator-map", game_assets))
+            payload = worksite_scenery(assets / "maps/main-map.groundwork-simulator-map", game_assets, args.library)
+            atomic_write(runtime / SCENERY_FILE, payload)
         return
     if args.quarry_placement_runtime:
         from quarry_placements_01410 import install

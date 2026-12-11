@@ -29,7 +29,7 @@ namespace GroundworkLauncher {
                 using (Installation.Lock(Installation.Home))
                     InstallLauncher(Application.ExecutablePath, target);
                 Process.Start(new ProcessStartInfo(target) { WorkingDirectory = Path.GetDirectoryName(target), UseShellExecute = false });
-            } catch (Exception error) {
+            } catch (Exception error) { FaultLog.Record("FleetSetup.cs", error);
                 Application.Run(new Launcher(null, "Launcher update could not finish. " + error.Message));
             }
             return true;
@@ -53,7 +53,7 @@ namespace GroundworkLauncher {
                     UseShellExecute = true,
                     WorkingDirectory = Path.GetDirectoryName(install)
                 });
-            } catch (Exception error) {
+            } catch (Exception error) { FaultLog.Record("FleetSetup.cs", error);
                 Application.Run(new Launcher(null, "Fleet setup could not finish. " + error.Message));
             }
             return true;
@@ -74,15 +74,10 @@ namespace GroundworkLauncher {
                         !Regex.IsMatch(filename, @"\A[a-z0-9][a-z0-9-]*\.(gwsvehicle|gwsmod|groundwork-simulator-map)\z"))
                         throw new InvalidDataException("The fleet has an invalid package name.");
                     string id = Path.GetFileNameWithoutExtension(filename);
-                    if (installed.Any(mod => mod.Id == id && File.Exists(mod.File))) continue;
-
-                    string path = Path.Combine(packageFolder, filename);
                     using (var input = assembly.GetManifestResourceStream(resource)) {
                         if (input == null) throw new InvalidDataException("The setup is missing " + filename + ".");
-                        StagePackage(input, path);
+                        QueuePackageUpgrade(id, filename, input, packageFolder, installed, pending);
                     }
-                    pending.RemoveAll(mod => mod.Id == id);
-                    pending.Add(new Mod { Id = id, Name = filename, Category = "All mods", File = path, Enabled = true });
                 }
 
                 if (!HasGame(settings.Game)) {
@@ -99,6 +94,38 @@ namespace GroundworkLauncher {
                 RegisterUninstaller(launcher, assembly, registry);
                 store.Save(settings);
             }
+        }
+
+        internal static bool QueuePackageUpgrade(string id, string filename, Stream source,
+            string packageFolder, List<Mod> installed, List<Mod> pending) {
+            var previous = installed.Where(mod => String.Equals(mod.Id, id, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (previous.Any(mod => File.Exists(mod.File) && SamePackageBytes(source, mod.File))) {
+                pending.RemoveAll(mod => String.Equals(mod.Id, id, StringComparison.OrdinalIgnoreCase));
+                return false;
+            }
+            string path = Path.Combine(packageFolder, filename);
+            StagePackage(source, path);
+            bool enabled = previous.Count == 0 || previous[0].Enabled;
+            // Existing archives remain on disk so older saves and manual rollback retain them.
+            pending.RemoveAll(mod => String.Equals(mod.Id, id, StringComparison.OrdinalIgnoreCase));
+            pending.Add(new Mod { Id = id, Name = filename, Category = "All mods",
+                File = path, Enabled = enabled });
+            installed.RemoveAll(mod => String.Equals(mod.Id, id, StringComparison.OrdinalIgnoreCase));
+            return true;
+        }
+
+        static bool SamePackageBytes(Stream source, string path) {
+            if (!source.CanSeek) throw new InvalidDataException("Fleet package stream must be seekable.");
+            if (new FileInfo(path).Length != source.Length) return false;
+            long start = source.Position;
+            try {
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                using (var installed = File.OpenRead(path)) {
+                    var current = sha.ComputeHash(installed);
+                    var incoming = sha.ComputeHash(source);
+                    return current.SequenceEqual(incoming);
+                }
+            } finally { source.Position = start; }
         }
 
         static void RegisterUninstaller(string launcher, Assembly assembly, RegistryKey registry) {
