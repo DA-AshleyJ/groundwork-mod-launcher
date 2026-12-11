@@ -12,6 +12,38 @@ from urllib.request import Request, urlopen
 
 
 API = "https://api.github.com/repos/DA-AshleyJ/groundwork-mod-launcher"
+LAUNCHER_ASSETS = {
+    "Groundwork-Mod-Launcher-Fleet-Setup.exe",
+    "Groundwork-Mod-Launcher-Fleet-Setup.exe.sha256",
+    "Groundwork-Mod-Launcher-GitHub-Windows-x64.exe",
+    "Groundwork-Mod-Launcher-GitHub-Windows-x64.exe.sha256",
+    "Groundwork-Mod-Launcher-Uninstall.exe",
+    "Groundwork-Mod-Launcher-Uninstall.exe.sha256",
+}
+
+
+def expected_release_assets(catalogue_path):
+    catalogue = json.loads(catalogue_path.read_text(encoding="utf-8"))
+    packages = catalogue.get("packages")
+    if not isinstance(packages, list) or not packages:
+        raise ValueError("The release catalogue has no packages")
+    expected = set(LAUNCHER_ASSETS)
+    for package in packages:
+        name = package.get("file") if isinstance(package, dict) else None
+        if not isinstance(name, str) or not re.fullmatch(
+            r"[a-z0-9][a-z0-9-]*\.(?:gwsvehicle|gwsmod|groundwork-simulator-map)", name
+        ) or name in expected:
+            raise ValueError(f"Invalid or duplicate catalogue asset: {name}")
+        expected.add(name)
+    return expected
+
+
+def verify_release_assets(files, expected):
+    actual = {path.name for path in files}
+    missing = sorted(expected - actual)
+    extra = sorted(actual - expected)
+    if missing or extra:
+        raise ValueError(f"Release assets differ from catalogue (missing: {missing}; extra: {extra})")
 
 
 def credential():
@@ -51,6 +83,7 @@ def main():
     parser.add_argument("commit")
     parser.add_argument("notes", type=Path)
     parser.add_argument("assets", type=Path)
+    parser.add_argument("--catalogue", type=Path, default=Path(__file__).resolve().parents[1] / "downloads" / "mod-catalogue.json")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
         raise ValueError("Pass the full 40-character target commit SHA")
@@ -60,8 +93,7 @@ def main():
     if version is None or args.tag != f"launcher-preview-{version.group(1)}":
         raise ValueError("The release tag must match the launcher's compiled preview version")
     files = sorted(path for path in args.assets.iterdir() if path.is_file())
-    if len(files) != 16:
-        raise ValueError(f"Expected 16 release assets, found {len(files)}")
+    verify_release_assets(files, expected_release_assets(args.catalogue))
     token = credential()
     url = f"{API}/releases/tags/{quote(args.tag)}"
     try:
