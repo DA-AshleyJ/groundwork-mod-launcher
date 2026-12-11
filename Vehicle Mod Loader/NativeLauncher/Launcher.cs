@@ -308,6 +308,45 @@ namespace GroundworkLauncher {
                 default: return null;
             }
         }
+        sealed class PackageScanCache {
+            public string LauncherBuild { get; set; }
+            public Dictionary<string, Mod> Packages { get; set; }
+        }
+
+        Dictionary<string, Mod> ReadScanCache(string path) {
+            try {
+                if (File.Exists(path) && new FileInfo(path).Length < 2 * 1024 * 1024) {
+                    var cache = Json.Deserialize<PackageScanCache>(File.ReadAllText(path));
+                    if (cache != null && cache.LauncherBuild == typeof(Store).Module.ModuleVersionId.ToString() &&
+                        cache.Packages != null)
+                        return new Dictionary<string, Mod>(cache.Packages, StringComparer.OrdinalIgnoreCase);
+                }
+            } catch (Exception error) { FaultLog.Record("Read package scan cache", error); }
+            return new Dictionary<string, Mod>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        void SaveScanCache(string path, Dictionary<string, Mod> packages) {
+            string temporary = Path.Combine(Home, Guid.NewGuid().ToString("N") + ".tmp");
+            try {
+                Directory.CreateDirectory(Home);
+                File.WriteAllText(temporary, Json.Serialize(new PackageScanCache {
+                    LauncherBuild = typeof(Store).Module.ModuleVersionId.ToString(), Packages = packages
+                }), new UTF8Encoding(false));
+                if (File.Exists(path)) File.Replace(temporary, path, null);
+                else File.Move(temporary, path);
+            } catch (Exception error) { FaultLog.Record("Write package scan cache", error); }
+            finally {
+                try { File.Delete(temporary); }
+                catch (IOException error) { FaultLog.Record("Remove temporary package scan cache", error); }
+                catch (UnauthorizedAccessException error) { FaultLog.Record("Remove temporary package scan cache", error); }
+            }
+        }
+
+        static bool StillCurrent(Mod mod, FileInfo info) {
+            return mod != null && mod.LastWriteUtcTicks == info.LastWriteTimeUtc.Ticks &&
+                mod.FileLength == info.Length;
+        }
+
         public List<string> RefreshLibrary(Settings settings, bool migrate) {
             string folder = EnsureModsFolder(settings);
             var issues = new List<string>();
@@ -329,6 +368,10 @@ namespace GroundworkLauncher {
                     issues.Add("Could not copy " + old.Name + ": " + error.Message);
                 }
             }
+            string cachePath = Path.Combine(Home, "package-scan.json");
+            var cached = ReadScanCache(cachePath);
+            var nextCache = new Dictionary<string, Mod>(StringComparer.OrdinalIgnoreCase);
+            bool cacheChanged = false;
             // The existing selection wins if a second file declares the same mod ID.
             var selected = new Dictionary<string, Mod>(StringComparer.OrdinalIgnoreCase);
             foreach (string path in Directory.GetFiles(folder).OrderByDescending(path => known.ContainsKey(path))
@@ -341,9 +384,20 @@ namespace GroundworkLauncher {
                     var info = new FileInfo(path);
                     if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                         throw new IOException("A link cannot be loaded as a mod.");
-                    Mod mod = old != null && old.LastWriteUtcTicks == info.LastWriteTimeUtc.Ticks &&
-                        old.FileLength == info.Length ? old : Inspect(path, category, old);
-                    Stamp(mod, info);
+                    Mod mod;
+                    if (StillCurrent(old, info)) {
+                        mod = old;
+                    } else {
+                        Mod inspected;
+                        if (old != null || !cached.TryGetValue(path, out inspected) || !StillCurrent(inspected, info) ||
+                            !SameFile(inspected.File, path)) {
+                            inspected = Inspect(path, category, old);
+                            Stamp(inspected, info);
+                            cacheChanged = true;
+                        }
+                        mod = inspected;
+                        nextCache[path] = inspected;
+                    }
                     mod.Enabled = old != null && old.Enabled && Key(old) == Key(mod) && GameMod(mod);
                     Mod active;
                     if (selected.TryGetValue(Key(mod), out active)) {
@@ -357,6 +411,11 @@ namespace GroundworkLauncher {
                     issues.Add(Path.GetFileName(path) + ": " + error.Message);
                 }
             }
+            // Settings store the selected package. Keep inspection results for other revisions separately.
+            foreach (var mod in selected.Values) nextCache.Remove(mod.File);
+            if (nextCache.Count != cached.Count || (cacheChanged && nextCache.Count != 0) ||
+                nextCache.Keys.Any(path => !cached.ContainsKey(path)))
+                SaveScanCache(cachePath, nextCache);
             settings.Mods = selected.Values.ToList();
             settings.PendingImports = pending;
             return issues;
@@ -1177,7 +1236,7 @@ namespace GroundworkLauncher {
         }
         void ShowVehicleSession() {
             var selected = SessionVehicles();
-            var dial = DialFor(worksites[launchTarget.SelectedIndex]);
+            var dial = DialFor(worksites[selectedWorksiteIndex]);
             if (dial != null) selected.Add(dial);
             bool stock = selected.Count == 0;
             using (var dialog = new Form { Text = "Selected session", StartPosition = FormStartPosition.CenterParent,
@@ -1260,7 +1319,7 @@ namespace GroundworkLauncher {
         }
 
         Worksite UpdateWorksites() {
-            var previous = worksites == null ? null : worksites[launchTarget.SelectedIndex];
+            var previous = worksites == null ? null : worksites[selectedWorksiteIndex];
             worksites = new List<Worksite> { DefaultWorksite() };
             worksites.AddRange(settings.Mods.Where(mod => mod.Category == "Maps")
                 .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -1268,7 +1327,7 @@ namespace GroundworkLauncher {
             if (!Installation.CranePreview && store.CanOpenLegacyMapMenu(settings))
                 worksites.Add(new Worksite(WorksiteKind.Legacy, "Legacy map menu (0.1.4.7)"));
             int index = Math.Max(0, worksites.FindIndex(site => site.SameAs(previous)));
-            launchTarget.SetChoices(worksites.Select(site => site.Name).ToArray(), index);
+            selectedWorksiteIndex = index;
             return worksites[index];
         }
 
@@ -1668,7 +1727,7 @@ namespace GroundworkLauncher {
         }
         async Task Launch(bool online = false, string joinCode = null, Action<string> prepared = null) {
             if (busy) return;
-            var worksite = worksites[launchTarget.SelectedIndex];
+            var worksite = worksites[selectedWorksiteIndex];
             bool legacy = worksite.Kind == WorksiteKind.Legacy;
             if (online && legacy) return;
             var vehicles = VehiclesFor(worksite);

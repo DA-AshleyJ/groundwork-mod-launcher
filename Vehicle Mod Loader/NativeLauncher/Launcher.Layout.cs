@@ -28,7 +28,9 @@ namespace GroundworkLauncher {
         CheckBox sessionSafe;
         Button onlinePlay, saveInfoButton;
         TextBox search;
-        LauncherSelector libraryFilter, launchTarget, mapDifficulty;
+        LauncherSelector libraryFilter, mapDifficulty;
+        Button launchTarget;
+        int selectedWorksiteIndex;
         static readonly string[] Difficulties = {"Normal", "Easy", "Realistic", "Creative"};
         int stockDifficulty = 3, worksiteDifficulty;
         List<Worksite> worksites;
@@ -350,7 +352,6 @@ namespace GroundworkLauncher {
 
         class DarkCombo : ComboBox {
             readonly DropDownFrame popup = new DropDownFrame();
-            public string FieldCaption;
             public bool ShowLock;
 
             // The native popup reports its hot row through CB_GETCURSEL even
@@ -432,7 +433,7 @@ namespace GroundworkLauncher {
                             e.Graphics.DrawLines(pen, new[] {new Point(x, y), new Point(x + 4, y + 4), new Point(x + 12, y - 4)});
                         e.Graphics.Restore(state);
                     }
-                    string label = field ? (FieldCaption ?? Text) : GetItemText(Items[e.Index]);
+                    string label = field ? Text : GetItemText(Items[e.Index]);
                     if (preset) label = label.Replace("x", " × ");
                     TextRenderer.DrawText(e.Graphics, label, Font, text, Enabled ? Ink : Fade,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -459,15 +460,15 @@ namespace GroundworkLauncher {
                 if (m.Msg != 15 && !print) return;
                 if (print && m.WParam == IntPtr.Zero) return;
                 using (var g = print ? Graphics.FromHdc(m.WParam) : Graphics.FromHwnd(Handle)) {
-                    var background = FieldCaption == null ? Color.FromArgb(28,31,36) : Color.FromArgb(32,37,44);
+                    var background = Color.FromArgb(28,31,36);
                     bool editable = DropDownStyle == ComboBoxStyle.DropDown;
                     if (!editable) {
                         using (var fill = new SolidBrush(background)) g.FillRectangle(fill, ClientRectangle);
-                        string caption = FieldCaption ?? Text;
+                        string caption = Text;
                         int separator = caption.IndexOf(" · Saved ", StringComparison.Ordinal);
                         if (separator > 0) caption = caption.Substring(0,separator);
-                        int left = FieldCaption == null ? 12 : 32;
-                        TextRenderer.DrawText(g, caption, Font, new Rectangle(left, 0, Math.Max(1, Width - (FieldCaption == null ? 39 : 36)), Height),
+                        int left = 12;
+                        TextRenderer.DrawText(g, caption, Font, new Rectangle(left, 0, Math.Max(1, Width - 39), Height),
                             Enabled || !ShowLock ? Ink : Fade, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
                             TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
                     } else {
@@ -478,7 +479,7 @@ namespace GroundworkLauncher {
                             g.FillRectangle(brush, 0, 0, 3, Height);
                         }
                     }
-                    int x = FieldCaption == null ? Width - 16 : 21, y = Height / 2;
+                    int x = Width - 16, y = Height / 2;
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     if (ShowLock && !Enabled) {
                         using (var font = new Font("Segoe MDL2 Assets", 10f))
@@ -1203,13 +1204,11 @@ namespace GroundworkLauncher {
             mapArtwork = new Panel {Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 16), BackColor = PanelColor};
             worksiteImage = new MapCover { Dock = DockStyle.Fill, BackColor = PanelColor };
             mapArtwork.Controls.Add(worksiteImage);
-            launchTarget = Selector("Select map", "Default map");
+            launchTarget = Action("Change map");
             launchTarget.Dock = DockStyle.None;
-            launchTarget.Width = 145;
-            launchTarget.DropDownWidth = 360;
-            launchTarget.FieldCaption = "Change map";
-            launchTarget.Font = new Font("Segoe UI Semibold", 10.5f);
-            launchTarget.SelectedIndexChanged += delegate { ShowDetail(); };
+            launchTarget.AutoSize = false;
+            launchTarget.Size = new Size(145, 38);
+            launchTarget.Click += delegate { ShowMapChoices(); };
             worksiteImage.Controls.Add(launchTarget);
             worksiteImage.SizeChanged += delegate {
                 launchTarget.Location = new Point(worksiteImage.Width - launchTarget.Width - 19,
@@ -1249,7 +1248,7 @@ namespace GroundworkLauncher {
             mapDifficulty.ShowLock = true;
             mapDifficulty.AccessibleDescription = "Choose a difficulty for an empty slot. Existing saves keep their own difficulty.";
             mapDifficulty.SelectedIndexChanged += delegate {
-                if (UsesMapRuntime(worksites[launchTarget.SelectedIndex])) worksiteDifficulty = mapDifficulty.SelectedIndex;
+                if (UsesMapRuntime(worksites[selectedWorksiteIndex])) worksiteDifficulty = mapDifficulty.SelectedIndex;
                 else stockDifficulty = mapDifficulty.SelectedIndex;
             };
             difficultyField = SessionField("Difficulty", mapDifficulty, false);
@@ -1447,8 +1446,34 @@ namespace GroundworkLauncher {
             }
         }
 
+        void ShowMapChoices() {
+            if (busy || worksites == null) return;
+            var menu = new ContextMenuStrip {
+                BackColor = PanelColor, ForeColor = Ink, Font = launchTarget.Font,
+                ShowImageMargin = false, ShowCheckMargin = true, AccessibleName = "Available maps"
+            };
+            for (int index = 0; index < worksites.Count; index++) {
+                int choice = index;
+                var item = new ToolStripMenuItem(worksites[index].Name.Replace("&", "&&")) {
+                    Checked = index == selectedWorksiteIndex, ForeColor = Ink,
+                    Padding = new Padding(8, 6, 16, 6)
+                };
+                item.Click += delegate {
+                    if (busy) return;
+                    selectedWorksiteIndex = choice;
+                    ShowDetail();
+                };
+                menu.Items.Add(item);
+            }
+            menu.Closed += delegate {
+                // Complete menu click dispatch before disposing the selected item.
+                BeginInvoke(new Action(menu.Dispose));
+            };
+            menu.Show(launchTarget, new Point(launchTarget.Width, launchTarget.Height), ToolStripDropDownDirection.BelowLeft);
+        }
+
         void ReviewSession() {
-            var selected = worksites[launchTarget.SelectedIndex];
+            var selected = worksites[selectedWorksiteIndex];
             if (selected.Kind == WorksiteKind.Stock && !UsesMapRuntime(selected)) { ShowVehicleSession(); return; }
             ShowMessages(selected.Name, SessionPackageNames(selected, VehiclesFor(selected)));
         }

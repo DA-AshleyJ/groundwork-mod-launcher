@@ -9,7 +9,7 @@ namespace GroundworkLauncher {
         // the prepared build's setup code before either player enters Groundwork.
         async Task OpenOnlineGuide() {
             if (busy || worksites == null) return;
-            if (worksites[launchTarget.SelectedIndex].Kind == WorksiteKind.Legacy) {
+            if (worksites[selectedWorksiteIndex].Kind == WorksiteKind.Legacy) {
                 footer.Text = "Online co-op is unavailable for legacy maps.";
                 return;
             }

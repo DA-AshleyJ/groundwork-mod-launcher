@@ -422,7 +422,7 @@ namespace GroundworkLauncher {
 
         void PreloadSaves(bool refresh = false) {
             if (!IsHandleCreated || IsDisposed) return;
-            var site = worksites[launchTarget.SelectedIndex];
+            var site = worksites[selectedWorksiteIndex];
             var vehicles = VehiclesFor(site);
             var placements = MapPackagesFor(site).Where(mod => !String.IsNullOrEmpty(mod.MapTarget)).ToList();
             bool legacy = site.Kind == WorksiteKind.Legacy, staged = UsesMapRuntime(site);
@@ -499,7 +499,7 @@ namespace GroundworkLauncher {
 
         void UpdateSelectedSaveDetails() {
             if (worksites == null || sessionHint == null) return;
-            var site = worksites[launchTarget.SelectedIndex];
+            var site = worksites[selectedWorksiteIndex];
             var selector = SlotSelector(site, VehiclesFor(site));
             int slot = SelectedSoloSlot(selector);
             if (launch != null)
@@ -540,7 +540,7 @@ namespace GroundworkLauncher {
                 hint.Margin = new Padding(0, 6, 0, 0);
                 recentSaves.Controls.Add(hint, 0, 0);
             }
-            var site = worksites[launchTarget.SelectedIndex];
+            var site = worksites[selectedWorksiteIndex];
             var selector = SlotSelector(site, VehiclesFor(site));
             for (int index = 0; index < latest.Count; index++) {
                 var row = latest[index];
@@ -567,7 +567,7 @@ namespace GroundworkLauncher {
 
         async Task ViewSaves() {
             if (busy) return;
-            var site = worksites[launchTarget.SelectedIndex];
+            var site = worksites[selectedWorksiteIndex];
             var selector = SlotSelector(site, VehiclesFor(site));
             PreloadSaves(true);
             busy = true;
@@ -666,12 +666,13 @@ namespace GroundworkLauncher {
                 page.RowStyles[0].Height = 74;
                 page.RowStyles[2].Height = 384;
                 var change = Selector("Save worksite", worksites.Select(w => w.Name).ToArray());
-                change.SelectedIndex = launchTarget.SelectedIndex;
+                change.SelectedIndex = selectedWorksiteIndex;
                 change.Width = 238;
                 change.Dock = DockStyle.None;
                 change.SelectedIndexChanged += async delegate {
                     if (busy || change.SelectedIndex < 0) return;
-                    launchTarget.SelectedIndex = change.SelectedIndex;
+                    selectedWorksiteIndex = change.SelectedIndex;
+                    ShowDetail();
                     ShowWorkspace(false);
                     await ViewSaves();
                 };
@@ -714,7 +715,7 @@ namespace GroundworkLauncher {
                 var actions = Inline();
                 actions.Anchor = AnchorStyles.Left;
                 actions.Margin = new Padding(13, 0, 0, 0);
-                var site = worksites[launchTarget.SelectedIndex];
+                var site = worksites[selectedWorksiteIndex];
                 var vehicles = VehiclesFor(site);
                 var placements = MapPackagesFor(site).Where(m => !String.IsNullOrEmpty(m.MapTarget)).ToList();
                 bool staged = UsesMapRuntime(site);
