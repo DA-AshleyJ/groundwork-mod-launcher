@@ -628,7 +628,7 @@ namespace GroundworkLauncher {
                 10, Ink);
             help.MaximumSize = new Size(490, 0);
             panel.Controls.Add(help, 0, 1);
-            var safety = TextLabel("Both players need the same game build, worksite and mod packages. Mods are not sent automatically.",
+            var safety = TextLabel("Co-op is unverified with two players. Match the game build, worksite and mod packages. Mods are not sent automatically.",
                 9, Fade);
             safety.MaximumSize = new Size(490, 0);
             panel.Controls.Add(safety, 0, 2);

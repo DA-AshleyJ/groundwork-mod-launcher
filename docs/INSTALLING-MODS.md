@@ -149,7 +149,7 @@ The launcher creates a private copy on the first run and reuses the copied save 
 
 The slot picker in the launcher is for solo sessions. Guests join the hosted worksite through the lobby. All the Steam 0.1.4.10 dealer entries have [fixed shop IDs](../MOD-AUTHORING.md#reserve-and-check-shop-ids), and matching setup codes confirm that the compared runtime files agree. Vehicle and equipment synchronisation still needs a live test with two Steam accounts. An earlier 0.1.4.8 host test saved and reopened the same slot, but Steam rejected the second client on the host's account.
 
-MAN bulk cargo is disabled in multiplayer. Use an empty MAN body for a co-op hooklift test.
+MAN bulk cargo has not been verified in multiplayer. Use an empty MAN body for a co-op hooklift test.
 
 ## Using the mods
 
