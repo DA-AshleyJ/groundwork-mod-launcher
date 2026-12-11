@@ -17,6 +17,9 @@ from runtime.vehicle_dealer_ids import MAN_DEALER_ID, STEAM_01410_LOADER_IDS
 STEAM_01410 = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
 BASE = 0x140000000
 CATALOGUE = 0xA156E58
+OWNED_FLEET_NAMES = 0xA23D078
+OWNED_FLEET_NAME_LENGTHS = 0xA23CF80
+REMOVED_VEHICLE_NAME = 0xB3BCB05
 ROW_SIZE = 56
 ROW_COUNT = 40
 MAN_ID = b"hooklift-probe-truck"
@@ -199,6 +202,16 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
 
     names = {f"name_{o.kind}": append(o.title, 1) for o in offers}
 
+    # Owned Fleet reads these tables directly, bypassing the dealer title hooks.
+    # Reserved IDs have relocation entries in the stock image, so their pointers
+    # remain valid when the executable is rebased.
+    for offer in offers:
+        offset = offer.kind * 8
+        write(OWNED_FLEET_NAMES + offset, pack("<Q", BASE + REMOVED_VEHICLE_NAME),
+              pack("<Q", BASE + names[f"name_{offer.kind}"]))
+        write(OWNED_FLEET_NAME_LENGTHS + offset, pack("<Q", len(b"Removed vehicle")),
+              pack("<Q", len(offer.title)))
+
     def display_cases(register):
         return "\n".join(f"""
             cmp {register},{o.kind}
@@ -218,6 +231,21 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
         jump(0x78EE9A0,"0fb6c1c1e003",label)
 
     trailer_names = {f"trailer_name_{offer.kind}": append(offer.title, 1) for offer in trailers}
+    # The Owned Fleet detail renderer uses a separate category-2 switch which
+    # otherwise prints the generic stock trailer name for every mod trailer.
+    for site in (0x4C8FF00, 0x4C90D96):
+        if trailers:
+            cases = "\n".join(f"""
+                cmp al,{offer.kind}
+                jne owned_trailer_next_{offer.kind}
+                lea r8,[rip+trailer_name_{offer.kind}]
+                mov r9d,{len(offer.title)}
+                lea rcx,[rbp+0x340]
+                jmp {BASE+(0x4C90080 if site == 0x4C8FF00 else 0x4C90F20)}
+            owned_trailer_next_{offer.kind}:
+            """ for offer in trailers)
+            label = machine(cases + f"mov r9d,8; jmp {BASE+site+6}", trailer_names)
+            jump(site, "41b908000000", label)
     title_cases = "".join(f"""
         cmp dl,{offer.kind}
         jne trailer_title_next_{offer.kind}

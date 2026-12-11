@@ -285,7 +285,35 @@ def verify_trailers():
     print("All four trailer offers, ordering, delivery, owned stock and singleton checkout pass")
 
 
-if __name__ == '__main__' and '--ec530el-only' in sys.argv[2:]:
+def verify_owned_fleet_labels(stock):
+    from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
+
+    for site, following in ((0x4C8FE00, 0x4C90080), (0x4C90CDE, 0x4C90F20)):
+        tables = [at + 7 + unpack("<i", stock.get_data(at + 3, 4))[0]
+                  for at in (site, site + 11)]
+        for kind in (offer.kind for offer in OFFERS):
+            offer = next(item for item in OFFERS if item.kind == kind)
+            cpu, _ = run(site, [BASE + following], {RAX: kind, RBP: frame})
+            assert leaf_cstring(cpu, R8, R9) == offer.title, (hex(site), kind)
+        for kind in (9, 15, 17, 25):
+            name, length = [unpack("<Q", stock.get_data(table + kind * 8, 8))[0]
+                            for table in tables]
+            expected = stock.get_data(name - BASE, length)
+            cpu, _ = run(site, [BASE + following], {RAX: kind, RBP: frame})
+            assert leaf_cstring(cpu, R8, R9) == expected, (hex(site), kind)
+    for site, following in ((0x4C8FF00, 0x4C90080), (0x4C90D96, 0x4C90F20)):
+        for offer in (UK, MAN_TIPPER, MAN_FLATBED, MAN_DRAWBAR):
+            cpu, _ = run(site, [BASE + following], {RAX: offer.kind, RBP: frame})
+            assert leaf_cstring(cpu, R8, R9) == offer.title, (hex(site), offer.kind)
+        cpu, _ = run(site, [BASE + following], {RAX: 0, RBP: frame})
+        assert leaf_cstring(cpu, R8, R9) == b"PLATFORM"
+    print("Both Owned Fleet lookups name five machines and four trailers; stock fallbacks pass")
+
+
+if __name__ == '__main__' and sys.argv[2:3] == ['--owned-fleet']:
+    with pefile.PE(sys.argv[3], fast_load=True) as stock:
+        verify_owned_fleet_labels(stock)
+elif __name__ == '__main__' and '--ec530el-only' in sys.argv[2:]:
     verify_excavator(EC530EL_ID)
 elif __name__ == '__main__' and '--ec950el-only' in sys.argv[2:]:
     verify_excavator(EC950EL_ID)
