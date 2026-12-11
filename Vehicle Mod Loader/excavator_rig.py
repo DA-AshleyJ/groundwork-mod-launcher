@@ -110,7 +110,10 @@ def read_rig(data: bytes, mod_id="volvo-ec950el"):
             links[name] = vector(links.get(name), f"bucket linkage {name}")
         if rig.get("id") == "volvo-ec950el":
             tooth = vector(links.get("teeth_contact"), "bucket tooth contact")
-            pickup = vector(links.get("pickup_trigger"), "bucket pickup trigger")
+            # Older version 1 packages only declared the tooth point. Keep
+            # them importable; new packages may specify the separate trigger.
+            pickup = (vector(links["pickup_trigger"], "bucket pickup trigger")
+                      if "pickup_trigger" in links else tooth)
             if dist(tooth, pickup) > 0.3:
                 raise ValueError("EC950EL bucket pickup trigger misses the teeth.")
             links["teeth_contact"] = tooth
