@@ -2,7 +2,7 @@
 
 import re
 
-from man_light_routing import LAMP_RECORD, patch_man_led_strobes, private_lamp_records
+from runtime.man_light_routing import LAMP_RECORD, patch_man_led_strobes, private_lamp_records
 
 FIXTURE_NATIVE = 0x4757CB0
 SELECTOR = 0x4757CC0
@@ -24,7 +24,7 @@ _OLD_RENDER_END = 0x14474B000
 
 
 def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, compare, match,
-            *, volvo=None, ec530el=None, match_numbered=None):
+            *, volvo=None, ec530el=None, ec950el=None, match_numbered=None):
     fixtures = None
     volvo_fixtures = None
     numbered_lights = []
@@ -65,6 +65,11 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
         key, records = ec530el
         ec530el_fixtures = embed(records)
         numbered_lights.append(("ec530el", 25, 0xFD, key, b"-volvo-ec530el", records, ec530el_fixtures))
+    ec950el_fixtures = None
+    if ec950el is not None:
+        key, records = ec950el
+        ec950el_fixtures = embed(records)
+        numbered_lights.append(("ec950el", 25, 0xFC, key, b"-volvo-ec950el", records, ec950el_fixtures))
 
     extra_lookup, extra_cache = [], []
     for name, kind, tag, key, _, records, address in numbered_lights:
@@ -82,11 +87,11 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
             cmp r8b, {kind}
             jne next_cache_{name}
             cmp r15, {len(key)}
-            jne stock
+            jne next_cache_{name}
             mov r10, qword ptr [rbp+0x7f0]
             test r10, r10
-            jz stock
-            {compare('r10', key, 'stock')}
+            jz next_cache_{name}
+            {compare('r10', key, f'next_cache_{name}')}
             mov r8d, {tag}
             jmp stock
         next_cache_{name}:
@@ -100,7 +105,8 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
     def select_identity(fallback, assign):
         tail = []
         for name, kind, tag, _, slug, _, _ in numbered_lights:
-            trial = match_numbered("r10", 8, 0x10, b"runtime-spawn-", slug, f"{name}_id_digit", fallback)
+            trial = match_numbered("r10", 8, 0x10, b"runtime-spawn-", slug,
+                                   f"{name}_id_digit", f"next_machine_{name}")
             tail.append(f"""
                 cmp r8b,{kind}
                 jne next_machine_{name}
@@ -207,4 +213,4 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
             lambda site, original, target: jump(translated(site), original, target),
             lambda source, site: thunk(relocate(source), hook_inside=translated(site)),
         )
-    return fixtures, volvo_fixtures, ec530el_fixtures
+    return fixtures, volvo_fixtures, ec530el_fixtures, ec950el_fixtures

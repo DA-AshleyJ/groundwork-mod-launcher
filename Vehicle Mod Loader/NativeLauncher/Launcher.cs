@@ -47,7 +47,7 @@ namespace GroundworkLauncher {
             "Items", "Production Facilities", "Prefabs"};
         public static readonly string[] Sizes = {"1024x700", "1280x800", "1600x900", "1920x1080"};
         public static string WindowSize(string value) {
-            var match = Regex.Match((value ?? "").Trim(), @"\A([0-9]{1,5})\s*[xX�]\s*([0-9]{1,5})\z");
+            var match = Regex.Match((value ?? "").Trim(), @"\A([0-9]{1,5})\s*[xX×]\s*([0-9]{1,5})\z");
             if (!match.Success) return null;
             int width = Int32.Parse(match.Groups[1].Value), height = Int32.Parse(match.Groups[2].Value);
             return Math.Min(width, height) >= 1 && Math.Max(width, height) <= 16384
@@ -676,9 +676,15 @@ namespace GroundworkLauncher {
             }
         }
 
+        const string PreviousEc950 = "2ef11a049eeb1e64186a12a80d987a7131e914b7e3ea47061f30ac216a2e2624";
+        const string UpdatedEc950 = "2f1367398e5daa338a636c470a414c3f7e548c508f46b911018475e694b7c4a6";
+
         static string MapSaveProfile(string stock, string selected, IEnumerable<Mod> overlays, IEnumerable<Mod> vehicles, bool steam01410) {
-            var fingerprints = overlays.Concat(vehicles.OrderBy(item => item.Id, StringComparer.Ordinal))
-                .Select(item => item.Category + ":" + item.Id + ":" + ContentHash(item));
+            var fingerprints = overlays.Concat(vehicles.OrderBy(item => item.Id, StringComparer.Ordinal)).Select(item => {
+                string content = ContentHash(item);
+                if (steam01410 && item.Id == "volvo-ec950el" && content == UpdatedEc950) content = PreviousEc950;
+                return item.Category + ":" + item.Id + ":" + content;
+            });
             string definition = String.Join("|", new[] { steam01410 ? "steam-01410-map-v1" : "steam-0148-map-v1", Hash(stock), Hash(selected) }.Concat(fingerprints));
             using (var sha = SHA256.Create()) {
                 var identity = sha.ComputeHash(Encoding.UTF8.GetBytes(definition));
@@ -1151,8 +1157,8 @@ namespace GroundworkLauncher {
             detailStatus.Text = mod == null ? "" : InGame(mod) ? (mod.Enabled ? "Enabled for launch" : "Disabled")
                 : mod.Category == "Scripts / Tools" ? "On-demand tools and files" : "Library only";
             detailBody.Text = mod == null ? "" :
-                mod.Id == "volvo-l120h" ? "Articulated wheel loader with a 9 m³ bucket." :
-                mod.Id == "uk-aggregate-tipper" ? "15.5 m³ tipper trailer with staged PTO tipping." : Capability(mod.Category);
+                mod.Id == "volvo-l120h" ? "Articulated wheel loader with a 9 mÂ³ bucket." :
+                mod.Id == "uk-aggregate-tipper" ? "15.5 mÂ³ tipper trailer with staged PTO tipping." : Capability(mod.Category);
             if (mod != null && !String.IsNullOrEmpty(mod.MapTarget))
                 detailBody.Text += "\r\n\r\nTarget map: " + mod.MapTarget;
             if (mod != null && mod.RuntimeRole == "aggregate-tipper-pto")
@@ -1195,8 +1201,8 @@ namespace GroundworkLauncher {
             int installed = settings.Mods.Count;
             int active = settings.Mods.Count(m => InGame(m) && m.Enabled);
             int disabled = settings.Mods.Count(m => InGame(m) && !m.Enabled);
-            librarySummary.Text = installed + " installed  ·  " + active + " enabled  ·  " + disabled +
-                " disabled  ·  " + (installed - active - disabled) + " tools / stored";
+            librarySummary.Text = installed + " installed  Â·  " + active + " enabled  Â·  " + disabled +
+                " disabled  Â·  " + (installed - active - disabled) + " tools / stored";
             issuesButton.Visible = issues.Count > 0;
             issuesButton.Text = issues.Count + (issues.Count == 1 ? " folder issue" : " folder issues");
             toggle.Enabled = tool.Enabled = import.Enabled = authorMod.Enabled = configure.Enabled =
@@ -1226,7 +1232,7 @@ namespace GroundworkLauncher {
         static string DescribeMod(Mod mod) {
             string kind = mod.RuntimeRole == Store.ControlDialRole ? "Interface" :
                 mod.RuntimeRole == "aggregate-tipper-pto" ? "Required tool" : mod.Category;
-            return mod.Name + "  ·  " + kind;
+            return mod.Name + "  Â·  " + kind;
         }
         static bool RequiresPto(Mod mod) {
             return (mod.Requires ?? new string[0]).Contains("groundwork-pto");
@@ -1257,7 +1263,7 @@ namespace GroundworkLauncher {
         }
         async Task RefreshLibrary(bool migrate) {
             if (busy) return;
-            busy = true; footer.Text = "Checking the Mods folder…"; ShowDetail();
+            busy = true; footer.Text = "Checking the Mods folderâ€¦"; ShowDetail();
             try {
                 issues = await Task.Run(() => store.RefreshLibrary(settings, migrate));
                 store.Save(settings);
@@ -1277,7 +1283,7 @@ namespace GroundworkLauncher {
             await ImportFiles(paths, category);
         }
         async Task ImportFiles(string[] paths, string target) {
-            busy = true; footer.Text = "Validating and copying packages…"; ShowDetail();
+            busy = true; footer.Text = "Validating and copying packagesâ€¦"; ShowDetail();
             var previous = settings.Mods.ToList();
             var pending = settings.PendingImports;
             try {
@@ -1304,7 +1310,7 @@ namespace GroundworkLauncher {
                     }
                     store.Save(settings);
                 }
-                footer.Text = entries.Count + " imported" + (errors.Count == 0 ? "." : " · " + errors.Count + " could not be imported.");
+                footer.Text = entries.Count + " imported" + (errors.Count == 0 ? "." : " Â· " + errors.Count + " could not be imported.");
                 if (errors.Count != 0) ShowMessages("Import results", errors);
                 if (entries.Count != 0 && target != "All mods" && entries.All(m => m.Category == entries[0].Category))
                     category = entries[0].Category;
@@ -1360,7 +1366,7 @@ namespace GroundworkLauncher {
             }
             bool safe = sessionSafe.Checked;
             string options = " --window-size " + window + (safe ? " --safe-mode" : "");
-            busy = true; footer.Text = "Preparing game files…"; ShowDetail();
+            busy = true; footer.Text = "Preparing game filesâ€¦"; ShowDetail();
             try {
                 if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto()))
                     throw new InvalidOperationException("Enable Groundwork PTO for the UK Aggregate Tipper.");
@@ -1393,7 +1399,7 @@ namespace GroundworkLauncher {
                 }
                 string args = SessionArguments(legacy, !manSession && !online && slot > 0, slot, difficulty.ToLowerInvariant(), options);
                 if (!legacy) store.InitialiseSessionSettings(path, mapSession, vehicles.Count > 0,
-                    localVehicleProfile: vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el"));
+                    localVehicleProfile: vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" || vehicle.Id == "volvo-ec950el"));
                 if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
                 Process.Start(new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false });
                 footer.Text = online ? "Open Multiplayer (Beta) in Groundwork to host or join." :

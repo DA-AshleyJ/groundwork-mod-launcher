@@ -28,10 +28,13 @@ MANIFEST_PATH = "manifest.json"
 MODEL_PATH = "model.glb"
 THUMBNAIL_PATH = "thumbnail.png"
 RIG_PATH = "tractor.rig.ron"
+EXCAVATOR_RIG_PATH = "excavator.rig.json"
 MAX_RIG = 64 * 1024
 MAX_THUMBNAIL = 2_000_000
 EC530EL_ID = "volvo-ec530el"
+EC950EL_ID = "volvo-ec950el"
 EC530EL_RUNTIME = "ex76-excavator"
+EX76_IDS = frozenset((EC530EL_ID, EC950EL_ID))
 RUNTIMES = frozenset(("wl19", "volvo-full-dash", "tt64-tractor", EC530EL_RUNTIME))
 WL19_PARTS = ("wheel_4", "door", "wheel_2", "front", "a2", "p2", "p1", "a1", "h2", "h3",
               "wheel_1", "body", "ground", "wheel_3")
@@ -62,6 +65,7 @@ MAX_ZIP = MAX_RIG + MAX_MODEL + MAX_TOTAL_AUDIO + MAX_THUMBNAIL + 1024 * 1024
 MAX_DIRECTORY = 64 * 1024
 MEMBER_LIMITS = {MANIFEST_PATH: MAX_MANIFEST, MODEL_PATH: MAX_MODEL, THUMBNAIL_PATH: MAX_THUMBNAIL}
 MEMBER_LIMITS[RIG_PATH] = MAX_RIG
+MEMBER_LIMITS[EXCAVATOR_RIG_PATH] = MAX_RIG
 MEMBER_LIMITS.update({f"audio/{name}": MAX_AUDIO for name in AUDIO_TARGETS})
 _WINDOWS_DEVICES = frozenset(("con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
                              *(f"lpt{i}" for i in range(1, 10))))
@@ -97,8 +101,27 @@ def _metadata(name, mod_id, runtime):
         raise ValueError("Vehicle ID must use 1 to 64 lower-case letters, digits, hyphens or underscores")
     if not isinstance(runtime, str) or runtime not in RUNTIMES:
         raise ValueError("Unsupported vehicle runtime")
-    if (runtime == EC530EL_RUNTIME) != (mod_id == EC530EL_ID):
-        raise ValueError("The EX-76 excavator runtime requires the Volvo EC530EL package ID")
+    if (runtime == EC530EL_RUNTIME) != (mod_id in EX76_IDS):
+        raise ValueError("The excavator runtime requires a supported Volvo excavator package ID")
+
+
+def _rig_member(mod_id, runtime):
+    if runtime == "tt64-tractor":
+        return RIG_PATH
+    if mod_id in EX76_IDS:
+        return EXCAVATOR_RIG_PATH
+    return None
+
+
+def _validate_rig(mod_id, member, data):
+    if member == EXCAVATOR_RIG_PATH and mod_id == EC530EL_ID:
+        from ec530_rig import read_ec530_rig
+
+        read_ec530_rig(data)
+    elif member == EXCAVATOR_RIG_PATH:
+        from excavator_rig import read_rig
+
+        read_rig(data, mod_id)
 
 
 def _unique_object(pairs):
@@ -333,16 +356,18 @@ def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None
     manifest = {"format": FORMAT, "version": VERSION, "name": name, "mod_id": mod_id, "runtime": runtime,
                 "model": _entry(MODEL_PATH, model),
                 "audio": {source:_entry(f"audio/{source}", data) for source,data in audio.items()}}
-    if runtime == "tt64-tractor":
+    rig_member = _rig_member(mod_id, runtime)
+    if rig_member is not None and (rig_path is not None or mod_id != EC530EL_ID):
         if rig_path is None:
-            raise ValueError("The tractor package requires its rig")
+            raise ValueError("This vehicle package requires its rig")
         rig = _bounded_file(rig_path, MAX_RIG)
-        manifest["rig"] = _entry(RIG_PATH, rig)
+        _validate_rig(mod_id, rig_member, rig)
+        manifest["rig"] = _entry(rig_member, rig)
     elif rig_path is not None:
-        raise ValueError("Only tractor packages accept a rig")
+        raise ValueError("This vehicle runtime has no custom rig adapter")
     artwork = _thumbnail(_bounded_file(thumbnail_path, MAX_THUMBNAIL)) if thumbnail_path is not None else None
     if runtime == EC530EL_RUNTIME and artwork is None:
-        raise ValueError("The Volvo EC530EL requires a dealer thumbnail")
+        raise ValueError("The Volvo excavator requires a dealer thumbnail")
     if artwork is not None:
         manifest["thumbnail"] = _entry(THUMBNAIL_PATH, artwork)
     encoded = json.dumps(manifest, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
@@ -350,7 +375,7 @@ def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None
     if artwork is not None:
         files[THUMBNAIL_PATH] = artwork
     if "rig" in manifest:
-        files[RIG_PATH] = rig
+        files[rig_member] = rig
     files.update({f"audio/{source}": data for source, data in audio.items()})
     return files
 
@@ -478,10 +503,12 @@ def _read_archive(archive):
     desired = {MANIFEST_PATH, MODEL_PATH, *(f"audio/{name}" for name in audio_records)}
     if "thumbnail" in manifest:
         desired.add(THUMBNAIL_PATH)
-    if ("rig" in manifest) != (manifest["runtime"] == "tt64-tractor"):
-        raise ValueError("Tractor runtime and rig must be supplied together")
+    rig_member = _rig_member(manifest["mod_id"], manifest["runtime"])
+    if ("rig" in manifest and rig_member is None
+            or "rig" not in manifest and rig_member is not None and manifest["mod_id"] != EC530EL_ID):
+        raise ValueError("The rig must match the vehicle runtime")
     if "rig" in manifest:
-        desired.add(RIG_PATH)
+        desired.add(rig_member)
     if desired != members.keys():
         raise ValueError("Manifest and ZIP entries disagree")
     model = _read_payload(archive, members, manifest["model"], MODEL_PATH)
@@ -494,6 +521,8 @@ def _read_archive(archive):
     artwork = _thumbnail(_read_payload(archive, members, manifest["thumbnail"], THUMBNAIL_PATH)) \
         if "thumbnail" in manifest else None
     if manifest["runtime"] == EC530EL_RUNTIME and artwork is None:
-        raise ValueError("The Volvo EC530EL requires a dealer thumbnail")
-    rig = _read_payload(archive, members, manifest["rig"], RIG_PATH) if "rig" in manifest else None
+        raise ValueError("The Volvo excavator requires a dealer thumbnail")
+    rig = _read_payload(archive, members, manifest["rig"], rig_member) if "rig" in manifest else None
+    if rig is not None:
+        _validate_rig(manifest["mod_id"], rig_member, rig)
     return VehiclePackage(manifest["name"], manifest["mod_id"], manifest["runtime"], model, audio, artwork, rig)

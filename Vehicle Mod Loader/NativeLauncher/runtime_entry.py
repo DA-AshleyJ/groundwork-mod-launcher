@@ -49,7 +49,7 @@ def main():
         seal_package(source, output, args.key_file)
         return
     if args.isolate_map:
-        from steam_01410_layout import isolate_profile
+        from runtime.steam_01410_layout import isolate_profile
 
         if args.profile is None:
             parser.error("--isolate-map requires --profile")
@@ -83,14 +83,14 @@ def main():
         return
     if args.save_profile_only:
         if args.steam_01410_fleet_profile:
-            from steam_01410_layout import fleet_save_profile
+            from runtime.steam_01410_layout import fleet_save_profile
 
             print(fleet_save_profile(map(str, args.packages)))
             return
         if args.has_man:
             print(man_save_profile(args.profile, (str(item) for item in args.packages), tipper=args.has_tipper))
             return
-        from vehicle_dealer_ids import loader_offers, runtime_save_profile
+        from runtime.vehicle_dealer_ids import loader_offers, runtime_save_profile
         print(runtime_save_profile(args.profile, loader_offers(str(item) for item in args.packages), args.has_tipper))
         return
     if not args.game or not args.library or not args.packages:

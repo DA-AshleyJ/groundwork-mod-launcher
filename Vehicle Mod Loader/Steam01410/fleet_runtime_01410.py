@@ -10,11 +10,11 @@ from tempfile import TemporaryDirectory
 from assemble_qa import assemble
 from build_playthrough_models import build, check_glb, fleet_payloads, unpack_model
 from drawbar_motion_01410 import checked_track
-from steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
+from runtime.steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
 from volvo_dash_01410 import ART
 from EC530EL.runtime_live import DLL as EXCAVATOR_DLL
 from vehicle_man import MAN, drawbar_assets
-from vehicle_package import EC530EL_ID
+from vehicle_package import EC530EL_ID, EC950EL_ID
 from vehicle_tipper import DIAL, PTO, TIPPER, validate_cargo_pair
 
 UK_TIPPER_FILES = ("tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll")
@@ -52,11 +52,12 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     )
 
     by_id = {vehicle.mod_id: vehicle for vehicle, _ in vehicles}
-    if len(by_id) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID}:
-        raise ValueError("Select one package per supported vehicle: Volvo L120H, Scania XT 6x4 or Volvo EC530EL.")
+    if len(by_id) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID}:
+        raise ValueError("Select one package per supported vehicle: Volvo L120H, Scania XT 6x4, Volvo EC530EL or Volvo EC950EL.")
     volvo = by_id.get("volvo-l120h")
     scania = by_id.get("scania-xt-6x4")
     ec530el = by_id.get(EC530EL_ID)
+    ec950el = by_id.get(EC950EL_ID)
     man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
     if not (man or tipper or vehicles):
         raise ValueError("Choose a vehicle or trailer that uses Groundwork PTO.")
@@ -68,10 +69,16 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     live_dash = bool((volvo and volvo.runtime == "volvo-full-dash") or (scania and not volvo))
     if man and drawbar is None:
         raise ValueError("The MAN package needs the drawbar assets for Steam 0.1.4.10.")
+    ec530_rig = ec950_rig = None
+    if ec950el:
+        from excavator_rig import read_rig
+
+        ec950_rig = read_rig(ec950el.rig, EC950EL_ID)
+    excavator_display = ec530el or (ec950_rig and ec950_rig.get("cabin_display"))
     native_files = (
         (("GroundworkPTO.dll",) if man or tipper else ())
         + (MAN_FILES if man else ()) + (UK_TIPPER_FILES if tipper else ())
-        + ((EXCAVATOR_DLL,) if ec530el else ())
+        + ((EXCAVATOR_DLL,) if excavator_display else ())
     )
     if any(not (resources / name).is_file() for name in native_files):
         raise ValueError("The launcher needs its Steam 0.1.4.10 native runtime files.")
@@ -87,7 +94,15 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         "steam_appid.txt": b"5306540\r\n",
         "save-profile.txt": profile.encode("ascii"),
     }
-    if ec530el:
+    if ec950el:
+        from ec950_rig_01410 import rig_ron
+
+        sidecars["assets/rigs/v0950.rig.ron"] = rig_ron(ec950_rig)
+    if ec530el and ec530el.rig is not None:
+        from ec530_rig import read_ec530_rig
+
+        ec530_rig = read_ec530_rig(ec530el.rig)
+    if excavator_display:
         from camera_scenery_01410 import SCENERY_FILE, worksite_scenery
 
         sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
@@ -139,7 +154,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
-        artwork, rigged_man=True, scania=scania, ec530el=ec530el,
+        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el,
         drawbar_art=drawbar.art if drawbar else None,
     )
     library.mkdir(parents=True, exist_ok=True)
@@ -151,14 +166,15 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         build(stock / "game.exe", model_exe, profile, payloads,
               preserve_hitches=bool(man), preserve_restraints=bool(man),
               man_lights=man_lights, volvo_lights=bool(volvo), volvo_dash=live_dash,
-              drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None)
+              drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
+              ec530_rig=ec530_rig, ec950_rig=ec950_rig)
         executable = stage / SHARED_EXE
         assemble(model_exe, executable, resources, walk=bool(tipper), visual=bool(tipper),
                  man_seat=bool(man), previews=True, pto=bool(man or tipper), man_pto=bool(man),
                  legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                  hook_track=hook_track,
                  custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
-                 ec530el=bool(ec530el), uk_tipper=bool(tipper),
+                 ec530el=bool(ec530el), ec950el=bool(ec950el), uk_tipper=bool(tipper),
                  consume_source=True)
         stage_stock_files(stock, stage)
         for name, data in sidecars.items():

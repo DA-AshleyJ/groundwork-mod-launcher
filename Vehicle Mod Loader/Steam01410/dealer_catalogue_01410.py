@@ -12,6 +12,7 @@ import sys
 
 import pefile
 from keystone import Ks, KS_ARCH_X86, KS_MODE_64
+from runtime.vehicle_dealer_ids import MAN_DEALER_ID, STEAM_01410_LOADER_IDS
 
 STEAM_01410 = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
 BASE = 0x140000000
@@ -22,6 +23,7 @@ MAN_ID = b"hooklift-probe-truck"
 VOLVO_ID = b"volvo-l120h"
 SCANIA_ID = b"scania-xt-6x4"
 EC530EL_ID = b"volvo-ec530el"
+EC950EL_ID = b"volvo-ec950el"
 VOLVO_PREFIX = b"runtime-spawn-"
 
 @dataclass(frozen=True)
@@ -35,10 +37,15 @@ class Offer:
     numbered_slug: bytes | None = None
 
 OFFERS = (
-    Offer(2, 9, 18, b"MAN TGS Hooklift", b"Hooklift truck", b"gwm00"),
-    Offer(28, 15, 9, b"Volvo L120H", b"Volvo L120H - Articulated wheel loader", b"gwm01", VOLVO_ID),
-    Offer(24, 18, 16, b"Scania G500 XT 6x4", b"Construction semi tractor with fifth wheel", b"gwm03", SCANIA_ID),
-    Offer(3, 25, 6, b"Volvo EC530EL", b"Tracked excavator with Volvo Dig Assist", b"gwm04", EC530EL_ID),
+    Offer(MAN_DEALER_ID, 9, 18, b"MAN TGS Hooklift", b"Hooklift truck", b"gwm00"),
+    Offer(STEAM_01410_LOADER_IDS["volvo-l120h"], 15, 9, b"Volvo L120H",
+          b"Volvo L120H - Articulated wheel loader", b"gwm01", VOLVO_ID),
+    Offer(STEAM_01410_LOADER_IDS["scania-xt-6x4"], 18, 16, b"Scania G500 XT 6x4",
+          b"Construction semi tractor with fifth wheel", b"gwm03", SCANIA_ID),
+    Offer(STEAM_01410_LOADER_IDS["volvo-ec530el"], 25, 6, b"Volvo EC530EL",
+          b"Tracked excavator with Volvo Dig Assist", b"gwm04", EC530EL_ID),
+    Offer(STEAM_01410_LOADER_IDS["volvo-ec950el"], 25, 6, b"Volvo EC950EL",
+          b"Heavy tracked excavator", b"gwm08", EC950EL_ID),
 )
 
 def aligned(value, alignment):
@@ -58,7 +65,7 @@ def compare(register, value, miss):
                 code.append(f"cmp byte ptr [{register}+{offset+i}],{byte}; jne {miss}")
     return "\n".join(code)
 
-def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False):
+def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False):
     """EAX receives the catalogue kind for one checked native machine record."""
     man_case = f"""
         cmp eax,9
@@ -74,24 +81,25 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     identity_volvo:
     """ if man else ""
     numbered = []
-    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el), strict=True):
+    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el), strict=True):
         if not enabled:
             continue
         slug = offer.numbered_slug
+        next_offer = f"next_identity_{offer.kind}"
         numbered.append(f"""
         cmp eax,{offer.stock_kind}
-        jne next_identity_{offer.kind}
+        jne {next_offer}
         mov r10,qword ptr [{pointer}+0x10]
         cmp r10,{len(VOLVO_PREFIX)+1+len(slug)+1}
-        jb {miss}
+        jb {next_offer}
         cmp r10,{len(VOLVO_PREFIX)+20+len(slug)+1}
-        ja {miss}
+        ja {next_offer}
         mov r11,qword ptr [{pointer}+8]
         test r11,r11
         jz {miss}
         {compare('r11', VOLVO_PREFIX, miss)}
         lea r10,[r11+r10-{len(slug)+1}]
-        {compare('r10', b'-'+slug, miss)}
+        {compare('r10', b'-'+slug, next_offer)}
         add r11,{len(VOLVO_PREFIX)}
     identity_number_{offer.kind}:
         cmp byte ptr [r11],48
@@ -103,17 +111,17 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
         jb identity_number_{offer.kind}
         mov eax,{offer.kind}
         jmp {done}
-    next_identity_{offer.kind}:
+    {next_offer}:
         """)
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
 def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previews=False,
-            man=True, volvo=True, scania=False, ec530el=False, man_drawbar=False):
+            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, man_drawbar=False):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
     stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
                  for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
-    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el), strict=True) if enabled)
+    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el), strict=True) if enabled)
     from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, STOCK_ROW, UK
 
     trailers = ((UK,) if uk_tipper else ()) + ((MAN_TIPPER, MAN_FLATBED) if man else ())
@@ -403,7 +411,8 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
 
     if offers:
         ownership = machine(f"""
-        {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania, ec530el=ec530el)}
+        {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania,
+                          ec530el=ec530el, ec950el=ec950el)}
     stock:
         movzx eax,byte ptr [r14+0x616]
     compare_kind:
@@ -431,7 +440,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
     return relocations
 
 def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=False,
-          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,man_drawbar=False):
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,man_drawbar=False):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
     if sha256(image).hexdigest() != expected_sha:
@@ -520,7 +529,7 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
         write(site,original,code)
 
     relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,previews=previews,
-                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,man_drawbar=man_drawbar)
+                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,man_drawbar=man_drawbar)
     if pto_runtime is not None and not equipment:
         raise ValueError("The PTO runtime requires the Equipment dial adapter")
     state_size = 1

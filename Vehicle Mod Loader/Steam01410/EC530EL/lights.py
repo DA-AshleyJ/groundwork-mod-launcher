@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 
-from man_light_routing import LAMP_KINDS, LAMP_RECORD
+from runtime.man_light_routing import LAMP_KINDS, LAMP_RECORD
 from volvo_lights_01410 import STOCK_MOUNTS
 
 LAYOUT = Path(__file__).with_name('ec530_lights.ron')
