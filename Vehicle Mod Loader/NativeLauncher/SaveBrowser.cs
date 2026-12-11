@@ -614,32 +614,6 @@ namespace GroundworkLauncher {
             }
         }
 
-        void ShowSaveSlots(string worksite, List<SaveSummary> saves, LauncherSelector selector) {
-            using (var dialog = new Form { Text = "Saves · " + worksite, StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(790, 458), MinimumSize = new Size(665, 380), Padding = new Padding(18),
-                BackColor = Sidebar, ForeColor = Ink, MinimizeBox = false }) {
-                var layout = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
-                var detail = TextLabel("Choose a vehicle mod to remove from the copy. The launcher keeps your original save.", 10, Ink);
-                detail.MaximumSize = new Size(438,0);
-                var list = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
-                    DisplayMember = "Name", AccessibleName = "Vehicle mod to remove" };
-                list.Items.AddRange(removable.Cast<object>().ToArray());
-                list.SelectedIndex = 0;
-                var actions = Inline();
-                var cancel = Action("Cancel");
-                var copy = Action("Create copy", true);
-                cancel.DialogResult = DialogResult.Cancel;
-                copy.DialogResult = DialogResult.OK;
-                actions.Controls.AddRange(new Control[] {copy,cancel});
-                layout.Controls.Add(detail,0,0);
-                layout.Controls.Add(FramedList(list),0,1);
-                layout.Controls.Add(actions,0,2);
-                dialog.Controls.Add(layout);
-                dialog.CancelButton = cancel;
-                return dialog.ShowDialog(owner) == DialogResult.OK ? list.SelectedItem as Mod : null;
-            }
-        }
-
         Control BuildOnlinePanel(Worksite site) {
             var panel = Stack(SizeType.Absolute, SizeType.Absolute, SizeType.Absolute,
                 SizeType.Percent, SizeType.Absolute);
