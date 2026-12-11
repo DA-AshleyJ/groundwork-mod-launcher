@@ -8,6 +8,7 @@ Each page covers installation and the controls or setup for that mod. On Steam 0
 
 - [Volvo EC530EL](volvo-ec530el.md)
 - [Volvo EC950EL](volvo-ec950el.md)
+- [Liebherr LTM 1050 crane](liebherr-ltm1050.md)
 - [Volvo L120H](volvo-l120h.md)
 - [Scania G500 XT 6x4](scania-xt-6x4.md)
 - [MAN TGS Hooklift](man-hooklift.md)

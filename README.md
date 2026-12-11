@@ -8,7 +8,7 @@ An agent-orchestrated community project for Groundwork Simulator mods. The stand
 
 Use the Windows Steam edition of Groundwork Simulator 0.1.4.10 for the current fleet packages.
 
-1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. It adds a Start menu shortcut, opens the launcher and imports the ten bundled packages. If Steam is in a folder setup cannot find, select the folder containing `game.exe` once in **Launcher settings**. No Python installation is required.
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. It adds a Start menu shortcut, opens the launcher and imports the eleven bundled packages. If Steam is in a folder setup cannot find, select the folder containing `game.exe` once in **Launcher settings**. No Python installation is required.
 2. Open **Play**. Choose **MAIN MAP v2** or a bundled quarry, tick your **Session mods**, select an empty slot and click **Play solo**.
 3. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle you want. The MAN tipper body, flatbed body and drawbar have their own listings.
 

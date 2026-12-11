@@ -2,7 +2,7 @@
 
 ## Quick start for Steam 0.1.4.10
 
-1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports all six vehicle packages, Groundwork PTO, Control Dial and two quarry maps. Setup adds a Start menu shortcut for next time. No Python installation is required.
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports all seven vehicle packages, Groundwork PTO, Control Dial and two quarry maps. Setup adds a Start menu shortcut for next time. No Python installation is required.
 2. If setup cannot find the game, open **Launcher settings → Steam game folder**, select the folder containing `game.exe` and save. In Steam, **Manage → Browse local files** opens that folder.
 3. In **Play**, choose **MAIN MAP v2** or a quarry and tick the mods you want under **Session mods**. Select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Use existing save…** and follow the prompts to copy it.
 4. If the MAN opens the game menu, choose **Load Existing Game** for the selected save or **New Game** for an empty slot. In the game, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle. Use **Tab** after delivery to cycle to vehicles you own.
