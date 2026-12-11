@@ -35,23 +35,23 @@ Start by importing the unedited starter for your category and testing it in a di
 
 ## Build and import in the launcher
 
-Open **Mods → Build mod…**. Choose the source type, browse to your file or folder, and click **Build and import**. The launcher checks the source, builds the package and adds it to your Mods library. New game mods start enabled. An update with the same ID keeps its previous enabled state. The source stays in your project folder.
+Open **Build mod…**. Choose the source type, browse to your file or folder, and click **Build and import**. The launcher checks the source, builds the package and adds it to your Mods library. New game mods start enabled. An update with the same ID keeps its previous enabled state. The source stays in your project folder.
 
 ![Mods library after building Loader Workshop, Starter Worksite and Starter Trommel. The Status column shows that all three are enabled.](docs/guide-images/developer-installed-mods.png)
 
 **Choose what you are building**
 
-- **Vehicle model (GLB)** → choose an exported GLB with the 14 named [WL-19 mesh roots](#model-export). Check the proposed display name and ID. The packer orders the roots automatically and writes the manifest and checksums.
+- **Vehicle model (GLB)** → choose a GLB and select its **Vehicle type**. For a Steam 0.1.4.10 stock rig, use **Match nodes** to review suggested assignments or **Explore 3D** to find a mesh visually. The builder applies confirmed names to the packaged copy. The legacy Steam 0.1.4.8 WL-19 profile uses the [14 mesh roots](#model-export).
 - **Map export folder** → choose the folder that directly contains `manifest.json`, `project.json` and the terrain files. The builder recalculates the export content hash. If you already have a complete `.groundwork-simulator-map` archive, import it directly.
 - **Placement or tool manifest (JSON)** → choose your [placement manifest](#complete-package-example) for an item, facility or prefab, or a Scripts / Tools manifest. To run a stand-alone script, use **Install from file** under **Scripts / Tools**.
 
 After a successful build, use **Show file** on the library row to locate the distributable package. Share the package you tested. Players import it from **Mods** and pick the worksite, enabled packages and save slot in **Play**. The Windows launcher carries the runtime builder, so players can use its normal workflow without installing Python.
 
-Keep the manifest ID stable when updating a published mod. Allocate a separate dealer identity for a new vehicle and test it alongside the stock model in a separate save slot. Check purchase, save and reload with the same enabled packages. Use **View saves** to copy a compatible existing slot when adding a vehicle mod.
+Keep the manifest ID stable when updating a published mod. Allocate a separate dealer identity for a new vehicle and test it alongside the stock model in a separate save slot. Check purchase, save and reload with the same enabled packages. Use **Your saves → Use existing save…** to copy a compatible existing slot when adding a vehicle mod.
 
 Distribute the validated mod package on its own, or use `package-windows.ps1` after `build.ps1` to ship one archive with the native launcher and the same importable packages. Pass `-Package` with the files to include and `-Output` with the Windows ZIP path. The script validates each package with the bundled builder and writes a SHA-256 checksum.
 
-The Windows launcher bundles the packer. Check the [game build and vehicle runtime prerequisites](README.md#runtime-support) before playtesting. The CLI examples below cover batch builds and optional payloads such as audio and dealer artwork.
+The Windows launcher bundles the packer. Check the [game build and vehicle runtime prerequisites](README.md#build-a-vehicle-mod) before playtesting. The CLI examples below cover batch builds and optional payloads such as audio and dealer artwork.
 
 For a first build, download the [Starter Trommel manifest](examples/Starter%20Trommel.manifest.json?raw=1). Pick **Placement or tool manifest (JSON)**, select the file and build it. Then choose **MAIN MAP v2** under **Play** and check **Starter Trommel** under **Session mods**.
 
@@ -80,7 +80,7 @@ The map command accepts a valid ZIP export or an extracted export folder. It pre
 
 ### Convert source assets
 
-Use [Blender 5.2 LTS](https://www.blender.org/releases/5-2/) for BLEND, FBX, OBJ or glTF input. Prepare the 14 named mesh roots with their intended pivots first. The converter embeds the model and orders the nodes for WL-19. GLB input can be normalised without Blender. The WL-19 supplies the physical joints and controls in-game.
+Use [Blender 5.2](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html) for BLEND, FBX, OBJ or glTF input. Prepare the 14 named mesh roots with their intended pivots first. The converter embeds the model and orders the nodes for WL-19. GLB input can be normalised without Blender. The WL-19 supplies the physical joints and controls in-game.
 
 ```powershell
 python tools/convert_assets.py model loader.blend loader.glb --blender "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
@@ -250,16 +250,16 @@ Import the finished archive and test with a disposable save. Check dealer name a
 
 Pick a permanent manifest `mod_id` and reserve a runtime shop ID that is unique within its dealer category. Keep the ID across releases and loadouts so saved equipment and multiplayer purchases resolve to the same model.
 
-On Steam 0.1.4.10, the machine dealer reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Volvo EC950EL `4`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The trailer and equipment dealer reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
+On Steam 0.1.4.10, the machine dealer reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Volvo EC950EL `4`, Liebherr LTM 1050 `5`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The trailer and equipment dealer reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
 
 With your fleet packages and Groundwork PTO in one folder, run the command below from the repository root. Use your own path for `$fleet`. The report gives the fixed shop IDs and SHA-256 hashes of the supplied archives. The checker verifies the relevant package and dependency data. For an encrypted package, use the matching release key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys` or use the release's bundled builder via `--author check-vehicle-ids`.
 
 ```powershell
 $fleet = 'C:\Groundwork\Fleet Packages'
-python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 "$fleet\volvo-l120h.gwsvehicle" "$fleet\volvo-ec530el.gwsvehicle" "$fleet\volvo-ec950el.gwsvehicle" "$fleet\scania-xt-6x4.gwsvehicle" "$fleet\man-hooklift.gwsmod" "$fleet\uk-aggregate-tipper.gwsmod" "$fleet\groundwork-pto.gwsmod"
+python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 "$fleet\volvo-l120h.gwsvehicle" "$fleet\volvo-ec530el.gwsvehicle" "$fleet\volvo-ec950el.gwsvehicle" "$fleet\liebherr-ltm1050.gwsvehicle" "$fleet\scania-xt-6x4.gwsvehicle" "$fleet\man-hooklift.gwsmod" "$fleet\uk-aggregate-tipper.gwsmod" "$fleet\groundwork-pto.gwsmod"
 ```
 
-For Steam 0.1.4.10 co-op, compare the launcher **Online co-op…** setup codes with the same worksite and packages enabled. Then test purchases, delivery and controls with a second player on a disposable host save. See the [co-op guide](docs/INSTALLING-MODS.md#play-online).
+For Steam 0.1.4.10 co-op, compare the launcher **Online co-op** setup codes with the same worksite and packages enabled. Then test purchases, delivery and controls with a second player on a disposable host save. See the [co-op guide](docs/INSTALLING-MODS.md#play-online).
 
 On Steam 0.1.4.8, the [legacy release registry](runtime/vehicle_dealer_ids.py) reserves Volvo L120H at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Check those legacy packages and their exact archive hashes with the following command.
 
@@ -341,7 +341,7 @@ starter-trommel.gwsmod
 }
 ```
 
-For the other world categories, use their matching sample manifests below. Select the JSON file in **Mods → Build mod…**, or build a package from the repository root:
+For the other world categories, use their matching sample manifests below. Select the JSON file in **Build mod…**, or build a package from the repository root:
 
 ```powershell
 python tools/modkit.py pack-mod "examples/Starter Trommel.manifest.json" -o starter-trommel.gwsmod
@@ -373,7 +373,7 @@ Use these steps to prepare an original mesh, such as a site office, fence or sto
 
 These steps describe the custom-prop prototype. The public launcher exposes the [Quarry Site Office save-copy workflow](docs/INSTALLING-MODS.md#load-the-quarry-site-office-on-a-playthrough-copy).
 
-1. In **Mods → Build mod…**, choose **Custom prop (GLB)**. Select your model and enter its name and stable ID. Use a static triangle mesh with embedded textures and no required glTF extensions. The maximum GLB size is 64 MiB. **Build and import** creates a `.gwsprop` package in the Prefabs library.
+1. In **Build mod…**, choose **Custom prop (GLB)** in the prototype build. Select your model and enter its name and stable ID. Use a static triangle mesh with embedded textures and no required glTF extensions. The maximum GLB size is 64 MiB. **Build and import** creates a `.gwsprop` package in the Prefabs library.
 2. Create a `slot-02.placements.json` file beside the numbered checkpoint you want to copy. Match its slot number and use the worksite ID from the map manifest. Give each placement a unique 32-character lowercase hexadecimal ID. The `asset` value is the package ID. Set the position in world metres and the heading to an integer from 0 to 359 degrees. Groundwork samples the terrain height at the X and Z coordinates.
 3. Select the prop in **Prefabs** and choose **Play on save copy…**. Select the checkpoint and the prepared Steam 0.1.4.10 fleet executable for that Playthrough. Save and reopen the copy with the same package to check that the object returns in the same place.
 

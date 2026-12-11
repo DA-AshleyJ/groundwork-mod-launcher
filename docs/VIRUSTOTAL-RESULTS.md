@@ -1,6 +1,6 @@
 # Groundwork VirusTotal results
 
-Checked on 1 December 2026. All 17 files have VirusTotal results. Fifteen showed zero detections and two PTO DLLs had detections.
+Historical reports checked on 1 December 2026. The hashes below identify earlier builds and do not cover Preview 26. VirusTotal may require a browser or sign-in to open a report. All 17 files have VirusTotal results. Fifteen showed zero detections and two PTO DLLs had detections.
 
 The report links identify the exact bytes by SHA-256. The two distinct DLLs were also submitted as individual files. Results apply to the bytes submitted and reflect the vendors that returned results.
 

@@ -8,7 +8,7 @@ This vehicle uses the dr64-crane runtime on Groundwork Simulator 0.1.4.10 (Steam
 2. In **Play**, choose a map, enable **Liebherr LTM 1050** under **Session mods**, and select an empty save slot or copy a compatible save through **Your saves**. Select **Play solo**.
 3. In **Field Journal → Machine Dealer → Machines & Equipment**, buy the **Liebherr LTM 1050** under **Mobile Crane**. After delivery, use **Tab** to enter it.
 
-The standalone launcher also accepts liebherr-ltm1050.gwsvehicle through **Mods → Import**. Keep the package ID and filename together. The crane does not require the Groundwork PTO package.
+To install individually, select **Liebherr LTM 1050** in **GitHub mods**, or [download the crane package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/liebherr-ltm1050.gwsvehicle) and choose **Install from file**. The crane does not require the Groundwork PTO package.
 
 ## Controls
 
@@ -17,4 +17,4 @@ The standalone launcher also accepts liebherr-ltm1050.gwsvehicle through **Mods 
 - In Boom mode, **W** raises the boom. **G** deploys the hook and attaches a nearby eligible load; press **G** again to release it.
 - The crane overlay displays live boom angle, length and radius.
 
-The exact release candidate needs an in-game check after installation. The private candidate previously passed dealer purchase, delivery, save/reopen and a junction-box attach/lift/slew/extend/payout/release sequence. Physical controller inputs, lifting arbitrary machines, hook-weight sensing and rated-load telemetry remain unverified.
+Preview 26 passed automated crane dealer and panel checks. An earlier isolated build passed dealer purchase, delivery, save/reopen and a junction-box attach/lift/slew/extend/payout/release sequence. Physical controller inputs, lifting arbitrary machines, hook-weight sensing and rated-load telemetry remain unverified.

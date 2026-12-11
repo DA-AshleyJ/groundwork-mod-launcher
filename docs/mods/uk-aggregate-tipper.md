@@ -6,7 +6,7 @@ A tri-axle trailer for carrying loose material. The hydraulic ram and tailgate m
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **UK Aggregate Tipper** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/uk-aggregate-tipper.gwsmod) and choose **Mods → Install from file**.
+In the current launcher, open **GitHub mods**, select **UK Aggregate Tipper** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/uk-aggregate-tipper.gwsmod) and choose **Install from file**.
 
 The catalogue installs [Groundwork PTO](groundwork-pto.md) with the trailer. For manual installation, import both packages.
 

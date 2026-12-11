@@ -6,7 +6,7 @@ A three-axle road tractor with a fifth wheel for hauling compatible semi-trailer
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **Scania G500 XT 6x4** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/scania-xt-6x4.gwsvehicle) and choose **Mods → Install from file**.
+In the current launcher, open **GitHub mods**, select **Scania G500 XT 6x4** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/scania-xt-6x4.gwsvehicle) and choose **Install from file**.
 
 ## Drive and tow
 
@@ -15,6 +15,6 @@ In the current launcher, open **Mods → GitHub mods**, select **Scania G500 XT 
 3. Use Groundwork's road-tractor controls for driving, steering and braking. Release the parking brake before moving.
 4. To tow, line up with a compatible fifth-wheel trailer and use the game's coupling action when it becomes available. Park before releasing the trailer.
 
-Preview 21 aligns the Scania's solid tyre collisions with its own front and tandem axles. Update the launcher before starting a towing session.
+The Scania uses its own front and tandem axle contacts. Preview 26 also adjusts contact geometry for the UK Aggregate Tipper. A loaded coupling, turning and braking test remains open.
 
 [All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)

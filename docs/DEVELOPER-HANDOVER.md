@@ -1,6 +1,6 @@
 # Groundwork Simulator modding: developer handover
 
-**Snapshot:** 11 December 2026, Europe/London. **Audience:** an experienced developer taking over the Groundwork Mod Launcher, its native vehicle adapters and the mod catalogue. **Status rule:** this document distinguishes the public release, maintained source, isolated test builds and proposed fixes. Recheck GitHub, Steam, Git status and the running game before acting; none of the dated hashes below implies that the same binary is still installed.
+**Historical snapshot:** taken before Preview 26 publication on 11 December 2026, Europe/London. For current downloads, package inventory and coverage, see the [Preview 26 release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-26) and [current mod guides](mods/README.md). Treat the candidate paths and next steps below as an integration record. **Audience:** an experienced developer taking over the Groundwork Mod Launcher, its native vehicle adapters and the mod catalogue. **Status rule:** this document distinguishes the public release, maintained source, isolated test builds and proposed fixes. Recheck GitHub, Steam, Git status and the running game before acting; none of the dated hashes below implies that the same binary is still installed.
 
 ## 1. What this project is
 
@@ -27,13 +27,13 @@ The project instructions require one SSH command at a time, a cheap diagnosis be
 
 ## 3. Public release versus work in progress
 
-As checked on 11 December, GitHub `releases/latest` resolves to [Launcher Preview 25](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-25), released on 8 December from commit `c6f96f8837cb07eb18ff4508fdefb7f4c81f38f4`. The release targets **Steam 0.1.4.10, build 27121279**. The checked `game.exe` SHA-256 is `42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f`. Preview 25 contains ten catalogue mod packages and six launcher/installer/uninstaller/checksum assets, sixteen GitHub assets in the API inventory. Its release notes say package validation, an isolated runtime preparation, and automated dealer/trailer/PTO checks passed; they expressly do not claim physical-controller or multiplayer testing.
+Before Preview 26 was published, GitHub `releases/latest` resolves to [Launcher Preview 25](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-25), released on 8 December from commit `c6f96f8837cb07eb18ff4508fdefb7f4c81f38f4`. The release targets **Steam 0.1.4.10, build 27121279**. The checked `game.exe` SHA-256 is `42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f`. Preview 25 contains ten catalogue mod packages and six launcher/installer/uninstaller/checksum assets, sixteen GitHub assets in the API inventory. Its release notes say package validation, an isolated runtime preparation, and automated dealer/trailer/PTO checks passed; they expressly do not claim physical-controller or multiplayer testing.
 
-The public catalogue is fetched from [`downloads/mod-catalogue.json` on main](https://raw.githubusercontent.com/DA-AshleyJ/groundwork-mod-launcher/main/downloads/mod-catalogue.json), and the launcher checks the GitHub latest release API for launcher updates. It resolves every current catalogue package to Preview 25 and verifies download hashes. Do not replace a public catalogue hash or tag based on a local build. Confirm the release asset list and downloaded hashes independently after upload.
+The public catalogue is fetched from [`downloads/mod-catalogue.json` on main](https://raw.githubusercontent.com/DA-AshleyJ/groundwork-mod-launcher/main/downloads/mod-catalogue.json), and the launcher checks the GitHub latest release API for launcher updates. At the time of this snapshot it resolved all ten catalogue packages to Preview 25. The launcher verifies download hashes. Do not replace a public catalogue hash or tag based on a local build. Confirm the release asset list and downloaded hashes independently after upload.
 
 There are **private, unshipped** candidate fixes after Preview 25. The Volvo integration source is `/srv/groundwork/work/qa/volvo-integration-preview26` at `5bf2ed01952021fa308f71b6cabc095ee02cbc3c`. It combines a custom Volvo audio route, an EC530EL camera midpoint and an EC950EL tooth-origin correction. Its private combined runtime receipt is available from the project owner (runtime EXE SHA `cd93de41f45adc487d0d6402b9deaa057bd7277fd06d8cddebb093816d326763`; DLL SHA `9ad0fcb5189ccd682b2ee69722e3a9a659323f20657bd6e5334ed25ccf370fd7`). **This is not Preview 26 and has not been published.** See the feature-specific gates below before using it.
 
-The new Windows launcher design has clean source chain `c6f96f8 → e0639a6 → 410cd99 → 4a9a3cc`. A **private source-only integration** merges it with the Volvo candidate at `941b3f0999a225142e4805826f45a909405312cf`; no Windows binary has been built from that merge. The latest *built* designed-launcher kit is `/srv/groundwork/work/releases/windows-ui-20261211-4a9a3cc`, with **seven live journeys and redistribution rights still pending**; the release checker reports eight blockers. It embeds the **same ten package bytes** as Preview 25 and is a UI candidate, **not** a gameplay-fix release. It passed local pointer/focus/resource checks and was installed locally, but public Preview 25 remains current. Integrate from the clean source and kit, not by copying untracked files out of the dirty crane branch. `GitHubCatalogue.LauncherPreview` is still 25, so do not label the candidate Preview 26.
+The new Windows launcher design has clean source chain `c6f96f8 → e0639a6 → 410cd99 → 4a9a3cc`. A **private source-only integration** merges it with the Volvo candidate at `941b3f0999a225142e4805826f45a909405312cf`; no Windows binary has been built from that merge. The latest *built* designed-launcher kit is `/srv/groundwork/work/releases/windows-ui-20261211-4a9a3cc`, with **seven live journeys and redistribution rights still pending**; the release checker reports eight blockers. It embeds the **same ten package bytes** as Preview 25 and is a UI candidate, **not** a gameplay-fix release. It passed local pointer/focus/resource checks and was installed locally, and Preview 25 was still public at that point. The candidate's `GitHubCatalogue.LauncherPreview` was 25. The later published Preview 26 has its own integrated source and release assets.
 
 ## 4. Repository and runtime architecture
 
@@ -71,7 +71,7 @@ The stable Steam 0.1.4.10 dealer IDs documented in the source are: MAN Hooklift 
 
 The UK Aggregate Tipper's public catalogue dependency is `groundwork-pto`. The source authoring guide also describes shared PTO staging for MAN. Always inspect the current package manifest and catalogue because these dependency declarations are not identical in every historic build. A protected archive's plaintext `content` identity can differ from its encrypted file SHA; preserve both fields when updating the catalogue.
 
-## 6. The ten public mods
+## 6. The ten Preview 25 packages
 
 The table records the Preview 25 catalogue as checked on 11 December. The per-mod pages linked below are useful operating guides and carry screenshots, but some still refer to older preview numbers and should be checked against the actual release.
 
@@ -133,7 +133,7 @@ For audio, archive WAVs are not automatically active routes. The Volvo private c
 
 For cameras and mirrors, separate a main-camera view switch from a true second view on an in-cab display. The current Volvo CPU sidecar can draw simplified scenery, but does not show all buildings, terrain detail, fences, players and vehicles. The crane's native camera cycle changes the **main** game camera and therefore shows the full scene in the main viewport; it does not demonstrate a concurrent mirror/reverse monitor render target. The attempted far-terrain improvement is private and incomplete. Do not publish it as a full mirror fix or claim 60 FPS without a representative measured run. A real solution needs a second engine camera/render target and proper material/scene layers, or a supported game mod API; verify that path on the exact build before integration.
 
-## 9. Current private candidates and open gates
+## 9. Private candidates and open gates at the snapshot
 
 These are pointers for developers, not install instructions for players:
 
@@ -175,7 +175,7 @@ Release tooling and contract files: `/srv/groundwork/work/release-process/RUNBOO
 * Volvo audio/integration: private Windows QA receipt from the project owner and `/srv/groundwork/work/qa/volvo-integration-preview26`.
 * New Windows UI candidate: `/srv/groundwork/work/windows-launcher-ui-20261211`. Crane private QA: `/srv/groundwork/work/liebherr-ltm1050-20261210`.
 
-## 12. Immediate next steps for the receiving developer
+## 12. Next steps recorded in the snapshot
 
 The latest owner request is to put the **verified** new fixes into the newly designed launcher and upload the resulting release to GitHub. Start by freezing an integration manifest from the separate UI, Volvo, MAN, Scania/tipper and crane candidates. Each entry needs a source commit, package/runtime hashes and a pass/fail live gate. Do not turn “all new fixes” into an untested merge of every private artifact.
 

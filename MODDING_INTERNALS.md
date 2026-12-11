@@ -1,5 +1,7 @@
 # Groundwork modding internals
 
+**Historical refactor record.** The comparisons below describe the named source snapshots. For current supported features and release downloads, see the [repository README](README.md).
+
 This guide describes the committed crane/dr64-adapter baseline at 6fd0c7f and the changes on the isolated launcher refactor branch. Preview 25 (c6f96f8) is a separate line of development. The two commits share ancestor a8d1e49. A catalogue listing, archive checksum or successful build does not establish an in-game capability.
 
 ## From package to game

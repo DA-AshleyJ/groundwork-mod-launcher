@@ -1,6 +1,6 @@
 # Groundwork mod guides
 
-Each page covers installation and the controls or setup for that mod. On Steam 0.1.4.10, use **Mods → GitHub mods** to install individual packages or use the fleet installer. [One-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)
+Each page covers installation and the controls or setup for that mod. On Steam 0.1.4.10, use **GitHub mods** to install individual packages or use the fleet installer. [One-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)
 
 [Set up the launcher and choose a save](../INSTALLING-MODS.md)
 

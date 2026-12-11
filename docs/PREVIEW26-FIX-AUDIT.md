@@ -1,5 +1,7 @@
 # Groundwork post-Preview 25 integration audit
 
+**Historical integration audit.** The baseline and candidate statuses below were recorded before Preview 26 was published. For current availability and known issues, see the [Preview 26 release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-26).
+
 Snapshot: 11 December 2026. This is an evidence inventory for a developer, not a release attestation. Recheck the public tag, Steam build and local process state before acting.
 
 ## Public baseline

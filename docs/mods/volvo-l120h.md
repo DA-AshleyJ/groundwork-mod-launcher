@@ -6,9 +6,11 @@ An articulated wheel loader for scooping loose material, moving it around a work
 
 ## Install
 
-In the current launcher, open **Mods → GitHub mods**, select **Volvo L120H** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-l120h.gwsvehicle) and choose **Mods → Install from file**.
+In the current launcher, open **GitHub mods**, select **Volvo L120H** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-l120h.gwsvehicle) and choose **Install from file**.
 
 ## Drive and load
+
+Preview 26 routes model-specific idle, drive-load, hydraulic and lift audio. The native routing checks passed. Audible playback and the in-game mixer remain unverified.
 
 1. In **Play → Session mods**, tick **Volvo L120H** and start a Steam 0.1.4.10 session.
 2. Order **Volvo L120H** from **Field Journal → Machine Dealer → Machines & Equipment**. After delivery, use **Tab** to cycle to it.

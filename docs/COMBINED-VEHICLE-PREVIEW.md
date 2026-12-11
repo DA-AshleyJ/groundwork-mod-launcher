@@ -1,5 +1,7 @@
 # Groundwork combined vehicle preview
 
+**Historical 0.1.4.8 bundle.** For the current 0.1.4.10 fleet and co-op setup, see [Install and play](INSTALLING-MODS.md).
+
 The MAN TGS Hooklift, Volvo L120H and UK Aggregate Tipper share one session and one Groundwork PTO module. This preview is for Windows x64 and the checked Steam Groundwork Simulator **0.1.4.8** build. The SHA-256 of the required local `game.exe` is listed in `release.json`.
 
 1. Extract this entire archive to a writable folder and open **Groundwork Mod Launcher.exe**.

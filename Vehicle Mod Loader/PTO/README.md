@@ -1,5 +1,7 @@
 # Groundwork PTO and cargo build
 
+**Legacy 0.1.4.8 build instructions.** For current 0.1.4.10 player controls and dependencies, see [Groundwork PTO](../../docs/mods/groundwork-pto.md).
+
 The cargo preview uses the verified Windows Steam 0.1.4.8 executable and the legacy tipper archive from repo commit `0f2bef9`. The launcher rebuilds a private game copy locally. The packages contain the authored model, PTO DLL, configuration and patch payload.
 
 From an x64 Visual Studio Developer Command Prompt, run these commands inside this directory.
