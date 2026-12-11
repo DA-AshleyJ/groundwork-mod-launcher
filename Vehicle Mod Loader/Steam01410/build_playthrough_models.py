@@ -319,6 +319,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(install_ec950el(
             base, thunk, patch, rel, rig=ec950_rig, with_ec530el=excavator,
             match_numbered=match_numbered,
+            excavator_state=excavator_rva if excavator_display else None,
             **({"ec530_half_spacing": lift_spacing} if excavator else {}),
         ))
     elif excavator:

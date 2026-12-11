@@ -73,6 +73,55 @@ static const unsigned char *selected_machine(const unsigned char *ctx,const char
     return m;
 }
 
+/* The EC950 native terrain query still uses the stock EX-76 contact anchor.
+   Called only by the exact-ID guarded private EC950 hook. Endpoint triples in
+   this engine are X,Z,Y; the authored bucket points are ordinary X,Y,Z. */
+__declspec(dllexport) int ec950_cut_contact(double *a,double *b,double *descriptor,
+                                            const double *local_shift) {
+    if (!a || !b || !descriptor || !local_shift) return 0;
+    for (int i=0;i<3;++i)
+        if (!isfinite(a[i]) || !isfinite(b[i])) return 0;
+    for (int i=6;i<10;++i)
+        if (!isfinite(descriptor[i])) return 0;
+    double x[3]={descriptor[6],0.0,descriptor[7]};
+    double z[3]={b[0]-a[0],b[2]-a[2],b[1]-a[1]};
+    double length=sqrt(z[0]*z[0]+z[1]*z[1]+z[2]*z[2]);
+    double x_length=sqrt(x[0]*x[0]+x[2]*x[2]);
+    if (!isfinite(length) || length<.002 || length>.05 ||
+        !isfinite(x_length) || x_length<.99 || x_length>1.01) return 0;
+    for (int i=0;i<3;++i) { x[i]/=x_length; z[i]/=length; }
+    double cross_axis=x[0]*z[0]+x[2]*z[2];
+    if (fabs(cross_axis)>.02) return 0;
+    for (int i=0;i<3;++i) z[i]-=cross_axis*x[i];
+    length=sqrt(z[0]*z[0]+z[1]*z[1]+z[2]*z[2]);
+    if (!isfinite(length) || length<.99 || length>1.01) return 0;
+    for (int i=0;i<3;++i) z[i]/=length;
+    double horizontal=sqrt(z[0]*z[0]+z[2]*z[2]);
+    /* At a vertical bucket the horizontal projection tends to zero; the
+       measured 3D A/B axis remains well-defined, so skip only this optional
+       horizontal-direction cross-check. */
+    if (horizontal>=.05 &&
+        (z[0]*descriptor[8]+z[2]*descriptor[9])/horizontal<.995)
+        return 0;
+    double y[3]={z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2],
+                 z[0]*x[1]-z[1]*x[0]};
+    double shift[3];
+    for (int i=0;i<3;++i) {
+        if (!isfinite(local_shift[i]) || fabs(local_shift[i])>3.0) return 0;
+        shift[i]=local_shift[0]*x[i]+local_shift[1]*y[i]+local_shift[2]*z[i];
+    }
+    /* Both the query packet and the later terrain edit/credit stack readers
+       must see the same shifted pair. Leave the footprint axes and width. */
+    for (int i=0;i<2;++i) {
+        double *point=i?b:a;
+        point[0]+=shift[0]; point[1]+=shift[2]; point[2]+=shift[1];
+        descriptor[i*3]=point[0];
+        descriptor[i*3+1]=point[1];
+        descriptor[i*3+2]=point[2];
+    }
+    return 1;
+}
+
 static float mapped_action(const unsigned char *input, unsigned char action, int analog) {
     const unsigned char *node=(const unsigned char *)U64(input,analog?ANALOG_ROOT:DIGITAL_ROOT);
     uint64_t height=U64(input,analog?ANALOG_HEIGHT:DIGITAL_HEIGHT);
@@ -247,6 +296,7 @@ static const void *merge(const unsigned char *input,unsigned char *scratch,
     *(size_t *)(scratch+ANALOG_SIZE)=n;
     return scratch;
 }
+
 
 /* Keep a reserve of boom/bucket flow for grade and pitch correction. A
    pull starts slowly while the cutting edge is being brought to the saved
