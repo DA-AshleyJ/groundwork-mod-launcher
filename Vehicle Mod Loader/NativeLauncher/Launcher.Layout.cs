@@ -240,6 +240,7 @@ namespace GroundworkLauncher {
 
         class DarkCombo : ComboBox {
             public string FieldCaption;
+            public bool ShowLock;
             public DarkCombo() {
                 BackColor = Color.FromArgb(28, 31, 36);
                 ForeColor = Ink;
@@ -251,6 +252,9 @@ namespace GroundworkLauncher {
                 SetWindowTheme(Handle, "DarkMode_Explorer", null);
             }
             protected override void WndProc(ref Message m) {
+                // A closed selector must not change just because the pointer is over it.
+                const int WM_MOUSEWHEEL = 0x020A;
+                if (m.Msg == WM_MOUSEWHEEL && !DroppedDown) return;
                 base.WndProc(ref m);
                 if (IsDisposed || !IsHandleCreated || Width < 5 || Height < 5) return;
                 bool print = m.Msg == 0x318 || m.Msg == 0x317;
@@ -266,7 +270,7 @@ namespace GroundworkLauncher {
                         if (separator > 0) caption = caption.Substring(0,separator);
                         int left = FieldCaption == null ? 12 : 32;
                         TextRenderer.DrawText(g, caption, Font, new Rectangle(left, 0, Math.Max(1, Width - (FieldCaption == null ? 39 : 36)), Height),
-                            Enabled || SelectedIndex >= 0 ? Ink : Fade, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
+                            Enabled || !ShowLock ? Ink : Fade, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
                             TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
                     } else {
                         using (var brush = new SolidBrush(background)) {
@@ -278,8 +282,14 @@ namespace GroundworkLauncher {
                     }
                     int x = FieldCaption == null ? Width - 16 : 21, y = Height / 2;
                     g.SmoothingMode = SmoothingMode.AntiAlias;
-                    using (var pen = new Pen(Fade, 1.5f))
-                        g.DrawLines(pen, new[] {new Point(x - 5, y - 2), new Point(x, y + 3), new Point(x + 5, y - 2)});
+                    if (ShowLock && !Enabled) {
+                        using (var font = new Font("Segoe MDL2 Assets", 10f))
+                            TextRenderer.DrawText(g, "", font, new Rectangle(x - 12, 0, 24, Height), Fade,
+                                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    } else {
+                        using (var pen = new Pen(Fade, 1.5f))
+                            g.DrawLines(pen, new[] {new Point(x - 5, y - 2), new Point(x, y + 3), new Point(x + 5, y - 2)});
+                    }
                     var surface = Parent == null ? PanelColor : Parent.BackColor;
                     if (!editable) Edges(g, this, 9, surface, Focused ? Gold : Color.FromArgb(88,94,104));
                 }
@@ -713,17 +723,21 @@ namespace GroundworkLauncher {
             }
 
             public void SetChoices(string[] choices, int index) {
-                if (Items.Cast<string>().SequenceEqual(choices) && SelectedIndex == index) return;
+                bool rebuild = !Items.Cast<string>().SequenceEqual(choices);
+                if (!rebuild && SelectedIndex == index) return;
                 updatingChoices = true;
-                BeginUpdate();
                 try {
-                    Items.Clear();
-                    Items.AddRange(choices);
-                    SelectedIndex = index;
-                } finally {
-                    EndUpdate();
-                    updatingChoices = false;
-                }
+                    if (rebuild) {
+                        BeginUpdate();
+                        try {
+                            Items.Clear();
+                            Items.AddRange(choices);
+                            SelectedIndex = index;
+                        } finally { EndUpdate(); }
+                    } else {
+                        SelectedIndex = index;
+                    }
+                } finally { updatingChoices = false; }
             }
 
             protected override void OnSelectedIndexChanged(EventArgs e) {
@@ -1045,6 +1059,8 @@ namespace GroundworkLauncher {
             soloSlotField = SessionField("Save slot", slotOptions, true);
             sessionOptions.Controls.Add(soloSlotField, 0, 0);
             mapDifficulty = Selector("Solo session difficulty", Difficulties);
+            mapDifficulty.ShowLock = true;
+            mapDifficulty.AccessibleDescription = "Choose a difficulty for an empty slot. Existing saves keep their own difficulty.";
             mapDifficulty.SelectedIndexChanged += delegate {
                 if (UsesMapRuntime(worksites[launchTarget.SelectedIndex])) worksiteDifficulty = mapDifficulty.SelectedIndex;
                 else stockDifficulty = mapDifficulty.SelectedIndex;

@@ -473,13 +473,13 @@ namespace GroundworkLauncher {
         }
 
         void UpdateSaveSlotLabels() {
-            var rows = loadingSaveLabels ? Enumerable.Repeat("Reading saves…", 10).ToArray() :
-                loadedSlots == null ? Enumerable.Range(1, 10).Select(slot => "Slot " + slot.ToString("00")).ToArray() :
+            // Slot numbers stay selectable while their descriptions load. Disabling a
+            // focused WinForms control moves focus to the next editor automatically.
+            var rows = loadedSlots == null ? Enumerable.Range(1, 10).Select(slot => "Slot " + slot.ToString("00")).ToArray() :
                 loadedSlots.Select(row => SlotLabel(row) + (row.Exists ? row.Name + " · " + SaveTiming(row) : "Empty")).ToArray();
             foreach (var selector in new[] {saveSlot, mapSlot, stockSlot}) {
-                selector.Enabled = !loadingSaveLabels;
                 if (selector.DroppedDown) continue;
-                var choices = selector == stockSlot ? new[] {loadingSaveLabels ? "Reading saves…" : "Game menu"}.Concat(rows).ToArray() : rows;
+                var choices = selector == stockSlot ? new[] {"Game menu"}.Concat(rows).ToArray() : rows;
                 selector.SetChoices(choices, Math.Max(selector.SelectedIndex, 0));
                 int preferred = choices.Max(choice => TextRenderer.MeasureText(choice, selector.Font).Width) + 25;
                 selector.DropDownWidth = Math.Min(Screen.FromControl(this).WorkingArea.Width - 30,
@@ -511,8 +511,15 @@ namespace GroundworkLauncher {
             bool placementVariant = AvailablePlacements(site).Any(IsSessionSelected);
             int savedDifficulty = existing ? Array.IndexOf(Difficulties, row.Difficulty) : -1;
             int newDifficulty = UsesMapRuntime(site) ? worksiteDifficulty : stockDifficulty;
+            bool canChooseDifficulty = slot > 0 && !existing && !loadingSaveLabels;
+            // A refreshed save can lock Difficulty while it owns the keyboard.
+            // Return to the owning slot before WinForms auto-tabs into Window size.
+            if (!canChooseDifficulty && mapDifficulty.ContainsFocus && selector != null && selector.CanFocus) {
+                if (mapDifficulty.DroppedDown) mapDifficulty.DroppedDown = false;
+                selector.Focus();
+            }
             mapDifficulty.SetChoices(Difficulties, savedDifficulty >= 0 ? savedDifficulty : newDifficulty);
-            mapDifficulty.Enabled = slot > 0 && !existing && !loadingSaveLabels;
+            mapDifficulty.Enabled = canChooseDifficulty;
             sessionHint.Text = loadingSaveLabels ? "Reading saves…" :
                 site.Kind == WorksiteKind.Legacy ? "Choose a map in Groundwork." :
                 slot == 0 ? "Game menu opens Groundwork without choosing a save." :
