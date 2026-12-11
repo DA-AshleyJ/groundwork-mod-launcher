@@ -1,5 +1,6 @@
 # Groundwork Mod Launcher
 
+Preview 25 is the latest published download. The installation and fleet details below describe the Preview 26 candidate.
 A Windows x64 launcher for Groundwork Simulator mods. The current fleet targets the Windows Steam 0.1.4.10 build. It prepares separate game sessions from your own Steam installation; no Python installation is needed to run the launcher.
 
 [Download the latest release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation and controls](docs/INSTALLING-MODS.md) · [Mod authoring](MOD-AUTHORING.md) · [Credits](CREDITS.md)
