@@ -22,11 +22,15 @@ OWNED_FLEET_NAME_LENGTHS = 0xA23CF80
 REMOVED_VEHICLE_NAME = 0xB3BCB05
 ROW_SIZE = 56
 ROW_COUNT = 40
+OWNED_FLEET_NAMES = 0xA23D078
+OWNED_FLEET_NAME_LENGTHS = 0xA23CF80
+REMOVED_VEHICLE_NAME = 0xB3BCB05
 MAN_ID = b"hooklift-probe-truck"
 VOLVO_ID = b"volvo-l120h"
 SCANIA_ID = b"scania-xt-6x4"
 EC530EL_ID = b"volvo-ec530el"
 EC950EL_ID = b"volvo-ec950el"
+CRANE_ID = b"liebherr-ltm1050"
 VOLVO_PREFIX = b"runtime-spawn-"
 
 @dataclass(frozen=True)
@@ -38,6 +42,7 @@ class Offer:
     description: bytes
     preview: bytes
     numbered_slug: bytes | None = None
+    category: bytes | None = None
 
 OFFERS = (
     Offer(MAN_DEALER_ID, 9, 18, b"MAN TGS Hooklift", b"Hooklift truck", b"gwm00"),
@@ -49,6 +54,9 @@ OFFERS = (
           b"Tracked excavator with Volvo Dig Assist", b"gwm04", EC530EL_ID),
     Offer(STEAM_01410_LOADER_IDS["volvo-ec950el"], 25, 6, b"Volvo EC950EL",
           b"Heavy tracked excavator", b"gwm08", EC950EL_ID),
+    Offer(STEAM_01410_LOADER_IDS["liebherr-ltm1050"], 20, 39, b"Liebherr LTM 1050",
+          b"Mobile crane - telescopic boom and outriggers", b"gwm09", CRANE_ID,
+          category=b"Mobile Crane"),
 )
 
 def aligned(value, alignment):
@@ -68,7 +76,7 @@ def compare(register, value, miss):
                 code.append(f"cmp byte ptr [{register}+{offset+i}],{byte}; jne {miss}")
     return "\n".join(code)
 
-def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False):
+def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False):
     """EAX receives the catalogue kind for one checked native machine record."""
     man_case = f"""
         cmp eax,9
@@ -84,7 +92,7 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     identity_volvo:
     """ if man else ""
     numbered = []
-    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el), strict=True):
+    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el, crane), strict=True):
         if not enabled:
             continue
         slug = offer.numbered_slug
@@ -119,12 +127,12 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
 def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previews=False,
-            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, man_drawbar=False):
+            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, man_drawbar=False):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
     stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
                  for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
-    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el), strict=True) if enabled)
+    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el, crane), strict=True) if enabled)
     from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, STOCK_ROW, UK
 
     trailers = ((UK,) if uk_tipper else ()) + ((MAN_TIPPER, MAN_FLATBED) if man else ())
@@ -142,6 +150,8 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
     new_rows = bytearray()
     for offer in offers:
         row = bytearray(records[offer.row * ROW_SIZE:(offer.row + 1) * ROW_SIZE])
+        if offer.category is not None:
+            pack_into("<QQ", row, 0, BASE + append(offer.category, 1), len(offer.category))
         pack_into("<QQ", row, 16, BASE + append(offer.description, 1), len(offer.description))
         row[53] = offer.kind
         new_rows.extend(row)
@@ -440,7 +450,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
     if offers:
         ownership = machine(f"""
         {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania,
-                          ec530el=ec530el, ec950el=ec950el)}
+                          ec530el=ec530el, ec950el=ec950el, crane=crane)}
     stock:
         movzx eax,byte ptr [r14+0x616]
     compare_kind:
@@ -468,7 +478,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
     return relocations
 
 def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=False,
-          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,man_drawbar=False):
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,man_drawbar=False):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
     if sha256(image).hexdigest() != expected_sha:
@@ -557,14 +567,14 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
         write(site,original,code)
 
     relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,previews=previews,
-                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,man_drawbar=man_drawbar)
+                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,man_drawbar=man_drawbar)
     if pto_runtime is not None and not equipment:
         raise ValueError("The PTO runtime requires the Equipment dial adapter")
     state_size = 1
+    crane_equipment_state = None
     if equipment:
         from man_drag_equipment_01410 import STATE_SIZE, install_equipment
         equipment_state = flag+0x20
-        install_equipment(machine,jump,equipment_state)
         state_size = 0x20+STATE_SIZE
         if pto_runtime is not None:
             from pto_equipment_runtime_01410 import STATE_RUNTIME_SIZE, install_pto_equipment_tick
@@ -586,7 +596,7 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
                 win32={name.decode():rva for name,rva in win32.items()}
                 pto_runtime={**pto_runtime,"imports":pto_runtime["imports"]|win32}
             install_pto_equipment_tick(machine,jump,compare,state=equipment_state,
-                                       read=read,append=append,**pto_runtime)
+                                       read=read,append=append,install_rpm=not crane,**pto_runtime)
             state_size=max(state_size,0x20+STATE_RUNTIME_SIZE)
             if pto_runtime.get("drawbar"):
                 from man_drawbar_01410 import RUNTIME_STATE_SIZE
@@ -594,6 +604,63 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
             if pto_runtime.get("man_pto"):
                 from man_pto_01410 import STATE_SIZE as MAN_STATE_SIZE
                 state_size=max(state_size,0x20+MAN_STATE_SIZE)
+    if crane:
+        from crane_hud_runtime_01410 import install as install_crane_hud
+        from crane_panel_runtime_01410 import (
+            BIND_VISUALS_OFFSET, LIFT_HOOK_OFFSET, LIFT_LENGTH_OFFSET, LIFT_OWNED_LENGTH_OFFSET,
+            LIFT_PRESSED_OFFSET, LIFT_SOLVER_OFFSET, LIFT_TIP_OFFSET, LUFF_OFFSET, OPERATOR_CYCLE_OFFSET,
+            OPERATOR_VIEW_OFFSET, ORBIT_OFFSET,
+            RENDER_VISUALS_OFFSET, ROUTE_INPUT_OFFSET,
+            STATE_SIZE as CRANE_PANEL_SIZE, install as install_crane_panel,
+        )
+
+        pe.parse_data_directories(directories=[1])
+        names = {b"LoadLibraryExW", b"GetProcAddress"}
+        imports = {item.name: item.address - BASE for entry in pe.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name in names}
+        if imports.keys() != names:
+            raise ValueError("Missing the stock crane panel loading APIs")
+        panel_offset = aligned(state_size, 16)
+        state_size = panel_offset + CRANE_PANEL_SIZE
+        panel_state = flag + panel_offset
+        if equipment:
+            from crane_input_runtime_01410 import install as install_crane_input
+            from crane_lift_admission_01410 import install_lift_admission
+            from crane_luff_runtime_01410 import install_luff
+            from crane_operator_cab_runtime_01410 import install_operator_cab
+            from crane_orbit_runtime_01410 import install as install_crane_orbit
+            from crane_render_runtime_01410 import install_render
+            from crane_rigging_runtime_01410 import (
+                install_hook_selector, install_lift_deploy, install_lift_press, install_owned_line, install_solver_tip,
+            )
+            from pto_equipment_runtime_01410 import install_pto_rpm
+
+            crane_equipment_state = flag + state_size
+            state_size += STATE_SIZE
+            install_crane_input(machine, jump, panel_state + ROUTE_INPUT_OFFSET,
+                                equipment_state=crane_equipment_state)
+            install_pto_rpm(machine, jump,
+                            state=equipment_state if pto_runtime is not None else None,
+                            phase_data=pto_runtime["phase_data"] if pto_runtime is not None else None,
+                            crane_state=crane_equipment_state)
+            install_luff(machine, jump, cache_luff=panel_state + LUFF_OFFSET)
+            install_render(machine, jump, append, imports,
+                           cache_bind=panel_state + BIND_VISUALS_OFFSET,
+                           cache_render=panel_state + RENDER_VISUALS_OFFSET)
+            install_operator_cab(machine, jump, cache_cycle=panel_state + OPERATOR_CYCLE_OFFSET,
+                                 cache_view=panel_state + OPERATOR_VIEW_OFFSET)
+            install_crane_orbit(machine, jump, cache_orbit=panel_state + ORBIT_OFFSET)
+            install_lift_admission(machine, jump, cache_solver=panel_state + LIFT_SOLVER_OFFSET)
+            install_lift_press(machine, jump, cache_pressed=panel_state + LIFT_PRESSED_OFFSET)
+            install_lift_deploy(machine, jump, cache_tip=panel_state + LIFT_TIP_OFFSET,
+                                cache_length=panel_state + LIFT_LENGTH_OFFSET)
+            install_hook_selector(machine, jump, cache_hook=panel_state + LIFT_HOOK_OFFSET)
+            install_solver_tip(machine, jump, cache_tip=panel_state + LIFT_SOLVER_OFFSET)
+            install_owned_line(machine, jump, cache_length=panel_state + LIFT_OWNED_LENGTH_OFFSET)
+        install_crane_panel(machine, jump, append, panel_state, imports, equipment_state=crane_equipment_state)
+        install_crane_hud(machine, write)
+    if equipment:
+        install_equipment(machine, jump, equipment_state, crane_state=crane_equipment_state)
     grouped={}
     for address in relocate:
         grouped.setdefault(address & ~0xfff,[]).append(0xa000 | (address&0xfff))

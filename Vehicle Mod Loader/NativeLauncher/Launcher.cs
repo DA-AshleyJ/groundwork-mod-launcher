@@ -119,6 +119,7 @@ namespace GroundworkLauncher {
         public Settings Load() {
             if (File.Exists(Config)) return Json.Deserialize<Settings>(File.ReadAllText(Config));
             var settings = new Settings();
+            if (Installation.CranePreview) return settings;
             string old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "GroundworkVehicleModLoader", "settings.json");
             if (File.Exists(old)) {
@@ -275,7 +276,7 @@ namespace GroundworkLauncher {
         }
 
         public string ModsFolder(Settings settings) {
-            return Path.Combine(Path.GetFullPath(settings.Game), "Mods");
+            return Installation.ModsPath(Home, settings.Game);
         }
         public string EnsureModsFolder(Settings settings) {
             if (!File.Exists(Path.Combine(settings.Game, "game.exe")))
@@ -283,7 +284,7 @@ namespace GroundworkLauncher {
             string folder = ModsFolder(settings);
             Directory.CreateDirectory(folder);
             if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("The Mods folder must be inside the configured game folder.");
+                throw new IOException("The Mods folder cannot be a link.");
             return folder;
         }
         static bool GameMod(Mod mod) {
@@ -686,6 +687,11 @@ namespace GroundworkLauncher {
         }
         public string PrepareVehicles(Settings settings, List<Mod> vehicles, string profile = null, Mod dial = null) {
             string game = CompatibleGame(settings, allowSteam01410: true);
+            if (Installation.CranePreview) {
+                if (Hash(Path.Combine(game, "game.exe")) != Steam01410)
+                    throw new InvalidOperationException("The crane preview requires Steam Groundwork 0.1.4.10.");
+                if (profile == null) profile = SteamFleetProfile(vehicles);
+            }
             var args = new List<string> {"--project", Project, "--game", game,
                 "--library", Path.Combine(Home, "Vehicle Runtimes")};
             if (profile != null) args.AddRange(new [] { "--profile", profile });
@@ -910,7 +916,7 @@ namespace GroundworkLauncher {
             string definition = String.Join("|", new[] { steam01410 ? "steam-01410-map-v1" : "steam-0148-map-v1", Hash(stock), selectedHash }.Concat(fingerprints));
             using (var sha = SHA256.Create()) {
                 var identity = sha.ComputeHash(Encoding.UTF8.GetBytes(definition));
-                return "gws-map-" + BitConverter.ToString(identity, 0, 6).Replace("-", "").ToLowerInvariant();
+                return Installation.SaveProfile("gws-map-" + BitConverter.ToString(identity, 0, 6).Replace("-", "").ToLowerInvariant());
             }
         }
 
@@ -1129,7 +1135,7 @@ namespace GroundworkLauncher {
                 settings = new Settings(); startupMessage = "Could not read saved settings. " + error.Message;
             }
             SuspendLayout();
-            Text = "Groundwork Mod Launcher";
+            Text = Installation.AppName;
             if (source == null) Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(1040, 690);
@@ -1259,7 +1265,7 @@ namespace GroundworkLauncher {
             worksites.AddRange(settings.Mods.Where(mod => mod.Category == "Maps")
                 .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(map => new Worksite(WorksiteKind.Custom, map.Name, map.Id, map)));
-            if (store.CanOpenLegacyMapMenu(settings))
+            if (!Installation.CranePreview && store.CanOpenLegacyMapMenu(settings))
                 worksites.Add(new Worksite(WorksiteKind.Legacy, "Legacy map menu (0.1.4.7)"));
             int index = Math.Max(0, worksites.FindIndex(site => site.SameAs(previous)));
             launchTarget.SetChoices(worksites.Select(site => site.Name).ToArray(), index);
@@ -1678,6 +1684,8 @@ namespace GroundworkLauncher {
             busy = true; footer.Text = "Preparing game files…"; ShowDetail();
             try {
                 if (window == null) throw new ArgumentException(Store.InvalidWindowSize);
+                if (Installation.CranePreview && !mapSession && vehicles.Count == 0)
+                    throw new InvalidOperationException("Enable the Liebherr LTM 1050 to start a crane preview session.");
                 string options = DisplayArguments(window, safe);
                 if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto()))
                     throw new InvalidOperationException("Enable Groundwork PTO for the UK Aggregate Tipper.");
@@ -1716,7 +1724,7 @@ namespace GroundworkLauncher {
                 }
                 string args = SessionArguments(legacy, openSoloSlot, slot, difficulty.ToLowerInvariant(), options);
                 if (!legacy) store.InitialiseSessionSettings(path, mapSession, vehicles.Count > 0,
-                    localVehicleProfile: vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" ||
+                    localVehicleProfile: Installation.CranePreview || vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" ||
                         vehicle.Id == "volvo-ec950el"));
                 if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
                 Process.Start(new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false });

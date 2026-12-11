@@ -2,7 +2,8 @@
 from hashlib import sha256
 from struct import pack, pack_into
 
-from man_drawbar_01410 import BASE, drawbar_ids, matching
+from man_drawbar_01410 import BASE, drawbar_ids, matching, numbered
+from uk_tipper_dealer_01410 import UK_PREFIX
 
 STOCK_ROW = 0xB2785E8
 PHYSICS_TABLE = 0xB3D97E8
@@ -16,6 +17,15 @@ CALIBRATION = {
     0x4C:2.48, 0x50:8.39,
     0x60:DECK_OFFSET+3.52, 0x64:DECK_OFFSET+2.885, 0x68:DECK_OFFSET+2.25,
     0x6C:-1.02, 0x70:1.02, 0x74:.485,
+}
+
+# The aggregate tipper reuses the stock platform-trailer physics row. Its
+# published GLB has a 1.160 m kingpin, 0.526 m tyres and three axle pivots at
+# +0.188, -1.082 and -2.352 m. The stock row puts every tyre about 1.69 m
+# behind its visible wheel and gives them a 0.399 m radius.
+UK_CALIBRATION = {
+    0x34: 1.160, 0x60: 0.188, 0x64: -1.082, 0x68: -2.352,
+    0x6C: -1.035, 0x70: 1.035, 0x74: 0.526,
 }
 
 DIRECT = (
@@ -74,15 +84,19 @@ RANGE_CAPTURE = (0x791BD1C,"f30f10b1e0010000")
 RANGE_SELECT = (0x791BD77,"4c8d256adaab03")
 RANGE_USE = (0x791BE25,"4b8b04fcf30f105838")
 
-def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=False):
+def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=False,
+                                drawbar=True,uk_tipper=False):
     original=read(STOCK_ROW,0x94)
     if sha256(original).hexdigest()!=STOCK_ROW_SHA256:
         raise ValueError("Unexpected 0.1.4.10 stock trailer calibration")
-    payload=bytearray(original)
-    for offset,value in CALIBRATION.items():
-        pack_into("<f",payload,offset,value)
-    row=append(payload,16)
-    names=drawbar_ids(allow_legacy)
+    def calibrated(changes):
+        payload=bytearray(original)
+        for offset,value in changes.items():
+            pack_into("<f",payload,offset,value)
+        return append(payload,16)
+    row=calibrated(CALIBRATION) if drawbar else None
+    uk_row=calibrated(UK_CALIBRATION) if uk_tipper else None
+    names=drawbar_ids(allow_legacy) if drawbar else ()
     sites=[]
     for site,opcode,destination,record in DIRECT:
         signature=bytes.fromhex(opcode)+pack("<i",STOCK_ROW-site-7)
@@ -108,9 +122,25 @@ def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=
         stock=f"lea {table},[rip+stock]" if table else ""
         load_bytes=".byte "+",".join(map(str,bytes.fromhex(load))) if load else ""
         replay_bytes=".byte "+",".join(map(str,bytes.fromhex(replay))) if replay else ""
-        refs={"drawbar_row":row}
+        refs={}
+        if drawbar:
+            refs["drawbar_row"]=row
+        if uk_tipper:
+            refs["uk_row"]=uk_row
         if native is not None:
             refs["stock"]=native
+        uk_select=f"""
+            {numbered(compare,f'qword ptr [{scratch}+0x48]',f'qword ptr [{scratch}+0x50]',
+                      identifier,UK_PREFIX,'check_drawbar','uk_row_digit')}
+            lea {destination},[rip+uk_row]
+            jmp finish
+        check_drawbar:
+        """ if uk_tipper else ""
+        drawbar_select=f"""
+            {matching(compare,scratch,0x48,0x50,identifier,names,'authored','finish','row_id')}
+        authored:
+            lea {destination},[rip+drawbar_row]
+        """ if drawbar else ""
         route=machine(f"""
             pushfq
             push {scratch}
@@ -120,9 +150,8 @@ def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=
             {load_bytes}
             cmp byte ptr [{scratch}+0x230],1
             jne finish
-            {matching(compare,scratch,0x48,0x50,identifier,names,'authored','finish','row_id')}
-        authored:
-            lea {destination},[rip+drawbar_row]
+            {uk_select}
+            {drawbar_select}
         finish:
             pop {identifier}
             pop {scratch}

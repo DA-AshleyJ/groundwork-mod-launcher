@@ -32,7 +32,7 @@ namespace GroundworkLauncher {
         }
 
         static Form Dialog(string launcher, string startupError = null) {
-            var form = new Form { Text = "Uninstall Groundwork Mod Launcher", StartPosition = FormStartPosition.CenterScreen,
+            var form = new Form { Text = "Uninstall " + Installation.AppName, StartPosition = FormStartPosition.CenterScreen,
                 ClientSize = new Size(480, 228), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
                 MinimizeBox = false, Font = new Font("Segoe UI", 10), Padding = new Padding(20) };
             var content = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
@@ -63,7 +63,7 @@ namespace GroundworkLauncher {
                 try {
                     using (var key = Registry.CurrentUser.OpenSubKey(Installation.RegistryFolder, true))
                         Remove(launcher, Installation.ShortcutPath, Installation.Home, packages.Checked, key);
-                    status.Text = "Groundwork Mod Launcher has been uninstalled.";
+                    status.Text = Installation.AppName + " has been uninstalled.";
                     uninstall.Enabled = packages.Enabled = false;
                     cancel.Text = "Close";
                 } catch (IOException error) {
@@ -91,7 +91,7 @@ namespace GroundworkLauncher {
                     foreach (string path in Directory.EnumerateFiles(folder)) {
                         string name = Path.GetFileName(path);
                         if (name == Installation.UninstallerName || Regex.IsMatch(name,
-                            @"\AGroundwork Mod Launcher(?:\.exe\.previous-[0-9a-f]{32}|-previous-[0-9a-f]{32}\.lnk)\z"))
+                            @"\A" + Regex.Escape(Installation.AppName) + @"(?:\.exe\.previous-[0-9a-f]{32}|-previous-[0-9a-f]{32}\.lnk)\z"))
                             File.Delete(path);
                     }
                     if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
@@ -102,12 +102,14 @@ namespace GroundworkLauncher {
 
         static IEnumerable<string> PackageFiles(string home) {
             string config = Path.Combine(home, "launcher.json");
-            if (File.Exists(config)) {
+            if (Installation.CranePreview) {
+                foreach (string path in TopPackages(Installation.ModsPath(home, null))) yield return path;
+            } else if (File.Exists(config)) {
                 var settings = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(config));
                 object value;
                 string game = settings.TryGetValue("Game", out value) ? value as string : null;
                 if (!String.IsNullOrEmpty(game) && Path.IsPathRooted(game) && File.Exists(Path.Combine(game, "game.exe"))) {
-                    foreach (string path in TopPackages(Path.Combine(Path.GetFullPath(game), "Mods"))) yield return path;
+                    foreach (string path in TopPackages(Installation.ModsPath(home, game))) yield return path;
                 }
             }
 

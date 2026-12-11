@@ -87,7 +87,7 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
              previews=False, pto=False, pto_imports=False, man_pto=False, drawbar=False,
              legacy_drawbar=False, drawbar_track=None, hook_track=None, custom_dial=True,
              man=True, volvo=True, uk_tipper=True, tipper_rig=None, scania=False,
-             ec530el=False, ec950el=False, consume_source=False):
+             ec530el=False, ec950el=False, crane=False, consume_source=False):
     from tipper_rig import configure_tipper_component, encode_tipper_rig
 
     geometry = encode_tipper_rig(tipper_rig) if tipper_rig is not None else None
@@ -146,9 +146,9 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
 
         intermediate = stage / "dealer.exe"
         build_dealer(prepared, intermediate, expected_sha=expected_sha,
-                     equipment=pto or pto_imports or (man and uk_tipper),
+                     equipment=crane or pto or pto_imports or (man and uk_tipper),
                      uk_tipper=uk_tipper, previews=previews, man=man, volvo=volvo, scania=scania,
-                     ec530el=ec530el, ec950el=ec950el, man_drawbar=bool(drawbar_track), **dealer_options)
+                     ec530el=ec530el, ec950el=ec950el, crane=crane, man_drawbar=bool(drawbar_track), **dealer_options)
         prepared.unlink()
         dial_target = intermediate
         if custom_dial:

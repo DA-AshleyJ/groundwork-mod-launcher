@@ -37,6 +37,7 @@ static float root(float value) {
 }
 
 #include "man_flatbed.h"
+#include "uk_tipper_contacts.h"
 
 static void move_with_skid(DrawPose *out,const TransferPose *rest,const TransferPose *pose) {
     const float half_sine=pose->q[0],half_cosine=pose->q[3];

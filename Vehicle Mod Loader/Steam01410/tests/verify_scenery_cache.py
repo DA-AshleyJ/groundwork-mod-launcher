@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+from struct import pack
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -21,8 +22,14 @@ class SceneryCacheTest(unittest.TestCase):
             source = root / "worksite.zip"
             library = root / "library"
             with ZipFile(source, "w") as archive:
-                archive.writestr("manifest.json", json.dumps({"entries": {}}))
-                archive.writestr("project.json", json.dumps({"entities": []}))
+                archive.writestr("manifest.json", json.dumps({"entries": {
+                    "project": "project.json", "baseHeight": "height.bin", "baseSurface": "surface.bin",
+                }}))
+                archive.writestr("project.json", json.dumps({"entities": [], "dimensions": {
+                    "pointsX": 2, "pointsZ": 2, "cellSizeM": 1, "originX": 0, "originZ": 0,
+                }, "surfacePalette": [{"color": "#76543A"}]}))
+                archive.writestr("height.bin", pack("<4f", 0, 0, 0, 0))
+                archive.writestr("surface.bin", bytes(4))
 
             def build():
                 return scenery.worksite_scenery(source, root, library)

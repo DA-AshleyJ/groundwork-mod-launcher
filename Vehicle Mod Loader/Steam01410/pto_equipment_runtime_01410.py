@@ -14,6 +14,7 @@ RADIAL_DLL = "GroundworkTipperRadialPto"
 WORLDFRAME = 0x6cc8
 TRAILER_LAST = 0x40
 RPM_DRIVER = 0x48
+CRANE_RPM_FLOOR = 0x50
 STATE_RUNTIME_SIZE = 0x50
 UK_AXIS = 0x194  # Engine block input, followed by the sampled driver pointer.
 
@@ -30,7 +31,7 @@ RPM_SITES = (
     (0x48A9776,"f3440f10beb0030000","rsi","xmm15","movss xmm15,dword ptr [rsi+0x3b0]",8),
 )
 
-def install_pto_ui_rpm(machine,jump,*,state,phase_data,gameplay_view):
+def install_pto_ui(machine,jump,*,gameplay_view):
     for site,signature,blocked,replay in UI_GATE:
         route=machine(f"""
             push r11
@@ -51,16 +52,41 @@ def install_pto_ui_rpm(machine,jump,*,state,phase_data,gameplay_view):
         jmp {BASE+JOURNAL_SITE+len(bytes.fromhex(JOURNAL_ORIGINAL))}
     """,{"view":gameplay_view},JOURNAL_SITE,extra_stack=(2,8))
     jump(JOURNAL_SITE,JOURNAL_ORIGINAL,route)
+
+
+def install_pto_rpm(machine, jump, *, state=None, phase_data=None, crane_state=None):
+    """Use the native RPM reads for the active PTO-equipped record."""
     for site,signature,driver,xmm,replay,output in RPM_SITES:
+        ordinary = crane = ""
+        refs = {}
+        if state is not None:
+            refs.update(equipment=state, engine=phase_data+0x180)
+            ordinary = f"""
+                lea r11,[rip+equipment]
+                cmp qword ptr [r11+{RPM_DRIVER}],{driver}
+                jne next_crane
+                lea r11,[rip+engine]
+                jmp have_engine
+            """
+        if crane_state is not None:
+            refs["crane_equipment"] = crane_state
+            crane = f"""
+                lea r11,[rip+crane_equipment]
+                cmp qword ptr [r11+{RPM_DRIVER}],{driver}
+                jne finish
+                add r11,{CRANE_RPM_FLOOR}
+                jmp have_engine
+            """
         route=machine(f"""
             {replay}
             pushfq
             push rax
             push r11
-            lea r11,[rip+equipment]
-            cmp qword ptr [r11+{RPM_DRIVER}],{driver}
-            jne finish
-            lea r11,[rip+engine]
+            {ordinary}
+        next_crane:
+            {crane}
+            jmp finish
+        have_engine:
             cmp byte ptr [{driver}+0x607],1
             jne record
             mov eax,dword ptr [{driver}+0x5b4]
@@ -82,13 +108,13 @@ def install_pto_ui_rpm(machine,jump,*,state,phase_data,gameplay_view):
             pop rax
             popfq
             jmp {BASE+site+len(bytes.fromhex(signature))}
-        """,{"equipment":state,"engine":phase_data+0x180},site,extra_stack=(len(bytes.fromhex(signature))+4,24))
+        """,refs,site,extra_stack=(len(bytes.fromhex(signature))+4,24))
         jump(site,signature,route)
 
 def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_view,imports,
                                drawbar=False,allow_legacy_drawbar=False,man_pto=False,
                                man_drawbar_pto=False,truck_hook_track=None,read=None,append=None,
-                               uk_tipper=True):
+                               uk_tipper=True,install_rpm=True):
     # This comparison runs immediately after the verified solver and cargo
     # wrappers. Its own flags are recreated when native execution resumes.
     required = (PHASE_DLL,RADIAL_DLL)
@@ -148,13 +174,11 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         from man_drawbar_01410 import (
             OFFER_HITCH_RECORD, drawbar_tick, install_drawbar_classifier, install_native_hitch_action,
         )
-        from drawbar_calibration_01410 import install_drawbar_calibration
         from drawbar_steering_01410 import steering_tick
 
         steering_code = steering_tick(compare,allow_legacy=allow_legacy_drawbar,world_slot=WORLDFRAME)
         install_drawbar_classifier(machine,jump,compare,state=state)
         install_native_hitch_action(machine,jump,state,compare,allow_legacy=allow_legacy_drawbar)
-        install_drawbar_calibration(read,append,machine,jump,compare,allow_legacy=allow_legacy_drawbar)
         drawbar_code = drawbar_tick(compare,allow_legacy=allow_legacy_drawbar,man_pto=man_pto)
         clear_hitch_offer = f"mov qword ptr [r11+{OFFER_HITCH_RECORD}],0"
         missing_trailer = "no_uk_trailer"
@@ -162,6 +186,12 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         drawbar_refs = {name:state for name in (
             "drawbar_state","drawbar_scope_0","drawbar_clear_0","drawbar_scope_1","drawbar_clear_1","steering_state",
         )}
+    if drawbar or uk_tipper:
+        from drawbar_calibration_01410 import install_drawbar_calibration
+
+        install_drawbar_calibration(read,append,machine,jump,compare,
+                                    allow_legacy=allow_legacy_drawbar,
+                                    drawbar=drawbar,uk_tipper=uk_tipper)
     uk_scan = f"""
         mov r8,qword ptr [rcx+0x2a00]
         mov r9,qword ptr [rcx+0x29f8]
@@ -372,4 +402,6 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         "equipment":state,"identity_state":state,"wheel_state":state,"gameplay":gameplay_view,
     }|uk_refs|drawbar_refs|man_refs,TICK_SITE,extra_stack=(7,stack_size))
     jump(TICK_SITE,TICK_ORIGINAL,route)
-    install_pto_ui_rpm(machine,jump,state=state,phase_data=phase_data,gameplay_view=gameplay_view)
+    install_pto_ui(machine,jump,gameplay_view=gameplay_view)
+    if install_rpm:
+        install_pto_rpm(machine,jump,state=state,phase_data=phase_data)

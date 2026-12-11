@@ -644,7 +644,7 @@ namespace GroundworkLauncher {
             brand.Padding = new Padding(6, 0, 0, 0);
             brand.Controls.Add(mark, 0, 0);
             var name = Stack(SizeType.Percent, SizeType.Percent);
-            var word = TextLabel("Groundwork", 14, Ink, FontStyle.Bold);
+            var word = TextLabel(Installation.CranePreview ? "Groundwork Crane" : "Groundwork", 14, Ink, FontStyle.Bold);
             word.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             name.Controls.Add(word, 0, 0);
             name.Controls.Add(TextLabel("MOD LAUNCHER", 9.5f, Fade), 0, 1);

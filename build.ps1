@@ -2,9 +2,17 @@ param(
     [string]$Python = "python",
     [string]$OutputRoot = $PSScriptRoot,
     [string]$ReleaseKeyFile,
-    [string]$FleetPackagesDirectory
+    [string]$FleetPackagesDirectory,
+    [switch]$CranePreview
 )
 $ErrorActionPreference = "Stop"
+$launcherDefines = @()
+if ($CranePreview) {
+    if (!$FleetPackagesDirectory -or !(Test-Path -LiteralPath (Join-Path $FleetPackagesDirectory "liebherr-ltm1050.gwsvehicle") -PathType Leaf)) {
+        throw "The private crane launcher requires the Liebherr LTM 1050 vehicle package."
+    }
+    $launcherDefines = @("/define:GROUNDWORK_CRANE_PREVIEW")
+}
 function Invoke-BuildBatch([string]$File, [string[]]$Arguments) {
     $command = 'call "' + $File + '" ' + (($Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' ')
     & $env:ComSpec /d /c $command
@@ -52,8 +60,11 @@ Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_cargo.cmd") @($steamBui
 if ($LASTEXITCODE -ne 0) { throw "Groundwork Steam 0.1.4.10 cargo did not compile." }
 Invoke-BuildBatch (Join-Path $launcher "Steam01410/EC530EL/build.cmd") @($steamBuild, $vcvars)
 if ($LASTEXITCODE -ne 0) { throw "The Volvo EC530EL controller did not compile." }
+Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_crane_panel.cmd") @($steamBuild, $vcvars)
+if ($LASTEXITCODE -ne 0) { throw "The Liebherr crane panel did not compile." }
 $steamBinaries = foreach ($name in @("GroundworkPTO.dll", "tipper_bed.dll", "tipper_visual.dll",
-        "tipper_walk.dll", "man_tipper_visual.dll", "man_drag_actuator.dll", "ec530_levelling.dll")) {
+        "tipper_walk.dll", "man_tipper_visual.dll", "man_drag_actuator.dll", "ec530_levelling.dll",
+        "GroundworkCranePanel.dll")) {
     "--add-binary"
     (Join-Path $steamBuild $name) + ";Steam01410"
 }
@@ -68,7 +79,7 @@ $hookMotion = Join-Path $launcher "Steam01410/truck-hook-motion.bin"
 $volvoDash = Join-Path $launcher "Steam01410/volvo-dash-art.zip"
 $excavatorArt = Join-Path $launcher "Steam01410/EC530EL/ec530_instrument.zip"
 $excavatorLights = Join-Path $launcher "Steam01410/EC530EL/ec530_lights.ron"
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --add-data "$excavatorArt;EC530EL" --add-data "$excavatorLights;EC530EL" --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $root "runtime") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --add-data "$excavatorArt;EC530EL" --add-data "$excavatorLights;EC530EL" --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }
 
 $rsp = Join-Path $build "launcher.rsp"
@@ -92,16 +103,16 @@ if ($FleetPackagesDirectory) {
     $fleet = Get-ChildItem -LiteralPath $FleetPackagesDirectory -File |
         Where-Object { $_.Extension -in ".gwsvehicle", ".gwsmod", ".groundwork-simulator-map" }
     if (!$fleet) { throw "No Groundwork packages were found for the installer." }
-    $launcherName = "Groundwork-Mod-Launcher-Fleet-Setup.exe"
+    $launcherName = if ($CranePreview) { "Groundwork-Crane-Mod-Launcher-Setup.exe" } else { "Groundwork-Mod-Launcher-Fleet-Setup.exe" }
     $uninstaller = Join-Path $application "Groundwork-Mod-Launcher-Uninstall.exe"
     $uninstallResponse = Join-Path $build "uninstaller.rsp"
-    @(
+    ($launcherDefines + @(
         "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
         "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.Web.Extensions.dll",
         ('/out:"' + $uninstaller + '"'),
         ('"' + (Join-Path $native "Installation.cs") + '"'),
         ('"' + (Join-Path $native "LauncherUninstall.cs") + '"')
-    ) | Set-Content -LiteralPath $uninstallResponse -Encoding utf8
+    )) | Set-Content -LiteralPath $uninstallResponse -Encoding utf8
     & $csc "@$uninstallResponse"
     if ($LASTEXITCODE -ne 0) { throw "The native uninstaller did not compile." }
     $resources += '/resource:"' + $uninstaller + '",FleetUninstaller'
@@ -118,7 +129,7 @@ if ($FleetPackagesDirectory) {
         '/resource:"' + $package.FullName + '",FleetPackage.' + $package.Name
     }
 }
-@(
+($launcherDefines + @(
     "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
     "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
     "/reference:System.Web.Extensions.dll", "/reference:System.IO.Compression.dll",
@@ -140,6 +151,6 @@ if ($FleetPackagesDirectory) {
     ('"' + (Join-Path $native "Installation.cs") + '"'),
     ('"' + (Join-Path $native "GitHubCatalogue.cs") + '"'),
     ('"' + (Join-Path $native "GitHubMods.cs") + '"')
-) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
+)) + $resources | Set-Content -LiteralPath $rsp -Encoding utf8
 & $csc "@$rsp"
 if ($LASTEXITCODE -ne 0) { throw "The native launcher did not compile." }

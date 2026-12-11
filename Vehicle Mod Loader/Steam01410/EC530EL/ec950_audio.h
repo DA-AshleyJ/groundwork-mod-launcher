@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-void ec950_audio_update(float hydraulic,float slew);
+void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned machine_kind);
 void ec950_audio_off(void);
 #ifdef EC950_AUDIO_TEST
 __declspec(dllexport)

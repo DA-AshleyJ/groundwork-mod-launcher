@@ -22,6 +22,7 @@ PORTABLE_RELEASE_SHA256 = "c87ee8187c25f68a463e41f281cf6b49992fee38d925a6bc7ff25
 PORTABLE_LED_SHA256 = "07eb0f06273c93a31b4ee7cadf01924f1f91eaf727548f9c004bc17b4b84d359"
 DRAWBAR_RELEASE_SHA256 = "0b8335a76b48715a619e380d04369ecc0e5ab46dd0fa0bbdfbec524dcbc4e606"
 HOOK_RIG_RELEASE_SHA256 = "1fcfdb5785fc4a88c32a8b4adaf7b5cb83409f45b1c4cc7d420b7b3bcbe36ecb"
+MATCHED_RIG_RELEASE_SHA256 = "61d3c21632a77a9c922004246547c4642e73501006f5f5c51b8adb882cb0d6ce"
 MAX_ARCHIVE = 140 * 1024**2
 STARTER_MAP = "assets/maps/main-map.groundwork-simulator-map"
 PATCHED_ASSETS = (
@@ -200,7 +201,7 @@ def read_man_archive(stream):
         members = PORTABLE_MEMBERS
     elif checksum == DRAWBAR_RELEASE_SHA256:
         members = (*PORTABLE_MEMBERS, *DRAWBAR_MEMBERS)
-    elif checksum == HOOK_RIG_RELEASE_SHA256:
+    elif checksum in (HOOK_RIG_RELEASE_SHA256, MATCHED_RIG_RELEASE_SHA256):
         members = (*PORTABLE_MEMBERS, *DRAWBAR_MEMBERS, CARRIER_HOOK_MOTION)
     else:
         raise ValueError("The MAN archive does not match a verified release.")
