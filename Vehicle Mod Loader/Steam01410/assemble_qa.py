@@ -133,10 +133,11 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
             from man_seat_lock_01410 import apply_man_seat
 
             apply_man_seat(image)
-        if man_pto:
+        if man_pto or uk_tipper:
             from man_tipper_visual_01410 import apply_man_tipper_visual
 
-            apply_man_tipper_visual(image, (base / "man_tipper_visual.dll").read_bytes(), hook_track)
+            apply_man_tipper_visual(image, tipper_component("man_tipper_visual.dll"), hook_track,
+                                    man=man_pto,uk_tipper=uk_tipper)
         prepared.write_bytes(image)
         expected_sha = sha256(image).hexdigest()
         del image

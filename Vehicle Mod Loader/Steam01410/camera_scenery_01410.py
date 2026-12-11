@@ -11,9 +11,11 @@ from zipfile import ZipFile
 SCENERY_FILE = "ec530_scenery.bin"
 HEADER = Struct("<8sII")
 INSTANCE = Struct("<7f3I")
+SURFACE_HEADER = Struct("<3fII8I")
 MAX_ENTITIES = 32_768
 MAX_PROJECT = 64 * 1024**2
 MAX_HEIGHT = 64 * 1024**2
+MAX_SURFACE = 4 * 1024**2
 
 # Silhouette, full dimensions in metres, primary and secondary RGB.
 # New-tree dimensions are replaced by the installed game's model metadata.
@@ -92,16 +94,25 @@ def bake(map_file, assets):
         paths = map_info["entries"]
         project = json.loads(read_member(archive, paths.get("project", "project.json"), MAX_PROJECT))
         entities = project.get("entities", ())
-        if not entities:
-            return HEADER.pack(b"GWSRCN01", 1, 0)
         dimensions = project["dimensions"]
         raw_height = read_member(archive, paths.get("runtimeHeight") or paths["baseHeight"], MAX_HEIGHT)
+        raw_surface = read_member(archive, paths.get("runtimeSurface") or paths["baseSurface"], MAX_SURFACE)
     columns, rows = dimensions["pointsX"], dimensions["pointsZ"]
     grid = array("f")
     if (type(columns) is not int or type(rows) is not int or min(columns, rows) < 2
             or not 0 < dimensions["cellSizeM"] <= 64 or len(raw_height) != columns * rows * grid.itemsize):
         raise ValueError("The camera scenery map has an invalid height grid")
     grid.frombytes(raw_height)
+    if len(raw_surface) != columns * rows:
+        raise ValueError("The camera scenery map has an invalid surface grid")
+    palette = project.get("surfacePalette", ())
+    colors = []
+    for entry in palette[:8]:
+        value = entry.get("color") if isinstance(entry, dict) else None
+        if not isinstance(value, str) or len(value) != 7 or not value.startswith("#"):
+            raise ValueError("The camera scenery map has an invalid surface palette")
+        colors.append(int(value[1:], 16))
+    colors.extend([0x76543A] * (8 - len(colors)))
     trees = tree_models(assets)
     records = []
     for item in entities:
@@ -133,4 +144,8 @@ def bake(map_file, assets):
         # Retain distinctive structures and trees before small ground cover.
         records.sort(key=lambda record: (record[7] in (5, 6), -record[4]))
         records = records[:MAX_ENTITIES]
-    return HEADER.pack(b"GWSRCN01", 1, len(records)) + b"".join(INSTANCE.pack(*record) for record in records)
+    surface = SURFACE_HEADER.pack(dimensions["originX"], dimensions["originZ"],
+                                  dimensions["cellSizeM"], columns, rows, *colors)
+    return (HEADER.pack(b"GWSRCN01", 2, len(records))
+            + b"".join(INSTANCE.pack(*record) for record in records)
+            + surface + raw_surface)

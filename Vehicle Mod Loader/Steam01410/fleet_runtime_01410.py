@@ -64,6 +64,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     volvo = by_id.get("volvo-l120h")
+    from l120h_audio_01410 import for_model as l120h_audio_routes
+
+    l120h_audio = l120h_audio_routes(volvo)
     scania = by_id.get("scania-xt-6x4")
     ec530el = by_id.get(EC530EL_ID)
     ec950el = by_id.get(EC950EL_ID)
@@ -87,7 +90,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     excavator_display = ec530el or (ec950_rig and ec950_rig.get("cabin_display"))
     native_files = (
         (("GroundworkPTO.dll",) if man or tipper else ())
-        + (MAN_FILES if man else ()) + (UK_TIPPER_FILES if tipper else ())
+        + (MAN_FILES if man else (("man_tipper_visual.dll",) if tipper else ()))
+        + (UK_TIPPER_FILES if tipper else ())
         + ((EXCAVATOR_DLL,) if excavator_display else ())
         + ((CRANE_PANEL_DLL,) if crane else ())
     )
@@ -159,6 +163,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         "man_hook_motion_sha256": sha256(hook_track).hexdigest() if hook_track else None,
         "sidecar_sha256": {name: sha256(data).hexdigest() for name, data in sidecars.items()},
     }
+    if l120h_audio:
+        inputs["l120h_audio_sha256"] = {key.decode("ascii"): sha256(clip).hexdigest()
+                                        for key, _, clip in l120h_audio.values()}
     identity = sha256(json.dumps(inputs, sort_keys=True).encode("utf-8")).hexdigest()[:24]
     target = library / identity
 
@@ -197,7 +204,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               preserve_hitches=bool(man), preserve_restraints=bool(man),
               man_lights=man_lights, volvo_lights=bool(volvo), volvo_dash=live_dash,
               drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
-              ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig)
+              ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig,
+              l120h_audio=l120h_audio)
         executable = stage / SHARED_EXE
         if not (by_id or addons):
             model_exe.rename(executable)

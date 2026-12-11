@@ -235,7 +235,7 @@ def install_crane_camera_modes(base, thunk, patch, rel):
 
 
 def install(base, thunk, patch, rel, literal, match_numbered, *,
-            cab_rig=DEFAULT_CAB_RIG, ec950_rig=None, crane_eye=None):
+            cab_rig=DEFAULT_CAB_RIG, ec530_rig=None, ec950_rig=None, crane_eye=None):
     # Normal Win64 calls. The original lookup takes the destination in RCX and
     # the native kind in DL. Each selected record comes from that caller's frame.
     sites = (
@@ -258,6 +258,10 @@ def install(base, thunk, patch, rel, literal, match_numbered, *,
                                cab_rig.eye if camera else cab_rig.seat_trim))
         if camera and crane_eye is not None:
             placements.append(("crane", 20, b"-liebherr-ltm1050", crane_eye))
+        if camera and ec530_rig is not None and ec530_rig.cabin_camera_m is not None:
+            x, y, z = ec530_rig.cabin_camera_m
+            placements.append(("ec530", 25, b"-volvo-ec530el",
+                               (x, y - EX76_CAMERA_PIVOT_Y, z)))
         if ec950_rig is not None:
             if camera:
                 x, y, z = ec950_rig["cameras"]["cabin"]
@@ -275,7 +279,7 @@ def install(base, thunk, patch, rel, literal, match_numbered, *,
         for index, (name, family, suffix, point) in enumerate(placements):
             fallback = f"placement_{index + 1}" if index + 1 < len(placements) else "stock"
             matcher = match_numbered("r9", 8, 0x10, b"runtime-spawn-", suffix,
-                                     f"{name}_digits", "stock")
+                                     f"{name}_digits", fallback)
             value = f"{name}_value"
             copy = (f"movups xmm0, [rip+{value}]\nmovups [rcx], xmm0" if camera else
                     f"movq xmm0, [rip+{value}]\nmovq [rcx], xmm0\n"

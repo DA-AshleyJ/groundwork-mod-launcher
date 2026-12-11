@@ -2,6 +2,8 @@
 
 A tracked excavator for digging, loading and grading. Its Dig Assist panel can hold a cutting grade as you move the stick.
 
+The cab sound layer blends engine load, hydraulic pump demand and slew motor tone continuously with the controls.
+
 The EC530EL model was ported to Groundwork Simulator from the Farming Simulator 25 Volvo EC530EL & EC950EL mod, credited to FS Miner and CYSG. [Original mod on Mod Network](https://mod-network.com/en/fs25-mods/detail/104394/volvo-ec530el-amp-ec950el-v1000)
 
 ![View from the Volvo EC530EL cab in the test yard, showing the Dig Assist readout and the rear camera monitor](../mod-screenshots/volvo-ec530el-cab.jpg)
