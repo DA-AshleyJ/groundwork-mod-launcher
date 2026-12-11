@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -32,6 +33,24 @@ namespace GroundworkLauncher {
         readonly Dictionary<string, bool> sessionSelections = new Dictionary<string, bool>(StringComparer.Ordinal);
         bool updatingSessionPackages;
         Button viewImage;
+
+        static void Soften(Control control, int radius) {
+            control.SizeChanged += delegate {
+                if (control.Width < 2 || control.Height < 2) return;
+                int curve = Math.Min(radius * 2, Math.Min(control.Width, control.Height));
+                using (var path = new GraphicsPath()) {
+                    var bounds = new Rectangle(0, 0, control.Width - 1, control.Height - 1);
+                    path.AddArc(bounds.Left, bounds.Top, curve, curve, 180, 90);
+                    path.AddArc(bounds.Right - curve, bounds.Top, curve, curve, 270, 90);
+                    path.AddArc(bounds.Right - curve, bounds.Bottom - curve, curve, curve, 0, 90);
+                    path.AddArc(bounds.Left, bounds.Bottom - curve, curve, curve, 90, 90);
+                    path.CloseFigure();
+                    var old = control.Region;
+                    control.Region = new Region(path);
+                    if (old != null) old.Dispose();
+                }
+            };
+        }
 
         static TableLayoutPanel Stack(params SizeType[] rows) {
             var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = rows.Length,
@@ -68,6 +87,7 @@ namespace GroundworkLauncher {
                     e.Graphics.DrawLine(line, 6, 26, 30, 26);
                 }
             };
+            Soften(mark, 11);
             var brandText = TextLabel("Groundwork Mod Launcher", 14, Ink, FontStyle.Bold);
             brandText.Margin = new Padding(0, 4, 0, 0);
             brand.Controls.Add(mark);
@@ -111,7 +131,7 @@ namespace GroundworkLauncher {
 
             var rail = Stack(SizeType.AutoSize, SizeType.Percent);
             rail.BackColor = Sidebar;
-            rail.Padding = new Padding(12, 17, 12, 12);
+            rail.Padding = new Padding(12, 20, 12, 12);
             var railTitle = TextLabel("Categories", 10, Fade, FontStyle.Bold);
             railTitle.Margin = new Padding(8, 0, 0, 12);
             rail.Controls.Add(railTitle, 0, 0);
@@ -184,6 +204,7 @@ namespace GroundworkLauncher {
             filters.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 143));
             var searchPanel = new Panel { BackColor = PanelColor, Dock = DockStyle.Fill,
                 Margin = new Padding(0, 4, 10, 4) };
+            Soften(searchPanel, 12);
             var searchLabel = new Label { Text = "Search", Dock = DockStyle.Left, Width = 58,
                 ForeColor = Fade, Padding = new Padding(9, 0, 0, 0),
                 TextAlign = ContentAlignment.MiddleLeft };
@@ -210,6 +231,7 @@ namespace GroundworkLauncher {
             resultCount.Margin = new Padding(0, 0, 0, 8);
             library.Controls.Add(resultCount, 0, 4);
             var librarySurface = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = PanelColor };
+            Soften(librarySurface, 16);
             BuildGrid();
             emptyLibrary = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
                 ForeColor = Fade, BackColor = PanelColor, AccessibleName = "Empty mod library message" };
@@ -224,12 +246,14 @@ namespace GroundworkLauncher {
                 SizeType.AutoSize);
             details.BackColor = PanelColor;
             details.Margin = Padding.Empty;
-            details.Padding = new Padding(13, 12, 13, 11);
+            details.Padding = new Padding(18, 18, 18, 16);
+            Soften(details, 16);
             detailKind = TextLabel("", 9, Fade, FontStyle.Bold);
             detailKind.Margin = new Padding(0, 0, 0, 7);
             details.Controls.Add(detailKind, 0, 0);
             preview = new CoverImage { Dock = DockStyle.Fill,
                 BackColor = BaseColor, Margin = new Padding(0, 0, 0, 7), Cursor = Cursors.Hand };
+            Soften(preview, 10);
             preview.Click += delegate { ShowModImage(); };
             details.Controls.Add(preview, 0, 1);
             detailTitle = TextLabel("", 16, Ink, FontStyle.Bold);
@@ -449,6 +473,7 @@ namespace GroundworkLauncher {
 
             var setup = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize, SizeType.AutoSize);
             setup.BackColor = PanelColor;
+            Soften(setup, 16);
             setup.Padding = new Padding(17, 14, 17, 12);
             setup.Margin = new Padding(0, 0, 9, 0);
             var mapLabel = TextLabel("Map", 12, Ink, FontStyle.Bold);
@@ -460,6 +485,7 @@ namespace GroundworkLauncher {
             setup.Controls.Add(launchTarget, 0, 1);
 
             mapArtwork = new Panel { Dock = DockStyle.Fill, BackColor = BaseColor, Margin = new Padding(0, 0, 0, 13) };
+            Soften(mapArtwork, 16);
             mapArtwork.Paint += PaintWorksiteBackdrop;
             worksiteName = TextLabel("", 19, Ink, FontStyle.Bold);
             worksiteName.Margin = Padding.Empty;
@@ -469,6 +495,7 @@ namespace GroundworkLauncher {
                 worksiteName.MaximumSize = new Size(Math.Max(100, mapArtwork.ClientSize.Width - 32), 0);
             };
             worksiteImage = new CoverImage { Dock = DockStyle.Fill, BackColor = BaseColor, Visible = false };
+            Soften(worksiteImage, 16);
             mapArtwork.Controls.Add(worksiteImage);
             setup.Controls.Add(mapArtwork, 0, 2);
 
@@ -514,6 +541,7 @@ namespace GroundworkLauncher {
             var packages = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize, SizeType.Absolute);
             packages.Padding = new Padding(17, 14, 17, 13);
             packages.BackColor = PanelColor;
+            Soften(packages, 16);
             packages.Margin = new Padding(9, 0, 0, 0);
             var packageHeading = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2,
                 RowCount = 1, Margin = new Padding(0, 0, 0, 9) };
@@ -528,6 +556,7 @@ namespace GroundworkLauncher {
             sessionPackages = new CheckedListBox { CheckOnClick = true, BackColor = BaseColor, ForeColor = Ink,
                 BorderStyle = BorderStyle.None, IntegralHeight = false, HorizontalScrollbar = true, Dock = DockStyle.Fill,
                 Margin = Padding.Empty, AccessibleName = "Session packages. Tick the vehicles and placements to include." };
+            Soften(sessionPackages, 10);
             sessionPackages.ItemCheck += UpdateSessionSelection;
             packages.Controls.Add(sessionPackages, 0, 1);
             var recentTitle = TextLabel("Recent saves", 13, Ink, FontStyle.Bold);

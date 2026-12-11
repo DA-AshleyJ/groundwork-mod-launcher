@@ -883,8 +883,8 @@ namespace GroundworkLauncher {
 
     internal sealed partial class Launcher : Form {
         static readonly Color Ink = Color.FromArgb(238, 240, 243), Fade = Color.FromArgb(174, 184, 196),
-            BaseColor = Color.FromArgb(20, 24, 31), Sidebar = Color.FromArgb(26, 31, 40),
-            PanelColor = Color.FromArgb(32, 39, 50), Line = Color.FromArgb(52, 61, 74),
+            BaseColor = Color.FromArgb(19, 24, 31), Sidebar = Color.FromArgb(25, 32, 41),
+            PanelColor = Color.FromArgb(34, 42, 53), Line = Color.FromArgb(47, 57, 70),
             Selection = Color.FromArgb(60, 70, 84),
             Gold = Color.FromArgb(252, 188, 76), Green = Color.FromArgb(140, 222, 177);
         readonly Store store;
@@ -934,6 +934,8 @@ namespace GroundworkLauncher {
                 Font = new Font("Segoe UI Semibold", 10f), Margin = new Padding(0, 0, 8, 0) };
             b.MinimumSize = new Size(0, 31);
             b.FlatAppearance.BorderSize = 0;
+            b.Cursor = Cursors.Hand;
+            Soften(b, 11);
             b.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(255, 213, 135) : Selection;
             return b;
         }

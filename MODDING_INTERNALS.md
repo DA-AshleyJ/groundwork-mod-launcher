@@ -124,10 +124,14 @@ All ten Preview 25 catalogue IDs were matched to unchanged local fixtures by the
 | MAN TGS Hooklift | Pass in both launchers | Combined fleet, PTO and hooklift emulation pass | Not run |
 | UK Aggregate Tipper | Pass in both launchers | Combined fleet, trailer offer and PTO emulation pass; copied save receipt reload pass | Not run |
 | Groundwork PTO | Pass in both launchers | Dependency order and protected removal pass | Not run |
-| Groundwork Control Dial | Pass in both launchers | Packaged builder generated a private 223,732,736-byte executable | Not run |
+| Groundwork Control Dial | Pass in both launchers | Packaged launcher prepared a private 223,732,736-byte executable through `Store.PrepareControlDial` at a 122-character path | Not run |
 | Blackridge Quarry | Pass in both launchers | Refactor Store prepared a private map runtime | Not run |
 | High Fell Quarries v7 | Pass in both launchers | Refactor Store prepared a private map runtime | Not run |
 
-The full Control Dial `Store.PrepareControlDial` acceptance call failed because its deeply nested Windows QA path exceeded the legacy path limit. The direct packaged builder completed with a short output path. This leaves the Store route unverified for that fixture. An existing 0.1.4.8 compatibility path and matching executable hash were found, but no private 0.1.4.8 launch or behaviour test was performed. Multiplayer remains limited to the launcher's existing beta route and was not exercised.
+The first Control Dial `Store.PrepareControlDial` acceptance call failed because its deeply nested Windows QA path exceeded the legacy path limit. A focused retry used a fresh short disposable root and isolated settings, package-key, save and runtime paths. The packaged launcher imported the unchanged fixture and prepared a private 223,732,736-byte executable at a 122-character path. The game was not started. Long Windows paths remain a route limitation. An existing 0.1.4.8 compatibility path and matching executable hash were found, but no private 0.1.4.8 launch or behaviour test was performed. Multiplayer remains limited to the launcher's existing beta route and was not exercised.
 
 The acceptance run discovered no new duplication suitable for a small safe install refactor. `Store.Import` and `ArchiveMod` already share package inspection and the Mods directory checks, while `GitHubCatalogue.InstallOrder` owns the download dependency traversal. This pass made no further source changes. A crane launcher and a shared game instance were active during the checks. The acceptance run used only copied game input, temporary profiles and a private runtime library.
+
+### Launcher appearance follow-up
+
+The WinForms launcher retains its dark industrial palette and existing navigation. The later appearance pass softens the background colours and rounds the action buttons, category controls, search surround, library and detail surfaces, image previews, session setup and package cards. The Play to Mods to Refresh interaction, busy state, persisted library and invalid window size feedback passed after the style changes. A private Windows build succeeded. The launcher was not installed or shown over the active crane game for visual sign-off.
