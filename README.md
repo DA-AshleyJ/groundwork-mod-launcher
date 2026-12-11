@@ -39,7 +39,7 @@ The bundled Vehicle Runtime Builder can protect a vehicle or runtime add-on. Run
 
 ## Runtime support
 
-The current launcher prepares a version-specific runtime for modded sessions. Installing a package into `Mods` does not make the untouched Steam executable register new machines. See [stock-game mod loader requirements](docs/STOCK_GAME_MOD_API.md) for the game-side interface needed to remove those private builds.
+The current launcher prepares a version-specific runtime for modded sessions. Installing a package into `Mods` does not make the untouched Steam executable register new machines. The future goal is a built-in Groundwork Mods screen with no external launcher. See [native mod support requirements](docs/STOCK_GAME_MOD_API.md) for the game-side work needed to retire private builds and the launcher.
 
 - Steam 0.1.4.10 supports the MAN Hooklift, Volvo L120H and UK Aggregate Tipper independently or together. The UK trailer uses the Groundwork PTO package. The MAN uses the launcher's shared PTO runtime. Groundwork Control Dial remains optional. The launcher stages the dealer entries and runtime files for the selected mods. On Steam 0.1.4.8 the launcher supports the existing shared vehicle selection and optional private live-display template for `volvo-full-dash` packages.
 - The Volvo EC530EL package uses Steam 0.1.4.10. Import its `.gwsvehicle` file under **Vehicles** and buy it at the dealer. Its mirrors and rear screen use simplified scenery at the active worksite's authored placements.
