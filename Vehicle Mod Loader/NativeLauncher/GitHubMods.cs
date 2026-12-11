@@ -35,12 +35,15 @@ namespace GroundworkLauncher {
             if (IsDisposed) return;
             checkUpdates.Text = "Check for updates";
             pendingLauncher.Visible = launcherUpdate != null;
+            pendingLauncher.Text = launcherUpdate == null ? "Update launcher" :
+                "Update launcher to " + launcherUpdate.Tag.Replace("launcher-preview-", "Preview ");
             checkUpdates.Enabled = true;
             if (manual) {
                 if (!launcherChecked || !modsChecked) footer.Text = "Could not complete the GitHub update check. Try again.";
-                else if (launcherUpdate != null) footer.Text = "A launcher update is ready.";
+                else if (launcherUpdate != null) footer.Text = "Launcher Preview " + GitHubCatalogue.LauncherPreview +
+                    ": update to " + launcherUpdate.Tag.Replace("launcher-preview-", "Preview ") + " is ready.";
                 else footer.Text = updates == 0 ? (Installation.CranePreview
-                    ? "Your installed GitHub mods are current." : "Your launcher and installed mods are current.")
+                    ? "Your installed GitHub mods are current." : "Launcher Preview " + GitHubCatalogue.LauncherPreview + " and installed mods are current.")
                     : updates + (updates == 1 ? " mod update available in GitHub mods." : " mod updates available in GitHub mods.");
             }
         }
@@ -91,15 +94,20 @@ namespace GroundworkLauncher {
         void BrowseGitHubMods() {
             if (busy) return;
             using (var dialog = new Form { Text = "GitHub mods", StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(720, 440), MinimumSize = new Size(650, 360),
+                ClientSize = new Size(760, 580), MinimumSize = new Size(650, 440),
                 Padding = new Padding(18), BackColor = Sidebar, ForeColor = Ink, MinimizeBox = false }) {
-                var layout = Stack(SizeType.Percent, SizeType.AutoSize, SizeType.AutoSize);
+                var layout = Stack(SizeType.Percent, SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize);
                 var packages = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
                     MultiSelect = false, HideSelection = false, BackColor = PanelColor, ForeColor = Ink,
                     Font = new Font("Segoe UI", 10f), AccessibleName = "GitHub mod catalogue" };
-                packages.Columns.Add("Mod", 270);
-                packages.Columns.Add("Category", 134);
+                packages.Columns.Add("Mod", 250);
+                packages.Columns.Add("Version", 104);
+                packages.Columns.Add("Category", 120);
                 packages.Columns.Add("Status", 136);
+                var details = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true,
+                    ScrollBars = ScrollBars.Vertical, Font = new Font("Segoe UI", 9.5f),
+                    BackColor = PanelColor, ForeColor = Ink, Height = 150,
+                    AccessibleName = "Selected mod release notes and commit history" };
                 var status = TextLabel("", 9, Fade);
                 status.Margin = new Padding(0, 9, 0, 9);
                 var buttons = Inline();
@@ -110,8 +118,9 @@ namespace GroundworkLauncher {
                 var close = Action("Close");
                 buttons.Controls.AddRange(new Control[] { updateAll, install, remove, refresh, close });
                 layout.Controls.Add(FramedList(packages), 0, 0);
-                layout.Controls.Add(status, 0, 1);
-                layout.Controls.Add(buttons, 0, 2);
+                layout.Controls.Add(details, 0, 1);
+                layout.Controls.Add(status, 0, 2);
+                layout.Controls.Add(buttons, 0, 3);
                 dialog.Controls.Add(layout);
                 close.Click += delegate { dialog.Close(); };
                 dialog.CancelButton = close;
@@ -120,8 +129,28 @@ namespace GroundworkLauncher {
                 bool working = false;
                 Func<GitHubPackage> selected = () => packages.SelectedItems.Count == 0 ? null :
                     (GitHubPackage)packages.SelectedItems[0].Tag;
+                Action showDetails = () => {
+                    var package = selected();
+                    if (package == null) { details.Text = ""; return; }
+                    var text = new System.Text.StringBuilder();
+                    text.AppendLine(package.Name + " - " + package.DisplayVersion);
+                    if (!string.IsNullOrWhiteSpace(package.Notes)) {
+                        text.AppendLine();
+                        text.AppendLine(package.Notes);
+                    }
+                    if (package.History != null && package.History.Length > 0) {
+                        text.AppendLine();
+                        text.AppendLine("Commit history:");
+                        foreach (var entry in package.History)
+                            text.AppendLine((entry.Date ?? "") + "  " + (entry.Commit ?? "") + "  " + (entry.Subject ?? ""));
+                    }
+                    details.Text = text.ToString();
+                    details.SelectionStart = 0;
+                    details.ScrollToCaret();
+                };
                 Action buttonsState = () => {
                     var package = selected();
+                    showDetails();
                     var installed = InstalledPackage(package);
                     install.Text = installed == null ? "Install" : "Update";
                     install.Enabled = !working && package != null && catalogue.InstallOrder(package)
@@ -143,7 +172,7 @@ namespace GroundworkLauncher {
                                 !Store.MatchesRelease(current, entry) ? "Update available" :
                                 catalogue.InstallOrder(entry).Any(dependency => InstalledPackage(dependency) == null) ? "Needs a dependency" :
                                 current.Enabled ? "Installed" : "Installed · disabled";
-                            var row = new ListViewItem(new[] { entry.Name, entry.Category, state }) { Tag = entry };
+                            var row = new ListViewItem(new[] { entry.Name, entry.DisplayVersion, entry.Category, state }) { Tag = entry };
                             packages.Items.Add(row);
                             if (previous != null && previous.Key == entry.Key) row.Selected = true;
                         }
