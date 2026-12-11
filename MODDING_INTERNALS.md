@@ -110,3 +110,24 @@ Run Steam01410/tests/verify_excavator_packages.py with a directory containing bo
 A seven-package private runtime containing both excavators, L120H, Scania, MAN, UK tipper and PTO passed dealer preview lookup, purchase dispatch, separate excavator delivery and ownership, trailer delivery and ownership, PTO phase and hooklift emulation. Both excavators also passed their individual dealer tests. These tests stop before game startup. A separate crane launcher and game were running, so real driving, device bindings, audio, terrain interaction, multiplayer and in-game save reload remain outstanding.
 
 For a source comparison immediately before this compatibility change, create a fresh detached worktree at 0190902. That revision reproduces the reader rejection. For play, the previously installed launcher and its matching runtime remain the fallback. This verification did not install a launcher, publish an update or open a live save.
+
+### Final catalogue and launcher acceptance
+
+All ten Preview 25 catalogue IDs were matched to unchanged local fixtures by their published package SHA-256 or logical content SHA-256. The two protected add-ons use sealed envelopes. In an isolated launcher home with a temporary game folder, both the rebuilt Preview 25 and refactor launcher imported each of the ten fixtures byte for byte, saved the selection, and loaded all ten entries with a fresh Store. `GitHubCatalogue.InstallOrder` placed Groundwork PTO before MAN and UK tipper. The same Store rejected an invalid package, blocked removal of PTO while dependants were enabled, archived PTO after they were disabled, then reimported it and reloaded all ten entries. This exercises package installation into the temporary Mods folder and the non-destructive removal path. Permanent deletion, download and update remain untested. The test fixtures were local copies. It did not contact GitHub.
+
+| Catalogue entry | Package acceptance | Private runtime or adapter check | In-game check |
+|---|---|---|---|
+| Volvo L120H | Pass in both launchers | 0.1.4.10 build and warm reuse pass; fleet regression pass | Not run |
+| Volvo EC530EL | Pass in both launchers | Individual and combined build, dealer emulation pass | Not run |
+| Volvo EC950EL | Pass in both launchers | Individual and combined build, dealer emulation, rig linkage and grade/stick adapter checks pass | Not run |
+| Scania G500 XT 6x4 | Pass in both launchers | Combined fleet build and wheelbase fixture pass | Not run |
+| MAN TGS Hooklift | Pass in both launchers | Combined fleet, PTO and hooklift emulation pass | Not run |
+| UK Aggregate Tipper | Pass in both launchers | Combined fleet, trailer offer and PTO emulation pass; copied save receipt reload pass | Not run |
+| Groundwork PTO | Pass in both launchers | Dependency order and protected removal pass | Not run |
+| Groundwork Control Dial | Pass in both launchers | Packaged builder generated a private 223,732,736-byte executable | Not run |
+| Blackridge Quarry | Pass in both launchers | Refactor Store prepared a private map runtime | Not run |
+| High Fell Quarries v7 | Pass in both launchers | Refactor Store prepared a private map runtime | Not run |
+
+The full Control Dial `Store.PrepareControlDial` acceptance call failed because its deeply nested Windows QA path exceeded the legacy path limit. The direct packaged builder completed with a short output path. This leaves the Store route unverified for that fixture. An existing 0.1.4.8 compatibility path and matching executable hash were found, but no private 0.1.4.8 launch or behaviour test was performed. Multiplayer remains limited to the launcher's existing beta route and was not exercised.
+
+The acceptance run discovered no new duplication suitable for a small safe install refactor. `Store.Import` and `ArchiveMod` already share package inspection and the Mods directory checks, while `GitHubCatalogue.InstallOrder` owns the download dependency traversal. This pass made no further source changes. A crane launcher and a shared game instance were active during the checks. The acceptance run used only copied game input, temporary profiles and a private runtime library.
