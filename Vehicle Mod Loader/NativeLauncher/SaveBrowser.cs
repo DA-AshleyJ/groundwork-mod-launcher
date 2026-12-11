@@ -43,6 +43,12 @@ namespace GroundworkLauncher {
             return ResolveSaveProfile(source,steam01410,stagedMap,map,placements,vehicles);
         }
 
+        string SteamFleetProfile(IEnumerable<Mod> vehicles) {
+            var args = new List<string> {"--project", Project, "--save-profile-only", "--steam-01410-fleet-profile", "--"};
+            args.AddRange(vehicles.Select(mod => mod.Id));
+            return Installation.SaveProfile(CallBuilder(args.ToArray()));
+        }
+
         private string ResolveSaveProfile(string source, bool steam01410, bool stagedMap, Mod map,
                 List<Mod> placements, List<Mod> vehicles, bool previousMap = false) {
             string profile = null;
@@ -55,13 +61,8 @@ namespace GroundworkLauncher {
                 profile = MapSaveProfile(stock, selected, overlays, vehicles, steam01410, previousMap);
             }
             if (vehicles.Count == 0) return profile ?? "groundwork-simulator";
+            if (steam01410) return profile ?? SteamFleetProfile(vehicles);
             var args = new List<string> {"--project", Project, "--save-profile-only"};
-            if (steam01410) {
-                if (profile != null) return profile;
-                args.AddRange(new[] {"--steam-01410-fleet-profile", "--"});
-                args.AddRange(vehicles.Select(mod => mod.Id));
-                return CallBuilder(args.ToArray());
-            }
             if (profile != null) args.AddRange(new[] {"--profile", profile});
             if (vehicles.Any(mod => mod.RuntimeRole == "aggregate-tipper")) args.Add("--has-tipper");
             if (vehicles.Any(mod => mod.RuntimeRole == "man-hooklift")) args.Add("--has-man");
@@ -588,6 +589,32 @@ namespace GroundworkLauncher {
             using (var dialog = new Form { Text = "Copy a save without a mod", StartPosition = FormStartPosition.CenterParent,
                 ClientSize = new Size(475, 248), Padding = new Padding(16), BackColor = Sidebar, ForeColor = Ink,
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
+                var layout = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
+                var detail = TextLabel("Choose a vehicle mod to remove from the copy. The launcher keeps your original save.", 10, Ink);
+                detail.MaximumSize = new Size(438,0);
+                var list = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
+                    DisplayMember = "Name", AccessibleName = "Vehicle mod to remove" };
+                list.Items.AddRange(removable.Cast<object>().ToArray());
+                list.SelectedIndex = 0;
+                var actions = Inline();
+                var cancel = Action("Cancel");
+                var copy = Action("Create copy", true);
+                cancel.DialogResult = DialogResult.Cancel;
+                copy.DialogResult = DialogResult.OK;
+                actions.Controls.AddRange(new Control[] {copy,cancel});
+                layout.Controls.Add(detail,0,0);
+                layout.Controls.Add(list,0,1);
+                layout.Controls.Add(actions,0,2);
+                dialog.Controls.Add(layout);
+                dialog.CancelButton = cancel;
+                return dialog.ShowDialog(owner) == DialogResult.OK ? list.SelectedItem as Mod : null;
+            }
+        }
+
+        void ShowSaveSlots(string worksite, List<SaveSummary> saves, LauncherSelector selector) {
+            using (var dialog = new Form { Text = "Saves · " + worksite, StartPosition = FormStartPosition.CenterParent,
+                ClientSize = new Size(790, 458), MinimumSize = new Size(665, 380), Padding = new Padding(18),
+                BackColor = Sidebar, ForeColor = Ink, MinimizeBox = false }) {
                 var layout = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
                 var detail = TextLabel("Choose a vehicle mod to remove from the copy. The launcher keeps your original save.", 10, Ink);
                 detail.MaximumSize = new Size(438,0);

@@ -143,7 +143,99 @@ def fleet_record(world, index):
     """
 
 
-def install(base, thunk, patch, rel, literal, match_numbered, *, cab_rig=DEFAULT_CAB_RIG, ec950_rig=None):
+CRANE_CAMERA_MODE_SITES = (
+    # Each site selects either the DR-64's two-view mode table or the
+    # three-view table that also includes Cabin. Cover live cycling and the
+    # paths that save or restore the selected view when switching machines.
+    (0x7391CA5, "80bc101606000014750d", "rax+rdx", 0x7391CBC),
+    (0x7393DF6, "4280bc0216060000140f8530010000", "rdx+r8", 0x7393F35),
+    (0x7395769, "4280bc021606000014751e", "rdx+r8", 0x7395792),
+    (0x73957F9, "4380bc081606000014750f", "r8+r9", 0x7395813),
+    (0x73A4047, "4180bc081606000014753a", "r8+rcx", 0x73A408C),
+    (0x73A5CA7, "4180b916060000147516", "r9", 0x73A5CC7),
+    (0x757E428, "4280bc0a16060000140f85a5000000", "rdx+r9", 0x757E4DC),
+    (0x757E472, "4280bc021606000014750f", "rdx+r8", 0x757E48C),
+    (0x757E704, "4280bc0a1606000014750f", "rdx+r9", 0x757E71E),
+    (0x758012B, "4280bc0216060000140f859e000000", "rdx+r8", 0x75801D8),
+    (0x75E7344, "80bdf805000014750f", "rax", 0x75E735C),
+    (0x75E7AC4, "4280bc021606000014750f", "rdx+r8", 0x75E7ADE),
+    (0x75E8653, "4280bc0a1606000014750f", "rdx+r9", 0x75E866D),
+    (0x7627B2E, "80bc021606000014750d", "rdx+rax", 0x7627B45),
+)
+CRANE_CAMERA_MODE_WRITE_SITES = (0x757E4A9, 0x75801FA)
+
+
+def _camera_crane_identity(record):
+    # These sites live inside native functions, where only R10/R11 are
+    # disposable. Scan the numbered ID forwards without a third register.
+    prefix, suffix = b"runtime-spawn-", b"-liebherr-ltm1050"
+    fixed = len(prefix) + len(suffix)
+    checks = [
+        "\n".join(f"cmp byte ptr [r11+{i}], {byte}\njne stock"
+                  for i, byte in enumerate(text))
+        for text in (prefix, suffix)
+    ]
+    return f"""
+        mov r10, qword ptr [{record}+0x10]
+        sub r10, {fixed}
+        cmp r10, 1
+        jb stock
+        cmp r10, 20
+        ja stock
+        mov r11, qword ptr [{record}+8]
+        test r11, r11
+        jz stock
+        {checks[0]}
+        add r11, {len(prefix)}
+    digits:
+        cmp byte ptr [r11], '0'
+        jb stock
+        cmp byte ptr [r11], '9'
+        ja stock
+        inc r11
+        dec r10
+        jnz digits
+        {checks[1]}
+    """
+
+
+def install_crane_camera_modes(base, thunk, patch, rel):
+    entries = {}
+    for site, signature, record, full_modes in CRANE_CAMERA_MODE_SITES:
+        expected = bytes.fromhex(signature)
+        drill_modes = site + len(expected)
+        code = f"""
+            cmp byte ptr [{record}+0x616], 20
+            jne {base + full_modes}
+            {_camera_crane_identity(record)}
+            jmp {base + full_modes}
+        stock:
+            jmp {base + drill_modes}
+        """
+        address = thunk(code, hook_inside=site)
+        patch(site, expected, rel(b"\xe9", site, address).ljust(len(expected), b"\x90"))
+        entries[f"crane-camera-modes-{site:x}"] = address
+    for site in CRANE_CAMERA_MODE_WRITE_SITES:
+        expected = bytes.fromhex("80b816060000140f45ca")
+        # The stock comparison and conditional move discard Cabin again
+        # when remembering a just-selected mode for this specific machine.
+        code = f"""
+            cmp byte ptr [rax+0x616], 20
+            jne remember_mode
+            {_camera_crane_identity("rax")}
+        remember_mode:
+            mov ecx, edx
+        stock:
+            jmp {base + site + len(expected)}
+        """
+        address = thunk(code, hook_inside=site)
+        patch(site, expected, rel(b"\xe9", site, address).ljust(len(expected), b"\x90"))
+        entries[f"crane-camera-mode-write-{site:x}"] = address
+    return entries
+
+
+def install(base, thunk, patch, rel, literal, match_numbered, *,
+            cab_rig=DEFAULT_CAB_RIG, ec950_rig=None, crane_eye=None):
     # Normal Win64 calls. The original lookup takes the destination in RCX and
     # the native kind in DL. Each selected record comes from that caller's frame.
     sites = (
@@ -156,12 +248,16 @@ def install(base, thunk, patch, rel, literal, match_numbered, *, cab_rig=DEFAULT
          fleet_record("rsi", "[rsi+0x3178]"), ""),
     )
     entries = {}
+    if crane_eye is not None:
+        entries.update(install_crane_camera_modes(base, thunk, patch, rel))
     for site, signature, lookup, select, destination in sites:
         camera = lookup == CAMERA
         placements = []
         if cab_rig is not None:
             placements.append(("scania", 18, b"-scania-xt-6x4",
                                cab_rig.eye if camera else cab_rig.seat_trim))
+        if camera and crane_eye is not None:
+            placements.append(("crane", 20, b"-liebherr-ltm1050", crane_eye))
         if ec950_rig is not None:
             if camera:
                 x, y, z = ec950_rig["cameras"]["cabin"]

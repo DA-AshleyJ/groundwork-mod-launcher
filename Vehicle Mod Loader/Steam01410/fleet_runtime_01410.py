@@ -11,12 +11,13 @@ from tempfile import TemporaryDirectory
 from assemble_qa import assemble
 from stock_rigs import STOCK
 from build_playthrough_models import build, check_glb, fleet_payloads, unpack_model
+from crane_panel_runtime_01410 import DLL as CRANE_PANEL_DLL
 from drawbar_motion_01410 import checked_track
 from runtime.steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_profile
 from volvo_dash_01410 import ART
 from EC530EL.runtime_live import DLL as EXCAVATOR_DLL
 from vehicle_man import MAN, carrier_hook_motion, drawbar_assets
-from vehicle_package import EC530EL_ID, EC950EL_ID
+from vehicle_package import CRANE_ID, EC530EL_ID, EC950EL_ID
 from vehicle_tipper import DIAL, PTO, TIPPER, TIPPER_RIG_MEMBER, validate_cargo_pair
 
 UK_TIPPER_FILES = ("tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll")
@@ -60,12 +61,13 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
             replacements[asset] = check_glb(vehicle.model)
         else:
             by_id[vehicle.mod_id] = vehicle
-    if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID}:
+    if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     volvo = by_id.get("volvo-l120h")
     scania = by_id.get("scania-xt-6x4")
     ec530el = by_id.get(EC530EL_ID)
     ec950el = by_id.get(EC950EL_ID)
+    crane = by_id.get(CRANE_ID)
     man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
     if not (man or tipper or vehicles):
         raise ValueError("Choose a vehicle or trailer that uses Groundwork PTO.")
@@ -87,6 +89,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         (("GroundworkPTO.dll",) if man or tipper else ())
         + (MAN_FILES if man else ()) + (UK_TIPPER_FILES if tipper else ())
         + ((EXCAVATOR_DLL,) if excavator_display else ())
+        + ((CRANE_PANEL_DLL,) if crane else ())
     )
     if any(not (resources / name).is_file() for name in native_files):
         raise ValueError("The launcher needs its Steam 0.1.4.10 native runtime files.")
@@ -126,6 +129,15 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         sidecars["assets/rigs/scania-xt-6x4.rig.ron"] = scania.rig
         scania_cab_rig = read_cab_rig(scania.rig)
         sidecars.update(scania_cab_placements(stock, scania_cab_rig))
+    if crane:
+        if not crane.rig:
+            raise ValueError("The Liebherr LTM 1050 package requires its crane rig.")
+        from crane_rig_01410 import RIG_ASSET, rig_ron
+
+        crane_rig = rig_ron(json.loads(crane.rig))
+        sidecars[CRANE_PANEL_DLL] = (resources / CRANE_PANEL_DLL).read_bytes()
+        sidecars[RIG_ASSET] = crane_rig
+        sidecars["assets/rigs/dr-64.rig.ron"] = crane_rig
     if man or tipper:
         sidecars["GroundworkPTO.dll"] = (resources / "GroundworkPTO.dll").read_bytes()
     if tipper:
@@ -169,7 +181,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
-        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el,
+        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane,
         drawbar_art=drawbar.art if drawbar else None,
     )
     # Stock asset keys already exist in the native index. The existing decoder
@@ -195,7 +207,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
                      legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                      hook_track=hook_track,
                      custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
-                     ec530el=bool(ec530el), ec950el=bool(ec950el), uk_tipper=bool(tipper),
+                     ec530el=bool(ec530el), ec950el=bool(ec950el), crane=bool(crane), uk_tipper=bool(tipper),
                      tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
                      consume_source=True)
         for name in REQUIRED_FILES:

@@ -14,6 +14,7 @@ RADIAL_DLL = "GroundworkTipperRadialPto"
 WORLDFRAME = 0x6cc8
 TRAILER_LAST = 0x40
 RPM_DRIVER = 0x48
+CRANE_RPM_FLOOR = 0x50
 STATE_RUNTIME_SIZE = 0x50
 UK_AXIS = 0x194  # Engine block input, followed by the sampled driver pointer.
 
@@ -30,7 +31,7 @@ RPM_SITES = (
     (0x48A9776,"f3440f10beb0030000","rsi","xmm15","movss xmm15,dword ptr [rsi+0x3b0]",8),
 )
 
-def install_pto_ui_rpm(machine,jump,*,state,phase_data,gameplay_view):
+def install_pto_ui(machine,jump,*,gameplay_view):
     for site,signature,blocked,replay in UI_GATE:
         route=machine(f"""
             push r11
@@ -51,16 +52,41 @@ def install_pto_ui_rpm(machine,jump,*,state,phase_data,gameplay_view):
         jmp {BASE+JOURNAL_SITE+len(bytes.fromhex(JOURNAL_ORIGINAL))}
     """,{"view":gameplay_view},JOURNAL_SITE,extra_stack=(2,8))
     jump(JOURNAL_SITE,JOURNAL_ORIGINAL,route)
+
+
+def install_pto_rpm(machine, jump, *, state=None, phase_data=None, crane_state=None):
+    """Use the native RPM reads for the active PTO-equipped record."""
     for site,signature,driver,xmm,replay,output in RPM_SITES:
+        ordinary = crane = ""
+        refs = {}
+        if state is not None:
+            refs.update(equipment=state, engine=phase_data+0x180)
+            ordinary = f"""
+                lea r11,[rip+equipment]
+                cmp qword ptr [r11+{RPM_DRIVER}],{driver}
+                jne next_crane
+                lea r11,[rip+engine]
+                jmp have_engine
+            """
+        if crane_state is not None:
+            refs["crane_equipment"] = crane_state
+            crane = f"""
+                lea r11,[rip+crane_equipment]
+                cmp qword ptr [r11+{RPM_DRIVER}],{driver}
+                jne finish
+                add r11,{CRANE_RPM_FLOOR}
+                jmp have_engine
+            """
         route=machine(f"""
             {replay}
             pushfq
             push rax
             push r11
-            lea r11,[rip+equipment]
-            cmp qword ptr [r11+{RPM_DRIVER}],{driver}
-            jne finish
-            lea r11,[rip+engine]
+            {ordinary}
+        next_crane:
+            {crane}
+            jmp finish
+        have_engine:
             cmp byte ptr [{driver}+0x607],1
             jne record
             mov eax,dword ptr [{driver}+0x5b4]
@@ -82,13 +108,13 @@ def install_pto_ui_rpm(machine,jump,*,state,phase_data,gameplay_view):
             pop rax
             popfq
             jmp {BASE+site+len(bytes.fromhex(signature))}
-        """,{"equipment":state,"engine":phase_data+0x180},site,extra_stack=(len(bytes.fromhex(signature))+4,24))
+        """,refs,site,extra_stack=(len(bytes.fromhex(signature))+4,24))
         jump(site,signature,route)
 
 def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_view,imports,
                                drawbar=False,allow_legacy_drawbar=False,man_pto=False,
                                man_drawbar_pto=False,truck_hook_track=None,read=None,append=None,
-                               uk_tipper=True):
+                               uk_tipper=True,install_rpm=True):
     # This comparison runs immediately after the verified solver and cargo
     # wrappers. Its own flags are recreated when native execution resumes.
     required = (PHASE_DLL,RADIAL_DLL)
@@ -372,4 +398,6 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         "equipment":state,"identity_state":state,"wheel_state":state,"gameplay":gameplay_view,
     }|uk_refs|drawbar_refs|man_refs,TICK_SITE,extra_stack=(7,stack_size))
     jump(TICK_SITE,TICK_ORIGINAL,route)
-    install_pto_ui_rpm(machine,jump,state=state,phase_data=phase_data,gameplay_view=gameplay_view)
+    install_pto_ui(machine,jump,gameplay_view=gameplay_view)
+    if install_rpm:
+        install_pto_rpm(machine,jump,state=state,phase_data=phase_data)

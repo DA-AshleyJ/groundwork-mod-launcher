@@ -16,7 +16,9 @@ namespace GroundworkLauncher {
             if (!checkUpdates.Enabled) return;
             checkUpdates.Enabled = false;
             if (manual) footer.Text = "Checking GitHub for updates…";
-            var release = Task.Run(() => GitHubCatalogue.ReadLauncherUpdate());
+            var release = Installation.CranePreview
+                ? Task.FromResult<GitHubLauncherUpdate>(null)
+                : Task.Run(() => GitHubCatalogue.ReadLauncherUpdate());
             var catalogue = Task.Run(() => GitHubCatalogue.Read());
             bool launcherChecked = false, modsChecked = false;
             int updates = 0;
@@ -37,7 +39,8 @@ namespace GroundworkLauncher {
             if (manual) {
                 if (!launcherChecked || !modsChecked) footer.Text = "Could not complete the GitHub update check. Try again.";
                 else if (launcherUpdate != null) footer.Text = "A launcher update is ready.";
-                else footer.Text = updates == 0 ? "Your launcher and installed mods are current."
+                else footer.Text = updates == 0 ? (Installation.CranePreview
+                    ? "Your installed GitHub mods are current." : "Your launcher and installed mods are current.")
                     : updates + (updates == 1 ? " mod update available in GitHub mods." : " mod updates available in GitHub mods.");
             }
         }

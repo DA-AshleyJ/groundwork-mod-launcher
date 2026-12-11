@@ -10,7 +10,7 @@ from unicorn.x86_const import (
     UC_X86_REG_R8 as R8, UC_X86_REG_R9 as R9, UC_X86_REG_R12 as R12, UC_X86_REG_R14 as R14,
     UC_X86_REG_RSP as RSP,
 )
-from dealer_catalogue_01410 import BASE, EC530EL_ID, EC950EL_ID, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
+from dealer_catalogue_01410 import BASE, CRANE_ID, EC530EL_ID, EC950EL_ID, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
 
 EXCAVATORS = (EC530EL_ID, EC950EL_ID)
 
@@ -307,10 +307,24 @@ def verify_owned_fleet_labels(stock):
             assert leaf_cstring(cpu, R8, R9) == offer.title, (hex(site), offer.kind)
         cpu, _ = run(site, [BASE + following], {RAX: 0, RBP: frame})
         assert leaf_cstring(cpu, R8, R9) == b"PLATFORM"
-    print("Both Owned Fleet lookups name five machines and four trailers; stock fallbacks pass")
+    print("Both Owned Fleet lookups name six machines and four trailers; stock fallbacks pass")
 
 
-if __name__ == '__main__' and sys.argv[2:3] == ['--owned-fleet']:
+def verify_crane_labels(stock):
+    offer = next(item for item in OFFERS if item.numbered_slug == CRANE_ID)
+    cpu, _ = run(0x4C80DF8, [returned], {RDX: offer.kind})
+    category, length = unpack("<QQ", image.get_data(cpu.reg_read(RAX) - BASE, 16))
+    assert image.get_data(category - BASE, length) == b"Mobile Crane"
+    for site, following in ((0x4C8FE00, 0x4C90080), (0x4C90CDE, 0x4C90F20)):
+        cpu, _ = run(site, [BASE + following], {RAX: offer.kind, RBP: frame})
+        assert leaf_cstring(cpu, R8, R9) == offer.title
+    print("Crane category and both Owned Fleet names pass")
+
+
+if __name__ == '__main__' and sys.argv[2:3] == ['--crane-labels']:
+    with pefile.PE(sys.argv[3], fast_load=True) as stock:
+        verify_crane_labels(stock)
+elif __name__ == '__main__' and sys.argv[2:3] == ['--owned-fleet']:
     with pefile.PE(sys.argv[3], fast_load=True) as stock:
         verify_owned_fleet_labels(stock)
 elif __name__ == '__main__' and '--ec530el-only' in sys.argv[2:]:

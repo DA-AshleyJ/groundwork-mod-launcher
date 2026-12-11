@@ -30,17 +30,32 @@ MODEL_PATH = "model.glb"
 THUMBNAIL_PATH = "thumbnail.png"
 RIG_PATH = "tractor.rig.ron"
 EXCAVATOR_RIG_PATH = "excavator.rig.json"
+CRANE_RIG_PATH = "crane.rig.json"
 MAX_RIG = 64 * 1024
 MAX_THUMBNAIL = 2_000_000
 EC530EL_ID = "volvo-ec530el"
 EC950EL_ID = "volvo-ec950el"
+CRANE_ID = "liebherr-ltm1050"
+CRANE_RUNTIME = "dr64-crane"
 EC530EL_RUNTIME = "ex76-excavator"
 EX76_IDS = frozenset((EC530EL_ID, EC950EL_ID))
-RUNTIMES = frozenset((*STOCK, "wl19", "volvo-full-dash", "tt64-tractor", EC530EL_RUNTIME))
+RUNTIMES = frozenset((*STOCK, "wl19", "volvo-full-dash", "tt64-tractor", EC530EL_RUNTIME, CRANE_RUNTIME))
 WL19_PARTS = ("wheel_4", "door", "wheel_2", "front", "a2", "p2", "p1", "a1", "h2", "h3",
               "wheel_1", "body", "ground", "wheel_3")
 EX76_PARTS = frozenset(("a1", "a2", "a3", "body", "cabin", "chassis", "door", "h1", "h2", "p1", "p2", "p3",
                        "track_1", "track_2", *(f"ex-76_wheel_{i}" for i in range(4))))
+DR64_PARTS = frozenset((
+    "US_Drill_Truck_Chassis",
+    "US_Drill_Truck_Wheels_L1", "US_Drill_Truck_Wheels_R1",
+    "US_Drill_Truck_Wheels_L2", "US_Drill_Truck_Wheels_R2",
+    "US_Drill_Truck_Wheels_L3", "US_Drill_Truck_Wheels_R3",
+    "Drill_Rig_Deck", "Drill_Rig_Mast_Pivot", "Drill_Rig_Mast",
+    "Drill_Rig_Feed_Chain_Down", "Drill_Rig_Feed_Chain_Return", "Drill_Rig_Feed_Chain_Upper_Wrap",
+    "Drill_Rig_Rotary_Head", "Drill_Rig_Drill_Shaft", "US_Drill_Truck_Authored_Drill_Pipe",
+    "Drill_Rig_Drill_Bit",
+    "Drill_Rig_Foot_FL", "Drill_Rig_Foot_FR", "Drill_Rig_Foot_RL", "Drill_Rig_Foot_RR",
+    "Drill_Rig_Ram_FL", "Drill_Rig_Ram_FR", "Drill_Rig_Ram_RL", "Drill_Rig_Ram_RR",
+))
 # Authored filenames and runtime slots in build_volvo_override.LOADER_AUDIO.
 AUDIO_TARGETS = {
     "Engine_low_exterior.wav": "idle.wav",
@@ -68,6 +83,7 @@ MAX_DIRECTORY = 64 * 1024
 MEMBER_LIMITS = {MANIFEST_PATH: MAX_MANIFEST, MODEL_PATH: MAX_STOCK_MODEL, THUMBNAIL_PATH: MAX_THUMBNAIL}
 MEMBER_LIMITS[RIG_PATH] = MAX_RIG
 MEMBER_LIMITS[EXCAVATOR_RIG_PATH] = MAX_RIG
+MEMBER_LIMITS[CRANE_RIG_PATH] = MAX_RIG
 MEMBER_LIMITS.update({f"audio/{name}": MAX_AUDIO for name in AUDIO_TARGETS})
 _WINDOWS_DEVICES = frozenset(("con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
                              *(f"lpt{i}" for i in range(1, 10))))
@@ -108,6 +124,8 @@ def _metadata(name, mod_id, runtime):
         raise ValueError("Use a new mod ID for a stock vehicle replacement.")
     if (runtime == EC530EL_RUNTIME) != (mod_id in EX76_IDS):
         raise ValueError("The excavator runtime requires a supported Volvo excavator package ID")
+    if (runtime == CRANE_RUNTIME) != (mod_id == CRANE_ID):
+        raise ValueError("The DR-64 crane runtime requires the Liebherr LTM 1050 package ID")
 
 
 def _rig_member(mod_id, runtime):
@@ -115,6 +133,8 @@ def _rig_member(mod_id, runtime):
         return RIG_PATH
     if mod_id in EX76_IDS:
         return EXCAVATOR_RIG_PATH
+    if runtime == CRANE_RUNTIME:
+        return CRANE_RIG_PATH
     return None
 
 
@@ -127,6 +147,12 @@ def _validate_rig(mod_id, member, data):
         from excavator_rig import read_rig
 
         read_rig(data, mod_id)
+    elif member == CRANE_RIG_PATH:
+        rig = _json(data)
+        required = {"version", "id", "asset", "pivots", "linkage_measurements", "attachment_points", "cameras", "collision_proxies"}
+        if (not isinstance(rig, dict) or set(rig) != required or rig["version"] != 1
+                or rig["id"] != CRANE_ID or rig["asset"] != "models/lcran.glb"):
+            raise ValueError("Invalid Liebherr crane rig")
 
 
 def _unique_object(pairs):
@@ -230,6 +256,27 @@ def _model_parts(document, binary, runtime="wl19"):
             pending.extend(node.get("children", []))
         if len(visited) != len(nodes) or not meshes:
             raise ValueError("Excavator scene contains unattached geometry")
+    elif runtime == CRANE_RUNTIME:
+        scene = _at(document["scenes"], document.get("scene", 0))
+        root_names = [_at(nodes, index)["name"] for index in scene["nodes"]]
+        if len(set(root_names)) != len(root_names):
+            raise ValueError("Crane scene repeats a root node")
+        pending = list(scene["nodes"])
+        visited = set()
+        found = set()
+        while pending:
+            index = pending.pop()
+            node = _at(nodes, index)
+            if index in visited:
+                raise ValueError("Crane scene repeats a node")
+            visited.add(index)
+            if node.get("name") in DR64_PARTS:
+                found.add(node["name"])
+            if "mesh" in node:
+                _at(meshes, node["mesh"])
+            pending.extend(node.get("children", []))
+        if found != DR64_PARTS or len(visited) != len(nodes) or not meshes:
+            raise ValueError("Crane scene is missing DR-64 chassis, deck, mast, head, feet or wheel parts")
     elif runtime == "tt64-tractor":
         scene = _at(document["scenes"], document.get("scene", 0))
         required = {"Semi_Day_Cab_" + part for part in
@@ -399,7 +446,7 @@ def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None
     elif rig_path is not None:
         raise ValueError("This vehicle runtime has no custom rig adapter")
     artwork = _thumbnail(_bounded_file(thumbnail_path, MAX_THUMBNAIL)) if thumbnail_path is not None else None
-    if runtime == EC530EL_RUNTIME and artwork is None:
+    if runtime in (EC530EL_RUNTIME, CRANE_RUNTIME) and artwork is None:
         raise ValueError("The Volvo excavator requires a dealer thumbnail")
     if artwork is not None:
         manifest["thumbnail"] = _entry(THUMBNAIL_PATH, artwork)
@@ -553,7 +600,7 @@ def _read_archive(archive):
         audio[name] = data
     artwork = _thumbnail(_read_payload(archive, members, manifest["thumbnail"], THUMBNAIL_PATH)) \
         if "thumbnail" in manifest else None
-    if manifest["runtime"] == EC530EL_RUNTIME and artwork is None:
+    if manifest["runtime"] in (EC530EL_RUNTIME, CRANE_RUNTIME) and artwork is None:
         raise ValueError("The Volvo excavator requires a dealer thumbnail")
     rig = _read_payload(archive, members, manifest["rig"], rig_member) if "rig" in manifest else None
     if rig is not None:

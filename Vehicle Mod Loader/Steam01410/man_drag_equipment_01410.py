@@ -52,6 +52,7 @@ DISPATCH_ORIGINAL = "80791901752380791800741d"
 NATIVE_SECONDARY = 0x4938DD4
 NATIVE_ROPE = 0x4938DF1
 NATIVE_DISMISS = 0x4938DBD
+DISMISS_ORIGINAL = "c6411c004883c428"
 WHEEL_DISPATCH = 0x4938D5B
 WHEEL_ORIGINAL = "4883c6584889cf"
 
@@ -81,6 +82,12 @@ PTO_TARGETS = (
     Action(ENGAGE_TRUCK_HOOKLIFT, b"TRUCK HOOKLIFT", b"USE THE LEFT STICK TO MOVE THE HOOK"),
 )
 SECONDARY = PRIMARY[:2] + STEERING + PTO_TARGETS
+CRANE_MODES = (
+    Action(16, b"DRIVING", b"CARRIER DRIVE AND STEERING"),
+    Action(17, b"OUTRIGGERS", b"EXTEND THE BEAMS AND LOWER THE FEET"),
+    Action(18, b"BOOM", b"SLEW OR LUFF THE BOOM"),
+    Action(19, b"HOIST", b"TELESCOPE THE BOOM OR MOVE THE HOOK"),
+)
 
 PUSH = "pushfq; push r10; push r11; push rax; push rdx; push r9"
 POP = "pop r9; pop rdx; pop rax; pop r11; pop r10; popfq"
@@ -146,7 +153,7 @@ def request_scope(world, scratch, miss, label):
     """
 
 
-def match_driver(miss):
+def match_driver(miss, label="dial_driver"):
     return f"""
         mov r10,qword ptr [rbp+{WORLD_SLOT}]
         test r10,r10
@@ -162,24 +169,84 @@ def match_driver(miss):
         cmp rax,qword ptr [r11+{OFFER_VEHICLE}]
         jne {miss}
         cmp r10,qword ptr [r11+{OFFER_WORLD}]
-        je matching_driver
+        je {label}_matches
         mov rdx,qword ptr [r10+{SIMULATION_FRAME}]
         sub rdx,qword ptr [r11+{OFFER_FRAME}]
         add rdx,4
         cmp rdx,8
         ja {miss}
         dec rax
-        {driver_identity('dial_driver', miss)}
+        {driver_identity(label, miss)}
         cmp rax,qword ptr [r11+{OFFER_IDENTITY}]
         jne {miss}
-    matching_driver:
+    {label}_matches:
     """
 
-def install_equipment(machine, jump, state):
+def install_equipment(machine, jump, state, *, crane_state=None):
+    refs = {"state": state}
+    open_refs = {}
+    crane_choices = CRANE_MODES if crane_state is not None else ()
+    crane_open = ""
+    crane_actions = ""
+    crane_primary = ""
+    if crane_state is not None:
+        refs["crane_state"] = crane_state
+        open_refs["ordinary_menu_state"] = state
+        crane_open = f"""
+            mov qword ptr [r11+{MENU_POINTER}],0
+            lea r11,[rip+crane_state]
+            mov qword ptr [r11+{MENU_POINTER}],0
+            {match_driver('ordinary_menu', 'crane_open')}
+            jmp menu_found
+        ordinary_menu:
+            lea r11,[rip+ordinary_menu_state]
+        menu_found:
+        """
+        crane_primary = f"""
+            cmp al,{CRANE_MODES[0].value}
+            jb steering
+            cmp al,{CRANE_MODES[-1].value}
+            jbe show_primary
+            jmp steering
+        """
+        crane_actions = f"""
+            cmp al,{CRANE_MODES[0].value}
+            jb finish
+            cmp al,{CRANE_MODES[-1].value}
+            jbe show_secondary
+        """
+        dismiss = machine(f"""
+            pushfq
+            push r11
+            lea r11,[rip+crane_state]
+            cmp qword ptr [r11+{MENU_POINTER}],rcx
+            jne restore_dismiss
+            mov qword ptr [r11+{MENU_POINTER}],0
+        restore_dismiss:
+            pop r11
+            popfq
+            mov byte ptr [rcx+0x1c],0
+            add rsp,0x28
+            jmp {BASE+NATIVE_DISMISS+len(bytes.fromhex(DISMISS_ORIGINAL))}
+        """, {"crane_state": crane_state}, NATIVE_DISMISS, extra_stack=(3,16))
+        jump(NATIVE_DISMISS, DISMISS_ORIGINAL, dismiss)
+
+    def equipment_for_menu(menu):
+        if crane_state is None:
+            return "lea r11,[rip+state]"
+        return f"""
+            lea r11,[rip+crane_state]
+            cmp qword ptr [r11+{MENU_POINTER}],{menu}
+            je menu_state_found
+            lea r11,[rip+state]
+        menu_state_found:
+        """
+
     for site, original, menu, replay in OPEN_SITES:
         branch = machine(f"""
             {PUSH}
             lea r11,[rip+state]
+            {crane_open}
             mov qword ptr [r11+{MENU_POINTER}],{menu}
             mov word ptr [r11+{MENU_PRIMARY}],0
             mov byte ptr [r11+{MENU_WHEEL}],0
@@ -198,7 +265,10 @@ def install_equipment(machine, jump, state):
             test al,al
             jz steering
             cmp al,{PRIMARY[-1].value}
-            ja steering
+            jbe show_primary
+            {crane_primary}
+            jmp steering
+        show_primary:
             mov byte ptr [r11+{MENU_PRIMARY}],al
             mov byte ptr [{menu}+0x16],1
         steering:
@@ -210,7 +280,9 @@ def install_equipment(machine, jump, state):
             cmp al,{STEERING[0].value}
             jb finish
             cmp al,{SECONDARY[-1].value}
-            ja finish
+            jbe show_secondary
+            {crane_actions}
+            jmp finish
         show_secondary:
             mov byte ptr [r11+{MENU_STEERING}],al
             mov byte ptr [{menu}+0x18],1
@@ -218,7 +290,7 @@ def install_equipment(machine, jump, state):
             {POP}
             {replay}
             jmp {BASE+site+len(bytes.fromhex(original))}
-        """, {"state":state}, site, extra_stack=SAVED_STATE)
+        """, refs | open_refs, site, extra_stack=SAVED_STATE)
         jump(site, original, branch)
 
     for site, original, menu, size, offset, actions, text_field, stock_count, stock_text in (
@@ -229,10 +301,9 @@ def install_equipment(machine, jump, state):
         (0x3E5A941,"41be0c000000488d05679a3206","r10","r14d",MENU_PRIMARY,PRIMARY,"title",12,0xA1843B5),
         (0x3E5A960,"b90b000000488d05fb9a3206","rax","ecx",MENU_PRIMARY,PRIMARY,"hint",11,0xA184467),
     ):
-        refs = {"state":state, "stock_text":stock_text}
         cases = []
         literal_text = []
-        for item in actions:
+        for item in actions + crane_choices:
             label = f"action_{item.value}"
             content = getattr(item, text_field)
             cases.append(f"""
@@ -247,7 +318,7 @@ def install_equipment(machine, jump, state):
         branch = machine(f"""
             pushfq
             push r11
-            lea r11,[rip+state]
+            {equipment_for_menu(menu)}
             cmp qword ptr [r11+{MENU_POINTER}],{menu}
             jne stock
             {''.join(cases)}
@@ -259,12 +330,12 @@ def install_equipment(machine, jump, state):
             popfq
             jmp {BASE+site+len(bytes.fromhex(original))}
             {chr(10).join(literal_text)}
-        """, refs, site, extra_stack=(3,16))
+        """, refs | {"stock_text": stock_text}, site, extra_stack=(3,16))
         jump(site, original, branch)
 
     branch = machine(f"""
         {PUSH}
-        lea r11,[rip+state]
+        {equipment_for_menu("rcx")}
         cmp qword ptr [r11+{MENU_POINTER}],rcx
         jne stock
         cmp byte ptr [rcx+0x19],1
@@ -332,12 +403,12 @@ def install_equipment(machine, jump, state):
         cmp byte ptr [rcx+0x18],0
         je {BASE+NATIVE_ROPE}
         jmp {BASE+NATIVE_SECONDARY}
-    """, {"state":state}, DISPATCH_SITE, extra_stack=SAVED_STATE)
+    """, refs, DISPATCH_SITE, extra_stack=SAVED_STATE)
     jump(DISPATCH_SITE, DISPATCH_ORIGINAL, branch)
 
     wheel = machine(f"""
         {PUSH}
-        lea r11,[rip+state]
+        {equipment_for_menu("rcx")}
         cmp qword ptr [r11+{MENU_POINTER}],rcx
         jne stock
         cmp byte ptr [r11+{MENU_WHEEL}],0
@@ -372,5 +443,5 @@ def install_equipment(machine, jump, state):
         add rsi,0x58
         mov rdi,rcx
         jmp {BASE+WHEEL_DISPATCH+7}
-    """, {"state":state}, WHEEL_DISPATCH, extra_stack=SAVED_STATE)
+    """, refs, WHEEL_DISPATCH, extra_stack=SAVED_STATE)
     jump(WHEEL_DISPATCH, WHEEL_ORIGINAL, wheel)
