@@ -178,18 +178,25 @@ static void check_sling_continuity(void)
     rigging_world[0x1466] = 1;
     assert(GroundworkCraneSolveLiftTip(rigging_world, rigging_fleet, &out, carrier_pose));
     assert(sling_span(rigging_world) == 0.5f); /* Attachment starts with the native calibration. */
+    assert(GroundworkCraneOwnedSlingLength(other_world + 0x1208) == -1.0f);
+    assert(nearly_equal(GroundworkCraneOwnedSlingLength(rigging_world + 0x1208), 0.5f));
     live_pose.boom_tip.y += 1.0f;
     put_u64(rigging_world + 0x3168, 101);
     const float raised_span = GroundworkCraneReadLiftLength(rigging_world, rigging_fleet);
     const float raised_sling = 0.5f + (raised_span - initial_span);
     assert(GroundworkCraneSolveLiftTip(rigging_world, rigging_fleet, &out, carrier_pose));
     assert(nearly_equal(sling_span(rigging_world), raised_sling));
+    /* The native direct refresh recomputes the sling from lugs, so the same
+       payout-adjusted span must be offered to its write site. */
+    assert(nearly_equal(GroundworkCraneOwnedSlingLength(rigging_world + 0x1208), raised_sling));
 
     memcpy(rigging_mirror, rigging_world, sizeof(rigging_world));
     put_u64(rigging_mirror + 0x3168, 100);
     put_sling(rigging_mirror, 7.0f);
     assert(GroundworkCraneSolveLiftTip(rigging_mirror, rigging_fleet, &out, carrier_pose));
     assert(nearly_equal(sling_span(rigging_mirror), raised_sling)); /* Same lift in a rotated buffer. */
+    assert(nearly_equal(GroundworkCraneOwnedSlingLength(rigging_mirror + 0x1208), raised_sling));
+    assert(GroundworkCraneOwnedSlingLength(rigging_world + 0x1208) == -1.0f);
 
     assert(GroundworkCraneReadLiftHook(rigging_world, rigging_fleet, &out, carrier_pose));
     live_pose.boom_tip = (CranePoint){out.x, out.y, out.z};
@@ -201,13 +208,16 @@ static void check_sling_continuity(void)
     put_sling(rigging_world, 3.0f);
     assert(GroundworkCraneSolveLiftTip(rigging_world, rigging_fleet, &out, carrier_pose));
     assert(sling_span(rigging_world) == 3.0f); /* A different target calibrates again. */
+    assert(nearly_equal(GroundworkCraneOwnedSlingLength(rigging_world + 0x1208), 3.0f));
     put_u64(rigging_world + 0x1230, 1);
     put_sling(rigging_world, 9.0f);
     assert(GroundworkCraneSolveLiftTip(rigging_world, rigging_fleet, &out, carrier_pose));
     assert(sling_span(rigging_world) == 9.0f); /* A different owner stays untouched. */
+    assert(GroundworkCraneOwnedSlingLength(rigging_world + 0x1208) == -1.0f);
     put_u64(rigging_world + 0x1230, 0);
     assert(GroundworkCraneSolveLiftTip(rigging_world, rigging_fleet, &out, carrier_pose));
     assert(sling_span(rigging_world) == 9.0f);
+    assert(nearly_equal(GroundworkCraneOwnedSlingLength(rigging_world + 0x1208), 9.0f));
 
     put_u64(rigging_world + 0x3168, 1);
     put_sling(rigging_world, 4.0f);

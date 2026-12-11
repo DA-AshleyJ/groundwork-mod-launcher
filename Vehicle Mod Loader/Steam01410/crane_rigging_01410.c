@@ -29,8 +29,9 @@ typedef struct {
 } OwnedLift;
 
 typedef struct {
+    const unsigned char *state;
     uint64_t owner, target, frame;
-    float initial_sling, initial_span;
+    float initial_sling, initial_span, current_sling;
 } DirectSling;
 
 static __declspec(thread) OwnedLift owned_lift;
@@ -140,16 +141,20 @@ static void update_direct_sling(unsigned char *state, uint64_t owner, uint64_t f
         memcpy(&initial_sling, state + SLING_SPAN, sizeof(initial_sling));
         direct_sling = (DirectSling){0};
         if (isfinite(initial_sling) && initial_sling > 0.0f)
-            direct_sling = (DirectSling){owner, target, frame, initial_sling, span};
+            direct_sling = (DirectSling){state, owner, target, frame, initial_sling, span,
+                                         initial_sling};
         return;
     }
 
     if (frame > direct_sling.frame)
         direct_sling.frame = frame;
+    direct_sling.state = state;
     const float minimum = fminf(0.05f, direct_sling.initial_sling);
     const float sling = fmaxf(minimum, direct_sling.initial_sling + (span - direct_sling.initial_span));
-    if (isfinite(sling))
+    if (isfinite(sling)) {
+        direct_sling.current_sling = sling;
         memcpy(state + SLING_SPAN, &sling, sizeof(sling));
+    }
 }
 
 __declspec(dllexport) int GroundworkCraneSolveLiftTip(void *world, const void *record, TaggedPoint *out,
@@ -186,6 +191,23 @@ __declspec(dllexport) int GroundworkCraneSolveLiftTip(void *world, const void *r
         direct_sling = (DirectSling){0};
     }
     return 1;
+}
+
+__declspec(dllexport) float GroundworkCraneOwnedSlingLength(const void *rigging_state)
+{
+    if (rigging_state == NULL || direct_sling.state != rigging_state ||
+        direct_sling.initial_sling <= 0.0f)
+        return -1.0f;
+
+    const unsigned char *state = rigging_state;
+    if (!has_deployed_owner(state) || state[LIFT_DIRECT] != 1 ||
+        read_u64(state + ROPE_OWNER) != direct_sling.owner ||
+        read_u64(state + LIFT_TARGET_PRESENT) != 1 ||
+        read_u64(state + LIFT_TARGET) != direct_sling.target) {
+        direct_sling = (DirectSling){0};
+        return -1.0f;
+    }
+    return direct_sling.current_sling;
 }
 
 __declspec(dllexport) float GroundworkCraneOwnedLiftLength(const void *rigging_state)

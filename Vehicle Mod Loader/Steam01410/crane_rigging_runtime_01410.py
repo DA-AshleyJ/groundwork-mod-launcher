@@ -20,12 +20,18 @@ NO_NATIVE_PRESSES = 0x757FC6F
 
 # Keep the stock maximum in the shared lifecycle helper. Override only the
 # reel write and the attached-line clamps for the crane's current solver step.
+# The last element selects which crane length export feeds each site: the
+# rope span, or (for the direct-lift sling write) the calibrated sling span.
+# In direct mode the native refresh recomputes the sling from lug geometry
+# and never reads the rope span, so payout must be applied there instead.
 LINE_SITES = (
     (0x78D526E, "f3440f11a6fc010000", "rsi", "xmm12", "movss [rsi+0x1fc],xmm12",
-     "movss [rsi+0x1fc],xmm12"),
-    (0x78D5BC6, "f30f5d05da8c0502", "rdx", "xmm0", "minss xmm0,[r11]", ""),
-    (0x78D5CE5, "f30f100dbb8b0502", "rsi", "xmm1", "movss xmm1,[r11]", ""),
-    (0x78D5CF3, "f30f5d05ad8b0502", "rsi", "xmm0", "minss xmm0,[r11]", ""),
+     "movss [rsi+0x1fc],xmm12", "length"),
+    (0x78D5BC6, "f30f5d05da8c0502", "rdx", "xmm0", "minss xmm0,[r11]", "", "length"),
+    (0x78D5CE5, "f30f100dbb8b0502", "rsi", "xmm1", "movss xmm1,[r11]", "", "length"),
+    (0x78D5CF3, "f30f5d05ad8b0502", "rsi", "xmm0", "minss xmm0,[r11]", "", "length"),
+    (0x78D5314, "f3440f11a638020000", "rsi", "xmm12", "movss [rsi+0x238],xmm12",
+     "movss [rsi+0x238],xmm12", "sling"),
 )
 
 
@@ -164,9 +170,9 @@ def install_hook_selector(machine, jump, *, cache_hook):
     jump(SELECTOR_HOOK_SITE, SELECTOR_HOOK_LOAD, route)
 
 
-def install_owned_line(machine, jump, *, cache_length):
-    for site, original, state, result, replay, crane_write in LINE_SITES:
-        references = {"crane_length": cache_length}
+def install_owned_line(machine, jump, *, cache_length, cache_sling):
+    for site, original, state, result, replay, crane_write, kind in LINE_SITES:
+        references = {"crane_length": cache_length if kind == "length" else cache_sling}
         stock_replay = replay
         if "[r11]" in replay:
             references["stock_limit"] = STOCK_ROPE_LIMIT
