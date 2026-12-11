@@ -46,6 +46,13 @@ namespace GroundworkLauncher {
         public static readonly string[] Categories = {"Scripts / Tools", "Maps", "Vehicles",
             "Items", "Production Facilities", "Prefabs"};
         public static readonly string[] Sizes = {"1024x700", "1280x800", "1600x900", "1920x1080"};
+        public static string WindowSize(string value) {
+            var match = Regex.Match((value ?? "").Trim(), @"\A([0-9]{1,5})\s*[xX×]\s*([0-9]{1,5})\z");
+            if (!match.Success) return null;
+            int width = Int32.Parse(match.Groups[1].Value), height = Int32.Parse(match.Groups[2].Value);
+            return Math.Min(width, height) >= 1 && Math.Max(width, height) <= 16384
+                ? width.ToString() + "x" + height.ToString() : null;
+        }
         public readonly string Home;
         public readonly string Base;
         readonly string saves;
@@ -1345,7 +1352,12 @@ namespace GroundworkLauncher {
             var slotSelector = SlotSelector(worksite, vehicles);
             int slot = SelectedSoloSlot(slotSelector);
             string difficulty = (string)mapDifficulty.SelectedItem;
-            string window = (string)sessionWindow.SelectedItem;
+            string window = Store.WindowSize(sessionWindow.Text);
+            if (window == null) {
+                footer.Text = "Enter a window size such as 1920x1080 (1 to 16384 per dimension).";
+                sessionWindow.Focus();
+                return;
+            }
             bool safe = sessionSafe.Checked;
             string options = " --window-size " + window + (safe ? " --safe-mode" : "");
             busy = true; footer.Text = "Preparing game filesâ€¦"; ShowDetail();
@@ -1599,7 +1611,7 @@ namespace GroundworkLauncher {
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Launcher());
+            if (!FleetSetup.ApplyLauncherUpdate(args) && !FleetSetup.Start(args)) Application.Run(new Launcher());
         }
     }
 }

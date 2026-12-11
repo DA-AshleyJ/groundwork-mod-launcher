@@ -296,7 +296,7 @@ namespace GroundworkLauncher {
                 FlatStyle = FlatStyle.Flat, BackColor = Line, ForeColor = Ink, MaxDropDownItems = 12, MaxLength = 32
             };
             selector.Items.AddRange(Store.Sizes);
-            selector.Text = Store.Sizes.Contains(current) ? current : Store.Sizes[1];
+            selector.Text = Store.WindowSize(current) ?? Store.Sizes[1];
             return selector;
         }
 
