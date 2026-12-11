@@ -28,11 +28,11 @@ RECORD = FLEET + 0x620
 NATIVE_RECORD = DATA + 0x7000
 POINT = DATA + 0x8000
 STACK = DATA + 0xC000
-TIP_CACHE, SPAN_CACHE, SOLVER_CACHE, HOOK_CACHE, OWNED_CACHE = (
-    DATA + offset for offset in (0xD000, 0xD008, 0xD010, 0xD018, 0xD020)
+TIP_CACHE, SPAN_CACHE, SOLVER_CACHE, HOOK_CACHE, OWNED_CACHE, SLING_CACHE = (
+    DATA + offset for offset in (0xD000, 0xD008, 0xD010, 0xD018, 0xD020, 0xD028)
 )
-TIP_STUB, SPAN_STUB, SOLVER_STUB, HOOK_STUB, OWNED_STUB = (
-    DATA + offset for offset in (0xD100, 0xD200, 0xD300, 0xD400, 0xD500)
+TIP_STUB, SPAN_STUB, SOLVER_STUB, HOOK_STUB, OWNED_STUB, SLING_STUB = (
+    DATA + offset for offset in (0xD100, 0xD200, 0xD300, 0xD400, 0xD500, 0xD600)
 )
 TIP_LOG, SPAN_LOG, NATIVE_LOG = (DATA + offset for offset in (0xE000, 0xE080, 0xE100))
 CRANE_POINT = (19.5, -3.25, 7.5)
@@ -206,22 +206,26 @@ def verify(executable):
         assert cpu.reg_read(reg("eflags")) == 0x246
 
     print("Verified seven native deploy, three solver-tip and seven hook-selector cases.", flush=True)
-    install_owned_line(machine, jump, cache_length=OWNED_CACHE - BASE)
+    install_owned_line(machine, jump, cache_length=OWNED_CACHE - BASE,
+                       cache_sling=SLING_CACHE - BASE)
     limit_bytes = stock.get_data(STOCK_ROPE_LIMIT, 4)
     limit = unpack("<f", limit_bytes)[0]
-    for site, signature, state_register, result, _, crane_write in LINE_SITES:
+    for site, signature, state_register, result, _, crane_write, kind in LINE_SITES:
+        offset = 0x238 if kind == "sling" else 0x1fc
+        cache, stub_address = (SLING_CACHE, SLING_STUB) if kind == "sling" else (OWNED_CACHE, OWNED_STUB)
         original = limit + 3
         for span in (CRANE_SPAN, 0.0, -1.0, float("nan"), None):
             accepted = span is not None and span > 0
-            stub = probe_args(OWNED_STUB, SPAN_LOG, f"mov eax,{bits(span or 0)}\nmovd xmm0,eax")
+            stub = probe_args(stub_address, SPAN_LOG, f"mov eax,{bits(span or 0)}\nmovd xmm0,eax")
             cpu = run(site, signature, {state_register: STATE, result: bits(original), "rax": 53}, [
-                (STATE + 0x1fc, pack("<f", 2.0)), (BASE + STOCK_ROPE_LIMIT, limit_bytes),
-                pointer(OWNED_CACHE, 0 if span is None else OWNED_STUB), stub,
+                (STATE + 0x1fc, pack("<f", 2.0)), (STATE + 0x238, pack("<f", 2.0)),
+                (BASE + STOCK_ROPE_LIMIT, limit_bytes),
+                pointer(cache, 0 if span is None else stub_address), stub,
             ])
             stock_result = original if crane_write else limit
             expected = span if accepted else stock_result
             assert cpu.reg_read(reg(result)) & 0xffffffff == bits(expected)
-            (written,) = unpack("<f", cpu.mem_read(STATE + 0x1fc, 4))
+            (written,) = unpack("<f", cpu.mem_read(STATE + offset, 4))
             assert written == (expected if crane_write else 2.0)
             assert saved_call(cpu, SPAN_LOG)[0] == (0 if span is None else STATE)
             assert cpu.reg_read(reg("rax")) == 53 and cpu.reg_read(reg("eflags")) == 0x246
@@ -251,7 +255,7 @@ def verify(executable):
                     assert cpu.reg_read(reg("eflags")) == 0x246
 
     stock.close()
-    print("Verified 20 native line overrides and 14 single-press dispatch and fallback cases.")
+    print("Verified 25 native line overrides and 14 single-press dispatch and fallback cases.")
 
 
 if __name__ == "__main__":

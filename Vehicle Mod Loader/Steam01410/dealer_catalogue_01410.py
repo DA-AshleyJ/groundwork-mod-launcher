@@ -607,7 +607,7 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
     if crane:
         from crane_hud_runtime_01410 import install as install_crane_hud
         from crane_panel_runtime_01410 import (
-            BIND_VISUALS_OFFSET, LIFT_HOOK_OFFSET, LIFT_LENGTH_OFFSET, LIFT_OWNED_LENGTH_OFFSET,
+            BIND_VISUALS_OFFSET, LIFT_HOOK_OFFSET, LIFT_LENGTH_OFFSET, LIFT_OWNED_LENGTH_OFFSET, LIFT_OWNED_SLING_OFFSET,
             LIFT_PRESSED_OFFSET, LIFT_SOLVER_OFFSET, LIFT_TIP_OFFSET, LUFF_OFFSET, OPERATOR_CYCLE_OFFSET,
             OPERATOR_VIEW_OFFSET, ORBIT_OFFSET,
             RENDER_VISUALS_OFFSET, ROUTE_INPUT_OFFSET,
@@ -656,7 +656,8 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
                                 cache_length=panel_state + LIFT_LENGTH_OFFSET)
             install_hook_selector(machine, jump, cache_hook=panel_state + LIFT_HOOK_OFFSET)
             install_solver_tip(machine, jump, cache_tip=panel_state + LIFT_SOLVER_OFFSET)
-            install_owned_line(machine, jump, cache_length=panel_state + LIFT_OWNED_LENGTH_OFFSET)
+            install_owned_line(machine, jump, cache_length=panel_state + LIFT_OWNED_LENGTH_OFFSET,
+                               cache_sling=panel_state + LIFT_OWNED_SLING_OFFSET)
         install_crane_panel(machine, jump, append, panel_state, imports, equipment_state=crane_equipment_state)
         install_crane_hud(machine, write)
     if equipment:
