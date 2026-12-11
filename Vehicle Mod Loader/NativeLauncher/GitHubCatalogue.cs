@@ -18,14 +18,30 @@ namespace GroundworkLauncher {
         public string Sha256 { get; set; }
         public string Content { get; set; }
         public string[] Requires { get; set; }
+        public string Version { get; set; }
+        public string Notes { get; set; }
+        public GitHubPackageHistory[] History { get; set; }
         internal string Key { get { return Category + ":" + Id; } }
+        internal string DisplayVersion {
+            get {
+                if (!string.IsNullOrWhiteSpace(Version)) return Version;
+                const string prefix = "launcher-preview-";
+                return Tag != null && Tag.StartsWith(prefix) ? "Preview " + Tag.Substring(prefix.Length) : Tag ?? "";
+            }
+        }
+    }
+
+    internal sealed class GitHubPackageHistory {
+        public string Date { get; set; }
+        public string Commit { get; set; }
+        public string Subject { get; set; }
     }
 
     internal sealed class GitHubCatalogue {
         const string CatalogueUrl = "https://raw.githubusercontent.com/DA-AshleyJ/groundwork-mod-launcher/main/downloads/mod-catalogue.json";
         const string ReleaseUrl = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/";
         const string LatestReleaseApi = "https://api.github.com/repos/DA-AshleyJ/groundwork-mod-launcher/releases/latest";
-        internal const int LauncherPreview = 28;
+        internal const int LauncherPreview = 29;
 
         public int Version { get; set; }
         public GitHubPackage[] Packages { get; set; }

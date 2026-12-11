@@ -1576,7 +1576,7 @@ namespace GroundworkLauncher {
                 store.Save(settings);
                 var game = Path.Combine(settings.Game ?? "", "game.exe");
                 gameDetected = File.Exists(game);
-                footer.Text = gameDetected ? "●   Groundwork Simulator detected     |     Steam " + FileVersionInfo.GetVersionInfo(game).FileVersion :
+                footer.Text = gameDetected ? "●   Groundwork Simulator detected     |     Steam " + FileVersionInfo.GetVersionInfo(game).FileVersion + "     |     Launcher Preview " + GitHubCatalogue.LauncherPreview :
                     "Choose the Steam game folder in Launcher settings.";
                 hints.SetToolTip(footer, store.ModsFolder(settings));
             } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
