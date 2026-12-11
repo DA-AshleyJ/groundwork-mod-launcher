@@ -241,6 +241,73 @@ namespace GroundworkLauncher {
         class DarkCombo : ComboBox {
             public string FieldCaption;
             public bool ShowLock;
+
+            // The native popup reports its hot row through CB_GETCURSEL even
+            // without a selection event. Keep refreshes and painting on the
+            // last real selection until a click or keyboard change arrives.
+            int? confirmedIndex;
+            public override int SelectedIndex {
+                get { return confirmedIndex ?? base.SelectedIndex; }
+                set { base.SelectedIndex = value; }
+            }
+            protected override void OnDropDown(EventArgs e) {
+                confirmedIndex = base.SelectedIndex;
+                base.OnDropDown(e);
+            }
+            protected override void OnSelectedIndexChanged(EventArgs e) {
+                if (confirmedIndex.HasValue) confirmedIndex = base.SelectedIndex;
+                base.OnSelectedIndexChanged(e);
+            }
+            protected override void OnDropDownClosed(EventArgs e) {
+                confirmedIndex = null;
+                base.OnDropDownClosed(e);
+                Invalidate();
+            }
+            protected override void OnSelectionChangeCommitted(EventArgs e) {
+                // Mouse commits arrive before DropDownClosed and SelectedIndexChanged.
+                confirmedIndex = null;
+                base.OnSelectionChangeCommitted(e);
+            }
+            public override string Text {
+                get {
+                    if (!confirmedIndex.HasValue || DropDownStyle != ComboBoxStyle.DropDownList) return base.Text;
+                    int index = confirmedIndex.Value;
+                    return index >= 0 && index < Items.Count ? GetItemText(Items[index]) : "";
+                }
+                set { base.Text = value; }
+            }
+
+            protected override void OnDrawItem(DrawItemEventArgs e) {
+                bool highlighted = (e.State & DrawItemState.Selected) != 0;
+                bool field = (e.State & DrawItemState.ComboBoxEdit) != 0;
+                int current = SelectedIndex;
+                bool preset = DropDownStyle == ComboBoxStyle.DropDown;
+                if (preset && current < 0) {
+                    string size = Store.ParseWindowSize(Text);
+                    if (size != null) current = Items.IndexOf(size);
+                }
+                bool chosen = !field && e.Index >= 0 && e.Index == current;
+                var background = field ? Line : highlighted ? Hover : PanelColor;
+                using (var fill = new SolidBrush(background)) e.Graphics.FillRectangle(fill, e.Bounds);
+                if (e.Index >= 0 && e.Index < Items.Count) {
+                    var text = Rectangle.Inflate(e.Bounds, -9, 0);
+                    if (chosen) {
+                        text.Width = Math.Max(0, text.Width - 20);
+                        int x = e.Bounds.Right - 22, y = e.Bounds.Top + e.Bounds.Height / 2;
+                        var state = e.Graphics.Save();
+                        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                        using (var pen = new Pen(Gold, 2f))
+                            e.Graphics.DrawLines(pen, new[] {new Point(x, y), new Point(x + 4, y + 4), new Point(x + 12, y - 4)});
+                        e.Graphics.Restore(state);
+                    }
+                    string label = field ? (FieldCaption ?? Text) : GetItemText(Items[e.Index]);
+                    if (preset) label = label.Replace("x", " × ");
+                    TextRenderer.DrawText(e.Graphics, label, Font, text, Enabled ? Ink : Fade,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                }
+                if (ShowFocusCues) e.DrawFocusRectangle();
+            }
+
             public DarkCombo() {
                 BackColor = Color.FromArgb(28, 31, 36);
                 ForeColor = Ink;
@@ -697,7 +764,8 @@ namespace GroundworkLauncher {
                 AccessibleName = "Game window size",
                 AccessibleDescription = "Choose a preset or type a width and height such as 1920x1080.",
                 DropDownStyle = ComboBoxStyle.DropDown, Dock = DockStyle.Top, Margin = Padding.Empty,
-                FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(28,31,36), ForeColor = Ink, MaxDropDownItems = 12, MaxLength = 32
+                DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 22,
+                IntegralHeight = false, DropDownHeight = 12 * 22 + 2, MaxLength = 32
             };
             selector.Items.AddRange(Store.Sizes);
             selector.Text = (Store.ParseWindowSize(current) ?? Store.DefaultWindowSize).Replace("x", " × ");
@@ -743,19 +811,6 @@ namespace GroundworkLauncher {
             protected override void OnSelectedIndexChanged(EventArgs e) {
                 if (updatingChoices) return;
                 base.OnSelectedIndexChanged(e);
-            }
-
-            protected override void OnDrawItem(DrawItemEventArgs e) {
-                bool highlighted = (e.State & DrawItemState.Selected) != 0;
-                bool field = (e.State & DrawItemState.ComboBoxEdit) != 0;
-                var background = field ? Line : highlighted ? Selection : PanelColor;
-                using (var fill = new SolidBrush(background)) e.Graphics.FillRectangle(fill, e.Bounds);
-                if (e.Index >= 0 && e.Index < Items.Count) {
-                    var text = Rectangle.Inflate(e.Bounds, -7, 0);
-                    TextRenderer.DrawText(e.Graphics, field && FieldCaption != null ? FieldCaption : GetItemText(Items[e.Index]), Font, text, Enabled ? Ink : Fade,
-                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                }
-                e.DrawFocusRectangle();
             }
         }
 
