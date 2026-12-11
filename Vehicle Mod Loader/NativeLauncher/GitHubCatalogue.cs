@@ -35,13 +35,14 @@ namespace GroundworkLauncher {
         public string Date { get; set; }
         public string Commit { get; set; }
         public string Subject { get; set; }
+        public string Version { get; set; }
     }
 
     internal sealed class GitHubCatalogue {
         const string CatalogueUrl = "https://raw.githubusercontent.com/DA-AshleyJ/groundwork-mod-launcher/main/downloads/mod-catalogue.json";
         const string ReleaseUrl = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/";
         const string LatestReleaseApi = "https://api.github.com/repos/DA-AshleyJ/groundwork-mod-launcher/releases/latest";
-        internal const int LauncherPreview = 29;
+        internal const int LauncherPreview = 30;
 
         public int Version { get; set; }
         public GitHubPackage[] Packages { get; set; }
