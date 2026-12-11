@@ -201,7 +201,7 @@ def match_numbered(record, pointer_offset, length_offset, prefix, suffix, label,
 
 def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_hitches=False,
           preserve_restraints=False, man_lights=None, volvo_lights=False, drawbar_track=None,
-          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None):
+          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None, l120h_audio=None):
     # This both verifies the original Steam build hash and keeps the game in
     # the caller-selected test profile.
     with TemporaryDirectory(dir=output.parent) as tmp:
@@ -640,6 +640,20 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         ))
 
     aliases = {key: old for _, (_, _, key, old) in machine_routes}
+    if l120h_audio:
+        from l120h_audio_01410 import install as install_l120h_audio
+
+        if MACHINES[1][2] not in payloads:
+            raise ValueError("L120H custom cues require the L120H model")
+        payloads = dict(payloads)
+        for alias, stock_key, clip in l120h_audio.values():
+            if alias in payloads or alias in aliases:
+                raise ValueError("L120H audio alias collides with existing asset")
+            aliases[alias] = stock_key
+            payloads[alias] = clip
+        witness["l120h-audio-lookup"] = install_l120h_audio(
+            pe.get_data, base, embed, thunk, patch, rel, match_numbered, l120h_audio,
+        )
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
     aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD)
                     if key in payloads})
