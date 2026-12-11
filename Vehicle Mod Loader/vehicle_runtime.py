@@ -91,6 +91,22 @@ def stock_asset_ignore(path, names):
     return ignored
 
 
+def shared_runtime_folder(library, inputs):
+    """Keep the directory identity used by existing fleet and MAN receipts."""
+    encoded = json.dumps(inputs, sort_keys=True).encode("utf-8")
+    return library / sha256(encoded).hexdigest()[:24]
+
+
+def stage_stock_files(stock, stage):
+    """Copy stock support files into an unpublished stage. Shaders are optional."""
+    for name in REQUIRED_FILES:
+        shutil.copy2(stock / name, stage / name)
+    if (stock / "shaders").is_dir():
+        shutil.copytree(stock / "shaders", stage / "shaders")
+    shutil.copytree(stock / "assets", stage / "assets", copy_function=copy_asset,
+                    ignore=stock_asset_ignore)
+
+
 def add_sidecar(destination, payload):
     with destination.open("xb") as file:
         file.write(struct.pack("<8sII", backend.PACK_MAGIC, 16, len(payload)))
@@ -408,8 +424,7 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
         "requires_menu": True,
         "starter_map": starter_map,
     }
-    identity = sha256(json.dumps(inputs, sort_keys=True).encode("utf-8")).hexdigest()[:24]
-    target = library / identity
+    target = shared_runtime_folder(library, inputs)
     if not target.exists():
         library.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=library, prefix=".man-staging-") as temporary:
@@ -563,8 +578,7 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
         "mods": [{"id": package.mod_id, "name": package.name, "package_sha256": checksum}
                  for package, checksum in verified],
     }
-    identity = sha256(json.dumps(inputs, sort_keys=True).encode("utf-8")).hexdigest()[:24]
-    target = library / identity
+    target = shared_runtime_folder(library, inputs)
 
     def verify_prepared():
         record = json.loads((target / "shared.json").read_text(encoding="utf-8"))
@@ -588,12 +602,7 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
     with TemporaryDirectory(dir=library, prefix=".staging-") as temporary:
         stage = Path(temporary) / "shared"
         stage.mkdir()
-        for file in REQUIRED_FILES:
-            shutil.copy2(stock / file, stage / file)
-        if (stock / "shaders").is_dir():
-            shutil.copytree(stock / "shaders", stage / "shaders")
-        shutil.copytree(stock / "assets", stage / "assets", copy_function=copy_asset,
-                        ignore=stock_asset_ignore)
+        stage_stock_files(stock, stage)
         executable = stage / SHARED_EXE
         if tipper:
             if enabled:
