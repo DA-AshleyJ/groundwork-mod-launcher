@@ -20,6 +20,7 @@ DLL='ec530_levelling.dll'
 CONTROL=0x180
 RESOLVER=0x1F0
 CUT_PROC=0x208
+AUDIO_READY_PROC=0x210
 CANVAS=0x800
 TICK=0x745CCD0
 TICK_CALLS=(0x73EBEEC,0x73EC334)
@@ -78,6 +79,7 @@ def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec
     if ec950:
         render_exports.append(('ec950',b'ec950_displays',EC950_PROC))
         render_exports.append(('ec950_cut',b'ec950_cut_contact',CUT_PROC))
+    render_exports.append(('audio_ready',b'ec950_audio_ready',AUDIO_READY_PROC))
     load_exports=[]
     for key,export,offset in render_exports:
         refs[f'{key}_name']=embed(export+b'\0',1)
