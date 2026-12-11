@@ -35,6 +35,7 @@ class DigAssistRig:
 class EC530Rig:
     lift_ram_half_spacing_m: float
     dig_assist: DigAssistRig
+    cabin_camera_m: tuple[float, float, float] | None = None
 
 
 def _pair(data, name, minimum, maximum):
@@ -66,7 +67,14 @@ def read_ec530_rig(data):
             raise ValueError(f"EC530EL rig {name} has an invalid length.")
         geometry.append(vector)
     edge_pitch = number(dig.get("bucket_edge_pitch_rad"), "bucket edge pitch", -1.57, 1.57)
-    return EC530Rig(half_spacing, DigAssistRig(boom, bucket, *geometry, edge_pitch))
+    camera = None
+    if "cameras" in rig:
+        cameras = mapping(rig["cameras"], "cameras")
+        eye = cameras.get("cabin")
+        if not isinstance(eye, list) or len(eye) != 3:
+            raise ValueError("EC530EL rig cabin camera needs three coordinates.")
+        camera = tuple(number(value, "cabin camera", -15, 15) for value in eye)
+    return EC530Rig(half_spacing, DigAssistRig(boom, bucket, *geometry, edge_pitch), camera)
 
 
 def ec950_dig_assist(rig):

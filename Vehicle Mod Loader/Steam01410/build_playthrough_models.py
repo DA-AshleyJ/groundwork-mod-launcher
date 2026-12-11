@@ -319,6 +319,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(install_ec950el(
             base, thunk, patch, rel, rig=ec950_rig, with_ec530el=excavator,
             match_numbered=match_numbered,
+            excavator_state=excavator_rva if excavator_display else None,
             **({"ec530_half_spacing": lift_spacing} if excavator else {}),
         ))
     elif excavator:
@@ -335,16 +336,20 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(display(base, excavator_rva, embed, patch, add_unwind,
                                loader_display=witness if volvo_dash else None,
                                ec530=excavator, ec950=ec950_display))
+        from volvo_audio_cues_01410 import install as install_volvo_audio_cues
+
+        witness.update(install_volvo_audio_cues(base, thunk, patch, rel))
 
     machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
 
     scania_enabled = MACHINES[2][2] in payloads
-    if scania_enabled or ec950el:
+    if scania_enabled or ec950el or (ec530_rig is not None and ec530_rig.cabin_camera_m is not None):
         from scania_cab_binding_01410 import DEFAULT_CAB_RIG, install as install_cab_placements
 
         witness.update(install_cab_placements(
-            base, thunk, patch, rel, literal, match_numbered, ec950_rig=ec950_rig,
+            base, thunk, patch, rel, literal, match_numbered, ec530_rig=ec530_rig,
+            ec950_rig=ec950_rig,
             cab_rig=(scania_cab_rig or DEFAULT_CAB_RIG) if scania_enabled else None,
         ))
     if scania_enabled:

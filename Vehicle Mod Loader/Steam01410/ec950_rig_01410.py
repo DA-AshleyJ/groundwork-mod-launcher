@@ -31,6 +31,10 @@ BUCKET_CONTOUR_LOADS = (
 )
 STOCK_BUCKET_CONTOUR = 0xb3b2a0c
 STOCK_BUCKET_WIDTH = 0xb264cb0
+# Measured from the same native query and RenderDoc a3 matrix in the private
+# frame1054 proof. A second pose must validate this before release.
+STOCK_CUT_ANCHOR_LOCAL = (-0.02446143135, 4.09596825881, 8.52148474523)
+EC950_CUT_PROC = 0x208
 
 
 def tag_excavator(model):
@@ -300,6 +304,70 @@ def install_bucket_contour(base, thunk, patch, rel, contour, match_numbered):
     return result
 
 
+def install_bucket_contact(base, state, thunk, patch, rel, linkage, match_numbered):
+    """Private EC950 tooth anchor correction shared by query, edit and credit."""
+    site = 0x7601fd2
+    original = bytes.fromhex("c644242000")
+    tooth = linkage["teeth_contact"]
+    delta = tuple(tooth[i] - STOCK_CUT_ANCHOR_LOCAL[i] for i in range(3))
+    assert all(abs(value) < 3 for value in delta)
+    encoded = ",".join(map(str, pack("<3d", *delta)))
+    select = match_numbered("rbp", 0xe90, 0xe98, b"runtime-spawn-",
+                            b"-volvo-ec950el", "ec950_cut_digits", "stock")
+    code = f"""
+        pushfq
+        push rax
+        push rcx
+        push rdx
+        push r8
+        push r9
+        push r10
+        push r11
+        cmp byte ptr [rbp+0x149e],25
+        jne stock
+        {select}
+        lea rax,[rip+cut_proc]
+        mov rax,[rax]
+        test rax,rax
+        jz stock
+        sub rsp,0x80
+        movdqu [rsp+0x20],xmm0
+        movdqu [rsp+0x30],xmm1
+        movdqu [rsp+0x40],xmm2
+        movdqu [rsp+0x50],xmm3
+        movdqu [rsp+0x60],xmm4
+        movdqu [rsp+0x70],xmm5
+        lea rcx,[rbp+0x2188]
+        lea rdx,[rbp+0x20e8]
+        lea r8,[rbp+0x21f0]
+        lea r9,[rip+ec950_tooth_shift]
+        call rax
+        movdqu xmm0,[rsp+0x20]
+        movdqu xmm1,[rsp+0x30]
+        movdqu xmm2,[rsp+0x40]
+        movdqu xmm3,[rsp+0x50]
+        movdqu xmm4,[rsp+0x60]
+        movdqu xmm5,[rsp+0x70]
+        add rsp,0x80
+    stock:
+        pop r11
+        pop r10
+        pop r9
+        pop r8
+        pop rdx
+        pop rcx
+        pop rax
+        popfq
+        mov byte ptr [rsp+0x20],0
+        jmp {base + site + len(original):#x}
+    ec950_tooth_shift:
+        .byte {encoded}
+    """
+    branch = thunk(code, refs={"cut_proc": state + EC950_CUT_PROC}, hook_inside=site)
+    patch(site, original, rel(b"\xe9", site, branch))
+    return branch
+
+
 def install_bucket_travel(base, thunk, patch, rel, limits, match_numbered):
     # The motion tick clamps the interpolated bucket command here, before
     # committing it to world state and copying it to the current machine.
@@ -405,7 +473,8 @@ def install_slew_motor(base, thunk, patch, rel, motor, match_numbered):
     """)
 
 
-def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spacing=HALF_SPACING, match_numbered=None):
+def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spacing=HALF_SPACING, match_numbered=None,
+            excavator_state=None):
     """Bind authored geometry to the EC950EL's own model and machine record."""
     result = {"ec950el-hydraulic-ram-mounts": install_rams(base, thunk, patch, rel, rig, with_ec530el,
                                                          ec530_half_spacing)}
@@ -425,4 +494,7 @@ def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spac
             result.update(install_bucket_travel(base, thunk, patch, rel, travel, match_numbered))
         if contour := linkage.get("collision_contour"):
             result.update(install_bucket_contour(base, thunk, patch, rel, contour, match_numbered))
+        if excavator_state is not None:
+            result["ec950el-tooth-cut-contact"] = install_bucket_contact(
+                base, excavator_state, thunk, patch, rel, linkage, match_numbered)
     return result

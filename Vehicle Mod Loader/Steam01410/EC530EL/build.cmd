@@ -8,8 +8,10 @@ if not defined VCToolsInstallDir (
 )
 pushd "%~f1"
 if errorlevel 1 exit /b 1
+rc.exe /nologo /I "%~dp0audio_assets" /fo ec950_audio.res "%~dp0audio_assets\ec950_audio.rc"
+if errorlevel 1 exit /b 1
 cl.exe /nologo /LD /MT /O2 /W4 /std:c17 /DEC530_MIRRORS /DEC530_REAR ^
-    "%~dp0ec530_levelling.c" "%~dp0cab_panel.c" "%~dp0ec530_mirrors.c" "%~dp0ec950_audio.c" ^
+    "%~dp0ec530_levelling.c" "%~dp0cab_panel.c" "%~dp0ec530_mirrors.c" "%~dp0ec950_audio.c" ec950_audio.res ^
     /Fe:ec530_levelling.dll /link /INCREMENTAL:NO user32.lib kernel32.lib gdi32.lib winmm.lib
 set "build_result=%errorlevel%"
 popd

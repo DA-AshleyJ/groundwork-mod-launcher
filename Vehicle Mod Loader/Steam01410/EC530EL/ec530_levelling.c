@@ -73,6 +73,57 @@ static const unsigned char *selected_machine(const unsigned char *ctx,const char
     return m;
 }
 
+/* The EC950 native terrain query still uses the stock EX-76 contact anchor.
+   Called only by the exact-ID guarded private EC950 hook. Endpoint triples in
+   this engine are X,Z,Y; the authored bucket points are ordinary X,Y,Z. */
+__declspec(dllexport) int ec950_cut_contact(double *a,double *b,double *descriptor,
+                                            const double *local_shift) {
+    if (!a || !b || !descriptor || !local_shift) return 0;
+    for (int i=0;i<3;++i)
+        if (!isfinite(a[i]) || !isfinite(b[i])) return 0;
+    for (int i=6;i<10;++i)
+        if (!isfinite(descriptor[i])) return 0;
+    double x[3]={descriptor[6],0.0,descriptor[7]};
+    double z[3]={b[0]-a[0],b[2]-a[2],b[1]-a[1]};
+    double length=sqrt(z[0]*z[0]+z[1]*z[1]+z[2]*z[2]);
+    double x_length=sqrt(x[0]*x[0]+x[2]*x[2]);
+    if (!isfinite(length) || length<.002 || length>.05 ||
+        !isfinite(x_length) || x_length<.99 || x_length>1.01) return 0;
+    for (int i=0;i<3;++i) { x[i]/=x_length; z[i]/=length; }
+    double cross_axis=x[0]*z[0]+x[2]*z[2];
+    if (fabs(cross_axis)>.02) return 0;
+    for (int i=0;i<3;++i) z[i]-=cross_axis*x[i];
+    length=sqrt(z[0]*z[0]+z[1]*z[1]+z[2]*z[2]);
+    if (!isfinite(length) || length<.99 || length>1.01) return 0;
+    for (int i=0;i<3;++i) z[i]/=length;
+    double horizontal=sqrt(z[0]*z[0]+z[2]*z[2]);
+    /* At a vertical bucket the horizontal projection tends to zero; the
+       measured 3D A/B axis remains well-defined, so skip only this optional
+       horizontal-direction cross-check. */
+    if (horizontal>=.05 &&
+        (z[0]*descriptor[8]+z[2]*descriptor[9])/horizontal<.995)
+        return 0;
+    double y[3]={z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2],
+                 z[0]*x[1]-z[1]*x[0]};
+    double shift[3];
+    for (int i=0;i<3;++i) {
+        if (!isfinite(local_shift[i]) || fabs(local_shift[i])>3.0) return 0;
+        shift[i]=local_shift[0]*x[i]+local_shift[1]*y[i]+local_shift[2]*z[i];
+    }
+    /* Both the query packet and the later terrain edit/credit stack readers
+       must see the same shifted pair. Leave the footprint axes and width. */
+    for (int i=0;i<2;++i) {
+        double *point=i?b:a;
+        point[0]+=shift[0]; point[1]+=shift[2]; point[2]+=shift[1];
+        descriptor[i*3]=point[0];
+        descriptor[i*3+1]=point[1];
+        descriptor[i*3+2]=point[2];
+    }
+    return 1;
+}
+static const unsigned char *audio_machine;
+static float audio_x,audio_z;
+
 static float mapped_action(const unsigned char *input, unsigned char action, int analog) {
     const unsigned char *node=(const unsigned char *)U64(input,analog?ANALOG_ROOT:DIGITAL_ROOT);
     uint64_t height=U64(input,analog?ANALOG_HEIGHT:DIGITAL_HEIGHT);
@@ -248,6 +299,7 @@ static const void *merge(const unsigned char *input,unsigned char *scratch,
     return scratch;
 }
 
+
 /* Keep a reserve of boom/bucket flow for grade and pitch correction. A
    pull starts slowly while the cutting edge is being brought to the saved
    plane, then follows the stick within the available cylinder travel. */
@@ -307,7 +359,8 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         const char *machine_suffix,unsigned machine_kind) {
     const unsigned char *m=selected_machine(ctx,machine_suffix);
     if (!m || !input) {
-        if (machine_kind==950) ec950_audio_off();
+        ec950_audio_off();
+        audio_machine=NULL;
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         if (!(test&TEST_ENABLED)) ec530_panel_hide();
         publish(s,rig,OFF);
@@ -320,12 +373,21 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         s->machine_kind=(uint16_t)machine_kind;
         ec530_panel_hide();
     }
-    if (machine_kind==950 && !(test&TEST_ENABLED)) {
+    /* Keep both Volvo engines active while their vehicle is selected. */
+    if (!(test&TEST_ENABLED)) {
         float demand=0;
         for (unsigned char key=BOOM_UP;key<=DUMP;++key)
             if (key!=RECALL_BUTTON && key!=PANEL_BUTTON)
                 demand=fmaxf(demand,action(input,key));
-        ec950_audio_update(demand,fmaxf(action(input,9),action(input,10)));
+        const float x=F32(m,0x594),z=F32(m,0x59c);
+        float track=0;
+        if (audio_machine==m && dt>.001f && dt<.2f)
+            track=clamp(hypotf(x-audio_x,z-audio_z)/(dt*1.5f),0,1);
+        audio_machine=m; audio_x=x; audio_z=z;
+        ec950_audio_update(demand,fmaxf(action(input,9),action(input,10)),track,
+                           fmaxf(action(input,CURL),action(input,DUMP)),machine_kind);
+    } else if (!(test&TEST_ENABLED)) {
+        ec950_audio_off();
     }
     struct Survey *survey=(struct Survey *)((unsigned char *)s+0x380);
     if ((test&8) && !survey->fixture_set) {
@@ -473,10 +535,13 @@ __declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *
         const struct DigRig *large=(const struct DigRig *)((const unsigned char *)cameras+sizeof(*cameras));
         if (large->version==1)
             return assisted_input(ctx,input,s,scratch,test,dt,large,ec950_suffix,950);
+        ec950_audio_off();
         return input;
     }
-    ec950_audio_off();
-    if (!cameras->ec530_enabled) return input;
+    if (!cameras->ec530_enabled) {
+        ec950_audio_off();
+        return input;
+    }
     return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
                           ec530_suffix,530);
 }
