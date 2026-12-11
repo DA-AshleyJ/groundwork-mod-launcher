@@ -12,12 +12,16 @@ $method = $storeType.GetMethod('CompatibleGame', $flags)
 if ($null -eq $constructor -or $null -eq $method) { throw 'Compatibility API missing from launcher assembly.' }
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('groundwork-build-diagnostic-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $fixture
-$store = $constructor.Invoke(@($fixture, $fixture, $fixture))
+$store = $constructor.Invoke([object[]]@([string]$fixture, [string]$fixture, [string]$fixture))
 function Invoke-Check([string]$folder) {
     $settings = [Activator]::CreateInstance($settingsType)
     $settingsType.GetProperty('Game').SetValue($settings, $folder, $null)
     try { return @{ result = $method.Invoke($store, @($settings, $true)); error = $null } }
-    catch [Reflection.TargetInvocationException] { return @{ result = $null; error = $_.Exception.InnerException.Message } }
+    catch {
+        $cause = $_.Exception
+        while ($cause.InnerException) { $cause = $cause.InnerException }
+        return @{ result = $null; error = $cause.Message }
+    }
 }
 function Require([bool]$ok, [string]$detail) { if (-not $ok) { throw $detail } }
 $valid = Invoke-Check $VerifiedGameFolder
