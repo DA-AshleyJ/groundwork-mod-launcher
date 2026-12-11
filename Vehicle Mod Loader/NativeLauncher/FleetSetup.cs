@@ -137,6 +137,8 @@ namespace GroundworkLauncher {
             }
             using (var key = registry.CreateSubKey(Installation.RegistryName)) {
                 key.SetValue("DisplayName", Installation.AppName);
+                key.SetValue("DisplayVersion", Installation.ReleaseVersion);
+                key.SetValue("Publisher", Installation.Publisher);
                 key.SetValue("DisplayIcon", "\"" + launcher + "\"");
                 key.SetValue("InstallLocation", directory);
                 key.SetValue("UninstallString", "\"" + uninstaller + "\"");

@@ -5,6 +5,8 @@ using System.Reflection;
 namespace GroundworkLauncher {
     internal static class Installation {
         internal const string AppName = "Groundwork Mod Launcher";
+        internal const string ReleaseVersion = "2026.12.11";
+        internal const string Publisher = "DA-AshleyJ";
         internal const string UninstallerName = "Groundwork-Mod-Launcher-Uninstall.exe";
         internal const string UninstallerResource = "FleetUninstaller";
         internal const string RegistryFolder = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
