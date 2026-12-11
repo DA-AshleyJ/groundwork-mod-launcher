@@ -1,8 +1,14 @@
 """Populate per-mod version, release notes and commit history in the catalogue.
 
 Run from the repository root:  python3 tools/update_catalogue_history.py
-History comes from git log over each package's source paths. Re-run before
-each release so the launcher's GitHub mods view stays current.
+
+Each mod carries its own version (0.1.0, 0.2.0, ...), independent of the
+launcher preview numbering. The minor version bumps once for each release
+in which that mod itself changed; releases where the mod was untouched do
+not bump it. Launcher preview tags in git history are used only as the
+release boundaries for grouping each mod's commits. The newest commit of
+each version group is labelled with that mod's version in its history.
+Re-run before each release so the launcher's GitHub mods view stays current.
 """
 
 import json
@@ -13,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGUE = ROOT / "downloads" / "mod-catalogue.json"
-LIMIT = 25
+LIMIT = 40
 
 PATTERNS = {
     "volvo-ec530el": ["Vehicle Mod Loader/Steam01410/EC530EL/*", "*ec530*"],
@@ -44,34 +50,68 @@ NOTES = {
 }
 
 
-def history_for(package_id):
+def run(args):
+    return subprocess.run(args, cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+def preview_tags():
+    tags = []
+    for line in run(["git", "tag", "--list", "launcher-preview-*"]).splitlines():
+        match = re.fullmatch(r"launcher-preview-([0-9]+)", line.strip())
+        if match:
+            tags.append((int(match.group(1)), line.strip()))
+    return [name for _, name in sorted(tags)]
+
+
+def window_of(commit, tags):
+    """First (oldest) preview tag containing the commit, else the next release."""
+    contained = set(run(["git", "tag", "--contains", commit]).split())
+    for index, tag in enumerate(tags):
+        if tag in contained:
+            return index
+    return len(tags)
+
+
+def history_for(package_id, tags):
     paths = PATTERNS.get(package_id, [])
     if not paths:
-        return []
-    out = subprocess.run(
-        ["git", "log", "--no-merges", f"--max-count={LIMIT}", "--date=short",
-         "--format=%h%x09%ad%x09%s", "--"] + paths,
-        cwd=ROOT, capture_output=True, text=True, check=True,
-    ).stdout
-    entries, seen = [], set()
+        return [], "0.1.0"
+    out = run(["git", "log", "--no-merges", f"--max-count={LIMIT}", "--date=short",
+               "--format=%H%x09%ad%x09%s", "--"] + paths)
+    commits = []
+    seen = set()
     for line in out.splitlines():
         parts = line.split("\t", 2)
-        if len(parts) != 3 or parts[0] in seen:
-            continue
-        seen.add(parts[0])
-        entries.append({"date": parts[1], "commit": parts[0], "subject": parts[2]})
-    return entries
+        if len(parts) == 3 and parts[0] not in seen:
+            seen.add(parts[0])
+            commits.append(parts)  # newest first
+    windows = [window_of(c[0], tags) for c in commits]
+    versions = {}
+    minor = 0
+    for window in sorted(set(windows)):
+        minor += 1
+        versions[window] = f"0.{minor}.0"
+    entries = []
+    labelled = set()
+    for (full, date, subject), window in zip(commits, windows):
+        entry = {"date": date, "commit": full[:7], "subject": subject}
+        if window not in labelled:
+            entry["version"] = versions[window]
+            labelled.add(window)
+        entries.append(entry)
+    current = versions[max(versions)] if versions else "0.1.0"
+    return entries, current
 
 
 def main():
+    tags = preview_tags()
     catalogue = json.loads(CATALOGUE.read_text(encoding="utf-8"))
     for package in catalogue["packages"]:
-        match = re.fullmatch(r"launcher-preview-([0-9]+)", package.get("tag", ""))
-        package["version"] = f"Preview {match.group(1)}" if match else package.get("tag", "")
-        package["history"] = history_for(package["id"])
-        package["notes"] = NOTES.get(package["id"]) or (
-            package["history"][0]["subject"] if package["history"] else "")
-        print(f"{package['id']}: {package['version']}, {len(package['history'])} history entries")
+        history, version = history_for(package["id"], tags)
+        package["version"] = version
+        package["history"] = history
+        package["notes"] = NOTES.get(package["id"]) or (history[0]["subject"] if history else "")
+        print(f"{package['id']}: mod version {version}, {len(history)} history entries")
     CATALOGUE.write_text(json.dumps(catalogue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

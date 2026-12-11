@@ -142,7 +142,8 @@ namespace GroundworkLauncher {
                         text.AppendLine();
                         text.AppendLine("Commit history:");
                         foreach (var entry in package.History)
-                            text.AppendLine((entry.Date ?? "") + "  " + (entry.Commit ?? "") + "  " + (entry.Subject ?? ""));
+                            text.AppendLine((string.IsNullOrWhiteSpace(entry.Version) ? "       " : "v" + entry.Version + "  ") +
+                                (entry.Date ?? "") + "  " + (entry.Commit ?? "") + "  " + (entry.Subject ?? ""));
                     }
                     details.Text = text.ToString();
                     details.SelectionStart = 0;
