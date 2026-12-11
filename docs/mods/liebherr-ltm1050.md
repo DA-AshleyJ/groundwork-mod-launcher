@@ -18,7 +18,3 @@ The standalone launcher also accepts liebherr-ltm1050.gwsvehicle through **Mods 
 - The crane overlay displays live boom angle, length and radius.
 
 The exact release candidate needs an in-game check after installation. The private candidate previously passed dealer purchase, delivery, save/reopen and a junction-box attach/lift/slew/extend/payout/release sequence. Physical controller inputs, lifting arbitrary machines, hook-weight sensing and rated-load telemetry remain unverified.
-
-## Source and credits
-
-The model was imported from RossN Mods' FS25 Mobile Crane Pack v2.0.0.3, specifically FS25_Liebherr_LTM1450.zip. The Groundwork rig, controls and integration are project adaptations. Ashley confirmed on 11 December 2026 that the donor-derived model and audio may be redistributed in this release. Keep the source credit with any repackaging.
