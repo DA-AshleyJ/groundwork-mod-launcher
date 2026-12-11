@@ -8,7 +8,7 @@ SOLIDS = 0x7918BB0
 SOLIDS_BYTES = bytes.fromhex("55415741564155")
 
 
-def append_contacts(image, pe, dll, content, origin):
+def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=False):
     exports = {s.name:s.address for s in dll.DIRECTORY_ENTRY_EXPORT.symbols}
     assembler = Ks(KS_ARCH_X86, KS_MODE_64)
     wrappers = []
@@ -25,15 +25,30 @@ def append_contacts(image, pe, dll, content, origin):
         .byte {','.join(map(str,QUERY_BYTES))}
         jmp {QUERY + len(QUERY_BYTES)}
     """, "0107050007300670056004e002f00000")
+    profiles = [prefix for prefix, selected in ((b"ManFlatbed", man), (b"UkTipper", uk_tipper))
+                if selected]
+    surface_select = "\n".join(f"""
+        mov rcx,[rsp+0x20]
+        movss xmm1,[rsp+0x28]
+        movss xmm2,[rsp+0x2c]
+        lea r9,[rsp+0x30]
+        call {origin + exports[prefix + b'Surface']}
+        cmp eax,-1
+        jne authored
+    """ for prefix in profiles)
+    solid_select = "\n".join(f"""
+        mov rcx,[rsp+0x28]
+        mov rdx,[rsp+0x20]
+        call {origin + exports[prefix + b'Solids']}
+        test eax,eax
+        jnz done_solids
+    """ for prefix in profiles)
     query = append(f"""
         sub rsp,0x58
         mov [rsp+0x20],rcx
         movss [rsp+0x28],xmm1
         movss [rsp+0x2c],xmm2
-        lea r9,[rsp+0x30]
-        call {origin + exports[b'ManFlatbedSurface']}
-        cmp eax,-1
-        jne authored
+        {surface_select}
         mov rcx,[rsp+0x20]
         movss xmm1,[rsp+0x28]
         movss xmm2,[rsp+0x2c]
@@ -54,9 +69,8 @@ def append_contacts(image, pe, dll, content, origin):
         mov [rsp+0x20],rcx
         mov [rsp+0x28],rdx
         call {original_solids}
-        mov rcx,[rsp+0x28]
-        mov rdx,[rsp+0x20]
-        call {origin + exports[b'ManFlatbedSolids']}
+        {solid_select}
+    done_solids:
         mov rax,[rsp+0x20]
         add rsp,0x38
         ret

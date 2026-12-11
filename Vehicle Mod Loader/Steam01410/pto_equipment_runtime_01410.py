@@ -148,13 +148,11 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         from man_drawbar_01410 import (
             OFFER_HITCH_RECORD, drawbar_tick, install_drawbar_classifier, install_native_hitch_action,
         )
-        from drawbar_calibration_01410 import install_drawbar_calibration
         from drawbar_steering_01410 import steering_tick
 
         steering_code = steering_tick(compare,allow_legacy=allow_legacy_drawbar,world_slot=WORLDFRAME)
         install_drawbar_classifier(machine,jump,compare,state=state)
         install_native_hitch_action(machine,jump,state,compare,allow_legacy=allow_legacy_drawbar)
-        install_drawbar_calibration(read,append,machine,jump,compare,allow_legacy=allow_legacy_drawbar)
         drawbar_code = drawbar_tick(compare,allow_legacy=allow_legacy_drawbar,man_pto=man_pto)
         clear_hitch_offer = f"mov qword ptr [r11+{OFFER_HITCH_RECORD}],0"
         missing_trailer = "no_uk_trailer"
@@ -162,6 +160,12 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         drawbar_refs = {name:state for name in (
             "drawbar_state","drawbar_scope_0","drawbar_clear_0","drawbar_scope_1","drawbar_clear_1","steering_state",
         )}
+    if drawbar or uk_tipper:
+        from drawbar_calibration_01410 import install_drawbar_calibration
+
+        install_drawbar_calibration(read,append,machine,jump,compare,
+                                    allow_legacy=allow_legacy_drawbar,
+                                    drawbar=drawbar,uk_tipper=uk_tipper)
     uk_scan = f"""
         mov r8,qword ptr [rcx+0x2a00]
         mov r9,qword ptr [rcx+0x29f8]

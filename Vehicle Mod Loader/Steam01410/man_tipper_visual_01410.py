@@ -88,8 +88,22 @@ NATIVE_NODE_DISPATCH = bytes.fromhex("0fb68630020000488d0dd0817606486304814801c8
 NATIVE_TRANSFORM_MERGE = bytes.fromhex("4c8b4424384c8b6c2468f3410f1045100f2ec60fb65c244f4c8b9424e8")
 
 
-def apply_man_tipper_visual(image,compiled,hook_track=None):
+def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=False):
+    from man_flatbed_contacts_01410 import append_contacts
+
     pe=pefile.PE(data=image,fast_load=True)
+    if not man:
+        if hook_track is not None or not uk_tipper:
+            raise ValueError("Expected the UK-only trailer contacts")
+        dll=pefile.PE(data=compiled)
+        if getattr(dll,"DIRECTORY_ENTRY_IMPORT",None) or getattr(dll,"DIRECTORY_ENTRY_BASERELOC",None):
+            raise ValueError("The trailer contacts must be import-free and position-independent")
+        origin,padding,tail=section_origin(pe,image)
+        content=bytearray(dll.get_memory_mapped_image())
+        wrappers=append_contacts(image,pe,dll,content,origin,man=False,uk_tipper=True)
+        pack_into("<II",image,*append_unwind_table(pe,dll,content,origin,wrappers))
+        append_uk_section(image,pe,content,origin,padding,tail)
+        return None
     for address, expected in ((SITE,NATIVE_NODE_DISPATCH),(MERGE-10,NATIVE_TRANSFORM_MERGE)):
         if pe.get_data(address,len(expected))!=expected:
             raise ValueError(f"Unexpected Steam 0.1.4.10 trailer renderer at {address:#x}")
@@ -174,8 +188,7 @@ def apply_man_tipper_visual(image,compiled,hook_track=None):
     content.extend(bytes.fromhex("0107020007011f00"))
     trampoline_unwind = origin + len(content)
     content.extend(bytes.fromhex("210000") + outer_frame + pack("<III", *parent))
-    from man_flatbed_contacts_01410 import append_contacts
-    contact_wrappers = append_contacts(image, pe, dll, content, origin)
+    contact_wrappers = append_contacts(image,pe,dll,content,origin,man=True,uk_tipper=uk_tipper)
     fields = append_unwind_table(pe, dll, content, origin,
                                  [(bridge, bridge + len(stub), bridge_unwind),
                                   (trampoline, trampoline + len(entry), trampoline_unwind),

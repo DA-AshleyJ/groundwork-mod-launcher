@@ -88,7 +88,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     excavator_display = ec530el or (ec950_rig and ec950_rig.get("cabin_display"))
     native_files = (
         (("GroundworkPTO.dll",) if man or tipper else ())
-        + (MAN_FILES if man else ()) + (UK_TIPPER_FILES if tipper else ())
+        + (MAN_FILES if man else (("man_tipper_visual.dll",) if tipper else ()))
+        + (UK_TIPPER_FILES if tipper else ())
         + ((EXCAVATOR_DLL,) if excavator_display else ())
     )
     if any(not (resources / name).is_file() for name in native_files):
