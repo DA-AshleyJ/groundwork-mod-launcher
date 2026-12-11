@@ -1,0 +1,21 @@
+Hi — here is the game-side support we need to load our mods through the normal, untouched Steam copy of Groundwork.
+
+Our launcher already has the player-facing part. It imports .gwsvehicle, .gwsmod and .groundwork-simulator-map packages, accepts ZIPs containing those packages, validates their structure and hashes, resolves known dependencies, and lets the player select a session in the Play UI. On Steam build 27121279, the game itself does not have a verified interface for our package contracts. To add new machines today, we prepare a version-specific copy of the executable containing the selected model, dealer registration and behaviour adapters. We want to replace that preparation with an official loader inside Groundwork.
+
+The smallest practical approach is a versioned mod-loading step during game startup:
+
+1. Let the launcher pass a selected-mod manifest to the stock game, or let the game scan a documented Mods directory. A proposed command would be game.exe --mod-session <path>, but the actual command and JSON schema should be defined by Groundwork. The manifest should identify each package by stable ID and content hash, in dependency order. The game should return clear errors for unsupported schema, missing packages and incompatible builds.
+
+2. Before the dealer and world are created, register the mod's models, materials, textures, sounds and rigs in the game's asset system. A vehicle package contains a manifest and model.glb, with an optional rig, thumbnail and audio. Map and placeable packages need their own registration route. The original assets.pak should remain intact; providing another .pak search path alone would not register a new machine or its controls.
+
+3. Expose a supported machine registration API. We need stable machine and dealer IDs, a model/rig reference, wheel or track and joint definitions, attachment points, cab cameras, lights and the game's existing physics and hydraulic components. Where a machine needs extra behaviour, offer documented versioned hooks for PTO, hooklift, trailers, excavator tools, displays and input actions. Groundwork should own the simulation and decide which hooks are safe. Dropping a ZIP into the launcher must never automatically run an arbitrary DLL.
+
+4. Make the game persist mod identity in saves. Dealer purchase, delivery, spawned machines, trailer links, attachments and placed map objects must reopen by stable package and object IDs. If a required package is missing or changed, report it before loading the slot. Preserve already published dealer IDs so existing modded saves do not silently turn into a different vehicle.
+
+5. If online modded play is supported, compare the game build, package IDs, content hashes and adapter/API versions between host and clients before joining. Otherwise, give a clear unsupported-session message.
+
+6. Define the trust boundary for sealed packages. Our package encryption protects the distributed mod archive; it is separate from Groundwork's assets.pak. The launcher can validate and stage content, but the game needs a documented way to consume that verified content without exposing keys or accepting executable payloads from an untrusted ZIP.
+
+The launcher can keep its new rounded Play/Mods UI and drag-and-drop installer. Once Groundwork exposes this interface, Play would validate the selection, write the game-defined session manifest atomically, and start the original Steam game.exe. No per-selection executable build would be needed. Until then, changing the launcher to start the stock game with selected vehicle packages would start Groundwork without those vehicles.
+
+We can provide the current package examples and exact source-level integration notes. The acceptance test should use an unchanged Steam game.exe and a disposable save: drag in a package, see its new dealer offer, buy and deliver it, use its unique controls, save, close and reopen with the machine and attachments intact. Repeat for a map and a sealed package. Controller and multiplayer checks should be separate.
