@@ -15,7 +15,9 @@ In the current launcher, open **GitHub mods**, select **Scania G500 XT 6x4** and
 3. Use Groundwork's road-tractor controls for driving, steering and braking. Release the parking brake before moving.
 4. To tow, line up with a compatible fifth-wheel trailer and use the game's coupling action when it becomes available. Park before releasing the trailer.
 
-The Scania uses its own front and tandem axle contacts. Preview 26 also adjusts contact geometry for the UK Aggregate Tipper. A loaded coupling, turning and braking test remains open.
+The development build limits forward speed to 45 mph and keeps the standard reverse limit. It uses 42° of steering lock at low speed, tapering to the original 10.88° at road speed. The inner and outer wheels steer at different angles. Full live testing with a loaded UK Aggregate Tipper, including save and reload, remains open.
+
+The paired roof beacons, grille and bumper follow [Scania’s G500 XT photos](https://www.scania.com/group/en/home/newsroom/news/2017/applications-to-the-scania-xt-range.html). The [XT headlamp guard detail](https://www.scania.com/group/en/home/products-and-services/trucks/transport-operations/mining/in-pit-haulage.html) shows the wire layout. The mod keeps the silver cab and single exhaust of the supplied model. The launcher applies the model changes when it prepares the vehicle.
 
 ## Engine sound
 

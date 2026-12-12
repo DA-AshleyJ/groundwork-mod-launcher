@@ -57,7 +57,8 @@ def hit(origin, direction, triangles):
 def check_mesh(package):
     rig = read_cab_rig(package.rig)
     assert rig.eye == EYE
-    model = set_live_speed(package.model, True)
+    from scania_model_fit import fit_model
+    model = set_live_speed(fit_model(package.model), True)
     assert SPEED in model
     doc, raw = glb_parts(model)
 
@@ -82,16 +83,24 @@ def check_mesh(package):
             assert not hit(EYE, direction, wheel), "Wheel rim covers the speed readout"
     assert hit(EYE, (0, 0, 1.5), surfaces("Glass"))
     lamps = list(LAMP_RECORD.iter_unpack(fixture_records()))
-    assert [lamp[0] for lamp in lamps] == list(range(1, 8))
+    assert [lamp[0] for lamp in lamps] == list(range(1, 9))
+    for left, right in ((1, 7), (2, 6), (3, 4), (5, 8)):
+        a, b = lamps[left-1], lamps[right-1]
+        assert a[1] == -b[1] and a[2:] == b[2:]
+    guards = tuple(surfaces("Chassis", "XT powder-coated steel"))
+    for side in (-1, 1):
+        assert hit((side*.935, .980, 3.53), (0, 0, -.065), guards)
     for lamp in lamps:
         origin = lamp[1:4]
-        if lamp[0] == 5:
-            assert hit(origin, (0, -.015, 0), surfaces("Body", "Plain silver metallic cab"))
+        if lamp[0] in (5, 8):
+            assert hit(origin, (0, .060, 0), surfaces("Body", "Amber moulded optic"))
+            assert hit(origin, (0, -.140, 0), surfaces("Body", "Plain silver metallic cab"))
         elif lamp[0] in (3, 4):
             assert hit(origin, (0, 0, .010), surfaces("Chassis", "Red tail lamp optics"))
         else:
+            assert not hit(origin, (0, 0, .100), guards)
             assert hit(origin, (0, 0, -.010), surfaces("Chassis", "Clear headlamp polycarbonate"))
-    print("PASS Scania wheel clearance, speed LCD, windscreen and seven lamp positions")
+    print("PASS Scania wheel clearance, speed LCD, windscreen and eight lamp positions")
 
 
 def check_dashboard():

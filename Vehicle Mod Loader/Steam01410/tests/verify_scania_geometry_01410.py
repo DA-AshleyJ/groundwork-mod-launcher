@@ -1,11 +1,11 @@
 """Replay the Scania's three physics profiles, wheel constructor and hitch."""
-from math import dist, hypot, isclose
+from math import atan2, dist, hypot, isclose, radians, tan
 from struct import calcsize, pack, unpack
 
 from unicorn import x86_const as x
 from verify_dealer_01410 import (
     BASE, RAX, RBX, RCX, RDI, R8, R9, R14, RBP, frame, world, order, identifier,
-    image, run, stack,
+    image, returned, run, stack,
 )
 from scania_axle_physics_01410 import CONTACT_PROFILE_MARKER, DRIVE_SOLVER, STOCK_DRIVE
 
@@ -61,6 +61,31 @@ def hillside(profile, tyre_table, fitted):
         assert dist(hub,stone) < .59
 
 
+def steering(profile, fitted):
+    """Run the native Ackermann function on the final controller profile."""
+    def tangent(cpu):
+        cpu.reg_write(xmm(0),bits(tan(floats(cpu,0)[0])))
+
+    def angle(cpu):
+        cpu.reg_write(xmm(0),bits(atan2(floats(cpu,0)[0],floats(cpu,1)[0])))
+
+    length, track = (3.825,1.062) if fitted else (6.212,1.112)
+    for speed,lock in ((0,42 if fitted else 34),(-2.5,42 if fitted else 34),
+                       (7.5,26.44 if fitted else 22.44),(12.5,10.88),(20,10.88)):
+        for side in (1,-1):
+            cpu,_ = run(0x79702F0,[returned],{
+                RCX:frame,x.UC_X86_REG_RDX:order,x.UC_X86_REG_RSP:stack+8,
+                xmm(2):bits(side),xmm(3):bits(speed)},
+                [(order,profile),(stack+8,pack("<Q",returned))],
+                calls={BASE+0x94748BC:tangent,BASE+0x94748CE:angle})
+            left,right,a,b = unpack("<4f",cpu.mem_read(frame,16))
+            radius = length / tan(radians(lock))
+            same([left,right,a,b],[side*atan2(length,radius-side*track),
+                                   side*atan2(length,radius+side*track),0,0])
+            if fitted and abs(speed)<=2.5:
+                assert 4.24 < abs(length/tan(left)+track) < 4.26
+
+
 def geometry(name, kind, fitted):
     positions = (2.10,-1.05,-2.40) if fitted else (2.684,-2.86,-4.196)
     radius = .55225 if fitted else .57
@@ -92,6 +117,18 @@ def geometry(name, kind, fitted):
                     rows+[(stack+0x20,args)],calls={BASE+DRIVE_SOLVER:solver})
         assert cpu.reg_read(x.UC_X86_REG_RSP) == stack
         data, = captured
+        steering(data, fitted)
+        # Replay the real final velocity clamp for each dispatched profile,
+        # including a lower cruise setting, a downhill overrun and reverse.
+        for speed, target, gear in ((19., 25., 8), (25., 25., 8), (25., 12., 6), (6., 4.5, -3)):
+            inputs = [(frame+0x1070,pack("<Q",order)),(order,bytes(data)),
+                      (world+0x3f9,pack("<b",gear)),
+                      (world+0x394,pack("<3f",.6*speed,2.,-.8*speed))]
+            regs = {RBP:frame, RDI:world, xmm(0):bits(speed), xmm(1):bits(target), xmm(7):bits(target)}
+            final,_ = run(0x7980679,[BASE+0x79806a6],regs,inputs)
+            limit = min(speed, target, 20.1168 if fitted and gear >= 0 else target)
+            same(floats(final,7), [min(target, 20.1168) if fitted and gear >= 0 else target])
+            same(unpack("<3f",final.mem_read(world+0x394,12)),[.6*limit,2.,-.8*limit])
         same(unpack("<3f",data[0x104:0x110]),[radius]*3)
         same(unpack("<f",data[0x198:0x19c]),[plate_z])
         same(unpack("<f",data[0x174:0x178]),[-.1185 if fitted else -.92])
@@ -108,9 +145,9 @@ def geometry(name, kind, fitted):
         assert marker == (CONTACT_PROFILE_MARKER if fitted else 0)
     rows += [(stack+0x3e0,pack("<Q",marker))]
     for start,stop,registers,axle,tyre,box,centre,radii,tow in (
-        (0x746A8EA,0x746A981,{R13:order,RBP:frame},R9,R10,RDI,6,13,15),
-        (0x75660D0,0x7566166,{RDI:world,RSI:0,RBP:frame},R8,R9,R14,5,15,1),
-        (0x7972C5E,0x7972CEF,{},R10,R11,RBX,5,12,14),
+        (0x746A8DB,0x746A981,{R13:order,RBP:frame},R9,R10,RDI,6,13,15),
+        (0x75660BA,0x7566166,{RDI:world,RSI:0,RBP:frame},R8,R9,R14,5,15,1),
+        (0x7972C4F,0x7972CEF,{},R10,R11,RBX,5,12,14),
     ):
         cpu,_ = run(start,[BASE+stop],registers,rows)
         def table(reg,offset,fmt):
@@ -119,6 +156,10 @@ def geometry(name, kind, fitted):
         same(floats(cpu,tow),[plate_z])
         same(floats(cpu,centre,4),(1.38,-.1185 if fitted else -.92,1.9,1))
         same(floats(cpu,radii,4),(14000,radius,radius,radius))
+        same(floats(cpu,centre-1,4),(1,42 if fitted else 34,1.9,1.9))
+        reduction = (unpack("<2f",cpu.mem_read(frame+0x1480,8)) if start==0x75660BA
+                     else floats(cpu,4 if start==0x746A8DB else 2,2))
+        same(reduction,(1-10.88/42 if fitted else .68,.82))
         for i in range(10):
             a,_,lateral,z = table(tyre,i*24,"<IIff")
             same([z],[positions[a]])
