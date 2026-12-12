@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 IMAGE = "Scania road speed MPH"
 LCD = "FS22 dash PainelMiolo_PainelInfos"
-TAG = bytes.fromhex("132933ff182f3aff1a303dff192c3dff")
+TAG = bytes.fromhex("142933ff182e3aff1a313dff192c3eff")
 WIDTH, HEIGHT = 256, 160
 
 def png_chunk(name, payload):
@@ -51,7 +51,7 @@ def _parts(data):
     return doc, 28+n
 
 def set_live_speed(data, enabled, art=None):
-    """Enable the Volvo-compatible LCD in single-owner mode, or leave it on standby."""
+    """Identify this LCD independently of the L120H so both can update in a fleet."""
     art = Path(art) if art else Path(__file__).with_name("volvo-dash-art.zip")
     doc, start = _parts(data)
     image = next((i for i in doc.get("images",[]) if i.get("name")==IMAGE), None)

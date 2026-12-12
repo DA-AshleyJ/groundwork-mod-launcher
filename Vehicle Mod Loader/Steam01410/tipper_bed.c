@@ -5,6 +5,7 @@
 #include <string.h>
 #include "tipper_capacity.h"
 #include "tipper_rig.h"
+#include "uk_soil_identity.h"
 int _fltused=0;
 
 typedef struct { float x,y,z; } Vec;
@@ -29,12 +30,13 @@ typedef struct {
     unsigned filled_cells;
     Vec soil_position;
     Quaternion soil_rotation;
-    unsigned soil_draws;
-    float drawn_soil_y;
+    SoilKey soil_key;
+    uint16_t soil_draws;
     const unsigned char *trailer;
 } Bed;
 _Static_assert(sizeof(Bed)<=0x100,"bed state");
 _Static_assert(offsetof(Bed,soil_position)==208 && offsetof(Bed,soil_rotation)==220,"soil render ABI");
+_Static_assert(offsetof(Bed,soil_key)==236 && offsetof(Bed,soil_draws)==246,"soil key ABI");
 _Static_assert(offsetof(Bed,trailer)==248,"sampled trailer ABI");
 
 static uint64_t read64(const unsigned char *where) {
@@ -203,6 +205,7 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
         bed->has_pose=0;
         return;
     }
+    bed->soil_key=uk_soil_key(tipper);
     bed->trailer=tipper;
     const uint64_t active=read64(world+GW_WORLD_ACTIVE_MACHINE), machine_count=read64(world+GW_WORLD_FLEET_COUNT);
     const unsigned char *machines=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_FLEET);

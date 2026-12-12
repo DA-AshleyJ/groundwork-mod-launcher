@@ -5,6 +5,7 @@
 
 void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned machine_kind,int in_cab);
 void ec950_audio_off(void);
+void scania_audio_update(int active,int cab,float x,float z,float dt);
 #ifdef EC950_AUDIO_TEST
 __declspec(dllexport)
 #endif

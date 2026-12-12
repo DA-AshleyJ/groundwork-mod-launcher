@@ -205,6 +205,8 @@ static float take_sample(const int16_t *pcm,unsigned frame,unsigned next,float t
     return pcm[frame]+t*(pcm[next]-pcm[frame]);
 }
 
+#include "scania_audio.h"
+
 /* Run the recorded track loop from actual tread speed. Smooth both
    the rate and gain, then park the cursor in silence when stopped. */
 static float track_sample(float target) {
@@ -237,6 +239,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
                      ;
     if(!recording_idle || !recording_work || (!active && recording_gain<.0001f)) {
         memset(samples,0,count*sizeof(*samples));
+        mix_truck(samples,count);
         return;
     }
     const float demand=(float)InterlockedCompareExchange(&requested_hydraulic,0,0)/1000.0f;
@@ -280,6 +283,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
         recording_frame+=speed*(1.0+fminf(.004f,fmaxf(-.004f,drift)));
         if(recording_frame>=LOOP_FRAMES) recording_frame-=LOOP_FRAMES;
     }
+    mix_truck(samples,count);
 }
 
 static DWORD WINAPI play(void *unused) {
@@ -361,6 +365,31 @@ static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {
     SetThreadPriority(thread,THREAD_PRIORITY_BELOW_NORMAL);
     CloseHandle(thread);
     return TRUE;
+}
+
+void scania_audio_update(int active,int cab,float x,float z,float dt) {
+    static float last_x,last_z,previous_speed;
+    if(!active) {
+        InterlockedExchange64(&truck_timestamp,0);
+        return;
+    }
+    InitOnceExecuteOnce(&truck_once,load_truck,NULL,NULL);
+    if(!truck[0].frames) return;
+    float speed=0,load=0;
+    if(truck_active() && dt>.00001f && dt<.25f) {
+        /* Ignore suspension jitter at rest and filter quantised position
+           before differentiating it to drive the acceleration layer. */
+        float raw=hypotf(x-last_x,z-last_z)/dt;
+        if(isfinite(raw) && raw<=65)
+            speed=previous_speed+(fmaxf(0,raw-.10f)-previous_speed)*dt/(.12f+dt);
+        load=fminf(1,fmaxf(0,(speed-previous_speed)/dt*.2f))*fminf(1,speed);
+    }
+    last_x=x; last_z=z; previous_speed=speed;
+    InterlockedExchange(&truck_cab,cab!=0);
+    InterlockedExchange(&truck_motion,(LONG)lrintf(fminf(1,speed*.095f)*1000));
+    InterlockedExchange(&truck_load,(LONG)lrintf(load*1000));
+    InterlockedExchange64(&truck_timestamp,(LONG64)GetTickCount64());
+    InitOnceExecuteOnce(&once,start,NULL,NULL);
 }
 
 void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned machine_kind,int in_cab) {

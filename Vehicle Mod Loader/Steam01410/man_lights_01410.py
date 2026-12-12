@@ -24,7 +24,7 @@ _OLD_RENDER_END = 0x14474B000
 
 
 def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, compare, match,
-            *, volvo=None, ec530el=None, ec950el=None, jd50g=None, match_numbered=None):
+            *, volvo=None, ec530el=None, ec950el=None, jd50g=None, scania=None, match_numbered=None):
     fixtures = None
     volvo_fixtures = None
     numbered_lights = []
@@ -76,6 +76,10 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
         key, records = jd50g
         jd50g_fixtures = embed(records)
         numbered_lights.append(("jd50g", 13, 0xFB, key, b"-johndeere50g", records, jd50g_fixtures))
+
+    if scania is not None:
+        key, records, address = scania
+        numbered_lights.append(("scania", 18, 0xFA, key, b"-scania-xt-6x4", records, address))
 
     extra_lookup, extra_cache = [], []
     for name, kind, tag, key, _, records, address in numbered_lights:

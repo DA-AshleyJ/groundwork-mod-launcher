@@ -42,7 +42,7 @@ def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec
         return imports[name]-base
 
     path_rva=embed(DLL.encode('utf-16le')+b'\0\0',2)
-    name=b'ec530_input'
+    name=b'ec530_input' if ec530 else b'scania_input'
     if ec950:
         name=b'ec530_input_with_cameras'
     elif rig is not None:
@@ -80,6 +80,7 @@ def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec
         render_exports.append(('ec950',b'ec950_displays',EC950_PROC))
         render_exports.append(('ec950_geometry',b'ec950_bucket_geometry',GEOMETRY_PROC))
     render_exports.append(('audio_ready',b'ec950_audio_ready',AUDIO_READY_PROC))
+    render_exports.append(('truck_ready',b'scania_audio_ready',0x218))
     load_exports=[]
     for key,export,offset in render_exports:
         refs[f'{key}_name']=embed(export+b'\0',1)
@@ -322,6 +323,8 @@ def display(base,state,embed,patch,add_unwind,*,loader_display=None,ec530=True,e
         uploads.append(base+surface)
     if loader_display:
         uploads.extend(base+loader_display[key] for key in ('dashboard_upload','tablet_upload'))
+        if 'scania_speed_upload' in loader_display:
+            uploads.append(base+loader_display['scania_speed_upload'])
     scheduler=emit(lambda address:schedule_mirrors(address,base,base+state,uploads,ec530=ec530,ec950=bool(ec950)))
     add_unwind(scheduler,embed(b'',1),UNWIND_SCHEDULER)
     call(SCHEDULER_SITE,RESOURCE_READ,scheduler)

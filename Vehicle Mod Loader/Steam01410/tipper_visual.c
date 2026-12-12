@@ -5,6 +5,7 @@
 #include <string.h>
 #include <xmmintrin.h>
 #include "tipper_rig.h"
+#include "uk_soil_identity.h"
 
 int _fltused=0;
 
@@ -106,7 +107,7 @@ static void ram_pose(TipperPose *pose,unsigned stage,float s,float c) {
 
 __declspec(dllexport) int TipperVisualNode(const unsigned char *record,
         const char *name,uint64_t name_length,const TipperPose *bind,
-        const TipperPhase *private_phase,TipperPose *output) {
+        TipperPhase *private_phase,TipperPose *output) {
     static const char node_prefix[]="Platform_Trailer_Ramp_";
     if (name_length!=sizeof node_prefix || !name || !bind || !output
             || !matches(name,node_prefix,sizeof node_prefix-1) || !uk_identity(record))
@@ -114,8 +115,15 @@ __declspec(dllexport) int TipperVisualNode(const unsigned char *record,
     const char node=name[name_length-1];
     if (node=='7') {
         if (!private_phase) return 0;
-        const unsigned char *bed=(const unsigned char *)private_phase+0x80;
-        if (read_u64(bed+248)!=(uintptr_t)record) return 0;
+        unsigned char *bed=(unsigned char *)private_phase+0x80;
+        if (!read_u64(bed+248)) return 0;
+        const SoilKey key=uk_soil_key(record);
+        for (unsigned i=0;i<sizeof key.pairs;++i)
+            if (key.pairs[i]!=bed[236+i]) return 0;
+        uint16_t draws;
+        memcpy(&draws,bed+246,2);
+        ++draws;
+        memcpy(bed+246,&draws,2);
         memcpy(output->xyz,bed+208,sizeof output->xyz);
         memcpy(output->q,bed+220,sizeof output->q);
         return 1;

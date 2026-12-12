@@ -137,7 +137,7 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
 
         if scania.runtime != "tt64-tractor" or not scania.thumbnail:
             raise ValueError("The Scania XT package requires a TT-64 tractor model and a dealer thumbnail.")
-        payloads[MACHINES[2][2]] = set_live_speed(check_glb(scania.model), enabled=loader is None)
+        payloads[MACHINES[2][2]] = set_live_speed(check_glb(scania.model), enabled=True)
         payloads[SCANIA_CARD] = scania.thumbnail
     if carrier is not None:
         if rigged_man:
@@ -218,7 +218,8 @@ def match_numbered(record, pointer_offset, length_offset, prefix, suffix, label,
 
 def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_hitches=False,
           preserve_restraints=False, man_lights=None, volvo_lights=False, drawbar_track=None,
-          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None, l120h_audio=None, jd50g_audio=None):
+          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None, l120h_audio=None, jd50g_audio=None,
+          scania_audio=None, truck_mixer=False):
     # This both verifies the original Steam build hash and keeps the game in
     # the caller-selected test profile.
     with TemporaryDirectory(dir=output.parent) as tmp:
@@ -248,18 +249,18 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     scania_cab = {"cab_rig": scania_cab_rig} if scania_cab_rig is not None else {}
     ec950_display = ec950_rig.get("cabin_display") if ec950_rig else None
     excavator_display = excavator or ec950_display is not None
-    section_count = 1 + int(volvo_dash or excavator_display)
+    section_count = 1 + int(volvo_dash or excavator_display or truck_mixer)
     header_end = sec_file + 40 * section_count
     if header_end > min(s.PointerToRawData for s in pe.sections) or any(image[sec_file:header_end]):
         raise ValueError("No unallocated PE section row")
     state_image = b""
-    if volvo_dash or excavator_display:
+    if volvo_dash or excavator_display or truck_mixer:
         state_rva = end
         state = bytearray()
         if volvo_dash:
             from volvo_dash_01410 import initial_state as loader_state
             state.extend(loader_state())
-        if excavator_display:
+        if excavator_display or truck_mixer:
             from EC530EL.runtime_live import initial_state as excavator_state
             state.extend(bytes(-len(state) % 16))
             excavator_rva = state_rva + len(state)
@@ -344,7 +345,8 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
                 base, thunk, patch, rel, None, match_numbered, jd50g=True)
     if volvo_dash:
         from volvo_dash_01410 import install as loader_display
-        witness.update(loader_display(base, state_rva, embed, patch, add_unwind, shared_display=excavator_display))
+        witness.update(loader_display(base, state_rva, embed, patch, add_unwind,
+                                      shared_display=excavator_display, scania=MACHINES[2][2] in payloads))
     if excavator:
         from EC530EL.lift_pins import HALF_SPACING, install as fit_lift_pins
 
@@ -373,7 +375,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         ))
     elif excavator:
         witness["ec530_lift_pins"] = fit_lift_pins(base, thunk, patch, rel, half_spacing=lift_spacing)
-    if excavator_display:
+    if excavator_display or truck_mixer:
         from EC530EL.runtime_live import controller, display
 
         live = controller(base, excavator_rva, imports, embed, thunk, patch, rel, rig=ec530_rig,
@@ -382,12 +384,14 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             witness["ec530_controller"] = live
         if ec950_display:
             witness["ec950_camera_controller"] = live
-        witness.update(display(base, excavator_rva, embed, patch, add_unwind,
-                               loader_display=witness if volvo_dash else None,
-                               ec530=excavator, ec950=ec950_display))
+        if excavator_display:
+            witness.update(display(base, excavator_rva, embed, patch, add_unwind,
+                                   loader_display=witness if volvo_dash else None,
+                                   ec530=excavator, ec950=ec950_display))
         from volvo_audio_cues_01410 import install as install_volvo_audio_cues
 
-        witness.update(install_volvo_audio_cues(base, thunk, patch, rel, excavator_rva + 0x210))
+        witness.update(install_volvo_audio_cues(base, thunk, patch, rel, excavator_rva + 0x210,
+                                               truck_mixer=truck_mixer, match_numbered=match_numbered))
 
     machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
@@ -429,7 +433,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness["scania-steering-column"] = install_steering(base, thunk, patch, rel, literal, **scania_cab)
         witness.update(install_scania_hitch(base, thunk, patch, rel, literal, match_numbered,
                                            plate=plate))
-        witness.update(install_scania_wheelbase(base, thunk, patch, rel, literal, match_numbered))
+        witness.update(install_scania_wheelbase(base, thunk, patch, rel, literal, match_numbered, wheel_half_track=track))
 
     if crane:
         from crane_controls_01410 import install as install_crane_controls
@@ -648,11 +652,11 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         from excavator_beacons_01410 import beacon_record
 
         ec950el_beacon = beacon_record(payloads[EC950EL_MODEL], ec950_rig["pivots"]["upper"])
-    if man_lights is not None or volvo_lights or excavator or ec950el_beacon or jd50g_lamps:
+    if man_lights is not None or volvo_lights or excavator or ec950el_beacon or jd50g_lamps or scania_enabled:
         from man_lights_01410 import install as install_vehicle_lights
 
         volvo = None
-        if volvo_lights or excavator or ec950el_beacon or jd50g_lamps:
+        if volvo_lights or excavator or ec950el_beacon or jd50g_lamps or scania_enabled:
             from volvo_lights_01410 import MOUNT_NAME_VECTOR, STOCK_MOUNTS
 
             packed = pe.get_data(MOUNT_NAME_VECTOR, len(STOCK_MOUNTS)*16)
@@ -675,10 +679,17 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             from excavator_beacons_01410 import ec950_work_lights
 
             ec950el_lamps = (EC950EL_MODEL, ec950_work_lights() + ec950el_beacon)
+        scania_lamps = None
+        if scania_enabled:
+            from scania_lights_01410 import fixture_records as scania_records
+
+            lamps = scania_records()
+            witness["scania-light-fixtures"] = embed(lamps)
+            scania_lamps = (MACHINES[2][2], lamps, witness["scania-light-fixtures"])
         man_fixtures, volvo_fixtures, ec530el_fixtures, ec950el_fixtures, jd50g_fixtures = install_vehicle_lights(
             base, man_lights, MACHINES[0][2], MACHINES[0][0], embed, thunk, patch, rel,
             compare, match_identity, volvo=volvo, ec530el=ec530el_lamps, ec950el=ec950el_lamps, jd50g=jd50g_lamps,
-            match_numbered=match_numbered,
+            scania=scania_lamps, match_numbered=match_numbered,
         )
         if man_fixtures is not None:
             witness["man-light-fixtures"] = man_fixtures
@@ -706,26 +717,31 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         ))
 
     aliases = {key: old for _, (_, _, key, old) in machine_routes}
-    if l120h_audio or jd50g_audio:
+    if l120h_audio or jd50g_audio or scania_audio:
         from l120h_audio_01410 import install as install_l120h_audio
 
+        if scania_audio and MACHINES[2][2] not in payloads:
+            raise ValueError("Scania custom cues require the Scania model")
         if jd50g_audio and JD50G_MODEL not in payloads:
             raise ValueError("50G custom cues require the 50G model")
         if l120h_audio and MACHINES[1][2] not in payloads:
             raise ValueError("L120H custom cues require the L120H model")
         payloads = dict(payloads)
-        for alias, stock_key, clip in (*(l120h_audio or {}).values(), *(jd50g_audio or {}).values()):
+        for alias, stock_key, clip in (*(l120h_audio or {}).values(), *(jd50g_audio or {}).values(),
+                                      *(scania_audio or {}).values()):
             if alias in payloads or alias in aliases:
                 raise ValueError("Vehicle audio alias collides with existing asset")
             aliases[alias] = stock_key
             payloads[alias] = clip
         lookup = install_l120h_audio(
-            pe.get_data, base, embed, thunk, patch, rel, match_numbered, l120h_audio, jd50g_audio,
+            pe.get_data, base, embed, thunk, patch, rel, match_numbered, l120h_audio, jd50g_audio, scania_audio,
         )
         if l120h_audio:
             witness["l120h-audio-lookup"] = lookup
         if jd50g_audio:
             witness["jd50g-audio-lookup"] = lookup
+        if scania_audio:
+            witness["scania-audio-lookup"] = lookup
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
     aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD, CRANE_CARD, JD50G_CARD)
                     if key in payloads})
@@ -864,7 +880,7 @@ if __name__ == "__main__":
     parser.add_argument("--volvo-lights", action="store_true")
     parser.add_argument("--scania-package", type=Path)
     args = parser.parse_args()
-    scania = scania_cab_rig = None
+    scania = scania_cab_rig = scania_audio = None
     if args.scania_package:
         from scania_cab_binding_01410 import read_cab_rig
         from vehicle_package import read_package
@@ -872,9 +888,11 @@ if __name__ == "__main__":
         if scania.mod_id != "scania-xt-6x4":
             parser.error("--scania-package requires the Scania XT 6x4 package")
         scania_cab_rig = read_cab_rig(scania.rig)
+        from l120h_audio_01410 import for_model
+        scania_audio = for_model(scania)
     build(args.stock, args.output, args.profile, read_payloads(args.mods, args.uk_pack, args.dealer_previews_dir,
           rigged_man=args.rigged_man, scania=scania),
           legacy_parked_qa=args.legacy_parked_qa, preserve_hitches=args.preserve_hitches,
           preserve_restraints=args.preserve_restraints,
           man_lights=args.man_lights.read_bytes() if args.man_lights else None,
-          volvo_lights=args.volvo_lights, scania_cab_rig=scania_cab_rig)
+          volvo_lights=args.volvo_lights, scania_cab_rig=scania_cab_rig, scania_audio=scania_audio)

@@ -7,6 +7,7 @@ from struct import pack, unpack_from
 MARKER = "!GWS_SCANIA_AXLE"
 HUB_WIDTH_KEY = "groundwork_scania_half_track_m"
 CENTRE_STORE = 0x47F8FE9
+TYRE_RADIUS = .55225
 STOCK_STORE = bytes.fromhex("f30f11b550090000c7855409000085eb113ff30f11bd58090000")
 # The constructor enumerates right then left, front axle first.
 HUBS = (
@@ -104,4 +105,37 @@ def install(base, thunk, patch, rel, literal, *, wheel_half_track):
     address = thunk(code, hook_inside=CENTRE_STORE)
     replacement = rel(b"\xe9", CENTRE_STORE, address).ljust(len(STOCK_STORE), b"\x90")
     patch(CENTRE_STORE, STOCK_STORE, replacement)
+    # The wheel constructor reads its rolling radius separately from its
+    # pivot. XMM7 and XMM8 are the child and parent Z used by the native
+    # subtraction below. Only the Scania uses different stations.
+    site = 0x47F91BC
+    original = bytes.fromhex("f20f1015fc5a6a05")
+    rolling = thunk(f"""
+        ucomiss xmm7, xmm8
+        je stock
+        movsd xmm2, [rip+fitted]
+        jmp {base+site+len(original):#x}
+    stock:
+        movsd xmm2, [rip+standard]
+        jmp {base+site+len(original):#x}
+        {literal("fitted", pack("<2f",TYRE_RADIUS,.19))}
+        {literal("standard", pack("<2f",.57,.19))}
+    """, hook_inside=site)
+    patch(site, original, rel(b"\xe9", site, rolling).ljust(len(original), b"\x90"))
+    # The GLB's .55 m pivot recentres the vertices, but the suspension
+    # parent still starts at .57 m. Apply the wheel radius difference once
+    # on either child-construction path, retaining native suspension travel.
+    # XMM7 now contains child Z minus parent Z (zero on stock wheels).
+    for site in (0x47F9262, 0x47F92E8):
+        original = bytes.fromhex("c744301c00000000")
+        height = thunk(f"""
+            movd ecx, xmm7
+            shl ecx, 1
+            jz store
+            mov ecx, {int.from_bytes(pack("<f",TYRE_RADIUS-.57),"little")}
+        store:
+            mov [rax+rsi+0x1c], ecx
+            jmp {base+site+len(original):#x}
+        """, hook_inside=site)
+        patch(site, original, rel(b"\xe9",site,height).ljust(len(original), b"\x90"))
     return address

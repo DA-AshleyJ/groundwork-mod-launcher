@@ -143,7 +143,8 @@ def suite(args, report):
 
     def test(name, *params, label=None):
         def run():
-            command = [sys.executable, TESTS / f"verify_{name}.py", *params]
+            script = STEAM / "test_volvo_audio_cues.py" if name == "audio_cue_routes" else TESTS / f"verify_{name}.py"
+            command = [sys.executable, script, *params]
             proc = subprocess.run(command, cwd=out, env=env, text=True, errors="replace",
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
             require(proc.returncode == 0, f"Exit {proc.returncode}\n{proc.stdout[-1800:]}")
@@ -164,7 +165,14 @@ def suite(args, report):
         test(name + "_01410", args.game / "game.exe" if is_source_test else exe,
              label=("source/" if is_source_test else "runtime/") + name)
     test("uk_cargo_01410", exe)
+    test("scania_geometry_01410", exe)
+    test("scania_hitch_01410", exe)
+    test("audio_cue_routes", label="source/audio_cue_routes")
+    test("scania_audio_01410", exe, packages["scania-xt-6x4"])
+    test("scania_lighting_display", packages["scania-xt-6x4"], exe)
+    test("uk_load_geometry", exe, "candidate")
     test("l120h_audio_01410", exe, packages["volvo-l120h"])
+    test("jd50g_audio_01410", exe, packages["johndeere50g"])
     test("excavator_packages", out)
     for name in ("ec950_ram", "ec950_tooth_route"):
         test(name, exe, packages["volvo-ec950el"])

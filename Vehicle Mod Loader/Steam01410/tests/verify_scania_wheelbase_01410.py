@@ -1,4 +1,4 @@
-"""Exercise both instance-scoped wheelbase loads against the installed Steam bytes."""
+"""Exercise Scania steering and the entire transport footprint against Steam bytes."""
 from struct import pack
 import sys
 import pefile
@@ -21,7 +21,9 @@ def patch(site, expected, replacement):
     assert pe.get_data(site,len(expected)) == expected
     sites[site] = (len(expected),replacement)
 
-install(base,thunk,patch,lambda op,a,b:op+pack("<i",b-a-5),literal,match_numbered)
+install(base,thunk,patch,lambda op,a,b:op+pack("<i",b-a-5),literal,match_numbered,
+        wheel_half_track=1.062)
+assert abs(WHEELBASE - 3.825)<1e-6
 for site,(size,instructions) in sites.items():
     rigid = site == 0x784D7FC
     for ident,kind,alternate,original in (
@@ -48,12 +50,20 @@ for site,(size,instructions) in sites.items():
         inputs = {UC_X86_REG_RDI:machine,UC_X86_REG_R8:machine,UC_X86_REG_RAX:table if rigid else 12,
                   UC_X86_REG_RCX:table-12,UC_X86_REG_R9:18,UC_X86_REG_R10:33,UC_X86_REG_R11:65,
                   UC_X86_REG_RSP:0x20f000,UC_X86_REG_EFLAGS:0x246}
+        native = {6:6.88,9:2.224,10:-.756,12:.32}
+        for reg,val in native.items():
+            cpu.reg_write(UC_X86_REG_XMM0+reg,int.from_bytes(pack("<f",val),"little"))
         for reg,val in inputs.items():
             cpu.reg_write(reg,val)
         cpu.emu_start(address,address+size,count=160)
         assert all(cpu.reg_read(reg)==val for reg,val in inputs.items())
         new = ident in (b"runtime-spawn-7-scania-xt-6x4",b"runtime-spawn-0-scania-xt-6x4") and kind==18
-        expected = WHEELBASE if new and not (rigid and alternate) else original
-        actual = cpu.reg_read(UC_X86_REG_XMM11 if rigid else UC_X86_REG_XMM6).to_bytes(16,"little")
-        assert actual == pack("<4f",expected,0,0,0)
-print("Ten steering and trailer wheelbase cases passed with flags, stack and working registers preserved.")
+        expected = {**native,11:original}
+        if rigid and new and not alternate:
+            expected[11] = WHEELBASE
+        elif new and not rigid:
+            expected.update({6:4.5,9:2.124,10:-.15,11:1.062})
+        for reg,value in expected.items():
+            actual = cpu.reg_read(UC_X86_REG_XMM0+reg).to_bytes(16,"little")
+            assert actual == pack("<4f",value,0,0,0)
+print("Ten steering and trailer footprint cases passed with flags, stack and working registers preserved.")

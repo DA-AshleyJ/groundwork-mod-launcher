@@ -2,6 +2,10 @@
 
 #include "tipper_rig.h"
 
+/* The fixed legs are at trailer Z=2.418 m. Beyond their pads the frame
+   steps up to the kingpin at 5.278 m, leaving room for the tractor tandem. */
+#define UK_LEG_FRONT 2.65f
+
 static int uk_tipper_identity(const unsigned char *body) {
     static const char prefix[]="runtime-aggregate-tipper-";
     return body && body[0x230]==1 &&
@@ -34,6 +38,13 @@ static void uk_tipper_geometry(const unsigned char *body,FlatbedBox boxes[6]) {
     const TipperRigBox *frame=&TipperRig.chassis[0];
     memcpy(boxes[5].centre,&frame->centre,sizeof boxes[5].centre);
     memcpy(boxes[5].half,&frame->half,sizeof boxes[5].half);
+    /* Do not extend the lower full-depth rail through the fifth wheel.
+       Keep the overhead bed, bulkhead and sides as solid collision boxes. */
+    const float rear=frame->centre.z-frame->half.z;
+    if (rear<UK_LEG_FRONT && frame->centre.z+frame->half.z>UK_LEG_FRONT) {
+        boxes[5].centre[2]=(rear+UK_LEG_FRONT)*.5f;
+        boxes[5].half[2]=(UK_LEG_FRONT-rear)*.5f;
+    }
     boxes[5].q[0]=boxes[5].q[1]=boxes[5].q[2]=0;
     boxes[5].q[3]=1;
 }
@@ -68,6 +79,15 @@ __declspec(dllexport) int UkTipperSurface(const unsigned char *body,
     float body_q[4],body_xyz[3];
     memcpy(body_q,body+0x178,sizeof body_q);
     memcpy(body_xyz,body+0x188,sizeof body_xyz);
+    /* The native driveable-surface query only supplies X/Z. Reporting the
+       top of the tub above the approach path lifts reversing tyres onto
+       the floor (or the side wall). Project onto the trailer's forward
+       axis so turning and coupled trailers retain the same clearance. */
+    const float forward[3]={0,0,1};
+    float axis[3];
+    flatbed_rotate(body_q,forward,axis);
+    if ((x-body_xyz[0])*axis[0]+(z-body_xyz[2])*axis[2]>UK_LEG_FRONT)
+        return 0;
     uk_tipper_geometry(body,boxes);
     int found=0;
     for (unsigned i=0;i<6;++i) {

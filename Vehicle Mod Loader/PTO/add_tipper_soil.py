@@ -104,7 +104,7 @@ def soil_model(glb):
     images.append({"name":"Aggregate dirt","mimeType":"image/png","bufferView":view(png)})
     textures=model.setdefault("textures",[])
     textures.append({"source":len(images)-1})
-    model["materials"].append({"name":"Aggregate dirt","pbrMetallicRoughness":{
+    model["materials"].append({"name":"Aggregate dirt","doubleSided":True,"pbrMetallicRoughness":{
         "baseColorTexture":{"index":len(textures)-1},"metallicFactor":0,"roughnessFactor":.98}})
     model["meshes"].append({"name":"Aggregate soil surface","primitives":[{
         "attributes":{"POSITION":positions,"NORMAL":normals,"TEXCOORD_0":tex},

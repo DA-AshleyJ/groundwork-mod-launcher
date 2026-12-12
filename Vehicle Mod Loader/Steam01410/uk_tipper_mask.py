@@ -23,8 +23,12 @@ def ensure_soil_mask(glb):
     start, length = view["byteOffset"], view["byteLength"]
     if image["mimeType"] != "image/png" or binary[start:start+8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("Unexpected UK aggregate soil texture")
+    # A single open sheet has no underside. The trailer renderer can
+    # reverse winding, so use the same culling policy as the other panels.
+    already_two_sided = material.get("doubleSided") is True
+    material["doubleSided"] = True
     if binary[start+25] == 6:  # RGBA
-        return glb
+        return glb if already_two_sided else write_model(model, binary)
     if (binary[start+25] != 2 or unpack_from(">II", binary, start+16) != (128, 128)
             or start + length + (-length % 4) != len(binary)):
         raise ValueError("Unexpected UK aggregate soil image layout")

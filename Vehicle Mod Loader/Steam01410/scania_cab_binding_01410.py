@@ -13,7 +13,10 @@ EX76_CAMERA_PIVOT_Y = 1.28
 JD50G_SEAT_DROP = 0.20
 JD50G_EYE = (0.734, 2.590 - JD50G_SEAT_DROP - 0.8088, 0.145)
 JD50G_SEAT_TRIM = (-0.096, 0.54 - JD50G_SEAT_DROP, -0.495)
-EYE = (0.625, 2.835, 1.987)
+# The first release put the driver's eye 62 mm ahead of the headrest.
+# Clear the centre LCD above the steering rim while keeping the seat fixed.
+ORIGINAL_EYE = (0.625, 2.835, 1.987)
+EYE = (0.625, 2.85, 2.20)
 SEAT_TRIM = (0.115, 0.295, 1.057)
 STEERING_HUB = (0.625, 2.310, 2.435)
 STEERING_NODE = "Semi_Day_Cab_Steering_Wheel"
@@ -61,7 +64,8 @@ def read_cab_rig(data):
         return placement
 
     pivots = section(b"pivots")
-    return CabRig(coordinate(section(b"cameras"), b"cabin"),
+    eye = coordinate(section(b"cameras"), b"cabin")
+    return CabRig(EYE if eye == ORIGINAL_EYE else eye,
                   coordinate(pivots, b"driver_seat_trim", SEAT_TRIM),
                   coordinate(pivots, b"steering_hub", STEERING_HUB))
 

@@ -76,16 +76,20 @@ class Bed:
     def pos(self, i):
         return unpack("<3f", self.u.mem_read(0x160000+12*i, 12))
 
-    def visible_soil(self):
+    def visible_soil(self, record=None, *, hidden=False):
         u = self.u
         name = b"Platform_Trailer_Ramp_7"
         u.mem_write(0x2f0500, name)
         u.mem_write(0x2f0060, pack("<Q", 0x2f0500))
         u.mem_write(0x2f00c8, pack("<Q", 0x2f0580))
         u.reg_write(x.UC_X86_REG_RSP, 0x2f0000)
-        u.reg_write(x.UC_X86_REG_RSI, self.trailer)
+        u.reg_write(x.UC_X86_REG_RSI, record or self.trailer)
         u.reg_write(x.UC_X86_REG_R9, len(name))
-        u.emu_start(0x3ae1967, 0x3ae2a57, count=1000)
+        stop = 0x3ae1d9d if hidden else 0x3ae2a57
+        u.emu_start(0x3ae1967, stop, count=2000)
+        if hidden:
+            assert u.reg_read(x.UC_X86_REG_RIP) == stop
+            return
         assert u.reg_read(x.UC_X86_REG_RIP) == 0x3ae2a57
         return unpack("<2f", u.reg_read(x.UC_X86_REG_XMM6).to_bytes(16, "little")[:8])[1]
 
@@ -112,6 +116,7 @@ def verify_mask(path):
         assert surface["min"][0] >= -1.145 and surface["max"][0] <= 1.145
         assert surface["min"][2] >= -3.33 and surface["max"][2] <= 5.51
         material = model["materials"][primitive["material"]]
+        assert material.get("doubleSided") is True
         texture = material["pbrMetallicRoughness"]["baseColorTexture"]["index"]
         image = model["images"][model["textures"][texture]["source"]]
         view = model["bufferViews"][image["bufferView"]]
@@ -157,6 +162,13 @@ def run(path):
     volume, _, count = bed.tick()
     assert count == 1 and abs(volume-.02) < .00001 and abs(bed.pos(0)[1]-1.655) < .0001
     assert bed.visible_soil() > 1.555
+    clone = 0x43000
+    bed.place(clone, b"runtime-aggregate-tipper-12", -130)
+    assert bed.visible_soil(clone) == bed.visible_soil()
+    for suffix in (b"1", b"012", b"13", b"120", b"12000000000000000000"):
+        bed.place(clone, b"runtime-aggregate-tipper-" + suffix, -130)
+        bed.visible_soil(clone, hidden=True)
+    assert unpack("<H", bed.u.mem_read(bed.state+246, 2))[0] == 3
     assert all(abs(bed.pos(i)[1]-y) < .0001 for i, y in enumerate((2.35, 2.35, 3.8, 2.4, 2.5, .15), 1))
     # The turning trailer's front is now roughly along world X.
     bed = Bed(pe)
