@@ -15,7 +15,7 @@ namespace GroundworkLauncher {
         internal const string AppName = "Groundwork Mod Launcher";
         internal const string RegistryName = "GroundworkModLauncher";
 #endif
-        internal const string ReleaseVersion = "2026.12.11";
+        internal const string ReleaseVersion = "2026.12.12";
         internal const string Publisher = "DA-AshleyJ";
         internal const string UninstallerName = "Groundwork-Mod-Launcher-Uninstall.exe";
         internal const string UninstallerResource = "FleetUninstaller";
