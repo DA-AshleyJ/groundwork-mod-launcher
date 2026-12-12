@@ -2,6 +2,25 @@
   "version": 1,
   "packages": [
     {
+      "id": "beckdale",
+      "name": "Beckdale",
+      "category": "Maps",
+      "file": "beckdale.groundwork-simulator-map",
+      "tag": "beckdale-0-1-0",
+      "sha256": "2a51a52f27071d3d757d289d268dff87e24876311949dd32d76c8b6eae886bcd",
+      "content": "2a51a52f27071d3d757d289d268dff87e24876311949dd32d76c8b6eae886bcd",
+      "requires": [],
+      "version": "0.1.0",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "version": "0.1.0",
+          "subject": "Open Beckdale and the first haul from Lower Cut"
+        }
+      ],
+      "notes": "Haul paydirt to a lakeside wash plant, then work a terraced quarry, clay pit and sand bank. Includes ten vehicles and six diesel points across three stations."
+    },
+    {
       "id": "volvo-ec530el",
       "name": "Volvo EC530EL",
       "category": "Vehicles",

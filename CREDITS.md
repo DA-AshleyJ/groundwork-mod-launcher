@@ -3,6 +3,7 @@
 - Ashley and the project contributors developed the Groundwork Mod Launcher and its mod integrations. [Repository contributors](https://github.com/DA-AshleyJ/groundwork-mod-launcher/graphs/contributors)
 - XYZ STUDIO developed and published Groundwork Simulator. [Groundwork Simulator on Steam](https://store.steampowered.com/app/5306540/Groundwork_Simulator/)
 - SetAName created Menu Map Selector, which the launcher uses for the optional legacy map workflow. [Menu Map Selector v0.3.2](https://github.com/Set5dot0/groundwork-simulator-mods/releases/tag/menu-map-selector-v0.3.2)
+- Beckdale uses original terrain, placements, mission text and field artwork. The map references scenery and machinery supplied by Groundwork Simulator.
 - Ashley authored Blackridge Quarry and High Fell Quarries v7. [Blackridge Quarry](https://github.com/DA-AshleyJ/groundwork-blackridge-quarry) · [High Fell Quarries v7](https://github.com/DA-AshleyJ/groundwork-high-fell-quarries)
 - Ashley supplied the Meshy-generated starting mesh for the Volvo L120H. The mod repository credits the field recording and the bucket and hydraulic sound effects. [Volvo L120H credits](https://github.com/DA-AshleyJ/groundwork-volvo-l120h#credits)
 - The Volvo EC530EL and EC950EL models were ported from Farming Simulator 25 to Groundwork Simulator. Mod Network credits FS Miner and CYSG for the original Volvo EC530EL & EC950EL v1.0.0.0 release. [Original Farming Simulator 25 mod](https://mod-network.com/en/fs25-mods/detail/104394/volvo-ec530el-amp-ec950el-v1000)

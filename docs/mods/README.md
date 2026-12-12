@@ -30,5 +30,6 @@ The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launch
 
 ### Worksites
 
+- [Beckdale](beckdale.md) — Haul paydirt to a lakeside wash plant and work the valley’s quarry, clay pit and sand bank.
 - [Blackridge Quarry](blackridge-quarry.md) — Run short hauls between stepped quarry benches.
 - [High Fell Quarries v7](high-fell-quarries-v7.md) — Follow the reservoir roads between four quarries.
