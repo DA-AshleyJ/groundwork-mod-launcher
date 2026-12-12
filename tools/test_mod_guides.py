@@ -27,7 +27,7 @@ class ModGuideTests(unittest.TestCase):
                     self.assertIn(slug + '.md)', index.read_text(encoding='utf8'))
 
     def test_navigation_and_images(self):
-        for path in [ROOT / 'README.md', ROOT / 'docs/INSTALLING-MODS.md', *GUIDES.glob('*.md')]:
+        for path in [ROOT / 'README.md', ROOT / 'docs/INSTALLING-MODS.md', ROOT / 'docs/CAB-CAMERA.md', *GUIDES.glob('*.md')]:
             for image, url in LINK.findall(path.read_text(encoding='utf8')):
                 if url.startswith(('https://', '#')):
                     continue

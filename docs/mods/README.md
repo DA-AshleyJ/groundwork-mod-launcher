@@ -24,6 +24,7 @@ The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launch
 
 ### Controls and hydraulics
 
+- [Cab Camera](../CAB-CAMERA.md) — From Preview 38, press **Shift+C** in cab view to adjust your seat position and field of view. Press **Enter** to save a profile for that model.
 - [Groundwork PTO](groundwork-pto.md) — Raise and lower the UK tipper. The MAN includes its own controls.
 - [Groundwork Control Dial](groundwork-control-dial.md) — Change the icons and highlight the selected action.
 

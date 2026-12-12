@@ -64,9 +64,11 @@ Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_crane_panel.cmd") @($st
 if ($LASTEXITCODE -ne 0) { throw "The Liebherr crane panel did not compile." }
 Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_ewr.cmd") @($steamBuild, $vcvars)
 if ($LASTEXITCODE -ne 0) { throw "The EWR130E wheel controller did not compile." }
+Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_cab_camera.cmd") @($steamBuild, $vcvars)
+if ($LASTEXITCODE -ne 0) { throw "The cab camera did not compile." }
 $steamBinaries = foreach ($name in @("GroundworkPTO.dll", "tipper_bed.dll", "tipper_visual.dll",
         "tipper_walk.dll", "dada.dll", "man_tipper_visual.dll", "man_drag_actuator.dll", "ec530_levelling.dll",
-        "GroundworkCranePanel.dll", "EwrWheels.dll")) {
+        "GroundworkCranePanel.dll", "EwrWheels.dll", "GroundworkCabCamera.dll")) {
     "--add-binary"
     (Join-Path $steamBuild $name) + ";Steam01410"
 }

@@ -87,7 +87,7 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
              previews=False, pto=False, pto_imports=False, man_pto=False, drawbar=False,
              legacy_drawbar=False, drawbar_track=None, hook_track=None, custom_dial=True,
              man=True, volvo=True, uk_tipper=True, tipper_rig=None, scania=False,
-             ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, consume_source=False, listings=None, dada=False):
+             ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, consume_source=False, listings=None, dada=False, cab_camera=False):
     from tipper_rig import configure_tipper_component, encode_tipper_rig
     from man_hook_body_motion_01410 import supported_body_exchange
 
@@ -100,7 +100,7 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
         stage = Path(stage_path)
         prepared = stage / "models.exe"
         image = bytearray(source.read_bytes())
-        dealer_options = {"listings": listings}
+        dealer_options = {"listings": listings, "cab_camera": cab_camera}
         if pto_imports or pto or dada:
             from runtime.pto_import_01410 import install_pto_imports
 

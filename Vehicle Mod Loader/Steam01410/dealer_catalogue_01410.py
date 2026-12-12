@@ -503,7 +503,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     return relocations
 
 def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False,uk_tipper=False,
-          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False, ewr=False,man_drawbar=False, listings=None):
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False, ewr=False,man_drawbar=False, listings=None, cab_camera=False):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
     if sha256(image).hexdigest() != expected_sha:
@@ -633,6 +633,13 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
             if pto_runtime.get("man_pto"):
                 from man_pto_01410 import STATE_SIZE as MAN_STATE_SIZE
                 state_size=max(state_size,0x20+MAN_STATE_SIZE)
+    if crane or cab_camera:
+        pe.parse_data_directories(directories=[1])
+        names = {b"LoadLibraryExW", b"GetProcAddress"}
+        imports = {item.name: item.address - BASE for entry in pe.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name in names}
+        if imports.keys() != names:
+            raise ValueError("Missing the stock cab loading APIs")
     if crane:
         from crane_hud_runtime_01410 import install as install_crane_hud
         from crane_panel_runtime_01410 import (
@@ -643,12 +650,6 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
             STATE_SIZE as CRANE_PANEL_SIZE, install as install_crane_panel,
         )
 
-        pe.parse_data_directories(directories=[1])
-        names = {b"LoadLibraryExW", b"GetProcAddress"}
-        imports = {item.name: item.address - BASE for entry in pe.DIRECTORY_ENTRY_IMPORT
-                   for item in entry.imports if item.name in names}
-        if imports.keys() != names:
-            raise ValueError("Missing the stock crane panel loading APIs")
         panel_offset = aligned(state_size, 16)
         state_size = panel_offset + CRANE_PANEL_SIZE
         panel_state = flag + panel_offset
@@ -691,6 +692,14 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
         install_crane_hud(machine, write)
     if equipment:
         install_equipment(machine, jump, equipment_state, crane_state=crane_equipment_state)
+    if cab_camera:
+        from cab_camera_runtime_01410 import install_camera
+
+        cache = aligned(state_size, 8)
+        state_size = cache + 8
+        if state_size > optional.SectionAlignment:
+            raise ValueError("No room for the cab camera state")
+        install_camera(machine, jump, append, imports, flag + cache)
     grouped={}
     for address in relocate:
         grouped.setdefault(address & ~0xfff,[]).append(0xa000 | (address&0xfff))

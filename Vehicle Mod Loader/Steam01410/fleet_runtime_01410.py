@@ -8,6 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from assemble_qa import assemble
+from cab_camera_runtime_01410 import DLL as CAB_CAMERA_DLL
 from stock_rigs import STOCK
 from build_playthrough_models import build, check_glb, fleet_payloads, unpack_model
 from crane_panel_runtime_01410 import DLL as CRANE_PANEL_DLL
@@ -104,7 +105,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         ec950_rig = read_rig(ec950el.rig, EC950EL_ID)
     excavator_display = ec530el or (ec950_rig and ec950_rig.get("cabin_display"))
     native_files = (
-        (("GroundworkPTO.dll",) if man or tipper else ())
+        (CAB_CAMERA_DLL,)
+        + (("GroundworkPTO.dll",) if man or tipper else ())
         + (MAN_FILES if man else (("man_tipper_visual.dll",) if tipper else ()))
         + (("dada.dll",) if dada else ())
         + (UK_TIPPER_FILES if tipper else ())
@@ -125,6 +127,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     if profile is None:
         profile = fleet_save_profile(set(package_hashes) - {DIAL})
     sidecars = {
+        CAB_CAMERA_DLL: (resources / CAB_CAMERA_DLL).read_bytes(),
         "steam_appid.txt": b"5306540\r\n",
         "save-profile.txt": profile.encode("ascii"),
     }
@@ -247,9 +250,12 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               ewr_tyre=ewr.audio["Bucket_empty_travel.wav"] if ewr else None)
         executable = stage / SHARED_EXE
         if not (by_id or addons or dada):
-            model_exe.rename(executable)
+            # Pure replacement sets have no dealer rows or optional equipment.
+            from dealer_catalogue_01410 import build as build_dealer
+            build_dealer(model_exe, executable, expected_sha=digest(model_exe),
+                         man=False, volvo=False, cab_camera=True)
         else:
-            assemble(model_exe, executable, resources, dada=bool(dada),
+            assemble(model_exe, executable, resources, dada=bool(dada), cab_camera=True,
                  listings={(b"volvo-l120h" if item is local else key.encode()): item.listing
                            for key, item in by_id.items() if item.listing},
                  walk=bool(tipper), visual=bool(tipper),

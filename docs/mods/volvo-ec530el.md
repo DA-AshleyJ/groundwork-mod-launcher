@@ -4,6 +4,8 @@ Use this tracked excavator to cut a level trench or finish a pad. Dig Assist rem
 
 ![EC530EL cab with the Dig Assist readout at the bottom right of the windscreen](../mod-screenshots/volvo-ec530el-cab.jpg)
 
+Press **Shift+C** in the cab to adjust your seat or field of view with [Cab Camera](../CAB-CAMERA.md). **Enter** saves the view for this model.
+
 ## Get in the cab
 
 Enable **Volvo EC530EL** in **Play → Session mods** and choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment**, order the EC530EL and press **Tab** after delivery. Press **C** to change view.

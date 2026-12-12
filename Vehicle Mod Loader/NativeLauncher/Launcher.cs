@@ -720,7 +720,7 @@ namespace GroundworkLauncher {
                     "GroundworkPTO.dll", "GroundworkTipperPTO.dll", "GroundworkHookliftPTO.dll",
                     "man-cargo-runtime.dll", "man_drag_actuator.dll", "man_tipper_visual.dll",
                     "tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll",
-                    "dada.dll", "EwrWheels.dll", "GroundworkCranePanel.dll",
+                    "dada.dll", "EwrWheels.dll", "GroundworkCranePanel.dll", "GroundworkCabCamera.dll",
                     "ec530_levelling.dll", "ec530_scenery.bin", "hooklift-hook-positions.bin",
                     "model-textures.packaged.json", "assets/man-carrier.pak", "assets/tipper-preview.pak",
                     "assets/volvo-assets.pak", "assets/rigs/scania-xt-6x4.rig.ron", "assets/rigs/v0950.rig.ron",

@@ -95,6 +95,20 @@ __declspec(dllexport) int GroundworkCraneCycleOperatorCab(const void *world, con
     return enter;
 }
 
+/* The camera editor asks which seat the native view just selected. This
+   query must never cycle the camera, change the pose or consume input. */
+__declspec(dllexport) int GroundworkCraneOperatorSelected(const void *world, const void *record)
+{
+    CraneCabSelection identity;
+    if (!read_identity(world, record, &identity) ||
+        ((const unsigned char *)world)[CAMERA_MODE] != NATIVE_CABIN)
+        return 0;
+    AcquireSRWLockShared(&selection_lock);
+    const int active = is_selected(&identity);
+    ReleaseSRWLockShared(&selection_lock);
+    return active;
+}
+
 __declspec(dllexport) int GroundworkCraneReadOperatorView(const void *world, const void *record,
                                                          CraneOperatorView *view)
 {

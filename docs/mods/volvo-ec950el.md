@@ -12,6 +12,8 @@ In **Play → Session mods**, tick **Volvo EC950EL** and choose **Play solo**. O
 
 ## Cab displays in Preview 38
 
+Press **Shift+C** in the cab to adjust your seat or field of view with [Cab Camera](../CAB-CAMERA.md). **Enter** saves the view for this model.
+
 The side mirrors show the view down each side of the machine. The upper screen looks back from the counterweight. They follow the cab as you slew. Vehicles and trailers are drawn with simplified shapes. If a parked truck is hidden by the counterweight, check the other mirror or the rear camera.
 
 The lower **Dig Assist** panel shows cutting edge height relative to your grade, current and saved angles, a bucket diagram and load in cubic metres. A dash means you have no active target. Press **Ctrl+M** to set a grade and hold **Ctrl+R** to return to the saved angle.

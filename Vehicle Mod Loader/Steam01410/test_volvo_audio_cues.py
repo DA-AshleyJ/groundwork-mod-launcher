@@ -28,8 +28,8 @@ def make_branch(target, truck=False):
 
     def thunk(code, **kwargs):
         site = kwargs["hook_inside"]
-        code = code.replace('lea r11,[rip+audio_ready]', 'mov r11,0x800100')
-        code = code.replace('lea r11,[rip+truck_ready]', 'mov r11,0x800100')
+        for name in kwargs["refs"]:
+            code = code.replace(f'lea r11,[rip+{name}]', 'mov r11,0x800100')
         encoded, _ = ks.asm(code, BRANCH)
         captured[site] = bytes(encoded)
         return BRANCH - BASE
@@ -121,7 +121,26 @@ def test_six_recordings_replace_only_the_active_scania_engine():
     assert route("runtime-spawn-0-volvo-ec950el", truck=True) == 0x800100
 
 
+def test_loader_yields_only_to_its_own_active_player():
+    def loader_route(name="runtime-spawn-4-volvo-l120h", ready=2, **kwargs):
+        return route(name, kind=15, cue_kind=15, truck=True, output_ready=ready, **kwargs)
+
+    assert loader_route() == 0x800100
+    assert loader_route(selected=1) == 0x800106
+    for slot in range(11):
+        expected = 0 if slot in (2, 3, 5, 7) else 0x3f000003
+        assert loader_route(gain=True, slot=slot) == expected
+    for case in (dict(ready=0), dict(ready=1), dict(export_loaded=False),
+                 dict(name="runtime-spawn-4-wl-19"), dict(name="wl-19"),
+                 dict(name="runtime-spawn-x-volvo-l120h")):
+        assert loader_route(**case) == 0x800106
+        assert loader_route(gain=True, **case) == 0x3f000003
+    assert route("runtime-spawn-4-scania-xt-6x4", kind=18, cue_kind=18, truck=True,
+                 gain=True, output_ready=2) == 0x3f000003
+
+
 if __name__ == "__main__":
+    test_loader_yields_only_to_its_own_active_player()
     test_six_recordings_replace_only_the_active_scania_engine()
     test_only_spawned_volvos_lose_stock_cues()
     print("Scania and Volvo active and shared cue guard and output fallback passed")
