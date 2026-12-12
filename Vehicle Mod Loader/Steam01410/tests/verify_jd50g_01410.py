@@ -193,6 +193,9 @@ def cab_placement():
     from scania_cab_binding_01410 import CAMERA, WORKER, JD50G_EYE, JD50G_SEAT_TRIM
     from unicorn.x86_const import UC_X86_REG_RSI as RSI
 
+    # Both placements move down 200 mm from Preview 31, independently of stock.
+    assert abs(JD50G_EYE[1] + .8088 - 2.390) < 1e-6
+    assert abs(JD50G_SEAT_TRIM[1] - .340) < 1e-6
     for site in (0x4484659, 0x46DCBE4):
         camera = site == 0x4484659
         native = BASE + (CAMERA if camera else WORKER)

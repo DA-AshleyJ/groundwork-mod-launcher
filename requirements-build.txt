@@ -5,3 +5,4 @@ capstone==5.0.9
 cryptography==51.0.1
 msgpack==1.2.4
 numpy==2.5.5
+pillow==13.0.0

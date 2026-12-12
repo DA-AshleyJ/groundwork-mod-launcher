@@ -17,6 +17,20 @@ STEAM_01410_LOADER_IDS = {
 MAN_TRAILER_DEALER_IDS = MAN_BODY_DEALER_IDS | {"man-drawbar": MAN_DRAWBAR_DEALER_ID}
 
 
+def studio_loader(vehicles):
+    """A local WL-19 may occupy the loader slot in its own fleet profile."""
+    candidates = set(vehicles) - STEAM_01410_LOADER_IDS.keys()
+    if not candidates:
+        return None
+    if len(candidates) > 1 or "volvo-l120h" in vehicles:
+        raise ValueError("Enable one wheel loader at a time. The Volvo and local loaders share the WL-19 slot.")
+    key, = candidates
+    item = vehicles[key]
+    if item.runtime != "wl19" or not item.listing or not item.thumbnail:
+        raise ValueError(f"{key} needs a WL-19 model, shop title, description and PNG for the local loader slot.")
+    return item
+
+
 def loader_offers(mod_ids, *, man=False):
     """Reserve published IDs before allocating slots to local loaders."""
     ordered = sorted(mod_ids)

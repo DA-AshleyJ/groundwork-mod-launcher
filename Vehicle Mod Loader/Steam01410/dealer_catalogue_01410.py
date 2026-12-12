@@ -131,12 +131,20 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
 def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previews=False,
-            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, man_drawbar=False):
+            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, man_drawbar=False, listings=None):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
     stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
                  for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
     offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el, crane, jd50g), strict=True) if enabled)
+    if listings:
+        from dataclasses import replace
+        def customised(offer):
+            entry = listings.get(offer.numbered_slug)
+            if not entry:
+                return offer
+            return replace(offer, title=entry["title"].encode(), description=entry["description"].encode())
+        offers = tuple(map(customised, offers))
     from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, STOCK_ROW, UK
 
     trailers = ((UK,) if uk_tipper else ()) + ((MAN_TIPPER, MAN_FLATBED) if man else ())
@@ -482,7 +490,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
     return relocations
 
 def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=False,
-          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False,man_drawbar=False):
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False,man_drawbar=False, listings=None):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
     if sha256(image).hexdigest() != expected_sha:
@@ -571,7 +579,7 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
         write(site,original,code)
 
     relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,previews=previews,
-                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g,man_drawbar=man_drawbar)
+                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g,man_drawbar=man_drawbar, listings=listings)
     if pto_runtime is not None and not equipment:
         raise ValueError("The PTO runtime requires the Equipment dial adapter")
     state_size = 1
