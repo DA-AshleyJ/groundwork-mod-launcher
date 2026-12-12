@@ -33,7 +33,7 @@ sys.path.insert(0, str(PROJECT))
 from runtime import build_volvo_override as backend
 from package_protection import package_digest
 from vehicle_package import pack_vehicle, read_package
-from vehicle_tipper import DIAL, PTO, TIPPER, build_seed, read_addon, seed_fingerprint, validate_cargo_pair
+from vehicle_tipper import DIAL, SCENERY, PTO, TIPPER, build_seed, read_addon, seed_fingerprint, validate_cargo_pair
 from runtime.pto_gameplay_gate import patch_pto_gameplay_gate
 from vehicle_man import (
     MAN, STARTER_MAP, build_man, drawbar_assets, runtime_assets, save_profile as man_profile,
@@ -482,7 +482,7 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
 
     profile = dealer.map_profile(profile_name) if profile_name is not None else None
     packages = tuple(packages)
-    if not packages or len(packages) > len(dealer.OFFER_SLOTS) + 3:
+    if not packages or len(packages) > len(dealer.OFFER_SLOTS) + 3 + len(SCENERY):
         raise ValueError("Choose supported vehicle packages and their dependencies.")
     stock = stock_files(game)
     game_hash = digest(stock / "game.exe")
@@ -526,6 +526,8 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
         )).hexdigest()
         return prepare(stock, library, vehicles, addons, package_hashes, profile_name,
                        resources, artwork, builder)
+    if addons.keys() & SCENERY.keys():
+        raise ValueError("Scenery replacements require Groundwork Steam 0.1.4.10.")
     if any(v.runtime.startswith("stock-") for v, _ in vehicles):
         raise ValueError("Stock model replacements require Steam 0.1.4.10.")
     if any(v.runtime in {"tt64-tractor", "ex76-excavator"} for v, _ in vehicles):

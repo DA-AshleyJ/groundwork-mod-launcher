@@ -51,6 +51,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         SHARED_EXE, digest, pack_stamp, shared_runtime_folder, stage_stock_files,
     )
 
+    from vehicle_tipper import SCENERY
+    scenery = {k: addons[k] for k in SCENERY if k in addons}
     replacements = {}
     dada = None
     by_id = {}
@@ -88,7 +90,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     jd50g = by_id.get(JD50G_ID)
     jd50g_audio = audio_routes(jd50g)
     man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
-    if not (man or tipper or vehicles):
+    if not (man or tipper or vehicles or scenery):
         raise ValueError("Choose a vehicle or trailer that uses Groundwork PTO.")
     if tipper:
         validate_cargo_pair(tipper, pto)
@@ -125,7 +127,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
             hook_track = (man_assets / "truck-hook-motion.bin").read_bytes()
 
     if profile is None:
-        profile = fleet_save_profile(set(package_hashes) - {DIAL})
+        profile = fleet_save_profile(set(package_hashes) - {DIAL} - scenery.keys())
     sidecars = {
         CAB_CAMERA_DLL: (resources / CAB_CAMERA_DLL).read_bytes(),
         "steam_appid.txt": b"5306540\r\n",
@@ -196,6 +198,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         "man_hook_motion_sha256": sha256(hook_track).hexdigest() if hook_track else None,
         "sidecar_sha256": {name: sha256(data).hexdigest() for name, data in sidecars.items()},
     }
+    if scenery:
+        inputs["scenery_assets"] = {name: {k: sha256(v).hexdigest() for k, v in addon.payloads.items()}
+                                     for name, addon in scenery.items()}
     if l120h_audio:
         inputs["l120h_audio_sha256"] = {key.decode("ascii"): sha256(clip).hexdigest()
                                         for key, _, clip in l120h_audio.values()}
@@ -232,6 +237,12 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     # Stock asset keys already exist in the native index. The existing decoder
     # serves the GLB, retaining the stock constructor, controls, rig and dealer ID.
     payloads.update(replacements)
+    for addon in scenery.values():
+        for key, data in addon.payloads.items():
+            asset = key.encode("ascii")
+            if asset in payloads:
+                raise ValueError("Multiple replacements for " + key)
+            payloads[asset] = check_glb(data) if key.endswith(".glb") else data
     if dada:
         from build_playthrough_models import DADA_KEY, DADA_CARD
         payloads.update({DADA_KEY:check_glb(dada.model), DADA_CARD:dada.thumbnail})
@@ -249,7 +260,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm or loader_pcm),
               ewr_tyre=ewr.audio["Bucket_empty_travel.wav"] if ewr else None)
         executable = stage / SHARED_EXE
-        if not (by_id or addons or dada):
+        if not (by_id or (addons.keys() - scenery.keys()) or dada):
             # Pure replacement sets have no dealer rows or optional equipment.
             from dealer_catalogue_01410 import build as build_dealer
             build_dealer(model_exe, executable, expected_sha=digest(model_exe),

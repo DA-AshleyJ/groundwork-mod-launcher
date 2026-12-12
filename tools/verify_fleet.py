@@ -5,7 +5,7 @@ directory each time. No setup entry point, live game or user profile is run.
 The resulting JSON is offline evidence only. Never distribute the runtime.
 """
 import argparse
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import json
 import math
 import os
@@ -27,7 +27,7 @@ from package_protection import package_digest
 STOCK = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
 MAPS = {"beckdale", "blackridge-quarry", "high-fell-quarries-v7"}
 DIAL = "groundwork-control-dial"
-MODS = MAPS | {DIAL, "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
+MODS = MAPS | {DIAL, "fell-woodland", "fell-stone", "fell-grass", "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
                "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g",
                "volvo-ec530el", "volvo-ec950el", "volvo-l120h", "volvo-ewr130e"}
 EXTRACT = r"""
@@ -122,6 +122,12 @@ def prepare(args, report):
     require(receipt["package_sha256"] == expected, "Runtime omitted or substituted a package")
     require(receipt["control_dial_sha256"] == expected[DIAL], "Wrong control dial")
     exe = folder / "Groundwork Shared Vehicle Mods.exe"
+    for mod_id in ("fell-woodland", "fell-stone", "fell-grass"):
+        with zipfile.ZipFile(packages[mod_id]) as archive:
+            visuals = {name: sha256(archive.read(name)).hexdigest()
+                       for name in archive.namelist() if name != "manifest.json"}
+            require(bool(visuals) and visuals == receipt.get("scenery_assets", {}).get(mod_id),
+                    "Runtime does not list the exact assets for " + mod_id)
     report["exe_sha256"] = digest(exe)
     (out / "runtime.txt").write_text(str(exe), encoding="utf-8")
     return packages, exe

@@ -1,6 +1,6 @@
 # Groundwork Mod Launcher
 
-Run vehicle, equipment and map mods in Groundwork Simulator on Windows x64. The launcher builds a separate session from your Steam 0.1.4.10 installation. No Python setup is needed to play.
+Run vehicle, equipment, scenery and map mods in Groundwork Simulator on Windows x64. The launcher builds a separate session from your Steam 0.1.4.10 installation. No Python setup is needed to play.
 
 [Download fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation](docs/INSTALLING-MODS.md) · [All mod guides](docs/mods/README.md) · [Credits](CREDITS.md)
 
@@ -14,7 +14,13 @@ For co-op, both players need the same launcher build, map, packages and Rake sel
 
 ## Find your mod
 
-The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) includes Fleet Setup with all 15 packages. The smaller GitHub edition lets you choose individual downloads.
+The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) includes Fleet Setup with all 18 packages. The smaller GitHub edition lets you choose individual downloads.
+
+### Scenery
+
+[Fell Grass](docs/mods/fell-grass.md) · [Fell Stone 4K](docs/mods/fell-stone.md) · [Fell Woodland](docs/mods/fell-woodland.md)
+
+Enable any combination under **Prefabs** in Preview 42. The 4K boulder pack is the largest download.
 
 ### Excavators and loaders
 

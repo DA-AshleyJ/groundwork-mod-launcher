@@ -45,7 +45,7 @@ namespace GroundworkLauncher {
 
         string SteamFleetProfile(IEnumerable<Mod> vehicles) {
             var args = new List<string> {"--project", Project, "--save-profile-only", "--steam-01410-fleet-profile", "--"};
-            args.AddRange(vehicles.Select(mod => mod.Id));
+            args.AddRange(vehicles.Where(mod => !Scenery(mod)).Select(mod => mod.Id));
             return Installation.SaveProfile(CallBuilder(args.ToArray()));
         }
 
@@ -62,6 +62,8 @@ namespace GroundworkLauncher {
             }
             if (vehicles.Count == 0) return profile ?? "groundwork-simulator";
             if (steam01410) return profile ?? SteamFleetProfile(vehicles);
+            if (vehicles.Any(mod => Scenery(mod)))
+                throw new InvalidOperationException(L.T("Scenery replacements require Groundwork Steam 0.1.4.10."));
             var args = new List<string> {"--project", Project, "--save-profile-only"};
             if (profile != null) args.AddRange(new[] {"--profile", profile});
             if (vehicles.Any(mod => mod.RuntimeRole == "aggregate-tipper")) args.Add("--has-tipper");
@@ -231,7 +233,10 @@ namespace GroundworkLauncher {
                         movedCargo.Add(destination);
                     }
                     File.Move(stagedSave,target); movedSave = true;
-                    File.Move(stagedReceipt,receipt); movedReceipt = true;
+                    if (after.Count != 0) {
+                        File.Move(stagedReceipt,receipt);
+                        movedReceipt = true;
+                    }
                     if (hadIndex) File.Replace(stagedIndex,index,null);
                     else File.Move(stagedIndex,index);
                 } catch {
@@ -330,6 +335,9 @@ namespace GroundworkLauncher {
             string target = profileFor(vehicles, false);
             var baseProfiles = new HashSet<string>(StringComparer.Ordinal) { profileFor(new List<Mod>(), false) };
             if (previousMapAvailable) baseProfiles.Add(profileFor(new List<Mod>(), true));
+            // A scenery-only stock session has a separate, empty-fleet profile.
+            if (fixedDealerIds && !staged)
+                baseProfiles.Add(SteamFleetProfile(new List<Mod>()));
             string targetFolder = Path.Combine(saves,target,target,"data","saves","slots");
             var choices = new List<CopySource>();
             string mapPath = map == null ? Path.Combine(game,"assets","maps","main-map.groundwork-simulator-map") : map.File;

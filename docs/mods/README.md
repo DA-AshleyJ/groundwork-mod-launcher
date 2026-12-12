@@ -6,6 +6,12 @@ The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launch
 
 [Set up the launcher](../INSTALLING-MODS.md) · [Download fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Project home](../../README.md)
 
+### Scenery
+
+[Fell Grass](fell-grass.md) · [Fell Stone 4K](fell-stone.md) · [Fell Woodland](fell-woodland.md)
+
+Enable any combination under **Prefabs** in Preview 42. The 4K boulder pack is the largest download.
+
 ### Excavators and loaders
 
 - [John Deere 50G](johndeere50g.md) — Dig beside a wall or cut a narrow trench.

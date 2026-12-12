@@ -72,6 +72,11 @@ namespace GroundworkLauncher {
         }
     }
     internal sealed partial class Store {
+        internal const string WoodlandRole = "tree-replacement";
+        internal static bool Scenery(Mod mod) {
+            return mod.RuntimeRole == WoodlandRole || mod.RuntimeRole == "rock-replacement" ||
+                mod.RuntimeRole == "grass-replacement";
+        }
         internal const string ControlDialRole = "control-dial";
         public static readonly string[] Categories = {"Scripts / Tools", "Maps", "Vehicles",
             "Items", "Production Facilities", "Prefabs"};
@@ -246,7 +251,9 @@ namespace GroundworkLauncher {
             }
         }
         static Dictionary<string, string> VehicleSelection(IEnumerable<Mod> packages) {
-            return packages.ToDictionary(Key, mod => mod.Name, StringComparer.Ordinal);
+            // Woodland has no saved machines, even when it is the only selected package.
+            return packages.Where(mod => !Scenery(mod))
+                .ToDictionary(Key, mod => mod.Name, StringComparer.Ordinal);
         }
         public bool CheckVehicleSave(int slot, List<Mod> packages, string executable) {
             string save = VehicleSavePath(slot, executable);
@@ -293,7 +300,7 @@ namespace GroundworkLauncher {
         }
         static bool GameMod(Mod mod) {
             return mod.Category == "Vehicles" || mod.Category == "Maps" || !String.IsNullOrEmpty(mod.MapTarget) ||
-                mod.RuntimeRole == "aggregate-tipper-pto" || mod.RuntimeRole == ControlDialRole;
+                mod.RuntimeRole == "aggregate-tipper-pto" || mod.RuntimeRole == ControlDialRole || Scenery(mod);
         }
         static bool SameFile(string left, string right) {
             return String.Equals(left, right, StringComparison.OrdinalIgnoreCase);
@@ -1029,7 +1036,7 @@ namespace GroundworkLauncher {
 
         static string MapSaveProfile(string stock, string selected, IEnumerable<Mod> overlays, IEnumerable<Mod> vehicles,
                 bool steam01410, bool previousMap = false) {
-            var fingerprints = overlays.Concat(vehicles.OrderBy(item => item.Id, StringComparer.Ordinal)).Select(item => {
+            var fingerprints = overlays.Concat(vehicles.Where(item => !Scenery(item)).OrderBy(item => item.Id, StringComparer.Ordinal)).Select(item => {
                 string content = ContentHash(item);
                 if (steam01410 && item.Id == "volvo-ec950el" && content == UpdatedEc950) content = PreviousEc950;
                 return item.Category + ":" + item.Id + ":" + content;
@@ -1347,7 +1354,7 @@ namespace GroundworkLauncher {
             }
         }
         static bool InGame(Mod mod) { return mod.Category == "Vehicles" || WorldMod(mod) ||
-            mod.RuntimeRole == "aggregate-tipper-pto" || mod.RuntimeRole == Store.ControlDialRole; }
+            mod.RuntimeRole == "aggregate-tipper-pto" || mod.RuntimeRole == Store.ControlDialRole || Store.Scenery(mod); }
         static bool WorldMod(Mod mod) { return mod.Category == "Maps" || !String.IsNullOrEmpty(mod.MapTarget); }
         static bool RunnableTool(Mod mod) {
             if (mod.Category != "Scripts / Tools") return false;
@@ -1533,6 +1540,12 @@ namespace GroundworkLauncher {
                 detailBody.Text += L.T("\r\n\r\nTarget map: ") + mod.MapTarget;
             if (mod != null && mod.RuntimeRole == "aggregate-tipper-pto")
                 detailBody.Text = L.T("PTO controls for the MAN Hooklift and UK Aggregate Tipper.");
+            if (mod != null && Store.Scenery(mod))
+                detailBody.Text = mod.RuntimeRole == "rock-replacement"
+                    ? L.T("Four 4K scans for boulders, quarry outcrops and loose stones. Keeps native rock physics.")
+                    : mod.RuntimeRole == "grass-replacement"
+                    ? L.T("3D blades on existing Plant 06 clumps and finer grass across meadows. Uses native wind.")
+                    : L.T("Wind-responsive fir trees. Standing deadwood is preserved.");
             if (mod != null && mod.RuntimeRole == Store.ControlDialRole)
                 detailBody.Text = L.T("Refreshed dial icons, smoother highlights and steadier stick selection in Groundwork 0.1.4.8.");
             if (mod != null && (mod.Requires ?? new string[0]).Contains("groundwork-pto")) {
@@ -1594,7 +1607,7 @@ namespace GroundworkLauncher {
         }
 
         IEnumerable<Mod> AvailableVehicles() {
-            return settings.Mods.Where(mod => mod.Category == "Vehicles")
+            return settings.Mods.Where(mod => mod.Category == "Vehicles" || Store.Scenery(mod))
                 .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase);
         }
 
@@ -1635,7 +1648,7 @@ namespace GroundworkLauncher {
                 if (dependency != null && dependency != mod) dependency.Enabled = previousDependency;
                 footer.Text = error.Message;
             }
-            if (mod.RuntimeRole == Store.ControlDialRole) sessionSelections.Remove(Store.Key(mod));
+            if (mod.RuntimeRole == Store.ControlDialRole || Store.Scenery(mod)) sessionSelections.Remove(Store.Key(mod));
             RefreshRows();
         }
         async Task RefreshLibrary(bool migrate) {
@@ -1834,7 +1847,7 @@ namespace GroundworkLauncher {
                 if (!openManMenu && !online && !legacy && (slot < 0 || (slot == 0 && slotSelector != stockSlot)))
                     throw new InvalidOperationException(L.T("Choose a save slot before starting solo play."));
                 bool openSoloSlot = !openManMenu && !online && !legacy && slot > 0;
-                bool vehicleSlot = openSoloSlot && vehicles.Count > 0;
+                bool vehicleSlot = openSoloSlot && vehicles.Any(mod => !Store.Scenery(mod));
                 var selectedSave = slot > 0 && loadedSlots != null ? loadedSlots[slot - 1] : null;
                 bool preserveStockIdentity = worksite.Kind == WorksiteKind.Stock && (online || selectedSave == null ||
                     !selectedSave.Exists || selectedSave.Map == worksite.Name);
@@ -1860,7 +1873,9 @@ namespace GroundworkLauncher {
                 }
                 string args = SessionArguments(legacy, openSoloSlot, slot, difficulty.ToLowerInvariant(), options);
                 if (!legacy) store.InitialiseSessionSettings(path, mapSession, vehicles.Count > 0,
-                    localVehicleProfile: Installation.CranePreview || vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" ||
+                    localVehicleProfile: Installation.CranePreview ||
+                        (!mapSession && vehicles.Count > 0 && vehicles.All(mod => Store.Scenery(mod))) ||
+                        vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" ||
                         vehicle.Id == "volvo-ec950el"));
                 if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
                 var start = new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false };

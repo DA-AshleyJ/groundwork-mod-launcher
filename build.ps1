@@ -99,6 +99,9 @@ if ($LASTEXITCODE) { throw "Rake session builder compilation failed." }
 $rsp = Join-Path $build "launcher.rsp"
 $builder = Join-Path $dist "Vehicle Runtime Builder.exe"
 $previews = @{
+    "fell-woodland" = "fell-woodland.jpg"
+    "fell-grass" = "fell-scenery.jpg"
+    "fell-stone" = "fell-scenery.jpg"
     "volvo-l120h" = "volvo-l120h.jpg"
     "man-hooklift" = "man-hooklift-loaded.png"
     "johndeere50g" = "johndeere50g-digging.png"

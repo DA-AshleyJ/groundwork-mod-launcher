@@ -25,3 +25,11 @@ The tracked machines use the supplied [EC950F cab recording and processing notes
 ## Hand rake
 
 Adapted from [veilednet’s Rake Mod](https://github.com/veilednet/groundwork-rake-mod/tree/1b417229e8455d8a32040afc1eab40a7019bad18), copyright 2026 Rake Mod contributors, [MIT](Vehicle%20Mod%20Loader/Rake/LICENSE.txt). The launcher uses a named plug-in with updated 0.1.4.10 width, outline and HUD support. The private session builder uses [LIEF](https://lief-project.github.io/), [Apache License 2.0](Vehicle%20Mod%20Loader/Rake/Apache-2.0.txt).
+
+## Fell scenery
+
+Fell Woodland uses [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) from Poly Haven. The six custom silhouettes use the donor branch lines, photographic bark and needle maps.
+
+Fell Stone 4K uses [Boulder 01](https://polyhaven.com/a/boulder_01) and [Namaqualand 04](https://polyhaven.com/a/namaqualand_boulder_04), [05](https://polyhaven.com/a/namaqualand_boulder_05) and [06](https://polyhaven.com/a/namaqualand_boulder_06). All are [Poly Haven CC0 assets](https://polyhaven.com/license). Four 4096 × 4096 colour maps share one atlas. Each mesh uses the corresponding normal map reduced to 512 × 512. The geometry is welded and simplified, preserving the native bounds and pivots.
+
+Fell Grass combines original Blender blade cutouts for Groundwork terrain with modelled blades for existing Plant 06 clumps. The clump generator reads the height, width and lean of the [GEMI bevy-grass meadow preset](https://github.com/GEMI/bevy-grass/blob/v0.20.6/assets/grass_styles/meadow.grass.ron) under the [MIT licence](https://github.com/GEMI/bevy-grass/blob/v0.20.6/LICENSE). Groundwork handles wind and tint. The separate Bevy Meadow example uses the original renderer. See the [licence notice](docs/BEVY-GRASS-LICENSE.txt).

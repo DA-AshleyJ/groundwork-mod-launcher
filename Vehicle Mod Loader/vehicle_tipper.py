@@ -10,6 +10,11 @@ from runtime.control_dial import MOD_ID as DIAL, read_manifest_archive as read_d
 from package_protection import open_package
 from tipper_rig import encode_tipper_rig
 
+SCENERY = {
+    "fell-woodland": "e703498a743086bfe10340b6715f3c2b44f2ea586fcf92fd2c8546e6cdd3d443",
+    "fell-stone": "10a62bc8066004cf57b9312c0fd105d1c9c6d7072c6c12a21a5abe395a1d6c2d",
+    "fell-grass": "02439c256e8266ac138c6280c82d12b7785933d545e32c1c679ef8f157161c4f",
+}
 TIPPER = "uk-aggregate-tipper"
 PTO = "groundwork-pto"
 ROLE_TIPPER = "aggregate-tipper"
@@ -107,6 +112,15 @@ def read_addon(path):
                 raise ValueError("Invalid add-on manifest")
             mod_id = metadata.get("mod_id")
             if path.suffix.casefold() == ".gwsmod":
+                if isinstance(mod_id, str) and mod_id in SCENERY:
+                    # Only the exact reviewed, scenery archive may supply stock paths.
+                    if stream.seek(0, 2) > (144 if mod_id == "fell-stone" else 64) * 1024 * 1024:
+                        raise ValueError("Scenery package exceeds its archive limit.")
+                    stream.seek(0)
+                    if sha256(stream.read()).hexdigest() != SCENERY[mod_id]:
+                        raise ValueError("Scenery package needs the matching launcher release.")
+                    return Addon(metadata, {key: archive.read(key) for key in archive.namelist()
+                                            if key != "manifest.json"})
                 if mod_id == MAN:
                     return read_man_archive(stream)
                 if mod_id == DIAL:
