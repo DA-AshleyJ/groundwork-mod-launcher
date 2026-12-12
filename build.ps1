@@ -107,9 +107,11 @@ if ($FleetPackagesDirectory) {
     $uninstaller = Join-Path $application "Groundwork-Mod-Launcher-Uninstall.exe"
     $uninstallResponse = Join-Path $build "uninstaller.rsp"
     ($launcherDefines + @(
-        "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+        "/nologo", "/codepage:65001", "/target:winexe", "/platform:x64", "/optimize+",
         "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.Web.Extensions.dll",
         ('/out:"' + $uninstaller + '"'),
+        ('"' + (Join-Path $native "Localisation.cs") + '"'),
+        ('/resource:"' + (Join-Path $native "Languages.json") + '",LauncherLanguages'),
         ('"' + (Join-Path $native "Installation.cs") + '"'),
         ('"' + (Join-Path $native "LauncherUninstall.cs") + '"')
     )) | Set-Content -LiteralPath $uninstallResponse -Encoding utf8
@@ -130,7 +132,7 @@ if ($FleetPackagesDirectory) {
     }
 }
 ($launcherDefines + @(
-    "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+    "/nologo", "/codepage:65001", "/target:winexe", "/platform:x64", "/optimize+",
     "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
     "/reference:System.Web.Extensions.dll", "/reference:System.IO.Compression.dll",
     "/reference:System.IO.Compression.FileSystem.dll", "/reference:System.Xaml.dll",
@@ -157,6 +159,8 @@ if ($FleetPackagesDirectory) {
     ('"' + (Join-Path $native "VehicleExplorer.cs") + '"'),
     ('"' + (Join-Path $native "MapPlacements.cs") + '"'),
     ('"' + (Join-Path $native "FleetSetup.cs") + '"'),
+    ('"' + (Join-Path $native "Localisation.cs") + '"'),
+    ('/resource:"' + (Join-Path $native "Languages.json") + '",LauncherLanguages'),
     ('"' + (Join-Path $native "Installation.cs") + '"'),
     ('"' + (Join-Path $native "GitHubCatalogue.cs") + '"'),
     ('"' + (Join-Path $native "GitHubMods.cs") + '"')

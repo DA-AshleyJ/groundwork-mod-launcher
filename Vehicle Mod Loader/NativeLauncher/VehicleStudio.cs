@@ -66,13 +66,13 @@ namespace GroundworkLauncher {
             readonly Label picked=TextLabel("",9,Gold);
             StudioViewport modelView;
             readonly Panel viewTools=new Panel {BackColor=Sidebar};
-            readonly LauncherSelector renderMode=Selector("Display mode","Solid","Wireframe","Solid + wire","Points");
-            readonly LauncherSelector camera=Selector("Camera","3/4 view","Front","Side","Top","Perspective");
-            readonly LauncherSelector background=Selector("Background","Graphite","Slate","Light");
-            readonly Button gridToggle=Action("Grid"), isolate=Action("Isolate"),fit=Action("Fit"), enlarge=Action("Expand");
+            readonly LauncherSelector renderMode=Selector(L.T("Display mode"),L.T("Solid"),L.T("Wireframe"),L.T("Solid + wire"),L.T("Points"));
+            readonly LauncherSelector camera=Selector(L.T("Camera"),L.T("3/4 view"),L.T("Front"),L.T("Side"),L.T("Top"),L.T("Perspective"));
+            readonly LauncherSelector background=Selector(L.T("Background"),L.T("Graphite"),L.T("Slate"),L.T("Light"));
+            readonly Button gridToggle=Action(L.T("Grid")), isolate=Action(L.T("Isolate")),fit=Action(L.T("Fit")), enlarge=Action(L.T("Expand"));
             readonly Panel reviewList=new Panel {AutoScroll=true,BackColor=BaseColor};
-            readonly Label reviewHeading=TextLabel("Package review",15,Ink,FontStyle.Bold);
-            readonly Label reviewHint=TextLabel("Drop a GLB, vehicle ZIP or saved draft here.\nYour original stays untouched.",11,Fade);
+            readonly Label reviewHeading=TextLabel(L.T("Package review"),15,Ink,FontStyle.Bold);
+            readonly Label reviewHint=TextLabel(L.T("Drop a GLB, vehicle ZIP or saved draft here.\nYour original stays untouched."),11,Fade);
             string lastCheck="",reviewKey="";
             bool passed;
             int reviewY;
@@ -113,54 +113,68 @@ namespace GroundworkLauncher {
                     lastCheck,String.Join(",",absent),rigMissing.ToString(),needsImage.ToString(),steps.SelectedIndex.ToString()});
                 if(key==reviewKey)return;
                 reviewKey=key;
-                reviewHeading.Text="Package review";
+                reviewHeading.Text=L.T("Package review");
                 reviewList.SuspendLayout();
                 while(reviewList.Controls.Count>0)reviewList.Controls[0].Dispose();
                 reviewList.AutoScrollPosition=Point.Empty;reviewY=0;
                 if(!supported) {
-                    ReviewLine(tower?"Blocked   ·   The tower needs its own trailer":"Blocked   ·   Unsupported vehicle type",Gold,12,true);
-                    ReviewLine(tower?"The stock low loader has six wheels, a gooseneck and a ramp. This model has two wheels, stabilisers and a telescopic mast. Renaming parts won’t make them work.":
-                        "The launcher cannot put this vehicle type in the shop yet.",Ink);
-                    ReviewLine("What needs to happen",Ink,11,true);
-                    ReviewLine(tower?"1.   Save a draft to keep your repairs.\n2.   The launcher needs support for towing, deploying the legs and raising the mast before you can buy it.":"Save a draft. The launcher needs support for this vehicle before you can import it.",Fade);
+                    ReviewLine(tower?L.T("Blocked   ·   The tower needs its own trailer"):L.T("Blocked   ·   Unsupported vehicle type"),Gold,12,true);
+                    ReviewLine(tower?L.T("The stock low loader has six wheels, a gooseneck and a ramp. This model has two wheels, stabilisers and a telescopic mast. Renaming parts won’t make them work."):
+                        L.T("The launcher cannot put this vehicle type in the shop yet."),Ink);
+                    ReviewLine(L.T("What needs to happen"),Ink,11,true);
+                    ReviewLine(tower?L.T("1.   Save a draft to keep your repairs.\n2.   The launcher needs support for towing, deploying the legs and raising the mast before you can buy it."):L.T("Save a draft. The launcher needs support for this vehicle before you can import it."),Fade);
                 } else {
                     int tasks=0;
                     Action<string,int> todo=(message,page)=>{
                         tasks++;
                         ReviewLine(tasks+".   "+message+"   ›",Gold,10,true,page);
                     };
-                    if(String.IsNullOrWhiteSpace(name.Text)||String.IsNullOrWhiteSpace(id.Text))todo("Enter the library name and stable ID",1);
-                    if(needsImage)todo("Choose a PNG for the shop",1);
-                    if(needsText)todo("Add a title and description for the local loader slot",1);
-                    if(clearText)todo("Clear the title and description to keep the stock listing",1);
+                    if(String.IsNullOrWhiteSpace(name.Text)||String.IsNullOrWhiteSpace(id.Text))todo(L.T("Enter the library name and stable ID"),1);
+                    if(needsImage)todo(L.T("Choose a PNG for the shop"),1);
+                    if(needsText)todo(L.T("Add a title and description for the local loader slot"),1);
+                    if(clearText)todo(L.T("Clear the title and description to keep the stock listing"),1);
                     if(absent.Length>0) {
-                        todo("Auto-match "+absent.Length+" missing model nodes",2);
+                        todo(L.T("Auto-match ")+absent.Length+L.T(" missing model nodes"),2);
                         ReviewLine(String.Join(", ",absent.Take(5))+(absent.Length>5?" …":""),Fade);
                     }
-                    if(rigMissing)todo("Load the vehicle rig",3);
-                    if(stock && !String.IsNullOrWhiteSpace(rig.Text))todo("Save a draft, then clear the custom rig for a stock replacement",3);
+                    if(rigMissing)todo(L.T("Load the vehicle rig"),3);
+                    if(stock && !String.IsNullOrWhiteSpace(rig.Text))todo(L.T("Save a draft, then clear the custom rig for a stock replacement"),3);
                     if(lastCheck.Length>0)ReviewLine(lastCheck,passed?Green:Gold,11,true);
                     else if(tasks==0) {
-                        ReviewLine("Ready for package checks",Green,12,true);
-                        ReviewLine("All required node names are present. Run checks to verify the model, rig and files together.",Ink,10,false,4);
+                        ReviewLine(L.T("Ready for package checks"),Green,12,true);
+                        ReviewLine(L.T("All required node names are present. Run checks to verify the model, rig and files together."),Ink,10,false,4);
                     }
-                    if(local)ReviewLine("Enable only one loader. Disable the Volvo before starting this fleet.",Fade);
-                    if(!install.Enabled && !local)ReviewLine("Export only. This ID and vehicle type have no matching shop slot.",Gold);
+                    if(local)ReviewLine(L.T("Enable only one loader. Disable the Volvo before starting this fleet."),Fade);
+                    if(!install.Enabled && !local)ReviewLine(L.T("Export only. This ID and vehicle type have no matching shop slot."),Gold);
                 }
                 var repairs=project.notes.Where(line=>line.StartsWith("Remove ")||line.StartsWith("Rename ")||
                     line.StartsWith("Match ")||line.StartsWith("Resize ")).ToList();
                 if(repairs.Count>0) {
-                    ReviewLine("Studio fixes these on save",Ink,11,true);
-                    ReviewLine(String.Join("\n",repairs.Select(x=>"•   "+x)),Fade,9.5f);
+                    ReviewLine(L.T("Studio fixes these on save"),Ink,11,true);
+                    ReviewLine(String.Join("\n",repairs.Select(x=>"•   "+ReviewNote(x))),Fade,9.5f);
                 }
                 foreach(var line in project.notes.Where(x=>x.StartsWith("All ")||x.StartsWith("Missing rig")||
                         x.StartsWith("Point preview")||x.StartsWith("3D preview")))
-                    ReviewLine(line,line.StartsWith("All ")?Green:Gold,10,true);
+                    ReviewLine(ReviewNote(line),line.StartsWith("All ")?Green:Gold,10,true);
                 reviewList.ResumeLayout();
+            }
+            static string ReviewNote(string line) {
+                // The runtime returns English diagnostics. Match only its known
+                // templates, retaining paths, numbers and mesh names verbatim.
+                foreach (var template in new[] {
+                    "Rename {0} to {1}", "Remove enclosing folder {0}", "Match rig and manifest to {0}",
+                    "Resize {0} artwork for the shop", "Missing rig nodes: {0}", "All {0} required rig nodes found"
+                }) {
+                    string pattern = "^" + System.Text.RegularExpressions.Regex.Escape(template)
+                        .Replace(@"\{0}", "(.+)").Replace(@"\{1}", "(.+)") + "$";
+                    var match = System.Text.RegularExpressions.Regex.Match(line, pattern);
+                    if (match.Success) return String.Format(L.T(template), match.Groups[1].Value, match.Groups[2].Value);
+                }
+                return L.T(line);
             }
             void ViewTools() {
                 Place(rail,viewTools,10,378,200,274);
-                Caption(viewTools,"MODEL VIEW",15,0);
+                Caption(viewTools,L.T("MODEL VIEW"),15,0);
                 int y=27;
                 foreach(var box in new[]{renderMode,camera,background}) {
                     box.Dock=DockStyle.None;
@@ -186,27 +200,27 @@ namespace GroundworkLauncher {
                 gridToggle.Click+=delegate {if(modelView!=null){modelView.Grid=!modelView.Grid;modelView.Invalidate();ViewState();}};
                 isolate.Click+=delegate {
                     if(modelView==null)return;
-                    if(modelView.SelectedNode<0){status.Text="Pick a visible part or choose a node in the list.";return;}
+                    if(modelView.SelectedNode<0){status.Text=L.T("Pick a visible part or choose a node in the list.");return;}
                     modelView.Isolate=!modelView.Isolate; modelView.Fit();ViewState();
-                    status.Text=modelView.Isolate ? "Showing only the selected part." :
-                        "Showing the whole model. Right-drag to pan, scroll to zoom.";
+                    status.Text=modelView.Isolate ? L.T("Showing only the selected part.") :
+                        L.T("Showing the whole model. Right-drag to pan, scroll to zoom.");
                 };
                 fit.Click+=delegate {if(modelView!=null)modelView.Fit();};
                 enlarge.Click+=delegate {
                     if(modelView==null)return;
-                    using(var window=new Form {Text="Model view   /   "+name.Text,BackColor=BaseColor,ForeColor=Ink,
+                    using(var window=new Form {Text=L.T("Model view   /   ")+name.Text,BackColor=BaseColor,ForeColor=Ink,
                             ClientSize=new Size(1100,730),StartPosition=FormStartPosition.CenterParent,
                             MinimumSize=new Size(700,490),Icon=Icon}) {
                         var controls=new Panel {Dock=DockStyle.Left,BackColor=Sidebar,Width=218};
-                        var close=Action("Return to studio");
+                        var close=Action(L.T("Return to studio"));
                         Place(controls,close,16,305,182,39);
                         close.Click+=delegate {window.Close();};
-                        var caption=TextLabel("Drag to orbit   ·   Right-drag to pan   ·   Scroll to zoom",10,Fade);
+                        var caption=TextLabel(L.T("Drag to orbit   ·   Right-drag to pan   ·   Scroll to zoom"),10,Fade);
                         caption.Dock=DockStyle.Bottom;caption.Padding=new Padding(12);
                         window.Controls.Add(modelView);window.Controls.Add(caption);window.Controls.Add(controls);
                         Place(controls,viewTools,9,15,200,274);
                         enlarge.Visible=false;
-                        Action<int> show=i=>caption.Text="Selected    "+Convert.ToString(grid.Rows[i].Cells[1].Value);
+                        Action<int> show=i=>caption.Text=L.T("Selected    ")+Convert.ToString(grid.Rows[i].Cells[1].Value);
                         modelView.Picked+=show;
                         try { window.ShowDialog(this); }
                         finally {
@@ -221,17 +235,17 @@ namespace GroundworkLauncher {
                 if(modelView==null)return;
                 gridToggle.ForeColor=modelView.Grid?Gold:Ink;
                 isolate.ForeColor=modelView.Isolate?Gold:Ink;
-                isolate.Text=modelView.Isolate?"Show all":"Isolate";
+                isolate.Text=modelView.Isolate?L.T("Show all"):L.T("Isolate");
                 renderMode.Enabled=modelView.HasFaces;
             }
             readonly TextBox source = Field(), name = Field(), id = Field(), title = Field(), description = Field();
             readonly TextBox rig = Field(), status = Field(), missing = Field();
-            readonly ComboBox runtime = Selector("Vehicle runtime", "wl19");
+            readonly ComboBox runtime = Selector(L.T("Vehicle runtime"), "wl19");
             readonly DataGridView grid = new DataGridView();
             readonly PictureBox art = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = BaseColor };
             readonly Label dealer = TextLabel("",10,Gold);
-            readonly Button next = Action("Next",true), draft = Action("Save draft"), export = Action("Export package"), install = Action("Build and import",true);
-            readonly Button browse = Action("Open vehicle…",true), other = Action("Maps and tools…");
+            readonly Button next = Action(L.T("Next"),true), draft = Action(L.T("Save draft")), export = Action(L.T("Export package")), install = Action(L.T("Build and import"),true);
+            readonly Button browse = Action(L.T("Open vehicle…"),true), other = Action(L.T("Maps and tools…"));
             StudioSource project;
             string imagePath;
             bool working;
@@ -283,7 +297,7 @@ namespace GroundworkLauncher {
                 modelView.Picked+=delegate(int i) {
                     if(i<0 || i>=grid.Rows.Count) return;
                     grid.CurrentCell=grid.Rows[i].Cells[1];
-                    picked.Text="Selected    "+Convert.ToString(grid.Rows[i].Cells[1].Value);
+                    picked.Text=L.T("Selected    ")+Convert.ToString(grid.Rows[i].Cells[1].Value);
                 };
                 viewer.Controls.Add(modelView);
                 modelView.BringToFront();
@@ -295,7 +309,7 @@ namespace GroundworkLauncher {
             }
             public StudioWindow(Store store, string failed, string game) {
                 backend = store;
-                Text = "Groundwork   /   Mod studio";
+                Text = L.T("Groundwork   /   Mod studio");
                 BackColor = Sidebar; ForeColor = Ink; Font = new Font("Segoe UI",10);
                 StartPosition = FormStartPosition.CenterParent;
                 Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -307,10 +321,10 @@ namespace GroundworkLauncher {
                 Controls.Add(body); Controls.Add(rail);
                 body.Controls.Add(steps); body.Controls.Add(header); body.Controls.Add(bottom);
                 var brand=Brand(); brand.Dock=DockStyle.None; Place(rail,brand,10,17,206,58);
-                Caption(rail,"MOD STUDIO",25,87);
+                Caption(rail,L.T("MOD STUDIO"),25,87);
                 Place(header,heading,0,16,790,40);
                 heading.MaximumSize=new Size(591,43);
-                var maps=Command("Map editor","\uE707",true);
+                var maps=Command(L.T("Map editor"),"\uE707",true);
                 Place(header,maps,638,20,155,39);maps.BringToFront();
                 maps.Anchor=AnchorStyles.Top|AnchorStyles.Right;
                 maps.Click+=delegate {
@@ -328,38 +342,38 @@ namespace GroundworkLauncher {
                 var bar=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=59,AutoScroll=true,WrapContents=false,
                     FlowDirection=FlowDirection.RightToLeft};
                 bottom.Controls.Add(bar);
-                var back=Action("Back"); back.BackColor=BaseColor;
+                var back=Action(L.T("Back")); back.BackColor=BaseColor;
                 draft.BackColor=BaseColor;
                 bar.Controls.AddRange(new Control[] {install,next,export,draft,back});
                 foreach(Button button in bar.Controls) button.MinimumSize=new Size(92,38);
-                var start=Page("Source","\uE8B7");
+                var start=Page(L.T("Source"),"\uE8B7");
                 Place(start,browse,2,9,178,40);
-                other.Text="Classic builder…"; other.BackColor=Sidebar;
+                other.Text=L.T("Classic builder…"); other.BackColor=Sidebar;
                 Place(start,other,175,9,170,40); other.BackColor=BaseColor;
                 rail.AutoScroll=true; ViewTools();
                 reviewHint.MaximumSize=new Size(388,83);
                 Place(start,reviewHint,3,77,384,76);
                 source.ReadOnly=true; source.Visible=false; start.Controls.Add(source);
                 viewer.Paint+=delegate(object sender, PaintEventArgs e) {
-                    if(modelView==null) TextRenderer.DrawText(e.Graphics,"3D model preview",Font,viewer.ClientRectangle,Fade,
+                    if(modelView==null) TextRenderer.DrawText(e.Graphics,L.T("3D model preview"),Font,viewer.ClientRectangle,Fade,
                         TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter);
                 };
                 Round(viewer,16);
                 viewer.Padding=new Padding(10);
                 picked.MaximumSize=new Size(360,26);
-                var shop=Page("Shop listing","\uE719");
-                Caption(shop,"Library name",2,4); EditField(shop,name,2,28,412);
-                Caption(shop,"Stable mod ID",2,84); EditField(shop,id,2,108,412);
-                Caption(shop,"Vehicle runtime",2,164); runtime.Dock=DockStyle.None; Place(shop,runtime,2,188,412,40);
-                Caption(shop,"Shop title",2,242); EditField(shop,title,2,266,412);
-                Caption(shop,"Shop description",2,322); Multi(description,false); description.ScrollBars=ScrollBars.None;
+                var shop=Page(L.T("Shop listing"),"\uE719");
+                Caption(shop,L.T("Library name"),2,4); EditField(shop,name,2,28,412);
+                Caption(shop,L.T("Stable mod ID"),2,84); EditField(shop,id,2,108,412);
+                Caption(shop,L.T("Vehicle runtime"),2,164); runtime.Dock=DockStyle.None; Place(shop,runtime,2,188,412,40);
+                Caption(shop,L.T("Shop title"),2,242); EditField(shop,title,2,266,412);
+                Caption(shop,L.T("Shop description"),2,322); Multi(description,false); description.ScrollBars=ScrollBars.None;
                 EditField(shop,description,2,346,412,84);
-                Caption(shop,"Dealer artwork",448,4);
+                Caption(shop,L.T("Dealer artwork"),448,4);
                 Place(shop,art,448,28,350,198); Round(art,13);
-                var chooseArt=Action("Choose PNG…");
+                var chooseArt=Action(L.T("Choose PNG…"));
                 Place(shop,chooseArt,448,242,180,36);
                 dealer.MaximumSize=new Size(350,125); Place(shop,dealer,448,301,350,120);
-                var parts=Page("Model nodes","\uE809");
+                var parts=Page(L.T("Model nodes"),"\uE809");
                 grid.BorderStyle=BorderStyle.None; grid.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;
                 grid.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None;
                 grid.EnableHeadersVisualStyles=false; grid.ColumnHeadersDefaultCellStyle.BackColor=PanelColor;
@@ -370,7 +384,7 @@ namespace GroundworkLauncher {
                 grid.CurrentCellChanged+=delegate {
                     if(modelView!=null && grid.CurrentCell!=null && steps.SelectedIndex==2) {
                         modelView.SelectedNode=grid.CurrentCell.RowIndex;
-                        picked.Text="Selected    "+Convert.ToString(grid.CurrentRow.Cells[1].Value);
+                        picked.Text=L.T("Selected    ")+Convert.ToString(grid.CurrentRow.Cells[1].Value);
                     }
                 };
                 grid.AllowUserToAddRows = grid.AllowUserToDeleteRows = grid.RowHeadersVisible = false;
@@ -379,36 +393,36 @@ namespace GroundworkLauncher {
                 grid.DefaultCellStyle.BackColor = PanelColor; grid.DefaultCellStyle.ForeColor = Ink;
                 grid.DefaultCellStyle.SelectionBackColor = Selection;
                 grid.DefaultCellStyle.SelectionForeColor = Gold;
-                grid.Columns.Add("original","Original node"); grid.Columns.Add("target","Export as");
+                grid.Columns.Add("original",L.T("Original node")); grid.Columns.Add("target",L.T("Export as"));
                 grid.Columns[0].ReadOnly=true;
                 foreach(DataGridViewColumn col in grid.Columns) col.SortMode=DataGridViewColumnSortMode.NotSortable;
                 Place(parts,grid,2,4,425,298);
                 Readout(parts,missing,4,315,423,77);
-                var match=Action("Auto-match nodes…",true);
+                var match=Action(L.T("Auto-match nodes…"),true);
                 Place(parts,match,2,405,198,38);
                 Place(parts,undoMatch,205,405,173,38);
                 undoMatch.Click+=delegate { UndoMatch(); };
-                var bindings=Page("Rig","\uE90F");
-                var load=Action("Load rig…");
+                var bindings=Page(L.T("Rig"),"\uE90F");
+                var load=Action(L.T("Load rig…"));
                 Place(bindings,load,2,5,126,34);
-                var generate=Action("Start from TT-64");
+                var generate=Action(L.T("Start from TT-64"));
                 Place(bindings,generate,148,5,176,34);
-                Caption(bindings,"Use RON for TT-64 and JSON for DR-64.",362,12);
+                Caption(bindings,L.T("Use RON for TT-64 and JSON for DR-64."),362,12);
                 generate.Click += delegate {
                     if(runtime.Text!="tt64-tractor" || rig.TextLength!=0) {
-                        status.Text="Select the TT-64 runtime with an empty rig first."; return;
+                        status.Text=L.T("Select the TT-64 runtime with an empty rig first."); return;
                     }
                     try {
                         string stock=Path.Combine(game,"assets","rigs","tt-64.rig.ron");
                         rig.Text=File.ReadAllText(stock).Replace("\r\n","\n").Replace("\n","\r\n");
-                        status.Text="Stock measurements loaded. Fit the camera, fifth wheel and collision boxes to your model.";
+                        status.Text=L.T("Stock measurements loaded. Fit the camera, fifth wheel and collision boxes to your model.");
                     } catch(Exception error) { status.Text=error.Message; }
                 };
                 Multi(rig,false); rig.WordWrap=false; rig.ScrollBars=ScrollBars.Both;
                 rig.Font = new Font("Consolas",10);
                 EditField(bindings,rig,2,59,796,375);
-                var review=Page("Check and build","\uE73E");
-                var check=Action("Run checks",true); Place(review,check,2,391,171,37);
+                var review=Page(L.T("Check and build"),"\uE73E");
+                var check=Action(L.T("Run checks"),true); Place(review,check,2,391,171,37);
                 Action refresh = delegate {
                     int index=steps.SelectedIndex;
                     ViewState();
@@ -417,11 +431,11 @@ namespace GroundworkLauncher {
                         links[i].BackColor=i==index ? Line : Sidebar;
                         links[i].ForeColor=i==index ? Gold : Ink;
                     }
-                    heading.Text=index==0 ? (project==null ? "Create or repair a vehicle" : project.name) : links[index].Text;
-                    current.Text=index==0 ? (project==null ? "Start with a model or an existing package." :
-                        Path.GetFileName(source.Text)+"    ·    "+project.names.Length+" nodes    ·    "+project.runtime)
-                        : new[]{"","Set the name, artwork and dealer details.","Select a part in the view or edit its name in the right column.",
-                            "Check the attachment points and measurements against your model.","Review the model and listing before building a copy."}[index];
+                    heading.Text=index==0 ? (project==null ? L.T("Create or repair a vehicle") : project.name) : links[index].Text;
+                    current.Text=index==0 ? (project==null ? L.T("Start with a model or an existing package.") :
+                        Path.GetFileName(source.Text)+"    ·    "+project.names.Length+L.T(" nodes    ·    ")+project.runtime)
+                        : new[]{"",L.T("Set the name, artwork and dealer details."),L.T("Select a part in the view or edit its name in the right column."),
+                            L.T("Check the attachment points and measurements against your model."),L.T("Review the model and listing before building a copy.")}[index];
                     if(index==0 || index==2 || index==4) {
                         var page=steps.Controls[index];
                         int left=index==2 ? 449 : 420;
@@ -430,10 +444,10 @@ namespace GroundworkLauncher {
                             Place(page,picked,left,388,350,30);
                         }
                         picked.Text=modelView==null ? "" : modelView.SelectedNode>=0 ?
-                            "Selected    "+Convert.ToString(grid.Rows[modelView.SelectedNode].Cells[1].Value) :
-                            "Drag to rotate   ·   Scroll to zoom   ·   Click a part";
+                            L.T("Selected    ")+Convert.ToString(grid.Rows[modelView.SelectedNode].Cells[1].Value) :
+                            L.T("Drag to rotate   ·   Scroll to zoom   ·   Click a part");
                     }
-                    next.Text=new[]{"Shop listing  ›","Model nodes  ›","Rig  ›","Check and build  ›","Next"}[index];
+                    next.Text=new[]{L.T("Shop listing  ›"),L.T("Model nodes  ›"),L.T("Rig  ›"),L.T("Check and build  ›"),L.T("Next")}[index];
                     back.Enabled=index>0; next.Visible=index<4; next.Enabled=project!=null;
                     draft.Enabled=project!=null;
                     export.Visible=install.Visible=index==4;
@@ -442,17 +456,17 @@ namespace GroundworkLauncher {
                     bool supported=project.parts.ContainsKey(runtime.Text);
                     string[] choices;
                     bool eligible=project.dealers.TryGetValue(id.Text.Trim(),out choices) && choices.Contains(runtime.Text);
-                    dealer.Text=eligible ? "Steam 0.1.4.10   /   Existing dealer slot. Keep this ID for saved vehicles."
-                        : "The shop cannot list this combination of vehicle type and mod ID.";
-                    if(!supported)dealer.Text="You can save these details in a draft. The game cannot sell this vehicle yet.";
+                    dealer.Text=eligible ? L.T("Steam 0.1.4.10   /   Existing dealer slot. Keep this ID for saved vehicles.")
+                        : L.T("The shop cannot list this combination of vehicle type and mod ID.");
+                    if(!supported)dealer.Text=L.T("You can save these details in a draft. The game cannot sell this vehicle yet.");
                     if(runtime.Text=="wl19" && !project.reserved.Contains(id.Text.Trim())) {
                         eligible=art.Image!=null && title.Text.Trim()!="" && description.Text.Trim()!="";
-                        dealer.Text=eligible ? "Local WL-19 slot. Enable only this loader, with the Volvo disabled." :
-                            "Add a title, description and PNG to use the local WL-19 slot. One loader per fleet.";
+                        dealer.Text=eligible ? L.T("Local WL-19 slot. Enable only this loader, with the Volvo disabled.") :
+                            L.T("Add a title, description and PNG to use the local WL-19 slot. One loader per fleet.");
                     }
                     if(runtime.Text.StartsWith("stock-") && !eligible) {
                         eligible=true;
-                        dealer.Text="Replaces the stock model. Its shop listing, physics and rig stay unchanged. Leave both shop fields blank.";
+                        dealer.Text=L.T("Replaces the stock model. Its shop listing, physics and rig stay unchanged. Leave both shop fields blank.");
                     }
                     install.Enabled=supported && eligible;
                     export.Enabled=check.Enabled=supported;
@@ -470,7 +484,7 @@ namespace GroundworkLauncher {
                     UpdateNodes(); refresh();
                     if(modelView!=null && steps.SelectedIndex==2 && grid.CurrentRow!=null) {
                         modelView.SelectedNode=grid.CurrentRow.Index;
-                        picked.Text="Selected    "+Convert.ToString(grid.CurrentRow.Cells[1].Value);
+                        picked.Text=L.T("Selected    ")+Convert.ToString(grid.CurrentRow.Cells[1].Value);
                     }
                 };
                 AllowDrop=true;
@@ -491,28 +505,28 @@ namespace GroundworkLauncher {
                 grid.CellValueChanged+=delegate {passed=false;lastCheck=reviewKey="";};
                 grid.CellEndEdit += delegate {
                     UpdateNodes();
-                    if(grid.CurrentRow!=null) picked.Text="Selected    "+Convert.ToString(grid.CurrentRow.Cells[1].Value);
+                    if(grid.CurrentRow!=null) picked.Text=L.T("Selected    ")+Convert.ToString(grid.CurrentRow.Cells[1].Value);
                 };
                 back.Click += delegate { if(steps.SelectedIndex>0) steps.SelectedIndex--; };
                 next.Click += delegate { if(steps.SelectedIndex<4) steps.SelectedIndex++; };
                 other.Click += delegate { Other=true; Close(); };
                 browse.Click += async delegate {
-                    var file=Pick(this,"Vehicles and models|*.glb;*.gwsvehicle;*.zip;*.gwsdraft");
+                    var file=Pick(this,L.T("Vehicles and models|*.glb;*.gwsvehicle;*.zip;*.gwsdraft"));
                     if(file!=null) { await OpenSource(file); refresh(); }
                 };
                 chooseArt.Click += delegate {
-                    var file=Pick(this,"Shop artwork|*.png");
+                    var file=Pick(this,L.T("Shop artwork|*.png"));
                     if(file==null) return;
                     try {
-                        if(new FileInfo(file).Length>16000000) throw new IOException("Choose a PNG below 16 MB.");
+                        if(new FileInfo(file).Length>16000000) throw new IOException(L.T("Choose a PNG below 16 MB."));
                         Preview(File.ReadAllBytes(file)); imagePath=file; passed=false;lastCheck=reviewKey="";refresh();
                     } catch(Exception error) { status.Text=error.Message; }
                 };
                 load.Click += delegate {
-                    var file=Pick(this,"Vehicle rig|*.ron;*.json");
+                    var file=Pick(this,L.T("Vehicle rig|*.ron;*.json"));
                     if(file==null) return;
                     try {
-                        if(new FileInfo(file).Length>65536) throw new IOException("Choose a rig below 64 KiB.");
+                        if(new FileInfo(file).Length>65536) throw new IOException(L.T("Choose a rig below 64 KiB."));
                         rig.Text=File.ReadAllText(file);
                     } catch(Exception error) { status.Text=error.Message; }
                 };
@@ -531,7 +545,7 @@ namespace GroundworkLauncher {
                 Image picture=null;
                 if(bytes.Length>0) using(var input=new MemoryStream(bytes))
                     using(var decoded=Image.FromStream(input,false,true)) {
-                        if((long)decoded.Width*decoded.Height>16000000) throw new IOException("Image too large.");
+                        if((long)decoded.Width*decoded.Height>16000000) throw new IOException(L.T("Image too large."));
                         picture=new Bitmap(decoded);
                     }
                 if(art.Image!=null) art.Image.Dispose();
@@ -549,7 +563,7 @@ namespace GroundworkLauncher {
                 UseWaitCursor=value;
             }
             async Task OpenSource(string path) {
-                WaitForBuilder(true); status.Text="Reading model and checking package contents…";
+                WaitForBuilder(true); status.Text=L.T("Reading model and checking package contents…");
                 try {
                     var result=await Task.Run(()=>backend.CallBuilder("--author","studio","--",path));
                     if(InvokeRequired) { Invoke(new Action(()=>DisplaySource(path,result))); return; }
@@ -578,8 +592,8 @@ namespace GroundworkLauncher {
                     project=data; ClearMatches(); UpdateNodes();
                     passed=false; lastCheck=reviewKey="";
                     LoadView(data.cloud);
-                    status.Text=data.parts.ContainsKey(data.runtime) ? "Source loaded. Review the listing and model bindings." :
-                        "Save a draft to keep your work. This vehicle cannot be added to the shop yet.";
+                    status.Text=data.parts.ContainsKey(data.runtime) ? L.T("Source loaded. Review the listing and model bindings.") :
+                        L.T("Save a draft to keep your work. This vehicle cannot be added to the shop yet.");
             }
             string[] Names() {
                 return grid.Rows.Cast<DataGridViewRow>().Select(row=>Convert.ToString(row.Cells[1].Value).Trim()).ToArray();
@@ -587,10 +601,10 @@ namespace GroundworkLauncher {
             void UpdateNodes() {
                 if(project==null) return;
                 var required=Targets();
-                if(required.Length==0) {missing.Text="No runtime contract or rig node list.";return;}
+                if(required.Length==0) {missing.Text=L.T("No runtime contract or rig node list.");return;}
                 var absent=required.Except(Names()).ToArray();
-                missing.Text=absent.Length==0 ? "All required names present. Check the model structure before export." :
-                    "Missing   /   "+String.Join(", ",absent);
+                missing.Text=absent.Length==0 ? L.T("All required names present. Check the model structure before export.") :
+                    L.T("Missing   /   ")+String.Join(", ",absent);
             }
             async Task Build(string mode) {
                 grid.EndEdit();
@@ -601,14 +615,14 @@ namespace GroundworkLauncher {
                         FileName="vehicle-edit"+extension, OverwritePrompt=false }) {
                         if(save.ShowDialog(this)!=DialogResult.OK) return;
                         destination=save.FileName;
-                        if(File.Exists(destination)) { status.Text="Choose a new filename. Existing files are preserved."; return; }
+                        if(File.Exists(destination)) { status.Text=L.T("Choose a new filename. Existing files are preserved."); return; }
                     }
                 }
                 string folder=Path.Combine(Path.GetTempPath(),"GroundworkStudio-"+Guid.NewGuid().ToString("N"));
                 string recipe=Path.Combine(folder,"recipe.json");
                 string path=source.Text;
                 bool done=false;
-                WaitForBuilder(true); status.Text="Checking assets and rebuilding file hashes…";
+                WaitForBuilder(true); status.Text=L.T("Checking assets and rebuilding file hashes…");
                 try {
                     Directory.CreateDirectory(folder);
                     File.WriteAllText(recipe,json.Serialize(new {
@@ -622,9 +636,9 @@ namespace GroundworkLauncher {
                     if(destination!=null) { args.Add("--output"); args.Add(destination); }
                     args.Add("--"); args.Add(path);
                     await Task.Run(()=>backend.CallBuilder(args.ToArray()));
-                    if(mode!="draft") {passed=true;lastCheck="Package checks passed. Test the vehicle in a disposable save.";}
+                    if(mode!="draft") {passed=true;lastCheck=L.T("Package checks passed. Test the vehicle in a disposable save.");}
                     if(mode=="import") { ImportPath=destination; done=true; }
-                    status.Text=destination==null ? "Passed the package reader. Game behaviour has not been tested." : "Saved "+destination;
+                    status.Text=destination==null ? L.T("Passed the package reader. Game behaviour has not been tested.") : L.T("Saved ")+destination;
                 } catch(Exception error) { passed=false;status.Text=lastCheck=error.Message; }
                 finally {
                     WaitForBuilder(false);PackageReview();

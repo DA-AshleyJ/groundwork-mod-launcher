@@ -245,8 +245,8 @@ namespace GroundworkLauncher {
      using(var brush=new SolidBrush(Color.FromArgb(44,Gold)))g.FillPolygon(brush,ring);
      using(var pen=new Pen(Gold,2))g.DrawLines(pen,ring);
     }
-    TextRenderer.DrawText(g,"3D    /    Right-drag to orbit    ·    Middle-drag to pan    ·    Wheel to zoom",Font,new Point(12,8),Ink,BackColor);
-    TextRenderer.DrawText(g,"Approximate models",Font,new Point(Math.Max(0,Width-151),Height-30),Fade,BackColor);
+    TextRenderer.DrawText(g,L.T("3D    /    Right-drag to orbit    ·    Middle-drag to pan    ·    Wheel to zoom"),Font,new Point(12,8),Ink,BackColor);
+    TextRenderer.DrawText(g,L.T("Approximate models"),Font,new Point(Math.Max(0,Width-151),Height-30),Fade,BackColor);
    }
   }
  }
