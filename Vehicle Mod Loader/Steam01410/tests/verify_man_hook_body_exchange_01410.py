@@ -18,7 +18,7 @@ def link(p,o,a): word(p,o,addressof(a))
 
 class Scene:
     def __init__(self, name=b'runtime-man-hooklift-flatbed-12'):
-        self.w=create_string_buffer(0x3200); self.st=create_string_buffer(0x188)
+        self.w=create_string_buffer(0x3200); self.st=create_string_buffer(0x198)
         self.a=create_string_buffer(0x620); self.b=create_string_buffer(0x470)
         self.a_id=create_string_buffer(b'hooklift-probe-truck'); self.tip_id=create_string_buffer(name)
         link(self.w,0x2e50,self.a); word(self.w,0x2e58,1); link(self.w,0x29f8,self.b); word(self.w,0x2a00,1)
@@ -120,3 +120,28 @@ for mode,progress in ((2,0.),(3,.45),(4,1.),(5,.65)):
     assert f.go()==0 and rd(f.st,0x178)==addressof(f.b)
     assert abs(rf(f.st,0x100)-progress)<1e-5
 print("Reload preserves an attached deck's hydraulic phase without turning on PTO.")
+
+f=Scene()
+assert f.go()==7 and f.go(7)==0
+for i in range(75):
+    # Reproduce native rigid seat dispatch, including the temporary mode.
+    link(f.st,0x188,f.b)
+    flt(f.st,0x190,rf(f.b,0x1e4))
+    f.st[0x194]=f.b[0x232]
+    f.b[0x232]=bytes((2,))
+    flt(f.b,0x1e4,0)
+    flt(f.a,0x5b4,-1.8 if i==1 else 0)
+    previous=rf(f.st,0x100)
+    level=f.actor_phase(1)
+    if i==1: assert level==previous
+    assert not rd(f.st,0x188) and rf(f.b,0x1e4)==level
+assert level==0 and f.b[0x232]==bytes((2,))
+for i in range(75): level=f.actor_phase(-1)
+assert level==1
+f.actor_phase(0)  # Return the valve to neutral before release.
+flt(f.b,0x18c,.3984)
+flt(f.b,0x190,-9.8193)
+assert f.go()==8 and f.go(8)==0
+assert abs(rf(f.b,0x18c)-.0908)<.001 and abs(rf(f.b,0x190)+9.7902)<.001
+assert f.go()==7
+print("Rigid solver round trip, impulse pause, seated transport, grounded release and pickup passed.")

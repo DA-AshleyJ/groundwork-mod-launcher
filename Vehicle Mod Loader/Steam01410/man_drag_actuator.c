@@ -234,6 +234,21 @@ static void step_truck_hook(Byte *world, Byte *state, const Byte *actor, uint64_
 /* Return the exact native flatbed for the post-placement machine-cargo call.
  * The native nested trailer pass applies the restraint and generator pose. */
 __declspec(dllexport) Byte *ManDragStep(Byte *world, Byte *state, const TrackRow *table, float dt) {
+    if (state[HOOK_BODY_ENABLED] && pointer(state+0x188)) {
+        Byte *saved=pointer(state+0x188);
+        put_pointer(state+0x188,0);
+        if (world && saved==pointer(state+HOOK_LINK)) {
+            const Byte *first=pointer(world+GW_WORLD_TRAILERS);
+            const uint64_t count=qword(world+GW_WORLD_TRAILER_COUNT);
+            const uintptr_t index=(uintptr_t)saved-(uintptr_t)first;
+            if (first && count<=512 && index<count*GW_TRAILER_STRIDE && index%GW_TRAILER_STRIDE==0
+                    && qword(saved)==1 && qword(saved+8)+1==qword(state+HOOK_OWNER)
+                    && is_hook_body(saved) && saved[0x232]==2) {
+                saved[0x232]=state[0x194];
+                put_float(saved+GW_TRAILER_BED_PHASE,scalar(state+0x190));
+            }
+        }
+    }
     state[READY] = 0;
     put_pointer(state + WITNESS, 0);
     put_pointer(state + BED, 0);

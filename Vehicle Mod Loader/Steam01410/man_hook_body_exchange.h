@@ -66,7 +66,8 @@ static int grounded_body_pose(const Byte *body,float sn,float cs,HookVector thro
     const float x=scalar(body+0x178),y=scalar(body+0x17c),z=scalar(body+0x180),w=scalar(body+0x184);
     const float norm=x*x+y*y+z*z+w*w;
     if (!(norm>.99f && norm<1.01f)) return 0;
-    const HookVector deck=field3(body+0x188);
+    HookVector deck=field3(body+0x188);
+    if (approach_lock<0) deck=plus3(deck,rotate_q(hv(0,-.30760f,.02910f),x,y,z,w));
     if (!finite3(deck)) return 0;
     const HookVector forward=rotate_q(hv(0,0,1),x,y,z,w);
     const HookVector up=rotate_q(hv(0,1,0),x,y,z,w);
@@ -77,7 +78,7 @@ static int grounded_body_pose(const Byte *body,float sn,float cs,HookVector thro
     if (dot3(e,e)<=4.f) *near=1; /* approach hint only, not a latch radius */
     /* The caller verifies a compatible MAN hooklift body. Pickup has a
        wider horizontal window; release keeps the original limits. */
-    const int assist=approach_lock;
+    const int assist=approach_lock>0;
     const float yaw_cos=assist ? .93969262f : .978f; /* 20 degrees */
     if (!small3(field3(body+0x194),.08f) || !small3(field3(body+0x1a0),.12f) ||
         !(up.y>.987f && forward.x*sn+forward.z*cs>yaw_cos)) return 0;
@@ -144,8 +145,13 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
     if (ambiguous) { state[HOOK_BODY_HINT]=HINT_AMBIGUOUS; return; }
     int near=0;
     unsigned action=HOOK_RELEASE;
+    int docked=0;
     if (body) {
-        if (body[0x232]!=4 || scalar(body+GW_TRAILER_BED_PHASE)!=1.f || !grounded_body_pose(body,sn,cs,throat,&near,0)) {
+        /* The owned record is at the chassis datum once the rigid solver has
+         * run. Before its first step the record can still be at ground level. */
+        docked=grounded_body_pose(body,sn,cs,throat,&near,-1);
+        if (body[0x232]!=4 || scalar(body+GW_TRAILER_BED_PHASE)!=1.f ||
+                (!docked && !grounded_body_pose(body,sn,cs,throat,&near,0))) {
             state[HOOK_BODY_HINT]=HINT_GROUND; return;
         }
     } else {
@@ -171,6 +177,13 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
             put_float(body+GW_TRAILER_BED_PHASE,1.f);
             body[0x232]=4;
         } else {
+            if (docked) {
+                const HookVector offset=rotate_q(hv(0,-.30760f,.02910f),scalar(body+0x178),
+                        scalar(body+0x17c),scalar(body+0x180),scalar(body+0x184));
+                const HookVector ground=plus3(field3(body+0x188),offset);
+                memcpy(body+0x188,&ground,sizeof ground);
+                memcpy(body+0x1bc,&ground,sizeof ground);
+            }
             put_u64(body,0);
             put_u64(body+8,0);
             if (is_flatbed(body,0x48)) {

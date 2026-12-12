@@ -249,7 +249,7 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
         """
     settle_input = f"""
         jbe input_still
-        cmp eax,0x3f000000
+        cmp eax,0x40400000
         ja disarm
         cmp byte ptr [r11+{MAN_TARGET}],{TARGET_HOOKLIFT}
         jne disarm
@@ -697,7 +697,7 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         # actuator during the impulse but keep the selected valve engaged.
         hook_settle = f"""
             jbe man_still
-            cmp eax,0x3f000000
+            cmp eax,0x40400000
             ja man_unparked
             cmp word ptr [r11+{MAN_POWER}],0x0201
             jne man_unparked

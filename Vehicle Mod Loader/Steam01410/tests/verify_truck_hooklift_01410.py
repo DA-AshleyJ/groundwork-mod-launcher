@@ -83,8 +83,8 @@ print("The hooklift uses the signed stick or mapped tipper keys without also tip
 
 
 for linked in (b"runtime-man-hooklift-flatbed-0", b"runtime-man-hooklift-tipper-2"):
-    mode = choose_hooklift(True, request=0, linked=linked, speed=-.27)
-    for speed, expected in ((-.27,0.),(0.,1.)):
+    mode = choose_hooklift(True, request=0, linked=linked, speed=-1.8)
+    for speed, expected in ((-1.8,0.),(-.27,0.),(0.,1.)):
         writes = world_writes(owned=True,body_id=linked)+[
             (state,mode),(state+OFFER_FRAME,bytes(8)), (actor+0x5e4,bytes(4)),
             (actor+0x5b4,pack("<f",speed)), (body+0x232,bytes((5,))),
@@ -95,3 +95,16 @@ for linked in (b"runtime-man-hooklift-flatbed-0", b"runtime-man-hooklift-tipper-
         assert cpu.mem_read(state+MAN_POWER,3)==bytes((1,TARGET_HOOKLIFT,1))
         mode = bytes(cpu.mem_read(state,0x188))
 print("The attached flatbed and tipper keep PTO through a hitch impulse and resume held raise.")
+
+# The game must see a rigid seat at the first low-loader solver dispatch.
+from verify_dealer_01410 import RDI
+for linked,owned,expected in ((True,True,2),(False,True,5),(True,False,5)):
+    writes = world_writes(owned=owned,body_id=b"runtime-man-hooklift-flatbed-0") + [
+        (state+HOOK_LINK,pack("<Q",body if linked else 0)), (state+HOOK_OWNER,pack("<Q",3)),
+        (body+0x232,bytes((5,))), (body+0x1e4,pack("<f",.995))]
+    cpu,_=run(0x73ed31e,[BASE+0x73ed325],{RBP:frame,RDI:body},writes,limit=500)
+    assert cpu.mem_read(body+0x232,1)==bytes((expected,))
+    assert cpu.mem_read(body+0x1e4,4)==pack("<f",0 if expected==2 else .995)
+    if expected==2:
+        assert cpu.mem_read(state+0x188,13)==pack("<QfB",body,.995,5)
+print("Native solver sees a seated frame during the lift only on the linked body.")

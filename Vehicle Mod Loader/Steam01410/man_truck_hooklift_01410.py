@@ -146,6 +146,48 @@ def install_truck_hooklift(read, append, machine, jump, *, state, track):
     """, {"hook_state":state, "arm_samples":samples}, POSE)
     jump(POSE, POSE_BYTES, pose)
 
+    # The low-loader solver normally pulls the truck backwards in mode 5
+    # and sinks the chassis datum with deck progress. The MAN has a rigid
+    # chassis. Keep its datum seated while the hook drives the deck locally.
+    # ManDragStep restores the saved travel before publishing the next pose.
+    solver = 0x73ED31E
+    rigid = machine(f"""
+        pushfq
+        push r11
+        push rax
+        lea r11,[rip+hook_state]
+        cmp qword ptr [r11+{HOOK_LINK}],rdi
+        jne stock
+        cmp qword ptr [rdi],1
+        jne stock
+        cmp byte ptr [rdi+0x230],0
+        jne stock
+        mov rax,qword ptr [rdi+8]
+        inc rax
+        cmp qword ptr [r11+{HOOK_OWNER}],rax
+        jne stock
+        movzx eax,byte ptr [rdi+0x232]
+        sub eax,3
+        cmp eax,2
+        ja stock
+        mov eax,dword ptr [rdi+0x1e4]
+        cmp eax,0x3f800000
+        ja stock
+        mov qword ptr [r11+0x188],rdi
+        mov dword ptr [r11+0x190],eax
+        mov al,byte ptr [rdi+0x232]
+        mov byte ptr [r11+0x194],al
+        mov byte ptr [rdi+0x232],2
+        mov dword ptr [rdi+0x1e4],0
+    stock:
+        pop rax
+        pop r11
+        popfq
+        movzx esi,byte ptr [rdi+0x232]
+        jmp {BASE+solver+7}
+    """, {"hook_state":state},solver,extra_stack=(5,24))
+    jump(solver,"0fb6b732020000",rigid)
+
     # The hydraulic update supplies the exact MAN body's travel every frame.
     # Disable the native automatic deck step for that one controlled body.
     for site, signature, body, operation in (
