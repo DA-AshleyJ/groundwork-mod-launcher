@@ -104,6 +104,17 @@ class VehiclePackage:
     audio: dict[str, bytes]
     thumbnail: bytes | None = None
     rig: bytes | None = None
+    listing: dict | None = None
+
+
+def check_listing(value):
+    if not isinstance(value, dict) or set(value) != {"title", "description"}:
+        raise ValueError("Expected a shop title and description")
+    for key, limit in (("title", 48), ("description", 140)):
+        text = value[key]
+        if not isinstance(text, str) or not text.strip() or not text.isprintable() or len(text.encode()) > limit:
+            raise ValueError(f"Shop {key} must be printable and fit in {limit} UTF-8 bytes")
+    return value
 
 
 def _package_path(path):
@@ -578,7 +589,7 @@ def _read_archive(archive):
     members = _members(archive)
     manifest = _json(_member_data(archive, members[MANIFEST_PATH]))
     fields = {"format", "version", "name", "mod_id", "runtime", "model", "audio"}
-    if not isinstance(manifest, dict) or set(manifest) - {"thumbnail", "rig"} != fields or manifest["format"] != FORMAT:
+    if not isinstance(manifest, dict) or set(manifest) - {"thumbnail", "rig", "listing"} != fields or manifest["format"] != FORMAT:
         raise ValueError("Invalid vehicle package manifest")
     if type(manifest["version"]) is not int or manifest["version"] != VERSION:
         raise ValueError("Unsupported vehicle package version")
@@ -617,4 +628,5 @@ def _read_archive(archive):
     rig = _read_payload(archive, members, manifest["rig"], rig_member) if "rig" in manifest else None
     if rig is not None:
         _validate_rig(manifest["mod_id"], rig_member, rig)
-    return VehiclePackage(manifest["name"], manifest["mod_id"], manifest["runtime"], model, audio, artwork, rig)
+    return VehiclePackage(manifest["name"], manifest["mod_id"], manifest["runtime"], model, audio, artwork, rig,
+                          check_listing(manifest["listing"]) if "listing" in manifest else None)

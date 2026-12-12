@@ -514,6 +514,17 @@ namespace GroundworkLauncher {
             }
         }
 
+        internal static bool CanRepairVehicle(string path) {
+            if (!String.Equals(Path.GetExtension(path), ".gwsvehicle", StringComparison.OrdinalIgnoreCase)) return false;
+            try {
+                var info = new FileInfo(path);
+                if (!info.Exists || (info.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+                using (var reader = new BinaryReader(File.OpenRead(path)))
+                    return reader.ReadUInt32() == 0x04034b50; // ZIP local header, excluding sealed packages.
+            } catch (IOException) { return false; }
+              catch (UnauthorizedAccessException) { return false; }
+        }
+
         static string ContentHash(Mod mod) {
             return !String.IsNullOrEmpty(mod.ContentSha256) && Regex.IsMatch(mod.ContentSha256, @"\A[0-9a-f]{64}\z")
                 ? mod.ContentSha256 : Hash(mod.File);
@@ -1642,7 +1653,7 @@ namespace GroundworkLauncher {
             }
             await ImportFiles(paths, category);
         }
-        async Task ImportFiles(string[] paths, string target) {
+        async Task ImportFiles(string[] paths, string target, bool repair = true) {
             busy = true; footer.Text = "Validating and copying packages…"; ShowDetail();
             var previous = settings.Mods.ToList();
             var pending = settings.PendingImports;
@@ -1697,7 +1708,10 @@ namespace GroundworkLauncher {
                     store.Save(settings);
                 }
                 footer.Text = entries.Count + " imported" + (errors.Count == 0 ? "." : " · " + errors.Count + " could not be imported.");
-                if (errors.Count != 0) ShowMessages("Import results", errors);
+                if (repair && errors.Count != 0 && paths.Length == 1 && Store.CanRepairVehicle(paths[0])) {
+                    footer.Text = errors[0];
+                    await VehicleStudio(paths[0]);
+                } else if (errors.Count != 0) ShowMessages("Import results", errors);
                 if (entries.Count != 0 && target != "All mods" && entries.All(m => m.Category == entries[0].Category))
                     category = entries[0].Category;
             } catch (Exception error) { FaultLog.Record("Launcher.cs", error);

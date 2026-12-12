@@ -671,7 +671,7 @@ namespace GroundworkLauncher {
             coOpTab = RailButton("Online co-op", "\uE716", async delegate { await OpenOnlineGuide(); });
             browseTab = RailButton("GitHub mods", "\uE774", delegate { ShowWorkspace(true); BrowseGitHubMods(); });
             installTab = RailButton("Install from file", "\uE896", async delegate { ShowWorkspace(true); await ImportMods(); });
-            authorMod = RailButton("Build mod…", "\uE90F", async delegate { ShowWorkspace(true); await BuildAndImportMod(); });
+            authorMod = RailButton("Mod studio…", "\uE90F", async delegate { ShowWorkspace(true); await VehicleStudio(null); });
             openMods = RailButton("Open folder", "\uE8B7", delegate {
                 try { Process.Start("explorer.exe", "\"" + store.EnsureModsFolder(settings) + "\""); }
                 catch (Exception error) { FaultLog.Record("Launcher.Layout.cs", error); footer.Text = error.Message; }

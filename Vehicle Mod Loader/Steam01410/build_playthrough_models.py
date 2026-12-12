@@ -110,7 +110,7 @@ def read_payloads(mods, uk_pack, previews=None, *, rigged_man=False, scania=None
 
 
 def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *, rigged_man,
-                   scania=None, ec530el=None, ec950el=None, crane=None, jd50g=None, drawbar_art=None):
+                   scania=None, ec530el=None, ec950el=None, crane=None, jd50g=None, drawbar_art=None, loader_art=None):
     payloads = {
         MACHINES[1][2]: loader,
         TRAILERS[0][3]: drawbar,
@@ -158,6 +158,8 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
             if route not in payloads:
                 continue
             png = drawbar_art if name == "man-drawbar-dealer.png" and drawbar_art else (previews / name).read_bytes()
+            if route == MACHINES[1][2] and loader_art:
+                png = loader_art
             if (len(png) < 45 or png[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"
                     or not all(0 < value <= 4096 for value in unpack_from(">II", png, 16))
                     or png[-12:] != bytes.fromhex("0000000049454e44ae426082")):
