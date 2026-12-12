@@ -62,6 +62,42 @@ def payload_width(pe, slug):
     return unpack("<f", pack("<I", u.reg_read(x.UC_X86_REG_XMM0) & 0xffffffff))[0]
 
 
+def check_contents(pe, slug, selected):
+    for site, length, register, offset, output in (
+        (0x3fdc95a, 7, "R14", 0x170, "R12"),
+        (0x3fdd9f4, 6, "R14", -0x40, "RAX"),
+        (0x434146a, 7, "RDI", 0x970, "R12"),
+        (0x4341c9d, 7, "RDI", 0x970, "RSI"),
+    ):
+        u = emulator(pe)
+        u.mem_map(0x10000, 0x30000)
+        u.reg_write(x.UC_X86_REG_RSP, 0x30000)
+        u.reg_write(x.UC_X86_REG_RBP, 0x20000)
+        u.reg_write(getattr(x, "UC_X86_REG_"+register), 0x11000)
+        u.mem_write(0x11008, pack("<QQ", 0x15000, len(slug)))
+        u.mem_write(0x15000, slug)
+        u.mem_write(0x11616, b"\x19")
+        for displacement in (0x554, 0x25b0, 0x978):
+            u.mem_write(0x20000+displacement, pack("<Q", 0x1234))
+        geo = 0x20000+offset
+        u.mem_write(geo+0x48, pack("<QQf", 0x18000, 19, .8033))
+        u.mem_write(0x18000, b"Z"*160)
+        u.emu_start(site, site+length, count=500)
+        assert u.reg_read(x.UC_X86_REG_RIP) == site+length
+        assert u.reg_read(x.UC_X86_REG_RSP) == 0x30000
+        assert u.reg_read(getattr(x, "UC_X86_REG_"+output)) == 0x1234
+        pointer, count, width = unpack("<QQf", u.mem_read(geo+0x48, 20))
+        assert (pointer, count) == (0x18000, 19)
+        assert abs(width - (1.113 if selected else .8033)) < 1.e-6
+        assert u.mem_read(0x18098, 8) == b"Z"*8
+        if selected:
+            contour = unpack("<38f", u.mem_read(pointer, 152))
+            assert dist(contour[:2], (2.022885, -.411921)) < 1.e-5
+            assert dist(contour[-2:], (-.077115, -.061921)) < 1.e-5
+        else:
+            assert u.mem_read(pointer, 152) == b"Z"*152
+
+
 def run(exe):
     pe = pefile.PE(str(exe), fast_load=True)
     name = b"runtime-spawn-18-volvo-ec950el"
@@ -97,8 +133,10 @@ def run(exe):
         dy, dz = render[5] - donor[5], render[6] - donor[6]
         c, s = 1 - 2*render[0]**2, 2*render[0]*render[3]
         assert dist((c*dy+s*dz, c*dz-s*dy), observed) < .007
+    check_contents(pe, name, True)
     assert abs(payload_width(pe, name) - 1.1032175) < 1e-6
     for slug in (other, b"ex-76", b"runtime-spawn-x-volvo-ec950el"):
+        check_contents(pe, slug, False)
         assert payload_width(pe, slug) == .775329053401947
     print("EC950 filled bucket attachment verified at 3 poses. Renderer pinned. Simulation mode 1 and EC530 preserved.")
 

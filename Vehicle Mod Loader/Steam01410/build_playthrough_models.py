@@ -328,7 +328,10 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         if ec950_rig.get("bucket_linkage"):
             from ec950_bucket_ram import install as fit_bucket_ram
             from ec950_bucket_frame import install as fit_bucket_frame
-            from ec950_payload_width import install as fit_payload_width
+            from ec950_payload_width import install as fit_payload_width, install_contents
+            from ec950_heap import install as fit_heap
+            witness["ec950el-soil-surface"] = fit_heap(base, thunk, patch, rel)
+            witness.update(install_contents(base, thunk, patch, rel, ec950_rig, match_numbered))
             witness["ec950el-payload-width"] = fit_payload_width(
                 base, thunk, patch, rel, ec950_rig["linkage_measurements"], match_numbered)
             witness["ec950el-bucket-frame"] = fit_bucket_frame(

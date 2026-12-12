@@ -19,3 +19,70 @@ def install(base, thunk, patch, rel, measurements, match_numbered):
     resume:
         jmp {base + site + len(original):#x}
     """)
+
+
+# Native fitted contents are a second mesh, independent of the clod
+# instances. Measured inner surface of a3 in metres, cutting lip to heel.
+# Keep the 19-point order expected by the native partial-fill clipper.
+INNER_YZ = (
+    (3.44, 5.87), (3.20, 5.53), (2.97, 5.23), (2.82, 4.93),
+    (2.62, 4.69), (2.38, 4.46), (2.23, 4.35), (2.07, 4.25),
+    (1.86, 4.19), (1.65, 4.18), (1.46, 4.22), (1.30, 4.28),
+    (1.13, 4.39), (1.00, 4.57), (.96, 4.77), (.97, 5.42),
+    (.96, 5.66), (.99, 6.01), (1.34, 6.22),
+)
+
+# Mesh creation and refresh, followed by the two surface queries.
+PROFILE_SITES = (
+    (0x3fdc95a, "448ba554050000", "mov r12d,[rbp+0x554]", "r14", "rbp+0x170"),
+    (0x3fdd9f4, "8b8554050000", "mov eax,[rbp+0x554]", "r14", "rbp-0x40"),
+    (0x434146a, "4c8ba5b0250000", "mov r12,[rbp+0x25b0]", "rdi", "rbp+0x970"),
+    (0x4341c9d, "488bb578090000", "mov rsi,[rbp+0x978]", "rdi", "rbp+0x970"),
+)
+
+
+def install_contents(base, thunk, patch, rel, rig, match_numbered):
+    from struct import pack
+    tool = rig["pivots"]["tool"]
+    profile = b"".join(pack("<2f", y-tool[1], z-tool[2]) for y, z in INNER_YZ)
+    branches = {}
+    for site, signature, replay, machine, geometry in PROFILE_SITES:
+        original = bytes.fromhex(signature)
+        mode = "cmp byte ptr [rbp+0x528],0\njne stock" if machine == "r14" else ""
+        # Copy into the native vector. Its pointer and capacity must stay
+        # intact because the game later frees it with its own allocator.
+        branches[f"ec950el-soil-{site:x}"] = hook(thunk, patch, rel, site, original, f"""
+            push rax
+            push r10
+            push r11
+            {mode}
+            cmp byte ptr [{machine}+0x616],25
+            jne stock
+            {select_machine(match_numbered, machine)}
+            lea r10,[{geometry}]
+            cmp qword ptr [r10+0x50],19
+            jne stock
+            mov r11,[r10+0x48]
+            test r11,r11
+            jz stock
+            mov dword ptr [r10+0x58],{int.from_bytes(pack('<f', 1.113), 'little'):#x}
+            push rsi
+            push rdi
+            push rcx
+            lea rsi,[rip+inside]
+            mov rdi,r11
+            mov ecx,19
+            rep movsq
+            pop rcx
+            pop rdi
+            pop rsi
+        stock:
+            pop r11
+            pop r10
+            pop rax
+            {replay}
+            jmp {base + site + len(original):#x}
+        inside:
+            .byte {','.join(map(str, profile))}
+        """)
+    return branches
