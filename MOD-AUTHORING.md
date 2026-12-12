@@ -1,5 +1,34 @@
 # Mod author guide
 
+## Mod studio preview
+
+Open **Mods → Mod studio**. Drop one GLB, unsealed vehicle ZIP, .gwsvehicle or .gwsdraft onto the source page. If a single unsealed vehicle ZIP with a .gwsvehicle extension fails to import, the editor opens for repair. Keep the original file. Export always creates a new file.
+
+1. Review folder, filename and artwork repairs. A failed payload hash needs a clean source.
+2. Set a stable mod ID and library name. Fill in both shop fields and choose a PNG for a local WL-19 loader. The preview fits larger images within 1024 × 1024.
+3. Click a visible part to select its row, or select a row to highlight the mesh. Drag to orbit, right-drag to pan and scroll to zoom. Use **Isolate** to inspect a selected mesh and **Fit** to centre it. **Expand** keeps your selection. Choose solid, wireframe, combined or point display, a camera preset and a background. Meshes above the 8 MB preview budget fall back to sampled points.
+
+   Choose **Model nodes → Auto-match nodes**. Confirm the front axis. Matching uses the transformed mesh positions and sizes, with rules for paired wheels, the 14-part WL-19 starter and the lighting tower rig. Click a row to highlight the mesh. Tick the suggestions you want and choose **Apply selected**. **Undo match** restores the most recent batch while keeping later manual changes. Already assigned names stay in place.
+
+   For other layouts, choose **Use reference** and open a correctly named GLB or unsealed vehicle package for the same vehicle type. Check both front axes. Studio compares the relative positions and sizes of mesh nodes. Empty pivots, ambiguous matches and unmatched parts need manual review. The axis selectors only change matching. They do not rotate the exported model. Edit names in the right column as needed. WL-19 needs 14 separate root meshes. The builder orders them.
+4. Leave a stock rig blank. For TT-64, start from the installed rig and fit its measurements to your model. DR-64 needs an authored crane JSON rig. A node rename updates unambiguous required and optional RON node references. Check the remaining bindings manually.
+5. Run checks, export a package or build and import into the library. Save a draft to resume unfinished work. Drafts cannot be installed.
+
+On Steam 0.1.4.10 a local WL-19 uses the Volvo loader slot in the fleet profile. Enable only one loader at a time. Keep your own ID. This is a local testing route, without a dedicated release dealer ID. Other vehicles need their existing runtime and dealer binding. The preview supports customised titles, descriptions and artwork. Price and physics follow the native vehicle. Older launchers cannot read packages with the new listing field.
+
+The stock low-loader replacement needs the standard six wheel nodes, ramp, panels, foot and gooseneck. A different trailer layout can be inspected and saved as a draft. Standalone trailer delivery, hitch behaviour and equipment controls still need an adapter. Check purchases, controls and save reload in a disposable profile before distributing a vehicle.
+
+## 3D map editor preview
+
+Open **Mod studio → Map editor** and select **New**. Choose a name, width and length (64–1024 m per side), a flat site, rolling hills, valley or terraced quarry, a starting surface, height range and seed. The seed repeats the same landscape with the same settings. The player and pickup start on a level pad. **Main map** reads the installed campaign. **Open map** reads an existing Groundwork map. The editor reads its asset list from the selected Steam game folder.
+
+- Right-drag to orbit, middle-drag or Shift + right-drag to pan and scroll to zoom. **F** fits the map. **V** switches between 3D and plan views.
+- Pick a stock asset and click the terrain to place it. **R** turns it 15°. **Esc** returns to selection. Drag an object to move it or type its values and press **Apply**. Y is an offset from the ground. Models are approximate. Check clearance and collisions in the game.
+- **Raise**, **Lower** and **Level** sculpt the ground. Level takes its height from the start of the stroke. **Paint** uses the surface selector on the left. All four tools skip protected terrain. Use **Ctrl+Z** and **Ctrl+Y** to undo and redo.
+- **Export map** saves all changes as a separate validated map. Give it a unique ID and filename. **Open placement pack** adds a compatible pack to the current map. To create a pack for a new map, export and reopen that map first, then add objects. **Placement pack** exports one category of additions for the open map. Terrain changes and moves require a full map export.
+
+Test the result with a disposable save. Validation checks the files and cannot establish gameplay compatibility.
+
 ## Vehicle export checks
 
 Run **Match nodes** before packing. It checks named parts and material UV references. For each textured primitive, export the UV set referenced by each texture. For example, `texCoord: 0` needs `TEXCOORD_0`. A value of `-1` is invalid. Choose the correct UV map in the exporter or disconnect the unused texture. Do not assign channel zero to a mesh without UVs. Validate the final GLB with the Khronos glTF Validator.

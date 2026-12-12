@@ -491,6 +491,15 @@ def main(argv=None):
     preview = commands.add_parser("preview-vehicle", help="write a bounded 3D node preview")
     preview.add_argument("--output", type=Path, required=True)
     preview.add_argument("model", type=Path)
+    editor = commands.add_parser("map-studio", help="read and export Mod Studio worksites")
+    editor.add_argument("source", type=Path)
+    editor.add_argument("--stock", type=Path, required=True)
+    editor.add_argument("--folder", type=Path, required=True)
+    editor.add_argument("--output", type=Path)
+    studio = commands.add_parser("studio", help="inspect, repair or build a vehicle")
+    studio.add_argument("source", type=Path)
+    studio.add_argument("--recipe", type=Path)
+    studio.add_argument("--output", type=Path)
     requirements = commands.add_parser("requirements", help="list required inputs")
     requirements.add_argument("category", choices=REQUIREMENTS)
     verify = commands.add_parser("check", help="validate existing packages")
@@ -528,6 +537,22 @@ def main(argv=None):
         print(REQUIREMENTS[args.category])
         return 0
     errors = (OSError, ValueError, OverflowError, csv.Error, BadZipFile, RuntimeError, NotImplementedError)
+    if args.command == "map-studio":
+        from map_studio import run as map_editor
+        try:
+            print(map_editor(args))
+            return 0
+        except errors + (KeyError, TypeError, IndexError, EOFError, RecursionError, AttributeError) as error:
+            print(f"Map editor: {error}", file=sys.stderr)
+            return 1
+    if args.command == "studio":
+        from vehicle_studio import run
+        try:
+            print(json.dumps(run(args.source, args.recipe, args.output)))
+            return 0
+        except errors + (KeyError, TypeError, IndexError, EOFError, RecursionError, AttributeError) as error:
+            print(f"Studio: {error}", file=sys.stderr)
+            return 1
     if args.command == "check":
         failed = False
         for path in args.paths:

@@ -60,9 +60,12 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
             replacements[asset] = check_glb(vehicle.model)
         else:
             by_id[vehicle.mod_id] = vehicle
-    if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID}:
+    from runtime.vehicle_dealer_ids import studio_loader
+    local = studio_loader(by_id)
+    local_ids = {local.mod_id} if local else set()
+    if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
-    volvo = by_id.get("volvo-l120h")
+    volvo = local or by_id.get("volvo-l120h")
     from l120h_audio_01410 import for_model as audio_routes
 
     l120h_audio = audio_routes(volvo)
@@ -192,7 +195,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
         artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g,
-        drawbar_art=drawbar.art if drawbar else None,
+        drawbar_art=drawbar.art if drawbar else None, loader_art=volvo.thumbnail if volvo else None,
     )
     # Stock asset keys already exist in the native index. The existing decoder
     # serves the GLB, retaining the stock constructor, controls, rig and dealer ID.
@@ -205,7 +208,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         model_exe = folder / "models.exe"
         build(stock / "game.exe", model_exe, profile, payloads,
               preserve_hitches=bool(man), preserve_restraints=bool(man),
-              man_lights=man_lights, volvo_lights=bool(volvo), volvo_dash=live_dash,
+              man_lights=man_lights, volvo_lights=bool(volvo and not local), volvo_dash=live_dash,
               drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
               ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig,
               l120h_audio=l120h_audio, jd50g_audio=jd50g_audio)
@@ -213,7 +216,10 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         if not (by_id or addons):
             model_exe.rename(executable)
         else:
-            assemble(model_exe, executable, resources, walk=bool(tipper), visual=bool(tipper),
+            assemble(model_exe, executable, resources,
+                 listings={(b"volvo-l120h" if item is local else key.encode()): item.listing
+                           for key, item in by_id.items() if item.listing},
+                 walk=bool(tipper), visual=bool(tipper),
                      man_seat=bool(man), previews=True, pto=bool(man or tipper), man_pto=bool(man),
                      legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                      hook_track=hook_track,
