@@ -1,2 +1,9 @@
 101 RCDATA "ec950_idle.pcm"
 102 RCDATA "ec950_work.pcm"
+#ifdef VOLVO_TRAVEL
+103 RCDATA "ec950_tracks.pcm"
+#endif
+#ifdef VOLVO_EXTERIOR
+104 RCDATA "ec950_exterior_idle.pcm"
+105 RCDATA "ec950_exterior_work.pcm"
+#endif

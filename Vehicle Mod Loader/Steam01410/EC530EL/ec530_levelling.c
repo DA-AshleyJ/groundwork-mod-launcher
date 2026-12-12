@@ -199,9 +199,6 @@ __declspec(dllexport) int ec950_bucket_geometry(unsigned char *result,const doub
     return 1;
 }
 
-static const unsigned char *audio_machine;
-static float audio_x,audio_z;
-
 static float mapped_action(const unsigned char *input, unsigned char action, int analog) {
     const unsigned char *node=(const unsigned char *)U64(input,analog?ANALOG_ROOT:DIGITAL_ROOT);
     uint64_t height=U64(input,analog?ANALOG_HEIGHT:DIGITAL_HEIGHT);
@@ -438,7 +435,6 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     const unsigned char *m=selected_machine(ctx,machine_suffix);
     if (!m || !input) {
         ec950_audio_off();
-        audio_machine=NULL;
         s->enabled=s->was_bench=s->needs_recall=s->panel_recall=s->was_screen_button=s->grade_saved=0;
         if (!(test&TEST_ENABLED)) ec530_panel_hide();
         publish(s,rig,OFF);
@@ -457,15 +453,15 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         for (unsigned char key=BOOM_UP;key<=DUMP;++key)
             if (key!=RECALL_BUTTON && key!=PANEL_BUTTON)
                 demand=fmaxf(demand,action(input,key));
-        const float x=F32(m,0x594),z=F32(m,0x59c);
-        float track=0;
-        if (audio_machine==m && dt>.001f && dt<.2f)
-            track=clamp(hypotf(x-audio_x,z-audio_z)/(dt*1.5f),0,1);
-        audio_machine=m; audio_x=x; audio_z=z;
+        /* The drivetrain stores the two signed crawler speeds separately.
+           A pivot turn moves both tracks with zero chassis translation. */
+        const float left=F32(m,0x5c0),right=F32(m,0x5c4);
+        const float speed=fmaxf(fabsf(left),fabsf(right));
+        const float track=isfinite(speed) && speed>.018f?clamp(speed/1.5f,0,1):0;
+        /* The active view is global. Mode 2 is the cab, 0/1 are exterior. */
+        const int in_cab=U8(ctx,0x31b3)==2;
         ec950_audio_update(demand,fmaxf(action(input,9),action(input,10)),track,
-                           fmaxf(action(input,CURL),action(input,DUMP)),machine_kind);
-    } else if (!(test&TEST_ENABLED)) {
-        ec950_audio_off();
+                           fmaxf(action(input,CURL),action(input,DUMP)),machine_kind,in_cab);
     }
     struct Survey *survey=(struct Survey *)((unsigned char *)s+0x380);
     if ((test&8) && !survey->fixture_set) {

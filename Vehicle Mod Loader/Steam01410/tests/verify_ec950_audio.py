@@ -17,31 +17,37 @@ def correlation(x, y):
     return dot / sqrt(sum(a*a for a in x) * sum(b*b for b in y))
 
 
-def check_firing(samples, expected_ms, minimum):
-    # The PCM bed is low-passed. Isolate the sharper injector transients
-    # and measure their spacing independently of the recorded bass.
-    width = RATE // 1000
-    hits = [sum(abs(samples[j+1]-2*samples[j]+samples[j-1]) for j in range(i, i+width))/width
-            for i in range(1, len(samples)-width, width)]
-    mean = sum(hits)/len(hits)
-    centred = [value-mean for value in hits]
-    assert sqrt(sum(value*value for value in centred)/len(centred)) > 5, "Missing diesel clatter"
-    strength = max(correlation(centred[:-lag], centred[lag:])
-                   for lag in range(expected_ms-1, expected_ms+2))
-    assert strength > minimum, (expected_ms, strength)
+def check_source(dll, render, name):
+    # Reconstruct a short section of the actual take using the playback
+    # cursor. Any audible additive oscillator or missing resource fails.
+    pcm = Path(__file__).resolve().parents[1] / f"EC530EL/audio_assets/ec950_{name}.pcm"
+    source = memoryview(pcm.read_bytes()).cast("h")
+    assert len(source) == 24*RATE
+    block = (C.c_int16 * 960)()
+    start = dll.ec950_audio_test_frame()
+    render(block, len(block))
+    stop = dll.ec950_audio_test_frame()
+    step = ((stop-start) % len(source))/len(block)
+    expected = []
+    for i in range(len(block)):
+        position = (start+i*step) % len(source)
+        frame = int(position)
+        value = source[frame]+(position-frame)*(source[(frame+1) % len(source)]-source[frame])
+        expected.append(value*.43)
+    assert correlation(block, expected) > .995, name
+    assert sum((a-b)**2 for a, b in zip(block, expected)) < .01*sum(a*a for a in block), name
 
 
 def check_idle(samples, machine):
     # Ignore the initial fade or the transition from a loaded engine.
-    data = samples[RATE:]
-    check_firing(data[:3*RATE], 23 if machine == 530 else 25, .65)
+    data = samples[2*RATE:]
     width = RATE // 5
     levels = [sqrt(sum(x*x for x in data[i:i+width])/width)
               for i in range(0, len(data)-width+1, width)]
     assert min(levels) > 500, "Idle missing or too quiet"
     swing = 20*log10(max(levels)/min(levels))
     assert swing < 2, (machine, swing)
-    period = round(7*RATE/(1.075 if machine == 530 else 1))
+    period = round(24*RATE/(1.075 if machine == 530 else 1))
     repeat = correlation(data[:-period:16], data[period::16])
     assert abs(repeat) < .45, (machine, repeat)
     print(f"EC{machine} idle level range {swing:.2f} dB over 200 ms windows, "
@@ -51,6 +57,8 @@ def check_idle(samples, machine):
 def run(library, destination):
     dll = C.WinDLL(str(Path(library).resolve()))
     assert dll.ec950_audio_test_recording() == 1, "Missing idle or load recording"
+    dll.ec950_audio_test_frame.restype = C.c_double
+    dll.ec950_audio_test_cab(1)
     levels = dll.ec950_audio_test_levels
     levels.argtypes = (C.c_float, C.c_float, C.c_int)
     render = dll.ec950_audio_render
@@ -92,15 +100,14 @@ def run(library, destination):
         for second in (10, 20, 40, 75, 95, 130, 145):
             sound.setpos(second*RATE)
             windows.append(unpack("<48000h", sound.readframes(RATE))[::16])
-        # Pump load moves the 800 RPM idle towards 1450 RPM (three firings/rev).
-        sound.setpos(75*RATE)
-        check_firing(unpack("<144000h", sound.readframes(3*RATE)), 14, .10)
         sound.rewind()
         idle = unpack("<2880000h", sound.readframes(60*RATE))
-    # Confirm the source before the independent playback clocks diverge.
-    pcm = Path(__file__).resolve().parents[1] / "EC530EL/audio_assets/ec950_idle.pcm"
-    original = unpack("<12000h", pcm.read_bytes()[:RATE//2])
-    assert correlation(idle[:RATE//4], original) > .7
+    check_source(dll, render, "idle")
+    levels(1, 0, 1)
+    for _ in range(48):
+        render(samples, BLOCK)
+    check_source(dll, render, "work")
+    levels(0, 0, 1)
     check_idle(idle, 950)
     # The smaller machine uses a faster clock and shares the idle processing.
     dll.ec950_audio_test_machine(530)

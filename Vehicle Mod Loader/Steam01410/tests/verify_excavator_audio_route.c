@@ -5,6 +5,7 @@
 
 static BOOL focused=TRUE;
 static unsigned starts,stops,current_kind;
+static int current_cab;
 static float current_hydraulic,current_slew,current_track,current_bucket;
 static HWND WINAPI fixture_foreground(void) { return focused?(HWND)(UINT_PTR)1:NULL; }
 static DWORD WINAPI fixture_window_process(HWND window,LPDWORD process) {
@@ -19,7 +20,8 @@ static SHORT WINAPI fixture_key(int key) { (void)key; return 0; }
 #define EC530_MIRRORS
 #include "../EC530EL/ec530_levelling.c"
 
-void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned kind) {
+void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned kind,int in_cab) {
+    current_cab=in_cab;
     ++starts; current_hydraulic=hydraulic; current_slew=slew;
     current_track=track; current_bucket=bucket; current_kind=kind;
 }
@@ -105,12 +107,39 @@ int main(void) {
     assert(starts==5 && stops==5);
     config.camera.ec530_enabled=1;
     tick(input);
+    /* Changes to chassis position or upper cab slew alone cannot move
+       the crawler sound. Signed track speeds can, including a pivot. */
     const float x=.04f;
     memcpy(machine+0x594,&x,sizeof x);
     tick(input);
-    if (!(current_track>.5f && current_bucket==.4f))
-        fprintf(stderr,"track %.3f bucket %.3f starts %u stops %u\n",
-                current_track,current_bucket,starts,stops);
-    assert(current_track>.5f && current_bucket==.4f);
+    assert(current_track==0 && current_slew==.75f && current_bucket==.4f);
+    const float drive[][2]={{.9f,.9f},{-.9f,-.9f},{.9f,-.9f},{0,-.9f}};
+    for(unsigned i=0;i<sizeof drive/sizeof *drive;i++) {
+        memcpy(machine+0x5c0,drive[i],sizeof drive[i]);
+        tick(input);
+        assert(current_track>.59f && current_track<.61f);
+    }
+    const float stopped[2]={.001f,-.001f};
+    memcpy(machine+0x5c0,stopped,sizeof stopped);
+    tick(input);
+    assert(current_track==0);
+    set_id("runtime-spawn-1-volvo-ec950el");
+    memcpy(machine+0x5c0,drive[2],sizeof drive[2]);
+    tick(input);
+    assert(current_kind==950 && current_track>.59f && current_track<.61f);
+    memset(machine+0x5c0,0,sizeof drive[0]);
+    tick(input);
+    assert(current_track==0);
+    for(unsigned mode=0;mode<3;mode++) {
+        context[0x31b3]=(unsigned char)mode;
+        machine[0x615]=mode==2?0:2; /* Saved view is not the live camera. */
+        tick(input);
+        assert(current_kind==950 && current_cab==(mode==2));
+        set_id("runtime-spawn-0-volvo-ec530el");
+        tick(input);
+        assert(current_kind==530 && current_cab==(mode==2));
+        set_id("runtime-spawn-1-volvo-ec950el");
+    }
+    puts("PASS active cab and exterior camera routing on EC950 and EC530.");
     puts("PASS EC530 standalone/fleet and EC950 audio routing, neutral and working controls, menu/seat loss, invalid rig, disabled EC530.");
 }

@@ -12,12 +12,12 @@
 #define RATE 48000
 #define SAMPLES 1536
 #define BUFFERS 3
-#define TAU 6.283185307179586f
-#define LOOP_FRAMES (7*RATE)
+#define LOOP_FRAMES (24*RATE)
 
-/* Recorded engine loops with independent hydraulic and travel layers. */
+/* Pump, swing, travel and bucket demand crossfade the two recorded takes. */
 static volatile LONG requested_hydraulic,requested_slew,requested_track,requested_bucket,requested_active;
 static volatile LONG requested_volume=1000;
+static volatile LONG requested_cab;
 static volatile LONG device_ready;
 static volatile LONG64 last_update_ms;
 static ULONGLONG last_settings_check_ms;
@@ -26,58 +26,17 @@ static INIT_ONCE once=INIT_ONCE_STATIC_INIT;
 static INIT_ONCE recording_once=INIT_ONCE_STATIC_INIT;
 static const int16_t *recording_idle,*recording_work;
 static volatile LONG requested_machine=950;
-static double recording_frame,idle_frame;
-static float steady_idle[LOOP_FRAMES];
-static float recording_load;
-static struct {
-    float rpm,gain,hydraulic,slew,track,bucket,combustion,pump,swing,track_phase,bucket_phase,exhaust,air,wander;
-    float firing,knock,breath,scatter;
-    float chest[2],block[2],valves[2];
-    uint32_t noise_a,noise_b,noise_c;
-} voice={.rpm=800.0f,.noise_a=0x5e3ab721u,.noise_b=0x8cd42913u,.noise_c=0x41af209du};
+static const int16_t *exterior_idle,*exterior_work;
+static float exterior_mix;
+static const int16_t *recording_tracks;
+static unsigned track_frames;
+static double recording_frame,track_frame;
+static float track_speed;
+static float recording_load,recording_gain,drift;
+static uint32_t speed_seed=0x5e3ab721u;
 
 static float smooth(float value,float target,float rate) {
     return value+(target-value)*rate;
-}
-
-static float noise(uint32_t *state) {
-    *state=*state*1664525u+1013904223u;
-    return ((float)(*state>>8)*(1.0f/8388608.0f))-1.0f;
-}
-
-/* Each injection excites a short, damped ring in the exhaust and block.
-   Coefficients are 2*r*cos(2*pi*f/RATE), r squared, and input gain.
-   Keep the resonance frequencies fixed as the firing rate changes. */
-static float ring(float state[2],float impulse,float pole,float decay,float gain) {
-    float sample=pole*state[0]-decay*state[1]+gain*impulse;
-    state[1]=state[0];
-    state[0]=sample;
-    return sample;
-}
-
-static float diesel(float load,float air) {
-    voice.air=smooth(voice.air,air,.006f);
-    const float rate=3.0f*voice.rpm/(60.0f*RATE);
-    voice.combustion+=rate*(1.0f+voice.scatter+.022f*voice.air);
-    float injection=0.0f;
-    if(voice.combustion>=1.0f) {
-        voice.combustion-=1.0f;
-        voice.scatter=.023f*noise(&voice.noise_a);
-        injection=1.0f+.11f*noise(&voice.noise_a);
-        voice.knock=injection;
-        voice.breath=injection;
-    }
-    /* Stagger the rise of the pressure wave and the sharper injector knock. */
-    voice.knock*=.992f;
-    voice.breath*=.997f;
-    voice.firing=smooth(voice.firing,voice.breath,.035f);
-    voice.exhaust=smooth(voice.exhaust,voice.firing,.0012f);
-    const float hit=voice.knock*air;
-    const float rumble=ring(voice.chest,voice.firing*air,1.98456f,.98605f,.0051f);
-    const float clack=ring(voice.block,hit+2.2f*injection,1.96065f,.97023f,.023f);
-    const float tick=ring(voice.valves,hit+1.7f*injection,1.87922f,.93409f,.071f);
-    return (.21f*(voice.firing-voice.exhaust)+.024f*rumble+.181f*clack+.136f*tick)
-           *(1.0f+.32f*load);
 }
 
 static int read_small_file(const wchar_t *path,char *buffer,DWORD capacity) {
@@ -213,44 +172,16 @@ static void refresh_settings(void) {
 #endif
 }
 
-/* The supplied cab take has a 34 Hz rumble that swells and recedes
-   audibly. Subtract its low end with two centred 6.4 ms moving averages.
-   The short RMS window follows the remaining swells, with a gain ceiling
-   on quiet passages. Wrap both filters so the join stays continuous. */
-static void prepare_idle(const int16_t *source) {
-    enum { TONE_RADIUS=153, LEVEL_RADIUS=RATE/20 };
-    float *scratch=(float *)malloc(LOOP_FRAMES*sizeof(float));
-    if(!scratch) {
-        for(int i=0;i<LOOP_FRAMES;++i) steady_idle[i]=(float)source[i];
-        return;
-    }
-    for(int i=0;i<LOOP_FRAMES;++i) steady_idle[i]=(float)source[i];
-    for(int pass=0;pass<2;++pass) {
-        const float *input=pass?scratch:steady_idle;
-        float *output=pass?steady_idle:scratch;
-        double sum=0;
-        for(int i=-TONE_RADIUS;i<=TONE_RADIUS;++i)
-            sum+=input[(i+LOOP_FRAMES)%LOOP_FRAMES];
-        for(int i=0;i<LOOP_FRAMES;++i) {
-            output[i]=(float)(sum/(2*TONE_RADIUS+1));
-            sum+=input[(i+TONE_RADIUS+1)%LOOP_FRAMES];
-            sum-=input[(i+LOOP_FRAMES-TONE_RADIUS)%LOOP_FRAMES];
-        }
-    }
-    for(int i=0;i<LOOP_FRAMES;++i) {
-        steady_idle[i]=source[i]-steady_idle[i];
-        scratch[i]=steady_idle[i]*steady_idle[i];
-    }
-    double power=0;
-    for(int i=-LEVEL_RADIUS;i<=LEVEL_RADIUS;++i)
-        power+=scratch[(i+LOOP_FRAMES)%LOOP_FRAMES];
-    for(int i=0;i<LOOP_FRAMES;++i) {
-        /* Target 14% full-scale RMS with a 3% noise floor. */
-        steady_idle[i]*=.14f*32768.f/sqrtf((float)(power/(2*LEVEL_RADIUS+1))+983.f*983.f);
-        power+=scratch[(i+LEVEL_RADIUS+1)%LOOP_FRAMES];
-        power-=scratch[(i+LOOP_FRAMES-LEVEL_RADIUS)%LOOP_FRAMES];
-    }
-    free(scratch);
+static const int16_t *resource_pcm(HMODULE module,unsigned id,unsigned *length) {
+    HRSRC clip=FindResourceW(module,MAKEINTRESOURCEW(id),MAKEINTRESOURCEW(10));
+    DWORD bytes=clip?SizeofResource(module,clip):0;
+    if(bytes<2*sizeof(int16_t) || bytes%sizeof(int16_t)!=0) return NULL;
+    const unsigned frames=(unsigned)(bytes/sizeof(int16_t));
+    if(!length && frames!=LOOP_FRAMES) return NULL;
+    HGLOBAL data=LoadResource(module,clip);
+    const int16_t *pcm=data?(const int16_t *)LockResource(data):NULL;
+    if(pcm && length) *length=frames;
+    return pcm;
 }
 
 static BOOL CALLBACK load_recording(PINIT_ONCE marker,void *parameter,void **context) {
@@ -261,20 +192,35 @@ static BOOL CALLBACK load_recording(PINIT_ONCE marker,void *parameter,void **con
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            (LPCWSTR)(const void *)&requested_volume,&module)) return TRUE;
-    HRSRC idle=FindResourceW(module,MAKEINTRESOURCEW(101),MAKEINTRESOURCEW(10));
-    HRSRC work=FindResourceW(module,MAKEINTRESOURCEW(102),MAKEINTRESOURCEW(10));
-    if(!idle || !work || SizeofResource(module,idle)!=LOOP_FRAMES*sizeof(int16_t) ||
-       SizeofResource(module,work)!=LOOP_FRAMES*sizeof(int16_t)) return TRUE;
-    HGLOBAL a=LoadResource(module,idle),b=LoadResource(module,work);
-    if(!a || !b) return TRUE;
-    const int16_t *first=(const int16_t *)LockResource(a);
-    const int16_t *second=(const int16_t *)LockResource(b);
-    if(first && second) {
-        prepare_idle(first);
-        recording_idle=first;
-        recording_work=second;
-    }
+    recording_idle=resource_pcm(module,101,NULL);
+    recording_work=resource_pcm(module,102,NULL);
+    /* Older packages may not include tracks or the exterior pair. */
+    recording_tracks=resource_pcm(module,103,&track_frames);
+    exterior_idle=resource_pcm(module,104,NULL);
+    exterior_work=resource_pcm(module,105,NULL);
     return TRUE;
+}
+
+static float take_sample(const int16_t *pcm,unsigned frame,unsigned next,float t) {
+    return pcm[frame]+t*(pcm[next]-pcm[frame]);
+}
+
+/* Run the recorded track loop from actual tread speed. Smooth both
+   the rate and gain, then park the cursor in silence when stopped. */
+static float track_sample(float target) {
+    if(!recording_tracks || !track_frames) return 0;
+    track_speed=smooth(track_speed,target,target>track_speed?.0008f:.00055f);
+    if(track_speed<.0001f) {
+        if(target==0) track_speed=0;
+        return 0;
+    }
+    const unsigned frame=(unsigned)track_frame;
+    const unsigned next=frame+1==track_frames?0:frame+1;
+    const float sample=recording_tracks[frame]+(float)(track_frame-frame)*
+                       (recording_tracks[next]-recording_tracks[frame]);
+    track_frame+=.5+.5*track_speed;
+    if(track_frame>=track_frames) track_frame-=track_frames;
+    return .65f*track_speed*(1.5f-.5f*track_speed)*sample;
 }
 
 void ec950_audio_render(int16_t *samples,size_t count) {
@@ -289,7 +235,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
                      && last!=0 && now-last<500
 #endif
                      ;
-    if(!active && voice.gain<.0001f) {
+    if(!recording_idle || !recording_work || (!active && recording_gain<.0001f)) {
         memset(samples,0,count*sizeof(*samples));
         return;
     }
@@ -299,65 +245,40 @@ void ec950_audio_render(int16_t *samples,size_t count) {
     const float bucket=(float)InterlockedCompareExchange(&requested_bucket,0,0)/1000.0f;
     const float volume=(float)InterlockedCompareExchange(&requested_volume,0,0)/1000.0f;
     const int small=InterlockedCompareExchange(&requested_machine,0,0)==530;
-    const float load=fmaxf(demand,fmaxf(.85f*swing,.9f*track));
-    const float target_rpm=(small?860.0f:800.0f)+550.0f*fminf(1.0f,load/.65f)
-                           +450.0f*fmaxf(0,(load-.65f)/.35f);
+    const float load=fmaxf(fmaxf(demand,.85f*swing),fmaxf(.9f*track,.7f*bucket));
+    const float target=fminf(1.0f,load/.85f);
+    const double speed=small?1.075:1.0;
+    const int cab=InterlockedCompareExchange(&requested_cab,0,0)!=0;
+    if(recording_gain<.0001f) exterior_mix=cab?0.0f:1.0f;
+    const float view_step=1.0f/(.10f*RATE);
     for(size_t i=0;i<count;++i) {
-        voice.gain=smooth(voice.gain,active?.43f*volume:0.0f,.00045f);
-        const float raw_air=noise(&voice.noise_a);
-        voice.wander=smooth(voice.wander,raw_air,.00002f);
-        voice.rpm=smooth(voice.rpm,target_rpm*(1.0f+6.0f*voice.wander),.00009f);
-        voice.hydraulic=smooth(voice.hydraulic,demand,.00011f);
-        voice.slew=smooth(voice.slew,swing,.00009f);
-        voice.track=smooth(voice.track,track,.00009f);
-        voice.bucket=smooth(voice.bucket,bucket,.00012f);
-
-        const float engine=diesel(voice.hydraulic,raw_air);
-
-        /* The two main pumps and separate slew circuit have distinct voices.
-           Cab filtering removes sharp hiss while retaining motor pitch. */
-        voice.pump+=(165.0f+205.0f*voice.hydraulic)/RATE;
-        if(voice.pump>=1.0f) voice.pump-=1.0f;
-        voice.swing+=(105.0f+95.0f*voice.slew)/RATE;
-        if(voice.swing>=1.0f) voice.swing-=1.0f;
-        const float raw_valve=noise(&voice.noise_b);
-        const float pump=(.023f*sinf(TAU*voice.pump)+.024f*raw_valve)*voice.hydraulic;
-        const float slew_motor=.029f*sinf(TAU*voice.swing)*voice.slew;
-        /* Ground-contact track rumble and bucket pin/valve load follow real
-           motion. Independent noise prevents a repeating short sample. */
-        voice.track_phase+=(61.0f+25.0f*voice.track)/RATE;
-        if(voice.track_phase>=1.0f) voice.track_phase-=1.0f;
-        voice.bucket_phase+=(310.0f+125.0f*voice.bucket)/RATE;
-        if(voice.bucket_phase>=1.0f) voice.bucket_phase-=1.0f;
-        const float raw_track=noise(&voice.noise_c);
-        const float track_motor=(.063f*sinf(TAU*voice.track_phase)+.022f*raw_track)*voice.track;
-        const float bucket_valve=(.013f*sinf(TAU*voice.bucket_phase)+.015f*raw_valve)*voice.bucket;
-        /* Retain the low-passed cab take under the firing and clatter layers. */
-        float motor=engine;
-        if(recording_idle && recording_work) {
-            recording_load=smooth(recording_load,fminf(1.0f,load/.75f),.00012f);
-            const unsigned frame=(unsigned)recording_frame;
-            const unsigned next=frame+1==LOOP_FRAMES?0:frame+1;
-            const float phase=(float)(recording_frame-frame);
-            const unsigned idle_index=(unsigned)idle_frame;
-            const unsigned idle_next=idle_index+1==LOOP_FRAMES?0:idle_index+1;
-            const float idle=steady_idle[idle_index]+(float)(idle_frame-idle_index)*
-                             (steady_idle[idle_next]-steady_idle[idle_index]);
-            const float work=recording_work[frame]+phase*(recording_work[next]-recording_work[frame]);
-            const float balance=recording_load;
-            const float gain=(small?.86f:.97f)+.24f*balance;
-            motor+=(idle*sqrtf(1.0f-balance)+work*sqrtf(balance))*(gain/32768.0f);
-            /* Small non-periodic speed changes keep the firing cadence
-               from repeating at exactly the duration of the recording. */
-            double speed=small?1.075:1.0;
-            idle_frame+=speed*(1.0+fminf(.006f,fmaxf(-.006f,voice.wander*1.6f)));
-            if(idle_frame>=LOOP_FRAMES) idle_frame-=LOOP_FRAMES;
-            recording_frame+=speed*(.7+.3*(voice.rpm/1800.0));
-            if(recording_frame>=LOOP_FRAMES) recording_frame-=LOOP_FRAMES;
+        recording_gain=smooth(recording_gain,active?.43f*volume:0.0f,.00045f);
+        /* Bring in the working engine over ~200 ms, easing off more slowly. */
+        recording_load=smooth(recording_load,target,target>recording_load?.00011f:.00006f);
+        const unsigned frame=(unsigned)recording_frame;
+        const unsigned next=frame+1==LOOP_FRAMES?0:frame+1;
+        const float t=(float)(recording_frame-frame);
+        const float low=sqrtf(1.0f-recording_load),high=sqrtf(recording_load);
+        float mix=low*take_sample(recording_idle,frame,next,t)
+                 +high*take_sample(recording_work,frame,next,t);
+        /* Fade the outside pair over 100 ms while retaining the cab motor.
+           At either end the mix is exact, including zero exterior in cab. */
+        exterior_mix=cab?fmaxf(0,exterior_mix-view_step):fminf(1,exterior_mix+view_step);
+        if(exterior_mix>0 && exterior_idle && exterior_work) {
+            const float outside=low*take_sample(exterior_idle,frame,next,t)
+                               +high*take_sample(exterior_work,frame,next,t);
+            mix=(1.0f-.2f*exterior_mix)*mix+.60f*exterior_mix*outside;
         }
-        const float mixed=(motor+.48f*pump+.60f*slew_motor+track_motor+bucket_valve)*voice.gain;
-        const float bounded=fmaxf(-.95f,fminf(.95f,mixed));
-        samples[i]=(int16_t)lrintf(bounded*32767.0f);
+        mix+=(.75f+.25f*exterior_mix)*track_sample(active?track:0);
+        samples[i]=(int16_t)lrintf(fmaxf(-32768.f,fminf(32767.f,mix*recording_gain)));
+
+        /* Drift only the sample clock, by at most 0.4%. Both takes retain
+           their own recorded engine and hydraulic sounds. */
+        speed_seed=speed_seed*1664525u+1013904223u;
+        const float motion=(float)(speed_seed>>8)*(1.0f/8388608.0f)-1.0f;
+        drift=smooth(drift,motion,.000015f);
+        recording_frame+=speed*(1.0+fminf(.004f,fmaxf(-.004f,drift)));
+        if(recording_frame>=LOOP_FRAMES) recording_frame-=LOOP_FRAMES;
     }
 }
 
@@ -433,6 +354,8 @@ static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {
     (void)parameter;
     (void)context;
     InitOnceExecuteOnce(&recording_once,load_recording,NULL,NULL);
+    /* Keep the game mixer in charge if the custom recordings are absent. */
+    if(!recording_idle || !recording_work) return TRUE;
     HANDLE thread=CreateThread(NULL,0,play,NULL,0,NULL);
     if(!thread) return FALSE;
     SetThreadPriority(thread,THREAD_PRIORITY_BELOW_NORMAL);
@@ -440,7 +363,8 @@ static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {
     return TRUE;
 }
 
-void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned machine_kind) {
+void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned machine_kind,int in_cab) {
+    InterlockedExchange(&requested_cab,in_cab!=0);
     InterlockedExchange(&requested_machine,machine_kind==530?530:950);
     const float clamped=fmaxf(0,fminf(1,hydraulic));
     const float clamped_slew=fmaxf(0,fminf(1,slew));
@@ -464,9 +388,20 @@ void ec950_audio_off(void) {
 }
 
 #ifdef EC950_AUDIO_TEST
+__declspec(dllexport) double ec950_audio_test_frame(void) {
+    return recording_frame;
+}
 __declspec(dllexport) int ec950_audio_test_recording(void) {
     InitOnceExecuteOnce(&recording_once,load_recording,NULL,NULL);
     return recording_idle!=NULL && recording_work!=NULL;
+}
+__declspec(dllexport) int ec950_audio_test_cab(int in_cab) {
+    InterlockedExchange(&requested_cab,in_cab!=0);
+    return exterior_idle!=NULL && exterior_work!=NULL;
+}
+__declspec(dllexport) unsigned ec950_audio_test_track(float speed) {
+    InterlockedExchange(&requested_track,(LONG)lrintf(fmaxf(0,fminf(1,speed))*1000));
+    return track_frames;
 }
 __declspec(dllexport) void ec950_audio_test_machine(unsigned kind) {
     InterlockedExchange(&requested_machine,kind==530?530:950);
