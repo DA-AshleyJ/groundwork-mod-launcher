@@ -85,8 +85,8 @@ def hook(thunk, patch, rel, site, original, code):
     return branch
 
 
-def select_model(root, height, stock):
-    first, second = unpack("<QQ", MARKER.encode("ascii"))
+def select_model(root, height, stock, *, marker=MARKER):
+    first, second = unpack("<QQ", marker.encode("ascii"))
     return f"""
         mov r10,{root}
         mov r11,{height}
@@ -434,18 +434,33 @@ def install_bucket_travel(base, thunk, patch, rel, limits, match_numbered):
     return {"ec950el-bucket-travel": sweep, "ec950el-active-bucket-travel": active}
 
 
-def install_slew_motor(base, thunk, patch, rel, motor, match_numbered):
-    # The native slew solver receives a temporary profile at R8. Its first
-    # fields are the angular stops, directional speeds and ramp times. An
-    # unlimited swing still uses the native acceleration, brake and contacts.
-    # A shared pump multiplier with no assigned swing motor arrives as zero.
-    # Supply the independent swing circuit in that case and keep live load sharing.
+def install_slew_motor(base, thunk, patch, rel, motor, match_numbered, *, jd50g=False):
+    # One shared call site. Route only exact numbered purchases, even in a mixed fleet.
+    # The temporary profile in R8 belongs to this invocation of the native solver.
     site = 0x7465881
     original = bytes.fromhex("488b8d887a0000")
-    speed = motor["max_rpm"] * tau / 60
-    speeds = "\n".join(float_store(offset, speed, "r8") for offset in (8, 12))
-    accelerate = float_store(16, motor["acceleration_seconds"], "r8")
-    brake = float_store(20, motor["brake_seconds"], "r8")
+    routes = []
+    if jd50g:
+        # The 50G has a separate slew circuit. Keep the game's acceleration,
+        # braking and contact solver, with a continuous turntable.
+        routes.append((13, b"-johndeere50g", 9.0, 0.65, 0.45))
+    if motor is not None:
+        routes.append((25, b"-volvo-ec950el", motor["max_rpm"],
+                       motor["acceleration_seconds"], motor["brake_seconds"]))
+    checks = []
+    for kind, suffix, rpm, ramp, brake in routes:
+        speed = rpm * tau / 60
+        checks.append(f"""
+            cmp byte ptr [rdx+0x616],{kind}
+            jne next_{kind}
+            {match_numbered('rdx', 8, 0x10, b"runtime-spawn-", suffix, f"digits_{kind}", "stock")}
+            {float_store(8, speed, "r8")}
+            {float_store(12, speed, "r8")}
+            {float_store(16, ramp, "r8")}
+            {float_store(20, brake, "r8")}
+            jmp swing
+        next_{kind}:
+        """)
     return hook(thunk, patch, rel, site, original, f"""
         mov rcx,[rbp+0x7d88]
         mov rdx,[rcx+0x3178]
@@ -453,14 +468,11 @@ def install_slew_motor(base, thunk, patch, rel, motor, match_numbered):
         jae stock
         imul rdx,rdx,0x620
         add rdx,[rcx+0x2e50]
-        cmp byte ptr [rdx+0x616],25
-        jne stock
-        {select_machine(match_numbered, 'rdx')}
+        {"".join(checks)}
+        jmp stock
+    swing:
         mov dword ptr [r8],0xff800000
         mov dword ptr [r8+4],0x7f800000
-        {speeds}
-        {accelerate}
-        {brake}
         mov byte ptr [r8+0x1c],1
         test dword ptr [rsp+0x20],0x7fffffff
         jnz stock
@@ -472,7 +484,7 @@ def install_slew_motor(base, thunk, patch, rel, motor, match_numbered):
 
 
 def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spacing=HALF_SPACING, match_numbered=None,
-            excavator_state=None):
+            excavator_state=None, jd50g=False):
     """Bind authored geometry to the EC950EL's own model and machine record."""
     result = {"ec950el-hydraulic-ram-mounts": install_rams(base, thunk, patch, rel, rig, with_ec530el,
                                                          ec530_half_spacing)}
@@ -483,7 +495,7 @@ def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spac
                                                                rig.get("wheel_radii_m", {}))
     if match_numbered is not None:
         result["ec950el-slew-motor"] = install_slew_motor(base, thunk, patch, rel,
-                                                          rig.get("slew", EC950_SLEW_DEFAULTS), match_numbered)
+                                                          rig.get("slew", EC950_SLEW_DEFAULTS), match_numbered, jd50g=jd50g)
         result.update(install_sweeps(base, thunk, patch, rel, pivots, match_numbered))
         result.update(install_bucket_width(base, thunk, patch, rel,
                                            rig["linkage_measurements"]["bucket_width_m"], match_numbered))

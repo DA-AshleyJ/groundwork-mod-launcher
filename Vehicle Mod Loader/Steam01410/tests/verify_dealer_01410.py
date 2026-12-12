@@ -10,7 +10,7 @@ from unicorn.x86_const import (
     UC_X86_REG_R8 as R8, UC_X86_REG_R9 as R9, UC_X86_REG_R12 as R12, UC_X86_REG_R14 as R14,
     UC_X86_REG_RSP as RSP,
 )
-from dealer_catalogue_01410 import BASE, CRANE_ID, EC530EL_ID, EC950EL_ID, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
+from dealer_catalogue_01410 import BASE, JD50G_ID, CRANE_ID, EC530EL_ID, EC950EL_ID, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
 
 EXCAVATORS = (EC530EL_ID, EC950EL_ID)
 
@@ -83,7 +83,7 @@ def verify_catalogue(*, previews=False):
     assert displayed[14:17] == [bytes((0, kind)) for kind in (16, 18, 24)]
     assert displayed.count(bytes((0, 24))) == 1 and displayed[35][0] == 17
     for offer in OFFERS:
-        if offer.numbered_slug in EXCAVATORS:
+        if offer.numbered_slug in EXCAVATORS or offer.numbered_slug == JD50G_ID:
             continue
         cpu, following = run(0x4C80DF8, [returned], {RDX:offer.kind})
         record = image.get_data(cpu.reg_read(RAX)-BASE, ROW_SIZE)
@@ -293,7 +293,7 @@ def verify_owned_fleet_labels(stock):
     for site, following in ((0x4C8FE00, 0x4C90080), (0x4C90CDE, 0x4C90F20)):
         tables = [at + 7 + unpack("<i", stock.get_data(at + 3, 4))[0]
                   for at in (site, site + 11)]
-        for kind in (offer.kind for offer in OFFERS):
+        for kind in (offer.kind for offer in OFFERS if offer.numbered_slug != JD50G_ID):
             offer = next(item for item in OFFERS if item.kind == kind)
             cpu, _ = run(site, [BASE + following], {RAX: kind, RBP: frame})
             assert leaf_cstring(cpu, R8, R9) == offer.title, (hex(site), kind)

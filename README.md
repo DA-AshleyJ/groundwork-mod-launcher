@@ -20,9 +20,9 @@ For a fault report, use **Launcher settings → Open logs**. Logs are stored und
 
 ## Fleet packages
 
-The fleet setup bundles eleven packages:
+The fleet setup includes twelve packages.
 
-- **Vehicles:** Volvo L120H, Volvo EC530EL, Volvo EC950EL, Scania G500 XT 6x4 and Liebherr LTM 1050.
+- **Vehicles:** [John Deere 50G](docs/mods/johndeere50g.md), Volvo L120H, Volvo EC530EL, Volvo EC950EL, Scania G500 XT 6x4 and Liebherr LTM 1050.
 - **Equipment and tools:** MAN TGS Hooklift, UK Aggregate Tipper, Groundwork PTO and Groundwork Control Dial.
 - **Maps:** Blackridge Quarry and High Fell Quarries v7.
 

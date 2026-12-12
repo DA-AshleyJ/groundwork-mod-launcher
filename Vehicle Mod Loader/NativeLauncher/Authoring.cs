@@ -63,13 +63,16 @@ namespace GroundworkLauncher {
                         guide.Text = new[] {
                             VehicleTypes[vehicleType.SelectedIndex][1] == "wl19"
                                 ? "Legacy WL-19 packer. Use 14 separate mesh roots, up to 128 MiB."
-                                : "Replaces the selected model in this session using its stock rig and controls. " +
-                                  "GLB up to 160 MiB. Match nodes to check names before building.",
+                                : id.Text.Trim() == "johndeere50g" && VehicleTypes[vehicleType.SelectedIndex][1] == "stock-ex-20c"
+                                    ? "John Deere 50G has a separate dealer entry. Use the modkit with a dealer thumbnail."
+                                    : "Replaces the selected stock model. No new dealer entry. " +
+                                      "Match nodes checks names and texture UVs before building.",
                             "Choose the extracted map folder with manifest.json, project.json and its terrain files.",
                             "Choose a JSON manifest for items, production facilities, prefabs or a stored tool."
                         }[kind.SelectedIndex];
                     };
                     updateType();
+                    id.TextChanged += delegate { updateType(); };
                     vehicleType.SelectedIndexChanged += delegate { resetNodes(); updateType(); };
                     kind.SelectedIndexChanged += delegate {
                         source.Clear(); name.Clear(); id.Clear(); message.Text = "";

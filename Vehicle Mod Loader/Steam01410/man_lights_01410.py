@@ -24,7 +24,7 @@ _OLD_RENDER_END = 0x14474B000
 
 
 def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, compare, match,
-            *, volvo=None, ec530el=None, ec950el=None, match_numbered=None):
+            *, volvo=None, ec530el=None, ec950el=None, jd50g=None, match_numbered=None):
     fixtures = None
     volvo_fixtures = None
     numbered_lights = []
@@ -70,6 +70,12 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
         key, records = ec950el
         ec950el_fixtures = embed(records)
         numbered_lights.append(("ec950el", 25, 0xFC, key, b"-volvo-ec950el", records, ec950el_fixtures))
+
+    jd50g_fixtures = None
+    if jd50g is not None:
+        key, records = jd50g
+        jd50g_fixtures = embed(records)
+        numbered_lights.append(("jd50g", 13, 0xFB, key, b"-johndeere50g", records, jd50g_fixtures))
 
     extra_lookup, extra_cache = [], []
     for name, kind, tag, key, _, records, address in numbered_lights:
@@ -213,4 +219,4 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
             lambda site, original, target: jump(translated(site), original, target),
             lambda source, site: thunk(relocate(source), hook_inside=translated(site)),
         )
-    return fixtures, volvo_fixtures, ec530el_fixtures, ec950el_fixtures
+    return fixtures, volvo_fixtures, ec530el_fixtures, ec950el_fixtures, jd50g_fixtures

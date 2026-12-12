@@ -20,6 +20,7 @@ import zlib
 
 from package_protection import open_package
 from stock_rigs import STOCK
+from vehicle_uv import validate_texture_uvs
 
 
 FORMAT = "groundwork-vehicle"
@@ -35,6 +36,7 @@ MAX_RIG = 64 * 1024
 MAX_THUMBNAIL = 2_000_000
 EC530EL_ID = "volvo-ec530el"
 EC950EL_ID = "volvo-ec950el"
+JD50G_ID = "johndeere50g"
 CRANE_ID = "liebherr-ltm1050"
 CRANE_RUNTIME = "dr64-crane"
 EC530EL_RUNTIME = "ex76-excavator"
@@ -119,6 +121,9 @@ def _metadata(name, mod_id, runtime):
         raise ValueError("Vehicle ID must use 1 to 64 lower-case letters, digits, hyphens or underscores")
     if not isinstance(runtime, str) or runtime not in RUNTIMES:
         raise ValueError("Unsupported vehicle runtime")
+    # This Studio export uses the EX-20C skeleton but has a reserved additive offer.
+    if mod_id == JD50G_ID and runtime != "stock-ex-20c":
+        raise ValueError("The John Deere 50G requires the EX-20C rig")
     if runtime in STOCK and mod_id in {"volvo-l120h", "scania-xt-6x4", "man-hooklift", "uk-aggregate-tipper",
                                       "groundwork-pto", "groundwork-control-dial"}:
         raise ValueError("Use a new mod ID for a stock vehicle replacement.")
@@ -203,6 +208,7 @@ def _model_layout(data, runtime="wl19"):
     if not isinstance(document, dict):
         raise ValueError("Invalid GLB document")
     try:
+        validate_texture_uvs(document)
         _model_parts(document, memoryview(data)[binary_at+8:], runtime)
     except (KeyError, TypeError, IndexError, AttributeError) as error:
         raise ValueError("Malformed vehicle model layout") from error
@@ -446,8 +452,8 @@ def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None
     elif rig_path is not None:
         raise ValueError("This vehicle runtime has no custom rig adapter")
     artwork = _thumbnail(_bounded_file(thumbnail_path, MAX_THUMBNAIL)) if thumbnail_path is not None else None
-    if runtime in (EC530EL_RUNTIME, CRANE_RUNTIME) and artwork is None:
-        raise ValueError("The Volvo excavator requires a dealer thumbnail")
+    if (runtime in (EC530EL_RUNTIME, CRANE_RUNTIME) or mod_id == JD50G_ID) and artwork is None:
+        raise ValueError("This vehicle requires a dealer thumbnail")
     if artwork is not None:
         manifest["thumbnail"] = _entry(THUMBNAIL_PATH, artwork)
     encoded = json.dumps(manifest, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
@@ -592,6 +598,12 @@ def _read_archive(archive):
     if desired != members.keys():
         raise ValueError("Manifest and ZIP entries disagree")
     model = _read_payload(archive, members, manifest["model"], MODEL_PATH)
+    if manifest["mod_id"] == JD50G_ID:
+        # Check the original package digest above. The compatibility fit is
+        # limited to one known GLB hash. Validate the actual runtime bytes.
+        from Steam01410.jd50g_fit import fit_model
+
+        model = fit_model(model)
     _model_layout(model, manifest["runtime"])
     audio = {}
     for name, record in audio_records.items():
@@ -600,8 +612,8 @@ def _read_archive(archive):
         audio[name] = data
     artwork = _thumbnail(_read_payload(archive, members, manifest["thumbnail"], THUMBNAIL_PATH)) \
         if "thumbnail" in manifest else None
-    if manifest["runtime"] in (EC530EL_RUNTIME, CRANE_RUNTIME) and artwork is None:
-        raise ValueError("The Volvo excavator requires a dealer thumbnail")
+    if (manifest["runtime"] in (EC530EL_RUNTIME, CRANE_RUNTIME) or manifest["mod_id"] == JD50G_ID) and artwork is None:
+        raise ValueError("This vehicle requires a dealer thumbnail")
     rig = _read_payload(archive, members, manifest["rig"], rig_member) if "rig" in manifest else None
     if rig is not None:
         _validate_rig(manifest["mod_id"], rig_member, rig)

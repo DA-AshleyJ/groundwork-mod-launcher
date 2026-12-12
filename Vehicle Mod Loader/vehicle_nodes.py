@@ -8,6 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from stock_rigs import STOCK
+from vehicle_uv import validate_texture_uvs
 from vehicle_package import MAX_MODEL_JSON, WL19_PARTS, _json
 
 AXLES = {'f': ('front',), 'm': ('middle', 'mid', 'centre', 'center'), 'r': ('rear', 'back')}
@@ -61,6 +62,7 @@ def header(stream, size):
         raise ValueError('The GLB has no nodes.')
     if len(doc['nodes']) > 20000:
         raise ValueError('Group the model into fewer than 20,001 nodes before matching.')
+    validate_texture_uvs(doc)
     return doc, sha256(raw + meta).hexdigest()
 
 

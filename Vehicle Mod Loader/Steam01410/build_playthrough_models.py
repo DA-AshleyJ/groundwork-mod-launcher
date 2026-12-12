@@ -38,6 +38,8 @@ EC950EL_MODEL = b"models/v0950.glb"
 EC950EL_CARD = b"ui/store-cards/gwm08.png"
 CRANE_MODEL = b"models/lcran.glb"
 CRANE_CARD = b"ui/store-cards/gwm09.png"
+JD50G_MODEL = b"models/jd50g.glb"
+JD50G_CARD = b"ui/store-cards/gwm11.png"
 MACHINES = (
     (b"hooklift-probe-truck", 9, b"models/manhl.glb", b"models/dt-88.glb"),
     (b"runtime-spawn-14-volvo-l120h", 15, b"models/l120h.glb", b"models/wl-19.glb"),
@@ -45,6 +47,7 @@ MACHINES = (
     (b"runtime-spawn-0-volvo-ec530el", 25, EC530EL_MODEL, b"models/ex-76.glb"),
     (b"runtime-spawn-0-volvo-ec950el", 25, EC950EL_MODEL, b"models/ex-76.glb"),
     (b"runtime-spawn-0-liebherr-ltm1050", 20, CRANE_MODEL, b"models/dr-64.glb"),
+    (b"runtime-spawn-0-johndeere50g", 13, JD50G_MODEL, b"models/ex-76.glb"),
 )
 TRAILERS = (
     (b"runtime-platform-trailer-3", 1, 0xC1, b"models/man-drawbar-drag.glb", b"models/platform-trailer.glb"),
@@ -107,7 +110,7 @@ def read_payloads(mods, uk_pack, previews=None, *, rigged_man=False, scania=None
 
 
 def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *, rigged_man,
-                   scania=None, ec530el=None, ec950el=None, crane=None, drawbar_art=None):
+                   scania=None, ec530el=None, ec950el=None, crane=None, jd50g=None, drawbar_art=None):
     payloads = {
         MACHINES[1][2]: loader,
         TRAILERS[0][3]: drawbar,
@@ -120,6 +123,9 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
     if ec950el:
         payloads[EC950EL_MODEL] = check_glb(ec950el.model)
         payloads[EC950EL_CARD] = ec950el.thumbnail
+    if jd50g:
+        payloads[JD50G_MODEL] = check_glb(jd50g.model)
+        payloads[JD50G_CARD] = jd50g.thumbnail
     if crane:
         if crane.runtime != "dr64-crane" or not crane.thumbnail:
             raise ValueError("The Liebherr LTM 1050 package requires a DR-64 crane model and a dealer thumbnail.")
@@ -315,6 +321,24 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         add_unwind(start, start + len(assembled), unwind, hook_inside)
         return start
 
+    # Geometry-specific contacts and lamp positions apply only to the fitted
+    # model. A re-export using the same vehicle ID can supply a different rig.
+    from Steam01410.jd50g_fit import MARKER as jd50g_marker
+    deere = payloads.get(JD50G_MODEL)
+    fitted_deere = False
+    if deere:
+        size, = unpack_from("<I", deere, 12)
+        fitted_deere = any(node.get("name") == jd50g_marker
+                           for node in json.loads(deere[20:20 + size])["nodes"])
+    if fitted_deere:
+        from jd50g_hydraulics import install as fit_deere_rams
+
+        witness.update(fit_deere_rams(base, thunk, patch, rel, match_numbered))
+        if not ec950el:
+            from ec950_rig_01410 import install_slew_motor
+
+            witness["jd50g-slew-motor"] = install_slew_motor(
+                base, thunk, patch, rel, None, match_numbered, jd50g=True)
     if volvo_dash:
         from volvo_dash_01410 import install as loader_display
         witness.update(loader_display(base, state_rva, embed, patch, add_unwind, shared_display=excavator_display))
@@ -341,7 +365,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(install_ec950el(
             base, thunk, patch, rel, rig=ec950_rig, with_ec530el=excavator,
             match_numbered=match_numbered,
-            excavator_state=excavator_rva if excavator_display else None,
+            excavator_state=excavator_rva if excavator_display else None, jd50g=fitted_deere,
             **({"ec530_half_spacing": lift_spacing} if excavator else {}),
         ))
     elif excavator:
@@ -366,7 +390,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
 
     scania_enabled = MACHINES[2][2] in payloads
-    if scania_enabled or ec950el or crane or (ec530_rig is not None and ec530_rig.cabin_camera_m is not None):
+    if scania_enabled or ec950el or crane or fitted_deere or (ec530_rig is not None and ec530_rig.cabin_camera_m is not None):
         if crane:
             from crane_rig_01410 import DRIVER_EYE
         from scania_cab_binding_01410 import DEFAULT_CAB_RIG, install as install_cab_placements
@@ -375,7 +399,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             base, thunk, patch, rel, literal, match_numbered, ec530_rig=ec530_rig,
             ec950_rig=ec950_rig,
             cab_rig=(scania_cab_rig or DEFAULT_CAB_RIG) if scania_enabled else None,
-            crane_eye=DRIVER_EYE if crane else None,
+            crane_eye=DRIVER_EYE if crane else None, jd50g=fitted_deere,
         ))
     if scania_enabled:
         from scania_cab_binding_01410 import install_steering
@@ -611,16 +635,21 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
               rel(b"\xe9", restraints.BOUNDS_SITE, bounds).ljust(len(restraints.BOUNDS_STOCK), b"\x90"))
         witness["keep-flatbed-restraint"] = lookup
         witness["flatbed-restraint-bounds"] = bounds
+    jd50g_lamps = None
+    if fitted_deere:
+        from jd50g_lights_01410 import fixture_records as jd50g_records
+
+        jd50g_lamps = (JD50G_MODEL, jd50g_records())
     ec950el_beacon = b""
     if ec950el:
         from excavator_beacons_01410 import beacon_record
 
         ec950el_beacon = beacon_record(payloads[EC950EL_MODEL], ec950_rig["pivots"]["upper"])
-    if man_lights is not None or volvo_lights or excavator or ec950el_beacon:
+    if man_lights is not None or volvo_lights or excavator or ec950el_beacon or jd50g_lamps:
         from man_lights_01410 import install as install_vehicle_lights
 
         volvo = None
-        if volvo_lights or excavator or ec950el_beacon:
+        if volvo_lights or excavator or ec950el_beacon or jd50g_lamps:
             from volvo_lights_01410 import MOUNT_NAME_VECTOR, STOCK_MOUNTS
 
             packed = pe.get_data(MOUNT_NAME_VECTOR, len(STOCK_MOUNTS)*16)
@@ -643,9 +672,9 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             from excavator_beacons_01410 import ec950_work_lights
 
             ec950el_lamps = (EC950EL_MODEL, ec950_work_lights() + ec950el_beacon)
-        man_fixtures, volvo_fixtures, ec530el_fixtures, ec950el_fixtures = install_vehicle_lights(
+        man_fixtures, volvo_fixtures, ec530el_fixtures, ec950el_fixtures, jd50g_fixtures = install_vehicle_lights(
             base, man_lights, MACHINES[0][2], MACHINES[0][0], embed, thunk, patch, rel,
-            compare, match_identity, volvo=volvo, ec530el=ec530el_lamps, ec950el=ec950el_lamps,
+            compare, match_identity, volvo=volvo, ec530el=ec530el_lamps, ec950el=ec950el_lamps, jd50g=jd50g_lamps,
             match_numbered=match_numbered,
         )
         if man_fixtures is not None:
@@ -656,6 +685,8 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             witness["ec530el-light-fixtures"] = ec530el_fixtures
         if ec950el_fixtures is not None:
             witness["ec950el-light-fixtures"] = ec950el_fixtures
+        if jd50g_fixtures is not None:
+            witness["jd50g-light-fixtures"] = jd50g_fixtures
     if man_lights is not None or TRAILERS[1][3] in payloads:
         from drawbar_lights_01410 import install as install_trailer_lights
 
@@ -687,7 +718,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             pe.get_data, base, embed, thunk, patch, rel, match_numbered, l120h_audio,
         )
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
-    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD, CRANE_CARD)
+    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD, CRANE_CARD, JD50G_CARD)
                     if key in payloads})
     keys, tests = [], []
     for n, (key, old) in enumerate(aliases.items()):

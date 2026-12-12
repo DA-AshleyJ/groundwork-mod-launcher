@@ -15,7 +15,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "Vehicle Mod Loader")]
-from vehicle_package import AUDIO_TARGETS, RUNTIMES, WL19_PARTS, _json, pack_vehicle, read_package, vehicle_payloads
+from vehicle_package import JD50G_ID, AUDIO_TARGETS, RUNTIMES, WL19_PARTS, _json, pack_vehicle, read_package, vehicle_payloads
 from package_protection import is_protected
 from stock_rigs import STOCK
 from runtime.vehicle_dealer_ids import (
@@ -461,10 +461,10 @@ def legacy_dealer_ids(loaders, addons):
 
 
 def steam_01410_dealer_ids(loaders, addons):
-    routes = [STOCK[p.runtime][0] for p in loaders.values() if p.runtime in STOCK]
+    routes = [STOCK[p.runtime][0] for p in loaders.values() if p.runtime in STOCK and p.mod_id != JD50G_ID]
     if len(set(routes)) != len(routes):
         raise ValueError("Select only one replacement per stock vehicle type.")
-    loaders = {key: p for key, p in loaders.items() if p.runtime not in STOCK}
+    loaders = {key: p for key, p in loaders.items() if p.runtime not in STOCK or key == JD50G_ID}
     unsupported = sorted(loaders.keys() - STEAM_01410_LOADER_IDS.keys())
     if unsupported:
         raise ValueError("No Steam 0.1.4.10 dealer slot reserved for " + ", ".join(unsupported))
