@@ -701,8 +701,8 @@ namespace GroundworkLauncher {
                 rows.ColumnHeadersDefaultCellStyle.BackColor = PanelColor;
                 foreach (string title in new[] {L.T("Slot"), L.T("Save"), L.T("Map"), L.T("Difficulty"), L.T("Played"), L.T("Last saved")})
                     rows.Columns.Add(title, title);
-                rows.Columns[0].FillWeight = 48;
-                rows.Columns[0].MinimumWidth = TextRenderer.MeasureText(rows.Columns[0].HeaderText, rows.Font).Width + 25;
+                rows.Columns[0].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                rows.Columns[0].Width = TextRenderer.MeasureText(rows.Columns[0].HeaderText, rows.Font).Width + 28;
                 rows.Columns[4].FillWeight = 55;
                 rows.Columns[5].FillWeight = 123;
                 foreach (DataGridViewColumn column in rows.Columns)
