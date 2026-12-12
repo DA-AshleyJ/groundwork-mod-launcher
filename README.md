@@ -37,6 +37,13 @@ The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launch
 - [Blackridge Quarry](docs/mods/blackridge-quarry.md) — Run short hauls between stepped quarry benches.
 - [High Fell Quarries v7](docs/mods/high-fell-quarries-v7.md) — Follow the reservoir roads between four quarries.
 
+## What changed in Preview 39
+
+- **Dada Low Loader** wheel contact now follows the ramps and sliding deck. Park the Liebherr with all six tyres on the flat section, apply its parking brake, then select **Secure · release cargo** from the tractor. The deck stays locked while cargo is secured.
+- **Manage space** in the launcher shows storage use and lets you review old builds and backups before removing them.
+
+[Preview 39 testing and known limitations](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-39)
+
 ## What changed in Preview 38
 
 - **Volvo excavators** use recorded idle and working sounds. Both cabs show nearby vehicles in the mirrors and rear camera. The EC950EL also has a full Dig Assist monitor, revised lift rams, bucket contact and soil placement. The EWR130E gets its own **Wheeled Excavator** entry alongside the original EX-25.
