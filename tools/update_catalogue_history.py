@@ -22,6 +22,7 @@ CATALOGUE = ROOT / "downloads" / "mod-catalogue.json"
 LIMIT = 40
 
 PATTERNS = {
+    "johndeere50g": ["*jd50g*", "*johndeere50g*"],
     "volvo-ec530el": ["Vehicle Mod Loader/Steam01410/EC530EL/*", "*ec530*"],
     "volvo-ec950el": ["Vehicle Mod Loader/Steam01410/EC530EL/*", "*ec950*"],
     "volvo-l120h": ["*l120h*", "*L120H*", "*wl19*", "*WL19*", "*wl_19*"],
@@ -36,6 +37,7 @@ PATTERNS = {
 }
 
 NOTES = {
+    "johndeere50g": "John Deere 50G excavator with its own Machine Dealer entry, independent slew, single boom ram and fitted bucket. Requires Launcher Preview 31 or later.",
     "volvo-ec530el": "Volvo EC530EL excavator (FS25 donor port by FS Miner/CYSG) with Dig Assist, instrument panel and packaged audio.",
     "volvo-ec950el": "Volvo EC950EL excavator (FS25 donor port) with continuous engine and hydraulic audio and Dig Assist.",
     "volvo-l120h": "Volvo L120H articulated wheel loader built around the stock WL-19 rig.",

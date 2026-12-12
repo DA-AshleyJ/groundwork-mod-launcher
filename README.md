@@ -1,6 +1,6 @@
 # Groundwork Mod Launcher
 
-[Launcher Preview 27 release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-27) list the current downloads, known issues and verification coverage.
+[Published release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) list the current downloads, known issues and verification coverage.
 
 A Windows x64 launcher for Groundwork Simulator mods. The current fleet targets the Windows Steam 0.1.4.10 build. It prepares separate game sessions from your own Steam installation; no Python installation is needed to run the launcher.
 
@@ -20,9 +20,9 @@ For a fault report, use **Launcher settings → Open logs**. Logs are stored und
 
 ## Fleet packages
 
-The fleet setup bundles eleven packages:
+The fleet setup includes twelve packages.
 
-- **Vehicles:** Volvo L120H, Volvo EC530EL, Volvo EC950EL, Scania G500 XT 6x4 and Liebherr LTM 1050.
+- **Vehicles:** [John Deere 50G](docs/mods/johndeere50g.md), Volvo L120H, Volvo EC530EL, Volvo EC950EL, Scania G500 XT 6x4 and Liebherr LTM 1050.
 - **Equipment and tools:** MAN TGS Hooklift, UK Aggregate Tipper, Groundwork PTO and Groundwork Control Dial.
 - **Maps:** Blackridge Quarry and High Fell Quarries v7.
 

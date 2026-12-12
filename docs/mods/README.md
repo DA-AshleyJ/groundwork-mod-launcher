@@ -6,6 +6,7 @@ Each page covers installation and the controls or setup for that mod. On Steam 0
 
 ## Vehicles and equipment
 
+- [John Deere 50G](johndeere50g.md)
 - [Volvo EC530EL](volvo-ec530el.md)
 - [Volvo EC950EL](volvo-ec950el.md)
 - [Liebherr LTM 1050 crane](liebherr-ltm1050.md)
