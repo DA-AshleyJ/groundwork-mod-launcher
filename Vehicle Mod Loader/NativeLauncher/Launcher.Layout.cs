@@ -759,6 +759,38 @@ namespace GroundworkLauncher {
             }
         }
 
+        // The EWR yard replaces the EX-25 and has its own save profile.
+        // Never import it into the fleet or start an arbitrary sibling executable.
+        Button EwrCompanion() {
+            string[] roots = { Application.StartupPath, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+            foreach (var root in roots) {
+                if (String.IsNullOrEmpty(root)) continue;
+                var directory = Path.Combine(root, "Groundwork EWR130E");
+                var exe = Path.Combine(directory, "Groundwork EWR130E.exe");
+                var mod = Path.Combine(directory, "volvo-ewr130e.gwsvehicle");
+                if (!File.Exists(exe) || !File.Exists(mod)) continue;
+                var button = Command("Volvo EWR130E", "\uE8A7");
+                button.Click += delegate {
+                    try {
+                        using (var holdExe = File.OpenRead(exe))
+                        using (var holdMod = File.OpenRead(mod)) {
+                            if (Store.Hash(exe) != "681b6954d9101900ce19ece213c9225d54773b8a6228e67248f5ad123a1e8cbd" ||
+                                Store.Hash(mod) != "18d3401edae51fa1abe49f4e01410eb47f26442d539000f62371c7e99de3458e")
+                                throw new InvalidDataException();
+                            Process.Start(new ProcessStartInfo(exe) {
+                                UseShellExecute = false, WorkingDirectory = directory
+                            });
+                        }
+                    } catch (Exception error) {
+                        FaultLog.Record("Launcher.Layout.cs", error);
+                        footer.Text = "Volvo EWR130E — " + error.Message;
+                    }
+                };
+                return button;
+            }
+            return null;
+        }
+
         void Build() {
             var root = Stack(SizeType.Percent, SizeType.Absolute);
             root.RowStyles[1].Height = 34;
@@ -1306,7 +1338,12 @@ namespace GroundworkLauncher {
             session.Click += delegate { ReviewSession(); };
             saveInfoButton = Command(L.T("Your saves"), "\uE74E");
             saveInfoButton.Click += async delegate { await ViewSaves(); };
-            page.Controls.Add(Header(TextLabel(L.T("Play"), 23, Ink, FontStyle.Bold), session, saveInfoButton), 0, 0);
+            var actions = new List<Control>();
+            var ewr = EwrCompanion();
+            if (ewr != null) actions.Add(ewr);
+            actions.Add(session);
+            actions.Add(saveInfoButton);
+            page.Controls.Add(Header(TextLabel(L.T("Play"), 23, Ink, FontStyle.Bold), actions.ToArray()), 0, 0);
             var columns = Across(-51, -49);
             page.Controls.Add(columns, 0, 1);
             var left = Stack(SizeType.Percent, SizeType.Absolute);
