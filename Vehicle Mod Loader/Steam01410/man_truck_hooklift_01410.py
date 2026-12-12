@@ -40,6 +40,49 @@ def install_truck_hooklift(read, append, machine, jump, *, state, track):
     """, {}, site, extra_stack=(2,8))
     jump(site,"0fb649f683f916",receptor)
 
+    # Read the detachable volume directly in the HUD. Writing the same
+    # number to Machine.payload_m3 would generate a duplicate rigid load.
+    for site, signature, actor, stock, volume, capacity in (
+        (0x4BB1F05,"f30f10bee8050000","rsi","movss xmm7,[rsi+0x5e8]","xmm7","xmm6"),
+        (0x4BB74B9,"f30f1080e8050000","rax","movss xmm0,[rax+0x5e8]","xmm0",None),
+        (0x4BB73E6,"0f57c90f2e05e00cd404","rax","","xmm6","xmm0"),
+    ):
+        limit = f"movss {capacity},[rip+limit]" if capacity else ""
+        after = ""
+        if site==0x4BB73E6:
+            after = f"xorps xmm1,xmm1; lea r11,[rip+epsilon]; ucomiss xmm0,[r11]"
+        refs = {"hook_state":state}
+        if after:
+            refs["epsilon"] = site+10+0x4d40ce0
+        hud = machine(f"""
+            pushfq
+            push r11
+            {stock}
+            cmp byte ptr [{actor}+0x616],9
+            jne done
+            cmp qword ptr [{actor}],0
+            jl done
+            cmp qword ptr [{actor}+16],{len(MAN_ID)}
+            jne done
+            mov r11,[{actor}+8]
+            test r11,r11
+            jz done
+            {compare_bytes("r11",MAN_ID,"done")}
+            lea r11,[rip+hook_state]
+            cmp dword ptr [r11+0x1c4],0
+            je done
+            movss {volume},[r11+0x1c4]
+            {limit}
+        done:
+            pop r11
+            popfq
+            {"push r11" if after else ""}
+            {after}
+            {"pop r11" if after else ""}
+            jmp {BASE+site+len(bytes.fromhex(signature))}
+        limit: .float 11.51
+        """,refs,site,extra_stack=(3,16))
+        jump(site,signature,hud)
     samples = append(track, 16)
     first, second = unpack_from("<QQ", MATERIAL)
     spawn = machine(f"""

@@ -25,7 +25,7 @@ NESTED_SITES = (
 )
 
 
-def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
+def apply_man_drag_actuator(image, compiled, track, *, hook_track=None, volume_refs=None):
     pe = pefile.PE(data=image, fast_load=True)
     equipment, = [item for item in pe.sections if item.Name.rstrip(b"\0") == b".gdstate"]
     if (not equipment.Characteristics & 0x80000000 or equipment.Misc_VirtualSize < STATE_END
@@ -168,6 +168,12 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
     content.extend(bytes.fromhex("0107020007011100"))
     entries = [(wrapper, wrapper + len(code), unwind)]
     if hook_track is not None:
+        if volume_refs is not None:
+            ref, = volume_refs
+            offset = pe.get_offset_from_rva(ref)
+            if image[offset-2:offset+4] != bytes.fromhex("8b0559586b4a"):
+                raise ValueError("Unexpected MAN surface volume reference")
+            pack_into("<i",image,offset,state+0x1c4-(ref+4))
         # Publish the volume after the native and optional UK soil solvers.
         # Earlier writes are reset by the stock bucket and bed totals.
         from uk_solver_01410 import BED_SITE, NATIVE_SOLVER, SOLVER_PREFIX, SOLVER_SUFFIX

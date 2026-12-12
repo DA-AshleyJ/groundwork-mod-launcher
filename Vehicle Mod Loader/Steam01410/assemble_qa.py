@@ -134,11 +134,12 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
             from man_seat_lock_01410 import apply_man_seat
 
             apply_man_seat(image)
+        volume_refs = [] if drawbar_track is not None and supported_body_exchange(hook_track) else None
         if man_pto or uk_tipper:
             from man_tipper_visual_01410 import apply_man_tipper_visual
 
             apply_man_tipper_visual(image, tipper_component("man_tipper_visual.dll"), hook_track,
-                                    man=man_pto,uk_tipper=uk_tipper)
+                                    man=man_pto,uk_tipper=uk_tipper,volume_refs=volume_refs)
         prepared.write_bytes(image)
         expected_sha = sha256(image).hexdigest()
         del image
@@ -162,7 +163,8 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
             image = bytearray(dial_target.read_bytes())
             dial_target.unlink()
             apply_man_drag_actuator(image, (base / "man_drag_actuator.dll").read_bytes(),
-                                    drawbar_track, hook_track=hook_track if supported_body_exchange(hook_track) else None)
+                                    drawbar_track, hook_track=hook_track if supported_body_exchange(hook_track) else None,
+                                    volume_refs=volume_refs)
             with target.open("xb") as output:
                 output.write(image)
         elif not custom_dial:

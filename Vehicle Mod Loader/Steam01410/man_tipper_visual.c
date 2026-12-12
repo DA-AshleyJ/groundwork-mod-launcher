@@ -108,7 +108,7 @@ __declspec(dllexport) int ManTipperDraw(const unsigned char *body,const char *no
         float local_y=role==10 ? 0 : hinge_y,local_z=role==10 ? 0 : hinge_z;
         if (role==21) {
             float volume;
-            memcpy(&volume,truck+0x5e8,sizeof volume);
+            memcpy(&volume,(const unsigned char*)out+sizeof *out,sizeof volume);
             if (!(volume>.01f && volume<=11.52f)) return 0;
             const float height=.34f+.090f*volume;
             local_y+=c*height;

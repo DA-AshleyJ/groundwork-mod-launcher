@@ -128,3 +128,10 @@ for name,kind in ((b"runtime-spawn-0-man8",23),(b"runtime-spawn-1-man8",9),(b"st
     cpu,_=run(0x728512a,[BASE+0x7285131],{RDX:actor+0x620,RCX:actor+0x620},writes,limit=250)
     assert cpu.reg_read(RCX)==kind and cpu.mem_read(actor+0x616,1)==bytes((9,))
 print("Only the MAN skips rigid cargo collection.")
+from unicorn.x86_const import UC_X86_REG_RSI as RSI, UC_X86_REG_XMM7 as XMM7, UC_X86_REG_XMM6 as XMM6
+for name,amount,capacity in ((b"runtime-spawn-0-man8",7.25,11.51),(b"runtime-spawn-1-man8",3.,22.)):
+    writes=world_writes(actor_id=name)+[(state+0x1c4,pack("<f",7.25)),(actor+0x5e8,pack("<f",3.))]
+    cpu,_=run(0x4bb1f05,[BASE+0x4bb1f0d],{RSI:actor,XMM6:rawbits(22.)},writes,limit=250)
+    assert cpu.reg_read(XMM6)==rawbits(capacity) and cpu.reg_read(XMM7)==rawbits(amount)
+    assert cpu.mem_read(actor+0x5e8,4)==pack("<f",3.)
+print("The MAN HUD uses body volume and capacity without writing a second truck load.")

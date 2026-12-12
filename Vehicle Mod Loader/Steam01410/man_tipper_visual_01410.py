@@ -88,7 +88,7 @@ NATIVE_NODE_DISPATCH = bytes.fromhex("0fb68630020000488d0dd0817606486304814801c8
 NATIVE_TRANSFORM_MERGE = bytes.fromhex("4c8b4424384c8b6c2468f3410f1045100f2ec60fb65c244f4c8b9424e8")
 
 
-def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=False):
+def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=False,volume_refs=None):
     from man_flatbed_contacts_01410 import append_contacts
 
     pe=pefile.PE(data=image,fast_load=True)
@@ -128,6 +128,11 @@ def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=
         transfer = "lea r10,[rip+0x11223344]; mov [rsp+0x28],r10"
     else:
         transfer = "mov qword ptr [rsp+0x28],0"
+    # Reserve a separate input just after DrawPose. Equipment state is
+    # created later in assembly, so resolve this reference in the actuator.
+    fill = "mov dword ptr [rsp+0xec],0"
+    if track_rva and volume_refs is not None:
+        fill = "mov eax,[rip+0x4a6b5859]; mov [rsp+0xec],eax"
     bridge = origin + len(content)
     registers = ("rax", "rcx", "rdx", "r8", "r9", "r10")
     save = "\n".join(f"mov [rsp+{0x30+i*8}], {r}" for i, r in enumerate(registers))
@@ -145,6 +150,7 @@ def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=
         lea r10, [rsp+0xd0]
         mov [rsp+0x20], r10
         {transfer}
+        {fill}
         call {origin + body}
         test eax,eax
         jz original
@@ -163,6 +169,8 @@ def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=
     if track_rva:
         operand = stub.index(pack("<I",0x11223344))
         pack_into("<i",stub,operand,track_rva-(bridge+operand+4))
+    if track_rva and volume_refs is not None:
+        volume_refs.append(bridge+stub.index(pack("<I",0x4a6b5859)))
     content.extend(stub)
     trampoline = origin + len(content)
     entry = bytes(asm.asm(f"""

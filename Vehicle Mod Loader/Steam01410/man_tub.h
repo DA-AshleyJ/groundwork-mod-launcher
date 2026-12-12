@@ -112,10 +112,8 @@ __declspec(dllexport) void ManTubStep(Byte *world,Byte *state,const TrackRow *tr
             sum+=vol[j];
         }
         if (truck) {
-            /* Only publish a reading. Do not insert a duplicate load into
-             * the K440 cargo grid. Leave existing grid loads alone. */
-            if (sum>0 || (key==history->key && history->volume>0))
-                put_float(truck+0x5e8,sum);
+            /* Publish only to the MAN surface and HUD. A nonzero stock
+             * payload makes Groundwork create another bed full of gravel. */
             history->key=key;
             history->tick=tick;
             history->previous=now;

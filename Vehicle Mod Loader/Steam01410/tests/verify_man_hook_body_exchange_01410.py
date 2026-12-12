@@ -236,7 +236,8 @@ def tub_step(tilt):
     flt(f.a,0x5e4,tilt)
     tub(addressof(f.w),addressof(cache),addressof(table),.05)
     assert bytes(coords[12:])==unchanged
-    return rf(f.a,0x5e8)
+    assert rf(f.a,0x5e8)==0  # never synthesise a second stock load
+    return rf(cache,0x1c4)
 assert abs(tub_step(0)-.1)<1e-5
 for i in range(1,51):
     flt(f.b,0x188,i*.1)
@@ -265,8 +266,8 @@ word(scene.b,0,1)
 scene.b[0x232]=bytes((2,))
 def surface(slot,fill,tip):
     name=create_string_buffer(b"Lowboy_Trailer_ArmAnim%d"%slot)
-    shape=create_string_buffer(28)
-    flt(scene.a,0x5e8,fill)
+    shape=create_string_buffer(32)
+    flt(shape,28,fill)
     flt(scene.a,0x5e4,tip)
     if draw(addressof(scene.b),addressof(name),len(name.value),addressof(scene.w),addressof(shape),None):
         return unpack_from("<7f",shape)
