@@ -7,6 +7,11 @@
 static BOOL fixture_focused = TRUE, hooklift_visible;
 static MSG queued;
 static ULONGLONG fixture_tick = 1000;
+static int fixture_down, fixture_also_down;
+
+static SHORT WINAPI fixture_async_key(int key) {
+    return key == fixture_down || key == fixture_also_down ? (SHORT)0x8000u : 0;
+}
 
 static ULONGLONG WINAPI fixture_get_tick(void) { return fixture_tick; }
 
@@ -53,6 +58,7 @@ static SHORT WINAPI fixture_key_state(int key) {
 #define PostMessageW fixture_post
 #define PlaySoundW fixture_sound
 #define GetKeyState fixture_key_state
+#define GetAsyncKeyState fixture_async_key
 #define GetTickCount64 fixture_get_tick
 #include "tipper_pto.c"
 #include "hooklift_pto_panel_host.c"
@@ -90,6 +96,10 @@ void pto_panel_hooklift_controls(const wchar_t *title, const wchar_t *arm, const
 }
 void pto_panel_hooklift_keys(const wchar_t *connect, const wchar_t *cargo, const wchar_t *tailgate) {
     (void)connect; (void)cargo; (void)tailgate;
+}
+void pto_panel_native_hook_keys(const wchar_t *lower, const wchar_t *load,
+                               const wchar_t *attach, const wchar_t *release) {
+    (void)lower; (void)load; (void)attach; (void)release;
 }
 void pto_panel_hooklift_actions(const wchar_t *connect, const wchar_t *release, const wchar_t *cargo) {
     (void)connect; (void)release; (void)cargo;
@@ -254,6 +264,90 @@ static void man_handoff(void) {
     assert(!pto_hooklift_is_current() && engine[0] == 0);
 }
 
+static void native_hook_bindings(void) {
+    unsigned char world[FIXTURE_WORLD_SIZE] = {0}, machine[0x620] = {0}, body[0x238] = {0};
+    const unsigned char *fleet = machine, *body_ptr = body;
+    const char *spawn = "hooklift-probe-truck", *body_id = "runtime-man-hooklift-tipper-13";
+    const uint64_t one = 1, length = (uint64_t)strlen(spawn), body_length = (uint64_t)strlen(body_id);
+    union { float floor; unsigned bytes[0x294 / sizeof(unsigned)]; } engine = {0};
+    enum { view = VIEW_NATIVE_HOOK | 2, offer = NATIVE_HOOK_OFFER / 4, edge = NATIVE_HOOK_KEY_EDGE / 4 };
+    memcpy(world + FIXTURE_FLEET_DATA, &fleet, sizeof fleet);
+    memcpy(world + FIXTURE_FLEET_COUNT, &one, sizeof one);
+    memcpy(world + FIXTURE_TRAILER_DATA, &body_ptr, sizeof body_ptr);
+    memcpy(world + FIXTURE_TRAILER_COUNT, &one, sizeof one);
+    memcpy(machine + 8, &spawn, sizeof spawn);
+    memcpy(machine + 16, &length, sizeof length);
+    memcpy(body + 0x48, &body_id, sizeof body_id);
+    memcpy(body + 0x50, &body_length, sizeof body_length);
+    machine[0x616] = 9;
+    hook_count = 0;
+    // Switching from another PTO target must clear its old floor; raising
+    // and lowering the native arm still run the ordinary hydraulic sound.
+    rpm_floor = engine.floor = 1300.f;
+    rpm_sample_time = fixture_tick - 100;
+    for (int direction = -1; direction <= 1; ++direction) {
+        fixture_tick += 100;
+        GroundworkHookliftPtoView(view, 500, direction, world, &engine.floor);
+        assert(pto_hooklift_is_current() && engine.floor == 0 && rpm_sample_time == 0);
+        assert(hydraulic_playing == (direction != 0));
+    }
+    GroundworkHookliftPtoView(0, 500, 0, world, &engine.floor);
+    assert(!pto_hooklift_is_current() && engine.floor == 0 && !hydraulic_playing);
+    engine.bytes[offer] = NATIVE_HOOK_ATTACH;
+    fixture_down = VK_F9;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    assert(!engine.bytes[edge]); /* no trigger held while entering PTO */
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(last_hooklift_reading.native_hook_controls);
+    assert(last_hooklift_reading.hooklift_actions == PTO_BODY_CONNECT);
+    fixture_down = 0;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    engine.bytes[offer] = 0;
+    fixture_down = VK_F9;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    assert(!engine.bytes[edge]);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert(!last_hooklift_reading.hooklift_actions);
+    engine.bytes[offer] = NATIVE_HOOK_ATTACH;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    assert(!engine.bytes[edge]); /* alignment while held does not attach */
+    fixture_down = 0;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    fixture_down = VK_F9;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    assert(engine.bytes[edge] == NATIVE_HOOK_ATTACH);
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    assert(!engine.bytes[edge]); /* game-thread command is one-shot */
+    fixture_down = 0;
+    memcpy(body, &one, sizeof one);
+    body[0x232] = 2;
+    engine.bytes[offer] = 0;
+    GroundworkHookliftPtoView(view, 0, 0, world, &engine.floor);
+    assert(!wcscmp(prompt, L"Tipper connected")); /* no samples required to show mounted tipper */
+    body[0x232] = 4;
+    engine.bytes[offer] = NATIVE_HOOK_RELEASE;
+    fixture_down = VK_F9;
+    fixture_also_down = VK_F10;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    assert(!engine.bytes[edge]); /* ambiguous keys do not trigger */
+    fixture_down = fixture_also_down = 0;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    fixture_down = VK_F10;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    assert(engine.bytes[edge] == NATIVE_HOOK_RELEASE);
+    read_panel_message(0, PM_REMOVE, (LPARAM)&queued);
+    assert((last_hooklift_reading.hooklift_actions & PTO_BODY_RELEASE) != 0);
+    fixture_focused = FALSE;
+    GroundworkHookliftPtoView(view, 1000, 0, world, &engine.floor);
+    assert(!engine.bytes[edge] && !pto_hooklift_is_current());
+    fixture_focused = TRUE;
+    fixture_down = 0;
+    wchar_t configured[32] = L"f4";
+    assert(native_hook_vk(configured) == VK_F4 && !wcscmp(configured, L"F4"));
+    wcscpy_s(configured, _countof(configured), L"None");
+    assert(!native_hook_vk(configured) && !*configured);
+}
+
 static void flatbed_candidates(void) {
     unsigned char world[FIXTURE_WORLD_SIZE] = {0}, machine[0x620] = {0}, bodies[4][0x238] = {0};
     const unsigned char *fleet = machine, *body_vector = bodies[0];
@@ -278,7 +372,7 @@ static void flatbed_candidates(void) {
     }
     hook_count = 2;
     hook_samples[1][0] = 1.0f;
-    body_prompt(world, 0);
+    body_prompt(world, 0, TRUE);
     unsigned nearest = 2166136261u;
     for (const char *c = identities[2]; *c; ++c)
         nearest = (nearest ^ (unsigned char)*c) * 16777619u;
@@ -287,7 +381,7 @@ static void flatbed_candidates(void) {
 
     memcpy(bodies[1], &one, sizeof one);
     bodies[1][0x232] = 2;
-    body_prompt(world, 0);
+    body_prompt(world, 0, TRUE);
     assert(!candidate_hash && body_actions == PTO_BODY_SECURE);
     assert(!wcscmp(prompt, L"Flatbed connected"));
 }
@@ -309,6 +403,7 @@ int main(void) {
     assert(pto_gameplay_is_current());
     uk_handoffs();
     man_handoff();
+    native_hook_bindings();
     flatbed_candidates();
     const char *const flatbeds[] = { "runtime-low-loader-1", "runtime-low-loader-A", "runtime-low-loader-Z" };
     unsigned capabilities = 0;
@@ -320,6 +415,11 @@ int main(void) {
         assert(!body_profile(flatbeds[i], 19, &capabilities));
     }
     assert(!body_profile("runtime-low-loader-2", 20, &capabilities));
+    const char *flatbed = "runtime-man-hooklift-flatbed-123";
+    assert(!wcscmp(body_profile(flatbed, strlen(flatbed), &capabilities), L"runtime-low-loader-1"));
+    assert(capabilities == PTO_BODY_SECURE);
+    const char *invalid = "runtime-man-hooklift-flatbed-1-extra";
+    assert(!body_profile(invalid, strlen(invalid), &capabilities));
     assert(!body_profile("runtime-low-loader-21", 21, &capabilities));
     assert(!body_profile("runtime-low-loader-a", 20, &capabilities));
     assert(!body_profile("runtime-low-loadee-A", 20, &capabilities));

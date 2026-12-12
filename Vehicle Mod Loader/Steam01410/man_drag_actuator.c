@@ -191,6 +191,8 @@ static int sample(Byte *coupling, const TrackRow *table, float phase) {
     return 1;
 }
 
+#include "man_hook_body_exchange.h"
+
 static void step_truck_hook(Byte *world, Byte *state, const Byte *actor, uint64_t owner, float dt) {
     if (state[POWER] != 1 || state[TARGET] != 2 || state[FOCUS] != 1
             || pointer(state + ACTOR) != actor || qword(state + OWNER) != owner + 1
@@ -201,13 +203,18 @@ static void step_truck_hook(Byte *world, Byte *state, const Byte *actor, uint64_
     const float axis = scalar(state + AXIS);
     if (!(axis >= -1 && axis <= 1 && dt > 0 && dt <= 1)) return;
     Byte *body = pointer(state + 0x68);
+    if (state[HOOK_BODY_ENABLED]) {
+        int ambiguous;
+        body=owned_hook_body(world,owner,&ambiguous);
+        if (ambiguous) return;
+    }
     if (body) {
         const Byte *trailers = pointer(world + GW_WORLD_TRAILERS);
         const uint64_t count = qword(world + GW_WORLD_TRAILER_COUNT);
         const uintptr_t offset = (uintptr_t)body - (uintptr_t)trailers;
         if (!trailers || count > 512 || offset >= count * GW_TRAILER_STRIDE
                 || offset % GW_TRAILER_STRIDE || qword(body) != 1 || qword(body + 8) != owner
-                || !is_tipper(body)) return;
+                || !(state[HOOK_BODY_ENABLED] ? is_hook_body(body) : is_tipper(body))) return;
     }
     float phase = qword(state + HOOK_OWNER) == owner + 1 ? scalar(state + HOOK_PHASE) : 0;
     if (body && !(body[0x232] >= 2 && body[0x232] <= 5)) return;

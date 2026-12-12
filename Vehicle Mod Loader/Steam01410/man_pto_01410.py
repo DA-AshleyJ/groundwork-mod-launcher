@@ -1,7 +1,8 @@
 """Route Steam 0.1.4.10 MAN PTO through the native driver input."""
 from man_drag_equipment_01410 import (
     OFFER_PRIMARY, OFFER_STEERING, OFFER_VEHICLE, OFFER_WORLD, REQUEST_ACTION,
-    ENGAGE_TRUCK_HOOKLIFT, OFFER_FRAME, REQUEST_VEHICLE, SELECT_DRAWBAR_PTO, SELECT_TRUCK_PTO, request_scope,
+    ENGAGE_TRUCK_HOOKLIFT, OFFER_FRAME, REQUEST_VEHICLE, SELECT_DRAWBAR_PTO, SELECT_TRUCK_PTO,
+    REQUEST_MENU_HOOK_BODY_KEY, REQUEST_WHEEL, request_scope,
 )
 from man_drawbar_01410 import (
     DRAWBAR_PHASE, DRAWBAR_READY, DRAWBAR_READY_FRAME, DRAWBAR_READY_RECORD,
@@ -35,6 +36,18 @@ TARGET_DRAWBAR = 1
 TARGET_HOOKLIFT = 2
 HOOK_PHASE = 0x100
 HOOK_OWNER = 0x108
+HOOK_BODY_OFFER = 0x130
+HOOK_BODY_HINT = 0x133
+HOOK_BODY_REQUEST = 0x131
+HOOK_BODY_KEY = 0x138
+HOOK_BODY_TICK = 0x140
+HOOK_BODY_WORLD = 0x148
+HOOK_BODY_REQUEST_KEY = 0x150
+HOOK_BODY_REQUEST_TICK = 0x158
+HOOK_BODY_REQUEST_WORLD = 0x160
+HOOK_KEY_MAILBOX = 0x28C
+HOOK_OFFER_HINT = 0x290
+HOOK_BLOCKER_HINT = 0x294
 
 
 def transfer_guard(compare, actor, allow_legacy, hold, resume):
@@ -75,6 +88,83 @@ def transfer_guard(compare, actor, allow_legacy, hold, resume):
         jmp transfer_record
     """
 
+
+
+def empty_hook_approach(compare):
+    """Preserve normal transport input with the empty hook raised and PTO off.
+
+    The early guards own vehicle, arm and attachment safety; the stock game
+    still owns speed, steering, brake, gear and parking brake handling.
+    """
+    return f"""
+        cmp qword ptr [r11+{HOOK_OWNER}],0
+        je check_drawbar
+        cmp byte ptr [r13+0x616],9
+        jne check_drawbar
+        cmp qword ptr [r11+{MAN_ACTOR}],r13
+        jne check_drawbar
+        test dword ptr [r11+{HOOK_PHASE}],0x7fffffff
+        jz check_drawbar
+        {matching(compare,'r13',8,0x10,'rdx',(MAN_ID,),
+                  'hook_approach_identity','check_drawbar','hook_approach_id')}
+    hook_approach_identity:
+        cmp dword ptr [r11+{HOOK_PHASE}],0x3f800000
+        ja hold_drive
+        cmp byte ptr [r11+{MAN_POWER}],0
+        jne hold_drive
+        cmp byte ptr [r11+{MAN_FOCUS}],1
+        jne hold_drive
+        test dword ptr [r11+{MAN_AXIS}],0x7fffffff
+        jnz hold_drive
+        cmp byte ptr [r13+0x604],0
+        jne hold_drive
+        test dword ptr [r13+0x5e4],0x7fffffff
+        jnz hold_drive
+        cmp qword ptr [r11+{MAN_BODY}],0
+        jne hold_drive
+        cmp qword ptr [r11+{MAN_DRAG}],0
+        jne hold_drive
+        mov r10,qword ptr [rbp+{WORLD_FRAME}]
+        test r10,r10
+        jz hold_drive
+        cmp qword ptr [r11+{MAN_WORLD}],r10
+        jne hold_drive
+        cmp byte ptr [r10+0x100c],0
+        jne hold_drive
+        mov rdx,qword ptr [r10+0x3178]
+        cmp rdx,qword ptr [r10+0x2e58]
+        jae hold_drive
+        lea rax,[rdx+1]
+        cmp qword ptr [r11+{HOOK_OWNER}],rax
+        jne hold_drive
+        cmp qword ptr [r11+{MAN_OWNER}],rax
+        jne hold_drive
+        imul rax,rdx,0x620
+        add rax,qword ptr [r10+0x2e50]
+        cmp rax,r13
+        jne hold_drive
+        mov rax,qword ptr [r10+0x29f8]
+        mov r10,qword ptr [r10+0x2a00]
+        cmp r10,4096
+        ja hold_drive
+        test r10,r10
+        jz hook_approach_input
+        test rax,rax
+        jz hold_drive
+    hook_approach_attachments:
+        cmp qword ptr [rax],1
+        jne hook_approach_next
+        cmp qword ptr [rax+8],rdx
+        je hold_drive
+    hook_approach_next:
+        add rax,0x238
+        dec r10
+        jnz hook_approach_attachments
+
+    hook_approach_input:
+        jmp resume
+    check_drawbar:
+    """
 
 def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_legacy_drawbar=False,
                        truck_hooklift=False,uk_sample=None):
@@ -146,7 +236,7 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
         """
         drawbar_hold = f"""
         transport:
-            {f'mov r10,qword ptr [r11+{HOOK_OWNER}]; test r10,r10; jz check_drawbar; cmp byte ptr [r13+0x616],9; jne check_drawbar; cmp qword ptr [r11+{MAN_ACTOR}],r13; jne check_drawbar; test dword ptr [r11+{HOOK_PHASE}],0x7fffffff; jnz hold_drive; check_drawbar:' if truck_hooklift else ''}
+            {empty_hook_approach(compare) if truck_hooklift else ''}
             {transfer_guard(compare,'r13',allow_legacy_drawbar,'hold_drive','resume')}
         hold_drive:
             mov qword ptr [rbp+0x5e70],0
@@ -306,7 +396,7 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
     jump(MAN_AUTO_PARK_RELEASE,"c6800706000000",route)
 
 def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_legacy_drawbar=False,
-             truck_hooklift=False):
+             truck_hooklift=False,body_exchange=False):
     refs = {
         "man_state":state,
         "man_notify_state":state,
@@ -484,13 +574,147 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
     hook_request = ""
     hook_offer = ""
     hook_panel = ""
+    hook_reset = hook_key = hook_body_request = hook_body_offer = ""
     primary_gate = ""
     primary_offer = "mov byte ptr [r11+{0}],5".format(OFFER_PRIMARY)
+    if body_exchange:
+        refs["man_body_engine"] = refs["man_body_hint"] = refs["man_body_blocker"] = phase+0x180
+        hook_reset = f"""
+            lea r10,[rip+man_body_engine]
+            xor eax,eax
+            xchg dword ptr [r10+{HOOK_KEY_MAILBOX}],eax
+            mov dword ptr [rsp+0x6c],eax
+            mov dword ptr [r10+{HOOK_OFFER_HINT}],0
+            mov dword ptr [r10+{HOOK_BLOCKER_HINT}],0
+        """
+        body_fresh = f"""
+            cmp byte ptr [r11+{MAN_POWER}],1
+            jne man_offer
+            cmp byte ptr [r11+{MAN_TARGET}],{TARGET_HOOKLIFT}
+            jne man_offer
+            cmp rcx,qword ptr [r11+{HOOK_BODY_WORLD}]
+            jne man_offer
+            mov r10,qword ptr [rcx+{SIMULATION_FRAME}]
+            sub r10,qword ptr [r11+{HOOK_BODY_TICK}]
+            cmp r10,1
+            ja man_offer
+            cmp al,byte ptr [r11+{HOOK_BODY_OFFER}]
+            jne man_offer
+            cmp qword ptr [r11+{HOOK_BODY_KEY}],0
+            je man_offer
+        """
+        hook_key = f"""
+            cmp byte ptr [r11+{REQUEST_ACTION}],0
+            jne check_equipment_request
+            cmp byte ptr [r11+{REQUEST_WHEEL}],0
+            jne man_offer
+            mov eax,dword ptr [rsp+0x6c]
+            cmp eax,7
+            je fresh_hook_body
+            cmp eax,8
+            je fresh_hook_body
+            jmp man_offer
+        check_equipment_request:
+        """
+        hook_body_request = f"""
+            mov al,byte ptr [r11+{REQUEST_ACTION}]
+            cmp al,7
+            je menu_hook_body
+            cmp al,8
+            jne check_non_hook_body_request
+        menu_hook_body:
+            mov r10,qword ptr [r11+{REQUEST_MENU_HOOK_BODY_KEY}]
+            cmp r10,qword ptr [r11+{HOOK_BODY_KEY}]
+            jne man_offer
+        fresh_hook_body:
+            {body_fresh}
+            mov qword ptr [r11+{HOOK_BODY_REQUEST_WORLD}],rcx
+            mov r10,qword ptr [r11+{HOOK_BODY_KEY}]
+            mov qword ptr [r11+{HOOK_BODY_REQUEST_KEY}],r10
+            mov r10,qword ptr [rcx+{SIMULATION_FRAME}]
+            mov qword ptr [r11+{HOOK_BODY_REQUEST_TICK}],r10
+            mov byte ptr [r11+{HOOK_BODY_REQUEST}],al
+            jmp man_offer
+        check_non_hook_body_request:
+        """
+        hook_body_offer = f"""
+            cmp byte ptr [r11+{MAN_TARGET}],{TARGET_HOOKLIFT}
+            jne keep_regular_hook_offer
+            mov rcx,qword ptr [r11+{MAN_WORLD}]
+            test rcx,rcx
+            jz skip_hook_blocker
+            cmp rcx,qword ptr [r11+{HOOK_BODY_WORLD}]
+            jne skip_hook_blocker
+            mov rax,qword ptr [rcx+{SIMULATION_FRAME}]
+            sub rax,qword ptr [r11+{HOOK_BODY_TICK}]
+            cmp rax,1
+            ja skip_hook_blocker
+            movzx eax,byte ptr [r11+{HOOK_BODY_HINT}]
+            lea r10,[rip+man_body_blocker]
+            mov dword ptr [r10+{HOOK_BLOCKER_HINT}],eax
+        skip_hook_blocker:
+            mov rcx,qword ptr [r11+{MAN_WORLD}]
+            cmp rcx,qword ptr [r11+{HOOK_BODY_WORLD}]
+            jne keep_regular_hook_offer
+            mov r10,qword ptr [rcx+{SIMULATION_FRAME}]
+            sub r10,qword ptr [r11+{HOOK_BODY_TICK}]
+            cmp r10,1
+            ja keep_regular_hook_offer
+            cmp qword ptr [r11+{HOOK_BODY_KEY}],0
+            je keep_regular_hook_offer
+            movzx eax,byte ptr [r11+{HOOK_BODY_OFFER}]
+            cmp al,7
+            je publish_hook_offer
+            cmp al,8
+            jne keep_regular_hook_offer
+        publish_hook_offer:
+            mov byte ptr [r11+{OFFER_STEERING}],al
+            lea r10,[rip+man_body_hint]
+            mov dword ptr [r10+{HOOK_OFFER_HINT}],eax
+        keep_regular_hook_offer:
+        """
+    empty_bed = ""
     if truck_hooklift:
+        # The stock tip axis can leave the empty K440 bed raised (observed
+        # 0.0625). The MAN has no bed until attached. Only clear that residual
+        # on a stationary, positively identified empty carrier. The live list
+        # includes flatbeds and incoming connections absent from MAN_BODY.
+        empty_bed = f"""
+            mov rax,qword ptr [r11+{MAN_ACTOR}]
+            cmp dword ptr [rax+0x5e4],0
+            je bed_checked
+            cmp dword ptr [rax+0x5e4],0x3f800000
+            ja bed_checked
+            mov r8,qword ptr [r11+{MAN_BODY}]
+            or r8,qword ptr [r11+{MAN_DRAG}]
+            jnz bed_checked
+            mov rcx,qword ptr [r11+{MAN_WORLD}]
+            mov r8,qword ptr [rcx+0x2a00]
+            cmp r8,4096
+            ja bed_checked
+            mov r9,qword ptr [rcx+0x29f8]
+            mov rdx,qword ptr [rcx+0x3178]
+        bed_scan:
+            test r8,r8
+            jz bed_empty
+            cmp qword ptr [r9],1
+            jne bed_next
+            cmp qword ptr [r9+8],rdx
+            je bed_checked
+        bed_next:
+            add r9,0x238
+            dec r8
+            jmp bed_scan
+        bed_empty:
+            mov dword ptr [rax+0x5e4],0
+        bed_checked:
+        """
+        # An empty truck only has the hook. Give it the primary PTO sector,
+        # leaving the secondary sector available for a nearby drawbar.
         primary_gate = f"""
             mov rax,qword ptr [r11+{MAN_BODY}]
             or rax,qword ptr [r11+{MAN_DRAG}]
-            jz man_offer
+            jz start_hook_pto
             mov rax,qword ptr [r11+{HOOK_OWNER}]
             cmp rax,qword ptr [r11+{MAN_OWNER}]
             jne start_normal_pto
@@ -498,18 +722,12 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
             jne man_offer
         start_normal_pto:
         """
-        primary_offer = f"""
-            mov rax,qword ptr [r11+{MAN_BODY}]
-            or rax,qword ptr [r11+{MAN_DRAG}]
-            jz hook_offer_only
-            mov byte ptr [r11+{OFFER_PRIMARY}],5
-        hook_offer_only:
-        """
         hook_request = f"""
             cmp byte ptr [r11+{REQUEST_ACTION}],{ENGAGE_TRUCK_HOOKLIFT}
             jne check_tip_request
             cmp byte ptr [r11+{MAN_POWER}],0
             jne man_offer
+        start_hook_pto:
             mov rax,qword ptr [r11+{MAN_ACTOR}]
             cmp dword ptr [rax+0x5e4],0x3c23d70a
             ja man_offer
@@ -518,6 +736,9 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         check_tip_request:
         """
         hook_offer = f"""
+            mov rax,qword ptr [r11+{MAN_BODY}]
+            or rax,qword ptr [r11+{MAN_DRAG}]
+            jz man_panel_stop
             mov rax,qword ptr [r11+{MAN_ACTOR}]
             cmp dword ptr [rax+0x5e4],0x3c23d70a
             ja man_panel_stop
@@ -526,13 +747,14 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         hook_panel = f"""
             cmp byte ptr [r11+{MAN_TARGET}],{TARGET_HOOKLIFT}
             jne normal_travel
-            mov ecx,2
+            mov ecx,{0x402 if body_exchange else 2}
             mov byte ptr [r11+{MAN_PANEL}],1
             mov edx,dword ptr [r11+{HOOK_PHASE}]
             jmp man_travel
         normal_travel:
         """
     return f"""
+        {hook_reset}
         lea r11,[rip+man_state]
         cmp qword ptr [r11+0x40],0
         jne man_displaced
@@ -644,14 +866,17 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         and eax,0x7fffffff
         cmp eax,0x3d75c28f
         ja man_unparked
+        {empty_bed}
         {drawbar_keyboard}
         mov rcx,qword ptr [r11+{MAN_WORLD}]
         mov rdx,qword ptr [r11+{MAN_OWNER}]
         mov qword ptr [r11+{OFFER_WORLD}],rcx
         mov qword ptr [r11+{OFFER_VEHICLE}],rdx
+        {hook_key}
         {request_scope('rcx','rax','man_offer','man_matching_request')}
         cmp qword ptr [r11+{REQUEST_VEHICLE}],rdx
         jne man_offer
+        {hook_body_request}
         cmp byte ptr [r11+{REQUEST_ACTION}],6
         je man_stop
         {drawbar_request}
@@ -685,6 +910,7 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
     man_powered:
         mov byte ptr [r11+{OFFER_PRIMARY}],6
         {drawbar_offer}
+        {hook_body_offer}
         mov rax,qword ptr [r11+{MAN_ACTOR}]
         mov qword ptr [r11+0x48],rax
         {hook_panel}

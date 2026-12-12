@@ -25,6 +25,13 @@ DRAWBAR_READY_FRAME = 0xB0
 HITCH_FUNCTION = 0x79120B0
 NATIVE_HITCH_ACTION = 0x7598B40
 CLASSIFIER = 0x7912148
+# Final native drawbar recheck, after candidate ranking and before height/yaw.
+# Both stock comparisons read a 1.50 m float; keep it for non-MAN calls.
+HITCH_STOCK_RANGE = 0x992E85C
+HITCH_RANGE_GATES = (
+    (0x7912951, "0f2e1d04bf0102", "xmm3"),
+    (0x791297C, "0f2e15d9be0102", "xmm2"),
+)
 SOCKET_SITE = 0x7918321
 SOCKET_STOCK = "f20f100597549503440f28059f549503f30f103da7549503f30f102dcfef9403"
 
@@ -125,6 +132,43 @@ def install_drawbar_classifier(machine,jump,compare,*,state):
     authored: .float 0.69,-4.74,-4.74,0.0
     """,{"original":0xB26D7C0,"original_height":0xB267310},SOCKET_SITE,extra_stack=(3,16))
     jump(SOCKET_SITE,SOCKET_STOCK,socket)
+
+    # Both the copied preview and the live action run the same native final
+    # comparison. Override only that scalar, not the actual hitch socket or
+    # any other tests, and never write the owner ourselves.
+    for site, stock_bytes, separation in HITCH_RANGE_GATES:
+        check_range = machine(f"""
+            push r10
+            push r11
+            lea r11,[rip+range_state]
+            cmp qword ptr [r11+{SELECTED_VEC}],0
+            je stock_range
+            cmp byte ptr [rbx+0x616],9
+            jne stock_range
+            {matching(compare,'rbx',8,16,'r11',(MAN_ID,),
+                      'range_record','stock_range','range_actor')}
+        range_record:
+            lea r10,[rdi+rsi]
+            cmp qword ptr [r10],0
+            jne stock_range
+            cmp byte ptr [r10+0x230],1
+            jne stock_range
+            {matching(compare,'r10',0x48,0x50,'r11',drawbar_ids(False),
+                      'man_range','stock_range','range_trailer')}
+        man_range:
+            lea r11,[rip+horizontal_m]
+            jmp compare_range
+        stock_range:
+            lea r11,[rip+original_range]
+        compare_range:
+            ucomiss {separation},dword ptr [r11]
+            pop r11
+            pop r10
+            jmp {BASE+site+len(bytes.fromhex(stock_bytes))}
+        horizontal_m: .float 1.0
+        """, {"range_state":state,"original_range":HITCH_STOCK_RANGE},
+            site, extra_stack=(4,16))
+        jump(site, stock_bytes, check_range)
 
 
 def drawbar_ids(allow_legacy):
@@ -327,7 +371,16 @@ def drawbar_tick(compare,*,allow_legacy,man_pto=False):
         cmp dl,1
         jne no_driver
         cmp byte ptr [rsp+0x332],2
+        je offer_hitch
+        # Native mode 1 owns the connection and uses the stock solver to
+        # close the residual gap. Allow that result only for modern MAN
+        # drawbars, while keeping legacy and unrelated trailers unchanged.
+        cmp byte ptr [rsp+0x332],1
         jne no_driver
+        mov r9,qword ptr [rsp+0xe8]
+        {matching(compare,'r9',0x48,0x50,'r10',drawbar_ids(False),
+                  'offer_hitch','no_driver','approach_id')}
+    offer_hitch:
         mov eax,1
     validate_drawbar_request:
         lea r11,[rip+drawbar_state]

@@ -54,7 +54,7 @@ def verify_tick():
         (5,False,True,False,True,False,(0,0,[])),
         (0,False,False,True,True,False,(5,0,[])),
         (5,False,False,True,True,False,(6,1,[(PROFILE_TIP_ONLY|2,350,0)])),
-        (5,False,True,True,False,False,(0,0,[])),
+        (5,False,True,True,False,False,(6,1,[(0x402,0,0)])),
         (5,False,True,True,True,True,(5,0,[])),
     ):
         observed=[]

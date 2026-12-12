@@ -25,7 +25,7 @@ NESTED_SITES = (
 )
 
 
-def apply_man_drag_actuator(image, compiled, track):
+def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
     pe = pefile.PE(data=image, fast_load=True)
     equipment, = [item for item in pe.sections if item.Name.rstrip(b"\0") == b".gdstate"]
     if (not equipment.Characteristics & 0x80000000 or equipment.Misc_VirtualSize < STATE_END
@@ -71,6 +71,25 @@ def apply_man_drag_actuator(image, compiled, track):
                 and all(-20 <= component <= 20 for component in row[4:7])):
             raise ValueError("Invalid local restraint pose in drawbar motion table")
 
+    hook_exchange = ""
+    symbols = {0x11111111: state, 0x22222222: table_rva}
+    if hook_track is not None:
+        from vehicle_man import validate_hook_motion
+        validate_hook_motion(hook_track)
+        exchange, = [symbol.address for symbol in dll.DIRECTORY_ENTRY_EXPORT.symbols
+                     if symbol.name == b"ManHookBodyTick"]
+        if equipment.Misc_VirtualSize < STATE_OFFSET+0x178:
+            raise ValueError("Missing MAN body exchange state")
+        content.extend(bytes(-len(content) % 16))
+        symbols[0x33333333] = origin + len(content)
+        content.extend(hook_track)
+        hook_exchange = f"""
+        mov rcx, [rbp+{WORLD_NATIVE}]
+        lea rdx, [rip+0x44444444]
+        lea r8, [rip+0x33333333]
+        call {origin+exchange}
+        """
+        symbols[0x44444444] = state
     wrapper = origin + len(content)
     asm = Ks(KS_ARCH_X86, KS_MODE_64)
     code = bytearray(asm.asm(f"""
@@ -85,6 +104,7 @@ def apply_man_drag_actuator(image, compiled, track):
         movss xmm3, [rbp+{DT_NATIVE}]
         call {origin + step}
         mov [rsp+0x40], rax
+        {hook_exchange}
         mov rcx, [rsp+0x20]
         mov rdx, [rsp+0x28]
         mov r8, [rsp+0x30]
@@ -107,7 +127,7 @@ def apply_man_drag_actuator(image, compiled, track):
     """, wrapper)[0])
     if code[:4] != bytes.fromhex("4883ec78"):
         raise ValueError("Unexpected drawbar wrapper prologue")
-    for signature, rva in ((0x11111111, state), (0x22222222, table_rva)):
+    for signature, rva in symbols.items():
         offset = code.index(pack("<I", signature))
         pack_into("<i", code, offset, rva - (wrapper + offset + 4))
     content.extend(code)

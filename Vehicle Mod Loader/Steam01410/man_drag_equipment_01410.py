@@ -10,7 +10,10 @@ from struct import pack
 
 BASE = 0x140000000
 VERSION = 1
-STATE_SIZE = 0x130
+STATE_SIZE = 0x178
+MENU_HOOK_BODY_KEY = 0x168
+REQUEST_MENU_HOOK_BODY_KEY = 0x170
+HOOK_BODY_KEY = 0x138
 # The simulation publishes an identity for the separate UI snapshot.
 OFFER_IDENTITY = 0xB8
 OFFER_FRAME = 0xC0
@@ -69,7 +72,7 @@ PRIMARY = (
     Action(4, b"RELEASE TRAILER FLATBED", b"RELEASE THE GROUNDED FLATBED"),
     Action(5, b"ENGAGE PTO", b"OPEN THE PTO CONTROLS"),
     Action(6, b"STOP PTO", b"CLOSE PTO AND RETURN TO DRIVING"),
-    Action(7, b"LOCK HOOK", b"ENGAGE THE ALIGNED BODY"),
+    Action(7, b"ATTACH BODY", b"ENGAGE THE ALIGNED BODY"),
     Action(8, b"RELEASE BODY", b"RELEASE THE GROUNDED BODY"),
 )
 STEERING = (
@@ -81,7 +84,7 @@ PTO_TARGETS = (
     Action(SELECT_TRUCK_PTO, b"CONTROL TRUCK", b"SWITCH THE PTO TO THE TRUCK TIPPER"),
     Action(ENGAGE_TRUCK_HOOKLIFT, b"TRUCK HOOKLIFT", b"USE THE LEFT STICK TO MOVE THE HOOK"),
 )
-SECONDARY = PRIMARY[:2] + STEERING + PTO_TARGETS
+SECONDARY = PRIMARY[:2] + PRIMARY[-2:] + STEERING + PTO_TARGETS
 CRANE_MODES = (
     Action(16, b"DRIVING", b"CARRIER DRIVE AND STEERING"),
     Action(17, b"OUTRIGGERS", b"EXTEND THE BEAMS AND LOWER THE FEET"),
@@ -250,11 +253,14 @@ def install_equipment(machine, jump, state, *, crane_state=None):
             mov qword ptr [r11+{MENU_POINTER}],{menu}
             mov word ptr [r11+{MENU_PRIMARY}],0
             mov byte ptr [r11+{MENU_WHEEL}],0
+            mov qword ptr [r11+{MENU_HOOK_BODY_KEY}],0
             cmp byte ptr [{menu}+0x14],1
             jne finish
             {match_driver('finish')}
             mov rax,qword ptr [r11+{OFFER_IDENTITY}]
             mov qword ptr [r11+{MENU_IDENTITY}],rax
+            mov rax,qword ptr [r11+{HOOK_BODY_KEY}]
+            mov qword ptr [r11+{MENU_HOOK_BODY_KEY}],rax
             mov al,byte ptr [r11+{OFFER_WHEEL}]
             test al,al
             jz regular_offers
@@ -277,6 +283,10 @@ def install_equipment(machine, jump, state, *, crane_state=None):
             jz finish
             cmp al,2
             jbe show_secondary
+            cmp al,7
+            je show_secondary
+            cmp al,8
+            je show_secondary
             cmp al,{STEERING[0].value}
             jb finish
             cmp al,{SECONDARY[-1].value}
@@ -391,6 +401,18 @@ def install_equipment(machine, jump, state, *, crane_state=None):
     publish_primary:
         mov al,byte ptr [r11+{MENU_PRIMARY}]
     publish:
+        cmp al,7
+        je check_hook_body
+        cmp al,8
+        jne enqueue_action
+    check_hook_body:
+        mov rdx,qword ptr [r11+{MENU_HOOK_BODY_KEY}]
+        test rdx,rdx
+        jz dismiss
+        cmp rdx,qword ptr [r11+{HOOK_BODY_KEY}]
+        jne dismiss
+        mov qword ptr [r11+{REQUEST_MENU_HOOK_BODY_KEY}],rdx
+    enqueue_action:
         mov byte ptr [r11+{REQUEST_ACTION}],al
     dismiss:
         mov qword ptr [r11+{MENU_POINTER}],0

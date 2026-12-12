@@ -22,6 +22,29 @@ def write_model(model, binary, json_length=0):
             +pack("<I4s",len(binary),b"BIN\0")+binary)
 
 
+def _tipper_anchor(model, binary):
+    # The native K440 splitter waits for a mesh on "tipper". Its animated
+    # frame is offset from the MAN chassis. Keep all visible hook primitives
+    # on the chassis and bind only a non-drawing triangle to the stock frame.
+    payload = pack("<18f3H2x", *([0.0] * 9), *([0.0, 1.0, 0.0] * 3), 0, 1, 2)
+    start = len(binary)
+    views = model["bufferViews"]
+    accessors = model["accessors"]
+    first = len(accessors)
+    for offset, length, kind, component in ((0, 36, "VEC3", 5126),
+                                             (36, 36, "VEC3", 5126),
+                                             (72, 6, "SCALAR", 5123)):
+        accessors.append(dict(bufferView=len(views), componentType=component, count=3, type=kind))
+        views.append(dict(buffer=0, byteOffset=start + offset, byteLength=length))
+    accessors[first].update(min=[0, 0, 0], max=[0, 0, 0])
+    model["buffers"][0]["byteLength"] = start + len(payload)
+    mesh = {"name": "MAN_TipperAnchor", "primitives": [{
+        "attributes": {"POSITION": first, "NORMAL": first + 1},
+        "indices": first + 2, "material": 0,
+    }]}
+    return mesh, binary + payload
+
+
 def parked_hook_asset(source):
     model,binary=read(source)
     nodes={node["name"]:node for node in model["nodes"]}
@@ -31,15 +54,11 @@ def parked_hook_asset(source):
     meshes=model["meshes"]
     hook_index=tipper["mesh"]
     hook=meshes[hook_index]
-    if not all(model["materials"][prim["material"]]["name"].startswith("MAN_Stowed_Hook/")
+    if not hook["primitives"] or not all(model["materials"][prim["material"]]["name"].startswith("MAN_Stowed_Hook/")
                for prim in hook["primitives"]):
         raise ValueError("The MAN tipper slot contains geometry other than the parked hook")
     meshes[chassis["mesh"]]["primitives"].extend(hook["primitives"])
-    del tipper["mesh"]
-    del meshes[hook_index]
-    for node in model["nodes"]:
-        if node.get("mesh",-1)>hook_index:
-            node["mesh"]-=1
+    meshes[hook_index], binary = _tipper_anchor(model, binary)
     return write_model(model,binary,unpack_from("<I",source,12)[0])
 
 

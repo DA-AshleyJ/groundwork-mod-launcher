@@ -30,7 +30,7 @@ def reserve_pto_data(image):
     if raw != tail.PointerToRawData + tail.SizeOfRawData or raw % optional.FileAlignment:
         raise ValueError("Unexpected fleet image alignment")
     origin = optional.SizeOfImage
-    pack_into("<8sIIIIIIHHI", image, header, b".ptodata", 0x180, origin,
+    pack_into("<8sIIIIIIHHI", image, header, b".ptodata", 0x414, origin,
               size, raw, 0, 0, 0, 0, 0xc0000040)
     pack_into("<H", image, pe.FILE_HEADER.get_field_absolute_offset("NumberOfSections"), len(pe.sections) + 1)
     pack_into("<I", image, optional.get_field_absolute_offset("SizeOfImage"), origin + optional.SectionAlignment)
@@ -89,6 +89,7 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
              man=True, volvo=True, uk_tipper=True, tipper_rig=None, scania=False,
              ec530el=False, ec950el=False, crane=False, jd50g=False, consume_source=False, listings=None):
     from tipper_rig import configure_tipper_component, encode_tipper_rig
+    from man_hook_body_motion_01410 import supported_body_exchange
 
     geometry = encode_tipper_rig(tipper_rig) if tipper_rig is not None else None
 
@@ -160,7 +161,8 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
 
             image = bytearray(dial_target.read_bytes())
             dial_target.unlink()
-            apply_man_drag_actuator(image, (base / "man_drag_actuator.dll").read_bytes(), drawbar_track)
+            apply_man_drag_actuator(image, (base / "man_drag_actuator.dll").read_bytes(),
+                                    drawbar_track, hook_track=hook_track if supported_body_exchange(hook_track) else None)
             with target.open("xb") as output:
                 output.write(image)
         elif not custom_dial:

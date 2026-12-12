@@ -23,6 +23,7 @@ typedef struct {
     enum PtoControlTarget control_target;
     BOOL tipper_pto;
     BOOL drawbar_pto;
+    BOOL native_hook_controls;
 } PtoReading;
 
 enum PtoCorner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT };
@@ -51,6 +52,8 @@ void pto_panel_update_hooklift(HWND owner, const PtoReading *reading, BOOL visib
 void pto_panel_hooklift_prompt(const wchar_t *prompt);
 void pto_panel_hooklift_controls(const wchar_t *title, const wchar_t *arm, const wchar_t *idle);
 void pto_panel_hooklift_keys(const wchar_t *connect, const wchar_t *cargo, const wchar_t *tailgate);
+void pto_panel_native_hook_keys(const wchar_t *lower, const wchar_t *load,
+                               const wchar_t *attach, const wchar_t *release);
 void pto_panel_hooklift_actions(const wchar_t *connect, const wchar_t *release, const wchar_t *cargo);
 
 #endif

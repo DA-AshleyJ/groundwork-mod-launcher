@@ -19,6 +19,15 @@ static wchar_t hooklift_drawbar_keys[64] = L"G / Equipment";
 static wchar_t hooklift_connect_label[64] = L"Connect body";
 static wchar_t hooklift_release_label[64] = L"Release body";
 static wchar_t hooklift_cargo_label[64] = L"Secure / release cargo";
+static wchar_t native_lower[64], native_load[64], native_attach[32], native_release[32];
+
+void pto_panel_native_hook_keys(const wchar_t *lower, const wchar_t *load,
+                               const wchar_t *attach, const wchar_t *release) {
+    swprintf_s(native_lower, _countof(native_lower), L"%ls%lsStick left", lower, *lower ? L" / " : L"");
+    swprintf_s(native_load, _countof(native_load), L"%ls%lsStick right", load, *load ? L" / " : L"");
+    wcscpy_s(native_attach, _countof(native_attach), *attach ? attach : L"Equipment");
+    wcscpy_s(native_release, _countof(native_release), *release ? release : L"Equipment");
+}
 
 void pto_panel_hooklift_actions(const wchar_t *connect, const wchar_t *release, const wchar_t *cargo) {
     wcscpy_s(hooklift_connect_label, _countof(hooklift_connect_label), connect);
@@ -65,7 +74,7 @@ static struct {
 
 struct ControlRow { const wchar_t *binding, *action; };
 
-static int control_rows(const PtoReading *reading, struct ControlRow rows[9]) {
+static int control_rows(const PtoReading *reading, struct ControlRow rows[10]) {
     if (!panel.hooklift) {
         if (reading->equipment_control) {
             rows[0] = (struct ControlRow){L"Right stick up", L"Raise bed"};
@@ -103,11 +112,18 @@ static int control_rows(const PtoReading *reading, struct ControlRow rows[9]) {
         if (actions & PTO_TRAILER_STEERING)
             rows[count++] = (struct ControlRow){L"Equipment", L"Lock / unlock trailer steering"};
     } else {
-        rows[count++] = (struct ControlRow){NULL, reading->pto ? hooklift_arm : hooklift_idle};
+        if (reading->native_hook_controls && reading->pto) {
+            rows[count++] = (struct ControlRow){native_lower, L"Lower / extend hook"};
+            rows[count++] = (struct ControlRow){native_load, L"Raise / load hook"};
+        } else {
+            rows[count++] = (struct ControlRow){NULL, reading->pto ? hooklift_arm : hooklift_idle};
+        }
         if (actions & PTO_BODY_CONNECT)
-            rows[count++] = (struct ControlRow){hooklift_connect_key, hooklift_connect_label};
+            rows[count++] = (struct ControlRow){
+                reading->native_hook_controls ? native_attach : hooklift_connect_key, hooklift_connect_label};
         if (actions & PTO_BODY_RELEASE)
-            rows[count++] = (struct ControlRow){hooklift_connect_key, hooklift_release_label};
+            rows[count++] = (struct ControlRow){
+                reading->native_hook_controls ? native_release : hooklift_connect_key, hooklift_release_label};
         if (actions & PTO_BODY_TIP)
             rows[count++] = (struct ControlRow){L"Equipment", L"Select Bulk Tipper"};
         if (actions & PTO_BODY_TAILGATE)
@@ -129,7 +145,7 @@ static int control_rows(const PtoReading *reading, struct ControlRow rows[9]) {
 
 static int panel_height(void) {
     if (panel.reading.cargo_only) return LOADING_HEIGHT;
-    struct ControlRow rows[9];
+    struct ControlRow rows[10];
     int count = control_rows(&panel.reading, rows);
     if (!panel.hooklift) {
         count += panel.reading.payload_unit != PTO_PAYLOAD_UNAVAILABLE;
@@ -226,7 +242,7 @@ static void paint_controls(HDC dc, HFONT title, HFONT small, HFONT value_font) {
     label(dc, direction,
           (RECT){226, 79, 306, 100}, small, yellow, DT_RIGHT);
     meter(dc, 14, 106, 292, 5, progress, yellow);
-    struct ControlRow rows[9];
+    struct ControlRow rows[10];
     int top = CONTROL_ROWS_TOP;
     const int count = control_rows(reading, rows);
     for (int i = 0; i < count; ++i, top += CONTROL_LINE_HEIGHT) {

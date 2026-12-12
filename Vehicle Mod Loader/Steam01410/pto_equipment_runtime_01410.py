@@ -151,6 +151,7 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
                            uk_sample=phase_data+UK_AXIS if uk_tipper else None)
     if man_pto:
         from man_pto_01410 import man_tick
+        from man_hook_body_motion_01410 import supported_body_exchange
         from man_tipper_visual_01410 import omit_man_stock_hoist
 
         omit_man_stock_hoist(append,machine,jump)
@@ -160,7 +161,8 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         man_code,man_refs=man_tick(compare,state=state,phase=phase_data,
                                    gameplay=gameplay_view,imports=imports,
                                    drawbar_pto=man_drawbar_pto,
-                                   allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track))
+                                   allow_legacy_drawbar=allow_legacy_drawbar,truck_hooklift=bool(truck_hook_track),
+                                   body_exchange=supported_body_exchange(truck_hook_track))
         request_reset=""
     stack_size = 0xd0
     if drawbar or uk_tipper:

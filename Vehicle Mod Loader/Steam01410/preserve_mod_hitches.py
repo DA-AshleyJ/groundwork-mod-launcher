@@ -1,7 +1,13 @@
-"""Admit already hitched MAN equipment to the stock 0.1.4.10 trailer solver."""
+"""Keep checked MAN body ownership through lowering, lifting and seating.
+
+These stock continuations clear owner/mode on unsupported rigs; do not use
+the seated-only check for an already attached hooklift body mid-cycle.
+"""
 
 from dataclasses import dataclass
 from man_drawbar_01410 import DRAWBAR_PREFIX, TIPPER_PREFIX, compare_bytes, matching
+
+FLATBED_PREFIX = b"runtime-man-hooklift-flatbed-"
 
 
 @dataclass(frozen=True)
@@ -44,17 +50,21 @@ def code(site, base, match, man, tub, drawbar):
         jne rejected
         cmp qword ptr [{body}], 1
         jne rejected
-        cmp byte ptr [{body}+0x232], 2
-        jne rejected
         {owner}
         bt qword ptr [{scratch}], 63
         jc rejected
         {match(scratch, 8, 0x10, scratch, man, 'rejected')}
         cmp byte ptr [{body}+0x230], 0
         jne maybe_drawbar
-        {matching(compare_bytes,body,0x48,0x50,scratch,(tub,TIPPER_PREFIX),'admitted','rejected','tub_id')}
+        cmp byte ptr [{body}+0x232], 2
+        jb rejected
+        cmp byte ptr [{body}+0x232], 5
+        ja rejected
+        {matching(compare_bytes,body,0x48,0x50,scratch,(tub,TIPPER_PREFIX,b'runtime-low-loader-1',FLATBED_PREFIX),'admitted','rejected','tub_id')}
         maybe_drawbar:
         cmp byte ptr [{body}+0x230], 1
+        jne rejected
+        cmp byte ptr [{body}+0x232], 2
         jne rejected
         {matching(compare_bytes,body,0x48,0x50,scratch,(drawbar,b'man-hooklift-drag-0',DRAWBAR_PREFIX),'admitted','rejected','drag_id')}
         admitted:
