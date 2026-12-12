@@ -114,7 +114,7 @@ def install_pto_rpm(machine, jump, *, state=None, phase_data=None, crane_state=N
 def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_view,imports,
                                drawbar=False,allow_legacy_drawbar=False,man_pto=False,
                                man_drawbar_pto=False,truck_hook_track=None,read=None,append=None,
-                               uk_tipper=True,install_rpm=True):
+                               uk_tipper=True,install_rpm=True,dada=0):
     # This comparison runs immediately after the verified solver and cargo
     # wrappers. Its own flags are recreated when native execution resumes.
     required = (PHASE_DLL,RADIAL_DLL)
@@ -165,11 +165,11 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
                                    body_exchange=supported_body_exchange(truck_hook_track))
         request_reset=""
     stack_size = 0xd0
-    if drawbar or uk_tipper:
+    if drawbar or uk_tipper or dada:
         from drawbar_steering_01410 import install_steering_solver, tipper_steering_tick
 
         install_steering_solver(machine, jump, compare, state=state, drawbar=drawbar,
-                                allow_legacy=allow_legacy_drawbar, uk_tipper=uk_tipper)
+                                allow_legacy=allow_legacy_drawbar, uk_tipper=uk_tipper,dada=dada)
         if uk_tipper:
             uk_steering = tipper_steering_tick(WORLDFRAME)
     if drawbar:
@@ -188,12 +188,15 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         drawbar_refs = {name:state for name in (
             "drawbar_state","drawbar_scope_0","drawbar_clear_0","drawbar_scope_1","drawbar_clear_1","steering_state",
         )}
-    if drawbar or uk_tipper:
+    if drawbar or uk_tipper or dada:
         from drawbar_calibration_01410 import install_drawbar_calibration
 
         install_drawbar_calibration(read,append,machine,jump,compare,
                                     allow_legacy=allow_legacy_drawbar,
-                                    drawbar=drawbar,uk_tipper=uk_tipper)
+                                    drawbar=drawbar,uk_tipper=uk_tipper,dada=dada)
+    from dada_tick import tick as dada_tick
+    if dada:
+        drawbar_refs["dada_control"]=dada+0x350
     uk_scan = f"""
         mov r8,qword ptr [rcx+0x2a00]
         mov r9,qword ptr [rcx+0x29f8]
@@ -372,6 +375,7 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
         lea r11,[rip+wheel_state]
         cmp byte ptr [r11+{OFFER_WHEEL}],0
         jne wheel_ready
+        {dada_tick(compare,WORLDFRAME) if dada else ""}
         {steering_code}
         lea r11,[rip+identity_state]
     wheel_ready:
@@ -405,5 +409,5 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
     }|uk_refs|drawbar_refs|man_refs,TICK_SITE,extra_stack=(7,stack_size))
     jump(TICK_SITE,TICK_ORIGINAL,route)
     install_pto_ui(machine,jump,gameplay_view=gameplay_view)
-    if install_rpm:
+    if install_rpm and (man_pto or uk_tipper):
         install_pto_rpm(machine,jump,state=state,phase_data=phase_data)

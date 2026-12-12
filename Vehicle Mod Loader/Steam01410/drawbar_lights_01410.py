@@ -37,12 +37,13 @@ def aggregate_lamp_layout():
     ]
 
 
-def install(image, trailer_routes, embed, thunk, patch, rel, literal, *, man, aggregate):
+def install(image, trailer_routes, embed, thunk, patch, rel, literal, *, man, aggregate, dada=False):
     original = image.get_data(TABLE_ADDRESS, TABLE_SIZE)
     if sha256(original).hexdigest() != TABLE_SHA256:
         raise ValueError("Unexpected 0.1.4.10 trailer lamp table")
     stock = json.loads(original)
-    layouts = []
+    from marker_motion import DADA, layout as dada_layout
+    layouts = [(DADA,-1,dada_layout())] if dada else []
     if man:
         layouts.extend(((MAN_DRAWBAR, 0, default_drag_lamp_layout()), (MAN_TIPPER, 2, []), (MAN_FLATBED, 3, [])))
         layouts.extend((offer,i,[]) for i,offer in enumerate(CARGO_BODIES,4))
@@ -78,10 +79,10 @@ def install(image, trailer_routes, embed, thunk, patch, rel, literal, *, man, ag
     for n, (offer, kind, key) in enumerate(routes):
         label = f"try_next_{n}"
         name = f"lamp_name_{n}"
-        if offer == UK:
+        if offer in (UK,DADA):
             # UK save records carry a numeric suffix just like the MAN trailers.
             identity = numbered(compare_bytes, "qword ptr [rax+0x48]", "qword ptr [rax+0x50]",
-                                "rcx", UK.prefix, label, f"lamp_id_{n}_digit")
+                                "rcx", offer.prefix, label, f"lamp_id_{n}_digit")
         else:
             identity = matching(compare_bytes, "rax", 0x48, 0x50, "rcx", (*offer.legacy, offer.prefix),
                                 f"lamp_match_{n}", label, f"lamp_id_{n}")

@@ -63,7 +63,7 @@ if ($LASTEXITCODE -ne 0) { throw "The Volvo EC530EL controller did not compile."
 Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_crane_panel.cmd") @($steamBuild, $vcvars)
 if ($LASTEXITCODE -ne 0) { throw "The Liebherr crane panel did not compile." }
 $steamBinaries = foreach ($name in @("GroundworkPTO.dll", "tipper_bed.dll", "tipper_visual.dll",
-        "tipper_walk.dll", "man_tipper_visual.dll", "man_drag_actuator.dll", "ec530_levelling.dll",
+        "tipper_walk.dll", "dada.dll", "man_tipper_visual.dll", "man_drag_actuator.dll", "ec530_levelling.dll",
         "GroundworkCranePanel.dll")) {
     "--add-binary"
     (Join-Path $steamBuild $name) + ";Steam01410"

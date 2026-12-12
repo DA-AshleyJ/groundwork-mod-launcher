@@ -57,6 +57,10 @@ TRAILERS = (
     *((offer.prefix+b"0",0,0xC4+i,b"models/man-"+short+b".glb",b"models/low-loader.glb")
       for i,(offer,short) in enumerate(zip(CARGO_BODIES,(b"dropsd",b"cagebd",b"bolstr"),strict=True))),
 )
+from uk_tipper_dealer_01410 import DADA
+DADA_CARD = b"ui/store-cards/gwm16.png"
+DADA_KEY = b"models/dada-lowloader03.glb"
+TRAILERS += ((DADA.prefix+b"0",1,0xC8,DADA_KEY,b"models/platform-trailer.glb"),)
 DEALER_CARDS = {
     b"ui/store-cards/gwm00.png": "man-hooklift-dealer.png",
     b"ui/store-cards/gwm01.png": "volvo-l120h-dealer.png",
@@ -163,7 +167,7 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
             payloads[TRAILERS[index][3]] = check_glb(cargo_body(payloads[TRAILERS[3][3]],style))
     if previews is not None:
         routes = (MACHINES[0][2], MACHINES[1][2], TRAILERS[1][3], TRAILERS[2][3],
-                  TRAILERS[3][3], TRAILERS[0][3], *(t[3] for t in TRAILERS[4:]))
+                  TRAILERS[3][3], TRAILERS[0][3], *(t[3] for t in TRAILERS[4:4+len(CARGO_BODIES)]))
         for (key, name), route in zip(DEALER_CARDS.items(), routes, strict=True):
             if route not in payloads:
                 continue
@@ -501,7 +505,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             select = []
             for n, (identity, kind, tag, _, _) in trailer_routes:
                 label = f"trailer_{n+1}"
-                offer = (MAN_DRAWBAR, UK, MAN_TIPPER, MAN_FLATBED, *CARGO_BODIES)[n]
+                offer = (MAN_DRAWBAR, UK, MAN_TIPPER, MAN_FLATBED, *CARGO_BODIES, DADA)[n]
                 aliases = "".join(
                     match_identity(record, off+0x48, off+0x50, "rax", alias, f"alias_{n}_{i}")
                     + f"\njmp trailer_selected_{n}\nalias_{n}_{i}:"
@@ -714,12 +718,12 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             witness["ec950el-light-fixtures"] = ec950el_fixtures
         if jd50g_fixtures is not None:
             witness["jd50g-light-fixtures"] = jd50g_fixtures
-    if man_lights is not None or TRAILERS[1][3] in payloads:
+    if man_lights is not None or TRAILERS[1][3] in payloads or DADA_KEY in payloads:
         from drawbar_lights_01410 import install as install_trailer_lights
 
         witness["man-trailer-lights" if man_lights is not None else "uk-tipper-lights"] = install_trailer_lights(
             pe, TRAILERS, embed, thunk, patch, rel, literal,
-            man=man_lights is not None, aggregate=TRAILERS[1][3] in payloads,
+            man=man_lights is not None, aggregate=TRAILERS[1][3] in payloads, dada=DADA_KEY in payloads,
         )
 
     if drawbar_track is not None:
@@ -756,7 +760,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         if scania_audio:
             witness["scania-audio-lookup"] = lookup
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
-    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD, CRANE_CARD, JD50G_CARD)
+    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, DADA_CARD, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD, CRANE_CARD, JD50G_CARD)
                     if key in payloads})
     keys, tests = [], []
     for n, (key, old) in enumerate(aliases.items()):

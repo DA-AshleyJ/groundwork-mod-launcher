@@ -49,7 +49,7 @@ def straighten(record):
     return "\n".join(f"mov dword ptr [{record}+{offset}],0" for offset in AXLE_YAW)
 
 
-def install_steering_solver(machine, jump, compare, *, state, drawbar, allow_legacy, uk_tipper):
+def install_steering_solver(machine, jump, compare, *, state, drawbar, allow_legacy, uk_tipper,dada=0):
     names = drawbar_ids(allow_legacy)
     for site, original, trailer in SOLVER_STORES:
         uk_route = f"""
@@ -65,6 +65,7 @@ def install_steering_solver(machine, jump, compare, *, state, drawbar, allow_leg
             jne stock
             jmp locked
         """ if uk_tipper else "check_tipper: jmp stock"
+        from dada_tick import solver
         man_route = f"""
             {matching(compare,trailer,0x48,0x50,'rcx',names,'matched','check_tipper','steered')}
         matched:
@@ -89,6 +90,7 @@ def install_steering_solver(machine, jump, compare, *, state, drawbar, allow_leg
             cmp qword ptr [{trailer}],1
             jne stock
             lea r11,[rip+state]
+            {solver(compare,trailer) if dada else ""}
             {man_route}
             {uk_route}
         locked:
@@ -104,7 +106,7 @@ def install_steering_solver(machine, jump, compare, *, state, drawbar, allow_leg
             pop rax
             popfq
             jmp {BASE+site+8}
-        """,{"state":state},site,extra_stack=(8,48))
+        """,{"state":state}|({"dada_lock":dada+0x350} if dada else {}),site,extra_stack=(8,48))
         jump(site, original, route)
 
 

@@ -27,7 +27,7 @@ from package_protection import package_digest
 STOCK = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
 MAPS = {"blackridge-quarry", "high-fell-quarries-v7"}
 DIAL = "groundwork-control-dial"
-MODS = MAPS | {DIAL, "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
+MODS = MAPS | {DIAL, "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
                "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g",
                "volvo-ec530el", "volvo-ec950el", "volvo-l120h"}
 EXTRACT = r"""
@@ -164,6 +164,8 @@ def suite(args, report):
         is_source_test = name.startswith("crane_") or name in ("scania_cab", "scania_wheelbase")
         test(name + "_01410", args.game / "game.exe" if is_source_test else exe,
              label=("source/" if is_source_test else "runtime/") + name)
+    test("dada_steering_01410", exe, "--man")
+    test("dealer_01410", exe, "--trailers-only", args.game / "game.exe", "--dada", label="dealer/dada")
     test("uk_cargo_01410", exe)
     test("uk_hoist_01410", exe)
     test("uk_bed_continuity", exe)

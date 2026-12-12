@@ -102,7 +102,7 @@ def append_unwind_table(pe, dll, content, origin, wrappers):
     return exception.get_file_offset(), directory_rva, len(directory)
 
 
-def apply_uk_solver(image, compiled, *, downstream=NATIVE_SOLVER):
+def apply_uk_solver(image, compiled, *, downstream=NATIVE_SOLVER, dada=False):
     pe = pefile.PE(data=image, fast_load=True)
     phase = next((s for s in pe.sections if s.Name.rstrip(b"\0") == b".ptodata"), None)
     if (phase is None or not phase.Characteristics & 0x80000000
@@ -116,9 +116,9 @@ def apply_uk_solver(image, compiled, *, downstream=NATIVE_SOLVER):
         raise ValueError("Unexpected Groundwork 0.1.4.10 cargo solver call")
     if downstream != NATIVE_SOLVER:
         section = pe.get_section_by_rva(downstream)
-        if section is None or section.Name.rstrip(b"\0") != b".manlife":
+        if section is None or section.Name.rstrip(b"\0") != (b".ukcargo" if dada else b".manlife"):
             raise ValueError("Expected the checked MAN cargo solver wrapper")
-    state = phase.VirtualAddress + BED_STATE_OFFSET
+    state = phase.VirtualAddress + BED_STATE_OFFSET + (4096 if dada else 0)
     if any(pe.get_data(state, BED_STATE_SIZE)):
         raise ValueError("Cargo state already contains data")
 

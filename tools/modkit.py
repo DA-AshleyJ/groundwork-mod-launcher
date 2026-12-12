@@ -461,6 +461,11 @@ def legacy_dealer_ids(loaders, addons):
 
 
 def steam_01410_dealer_ids(loaders, addons):
+    from runtime.vehicle_dealer_ids import DADA_DEALER_ID
+    loaders=dict(loaders)
+    dada=loaders.pop("dada-low-loader",None)
+    if dada and dada.runtime != "stock-platform-trailer":
+        raise ValueError("The Dada Low Loader requires the platform trailer rig.")
     routes = [STOCK[p.runtime][0] for p in loaders.values() if p.runtime in STOCK and p.mod_id != JD50G_ID]
     if len(set(routes)) != len(routes):
         raise ValueError("Select only one replacement per stock vehicle type.")
@@ -472,6 +477,8 @@ def steam_01410_dealer_ids(loaders, addons):
         raise ValueError("The Scania XT package requires its articulated tractor rig")
     machines = {mod_id: STEAM_01410_LOADER_IDS[mod_id] for mod_id in loaders}
     trailers = {TIPPER: TIPPER_DEALER_ID} if TIPPER in addons else {}
+    if dada:
+        trailers[dada.mod_id] = DADA_DEALER_ID
     if MAN in addons:
         if drawbar_assets(addons[MAN].payloads) is None:
             raise ValueError("The MAN package needs the drawbar assets for Steam 0.1.4.10")

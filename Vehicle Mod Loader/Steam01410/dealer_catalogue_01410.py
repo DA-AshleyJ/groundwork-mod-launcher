@@ -130,7 +130,7 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
         """)
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
-def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previews=False,
+def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=False, previews=False,
             man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, man_drawbar=False, listings=None):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
@@ -152,6 +152,11 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
         trailers += (MAN_DRAWBAR,)
     if man:
         trailers += CARGO_BODIES
+    if dada:
+        from uk_tipper_dealer_01410 import DADA
+        if any(records[i+52:i+54] == bytes((2,DADA.kind)) for i in range(0,len(records),ROW_SIZE)):
+            raise ValueError("Dada ID already assigned")
+        trailers += (DADA,)
     if not offers and not trailers:
         return ()
     for offer in offers:
@@ -491,7 +496,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
         install_previews(write,append,machine,jump,catalogue=table,count=count,mask=mask,entries=entries)
     return relocations
 
-def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=False,
+def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False,uk_tipper=False,
           pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False,man_drawbar=False, listings=None):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
@@ -580,7 +585,7 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
         code=(b"\xe9"+pack("<i",address-site-5)).ljust(len(original),b"\x90")
         write(site,original,code)
 
-    relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,previews=previews,
+    relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,dada=dada,previews=previews,
                      man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g,man_drawbar=man_drawbar, listings=listings)
     if pto_runtime is not None and not equipment:
         raise ValueError("The PTO runtime requires the Equipment dial adapter")
@@ -609,6 +614,10 @@ def build(source, target, *, expected_sha=STEAM_01410,equipment=False,uk_tipper=
                     raise ValueError("Missing the stock PTO focus APIs")
                 win32={name.decode():rva for name,rva in win32.items()}
                 pto_runtime={**pto_runtime,"imports":pto_runtime["imports"]|win32}
+            if dada:
+                from marker_motion import install as install_dada_lights
+                pto_runtime["dada"]=phase.VirtualAddress+4096
+                install_dada_lights(machine,jump,compare,pto_runtime["dada"]+144)
             install_pto_equipment_tick(machine,jump,compare,state=equipment_state,
                                        read=read,append=append,install_rpm=not crane,**pto_runtime)
             state_size=max(state_size,0x20+STATE_RUNTIME_SIZE)

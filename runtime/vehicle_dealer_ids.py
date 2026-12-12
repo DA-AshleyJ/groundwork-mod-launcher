@@ -3,6 +3,7 @@
 from hashlib import sha256
 
 OFFER_SLOTS = (28, 24, 17, 12, 8, 7, 5, 4, 3, 2)
+DADA_DEALER_ID = 0xF6
 TIPPER_DEALER_ID = 0xFE
 MAN_DEALER_ID = 2
 MAN_BODY_DEALER_IDS = {"man-tipper-body": 0xfd, "man-flatbed-body": 0xfc}

@@ -11,3 +11,7 @@
 - The Scania G500 XT 6x4 cockpit adapts Scania NTG South America assets by Erik isac and Agro Mods, used with permission. [Original Farming Simulator 22 mod](https://www.farming-simulator.com/mod.php?country=gb&lang=en&mod_id=290808)
 - Jase Drives South Australia recorded the Scania R770 V8 in [Unique sounds of a Scania R770 V8, take off Zero to 99km/h](https://www.youtube.com/watch?v=qWKmaeYFO2E) and [Scania R770 V8, Drive up the South Eastern Freeway, 68 Tonne B double, ASMR Driver POV](https://www.youtube.com/watch?v=NFCaVLF-fGw). Both are licensed under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). The [audio preparation tool](tools/prepare_scania_audio.py) trims, filters, levels, speed-corrects and crossfades the recordings into six loops.
 - The John Deere 50G audio adapts three CC0 recordings of a Volvo EC55B by Joseph Sardin at BigSoundBank. [Engine](https://bigsoundbank.com/excavator-engine-s2147.html) | [Operation](https://bigsoundbank.com/excavator-use-s2148.html) | [Rubber tracks](https://bigsoundbank.com/excavator-displacement-s2149.html)
+
+## Dada Low Loader
+
+[Low Loader v1.0 by Dada](https://www.farming2015mods.com/farming-simulator-22-mods/fs-22-trailers/fs22-low-loader-v1-0/). The converted three-axle model and textures are included with permission confirmed by the project owner. The Groundwork adaptation adds a two-stage centre deck, side extensions, fitted wheels, lighting and steering controls.

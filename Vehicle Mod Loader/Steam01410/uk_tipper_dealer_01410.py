@@ -26,6 +26,10 @@ class TrailerOffer:
         return b"runtime-" + self.slug + b"-"
 
 
+from runtime.vehicle_dealer_ids import DADA_DEALER_ID
+
+DADA = TrailerOffer(DADA_DEALER_ID,0x97,1,b"dada-low-loader",b"Dada Low Loader",
+                       b"Three axles, timber deck and twin rear ramps",b"gwm16")
 UK = TrailerOffer(TIPPER_DEALER_ID, 0x81, 1, b"aggregate-tipper", b"UK Aggregate Tipper",
                   b"Bulk aggregate trailer", b"gwm02")
 MAN_TIPPER = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-tipper-body"], 0x90, 0, b"man-hooklift-tipper", b"MAN Hooklift Tipper Body",
