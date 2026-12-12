@@ -138,10 +138,11 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
         payloads[CRANE_CARD] = crane.thumbnail
     if scania:
         from scania_speed_display import set_live_speed
+        from scania_model_fit import fit_model
 
         if scania.runtime != "tt64-tractor" or not scania.thumbnail:
             raise ValueError("The Scania XT package requires a TT-64 tractor model and a dealer thumbnail.")
-        payloads[MACHINES[2][2]] = set_live_speed(check_glb(scania.model), enabled=True)
+        payloads[MACHINES[2][2]] = set_live_speed(fit_model(check_glb(scania.model)), enabled=True)
         payloads[SCANIA_CARD] = scania.thumbnail
     if carrier is not None:
         if rigged_man:
@@ -426,6 +427,10 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         from scania_shaft_binding_01410 import install as install_scania_shafts
 
         model = payloads[MACHINES[2][2]]
+        from scania_exhaust_01410 import install as install_scania_exhaust
+        from scania_plate_01410 import install as install_scania_plate
+        witness.update(install_scania_exhaust(base, thunk, patch, rel, match_numbered))
+        witness.update(install_scania_plate(base, thunk, patch, rel, literal, match_numbered))
         track = half_track(model)
         plate = model_plate(model)
         witness["scania-wheel-centres"] = install_scania_wheels(

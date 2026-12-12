@@ -12,6 +12,12 @@ STOCK_DRIVE = 0xB3C4260
 DRIVE_SOLVER = 0x7989E70
 DRIVE_CALLERS = ((0x7970DDD, "r13"), (0x7420DB7, "rdi"))
 AXLES = (2.10, -1.05, -2.40)
+# The game derives separate inner and outer angles from this centre lock,
+# the front track and the mean tandem position. Keep the native input ramp
+# and the TT-64's 10.88 degree limit above 12.5 m/s.
+LOCK_DEGREES = 42.
+FORWARD_MPS = 45 * .44704
+SPEED_REDUCTION = 1 - 34. * (1 - .68) / LOCK_DEGREES
 # Retain the game's 42/29/29 static load split on the shorter wheelbase.
 # Leaving the stock longitudinal centre at -0.92 puts only 21% on the
 # steering axle before any extra weight comes onto the fifth wheel.
@@ -59,7 +65,10 @@ def articulation_boxes():
         box(side*.8885, .34, .395, 1.195, -3.0, -1.80)
         box(side*.8885, .34, .395, 1.195, -1.80, -.40)
         box(side*.8885, .34, .558, .96, -.40, -.20)
-        box(side*1.03, .10, 1.075, 3.558, .63, .753)
+    # One shield and one narrow pipe on the same side of the cab.
+    # The stock pair obstructed the trailer even on the empty side.
+    box(-.910, .087, 1.160, 2.851, .710, .867)
+    box(-.912, .057, 2.851, 3.559, .681, .848)
     return b"".join(shapes)
 
 
@@ -86,14 +95,18 @@ def install(base, read, embed, thunk, patch, rel, match_numbered, *, wheel_half_
     refs = {"scania_axles": axle_table, "scania_tyres": tyre_table,
             "scania_chassis": embed(chassis), "stock_axles": STOCK_AXLES,
             "stock_tyres": STOCK_TYRES, "stock_chassis": STOCK_CHASSIS}
-    if (read(0xB265AB0,16) != pack("<4f", REFERENCE_HEIGHT,-.92,1.9,1)
+    steering = pack("<6f",1,34,1.9,1.9,.68,.82)
+    if (read(STOCK_DRIVE+0x180,24) != steering
+            or read(0xB265AA0,16)+read(0xB265A90,8) != steering
+            or read(0xB265AB0,16) != pack("<4f", REFERENCE_HEIGHT,-.92,1.9,1)
             or read(0xB265B20,16) != pack("<4f",14000,.57,.57,.57)
             or read(0xB3C4300,16) != pack("<4f",.42,.29,.29,0)):
         raise ValueError("The native TT-64 load or suspension profile changed.")
     boxes = b"".join(pack("<6fI", 0, (bottom+top)/2-REFERENCE_HEIGHT, (front+rear)/2,
                          width, (top-bottom)/2, (front-rear)/2, 0)
                      for width, bottom, top, rear, front in BODY_BOXES)
-    profile = pack("<8f", REFERENCE_HEIGHT, CENTRE_Z, 1.9, 1, 14000, *([TYRE_RADIUS]*3))
+    profile = pack("<14f", REFERENCE_HEIGHT, CENTRE_Z, 1.9, 1, 14000, *([TYRE_RADIUS]*3),
+                   1, LOCK_DEGREES, 1.9, 1.9, SPEED_REDUCTION, .82)
     force_refs = {**refs, "scania_tow": embed(pack("<f", plate_z)), "stock_tow": 0xB265B40,
                   "scania_boxes": embed(boxes), "stock_boxes": STOCK_BOXES,
                   "scania_profile": embed(profile)}
@@ -125,6 +138,30 @@ def install(base, read, embed, thunk, patch, rel, match_numbered, *, wheel_half_
         """),
     )
     result = {}
+    # Keep the gearbox and torque curve. The native speed comparison runs
+    # after the downhill allowance and any lower cruise target. Limit the
+    # horizontal vector there, leaving vertical travel and reverse untouched.
+    # RSI has already been reused, so read the solver's saved profile.
+    site = 0x7980679
+    original = bytes.fromhex("0f2ec17628")
+    entry = thunk(f"""
+        cmp byte ptr [rdi+0x3f9], 0
+        js compare_speed
+        mov rax, [rbp+0x1070]
+        mov rax, [rax+0x60]
+        lea r10, [rip+scania_axles]
+        cmp rax, r10
+        jne compare_speed
+        lea rax, [rip+road_limit]
+        minss xmm1, [rax]
+        minss xmm7, [rax]
+    compare_speed:
+        ucomiss xmm0, xmm1
+        jbe {base+0x79806a6:#x}
+        jmp {base+site+5:#x}
+    """, hook_inside=site, refs={"scania_axles": axle_table, "road_limit": embed(pack("<f", FORWARD_MPS))})
+    patch(site, original, rel(b"\xe9",site,entry))
+    result["scania-forward-limit"] = entry
     # Kind 18 normally takes a dedicated TT-64 branch, bypassing the generic
     # profile builders below. The active branch goes through 0x7970cf0, which
     # retains the caller's machine in R13. The fleet step calls directly.
@@ -169,6 +206,10 @@ def install(base, read, embed, thunk, patch, rel, match_numbered, *, wheel_half_
         movups [rcx+0x170], xmm4
         movups xmm4, [r10+16]
         movups [rcx+0x100], xmm4
+        movups xmm4, [r10+32]
+        movups [rcx+0x180], xmm4
+        mov r10, [r10+48]
+        mov [rcx+0x190], r10
         mov dword ptr [rcx+0x198], {int.from_bytes(pack("<f",plate_z),"little")}
         call {base+DRIVE_SOLVER:#x}
         add rsp, 0x248
@@ -194,6 +235,8 @@ def install(base, read, embed, thunk, patch, rel, match_numbered, *, wheel_half_
         original = bytes.fromhex(signature)
         select = match_numbered(record, 8, 0x10, b"runtime-spawn-", b"-scania-xt-6x4",
                                 "scan_digits", "stock")
+        steering_load = ("movups xmm5, [rax+32]\nmovsd xmm4, [rax+48]" if site == 0x746A946
+                         else "movups xmm4, [rax+32]\nmov rax, [rax+48]\nmov [rbp+0x1480], rax")
         code = f"""
             {setup}
             cmp byte ptr [{record}+0x616], 18
@@ -206,6 +249,7 @@ def install(base, read, embed, thunk, patch, rel, match_numbered, *, wheel_half_
             lea rax, [rip+scania_profile]
             movups {centre_reg}, [rax]
             movups {radii_reg}, [rax+16]
+            {steering_load}
             lea rax, [rip+scania_tow]
             jmp resume
         stock:
@@ -295,6 +339,8 @@ def install(base, read, embed, thunk, patch, rel, match_numbered, *, wheel_half_
         lea rax, [rip+scania_profile]
         movups xmm5, [rax]
         movups xmm12, [rax+16]
+        movups xmm4, [rax+32]
+        movsd xmm2, [rax+48]
         lea rax, [rip+scania_tow]
         jmp resume
     stock:

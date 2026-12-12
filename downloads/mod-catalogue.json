@@ -1143,11 +1143,17 @@
       "category": "Vehicles",
       "file": "johndeere50g.gwsvehicle",
       "tag": "launcher-preview-35",
-      "sha256": "8a1ffa88d19ee844826ab3590b13f0b7ec426a63a689329b8e8764e7eba6b3fe",
-      "content": "8a1ffa88d19ee844826ab3590b13f0b7ec426a63a689329b8e8764e7eba6b3fe",
+      "sha256": "8c16aee74a6822a9639f978b67d62b078abfe0b8804356cf5b3bd0bcdea5c1aa",
+      "content": "8c16aee74a6822a9639f978b67d62b078abfe0b8804356cf5b3bd0bcdea5c1aa",
       "requires": [],
-      "version": "0.2.0",
+      "version": "0.2.1",
       "history": [
+        {
+          "date": "2026-12-12",
+          "commit": "430f171",
+          "subject": "Smooth the 50G engine blend and soften hydraulics and rubber tracks",
+          "version": "0.2.1"
+        },
         {
           "date": "2026-12-12",
           "commit": "dc785f9",
@@ -1161,7 +1167,7 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "John Deere 50G with its own Machine Dealer entry, independent slew and six custom engine, hydraulic and travel sounds. Install Launcher Preview 33 or later for audio."
+      "notes": "John Deere 50G with its own dealer entry, independent slew and six custom sounds. Version 0.2.1 smooths the transition between idle and load and softens hydraulic and track noise. Requires Launcher Preview 33 or later."
     }
   ]
 }

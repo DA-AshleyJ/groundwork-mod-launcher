@@ -57,6 +57,18 @@ assert stock == solids(b"runtime-spawn-x-scania-xt-6x4")
 assert min(b[2]-b[9] for b in stock) < -5.10
 assert abs(min(b[2]-b[9] for b in fitted)+3.2) < .001
 assert abs(max(b[1]+b[8] for b in fitted)-3.853) < .001
+
+
+# Above the fifth wheel there is a single stack behind the cab.
+def contains(point):
+    return any(all(abs(point[i]-box[i]) <= box[7+i] for i in range(3)) for box in fitted)
+
+
+for p in ((-.914, 3.522, .730), (-.910, 2.750, .748)):
+    assert contains(p)
+    assert not contains((-p[0], *p[1:]))
+assert not contains((1.030, 2.100, .650))
+
 # With a straight hitch the landing frame ends at -4.628 in tractor space.
 assert all(b[2]-b[9] > -7.278+2.65 for b in fitted)
 assert all(b[1]+b[8] < 1.34 for b in fitted if b[2]-b[9] < -1.55)
