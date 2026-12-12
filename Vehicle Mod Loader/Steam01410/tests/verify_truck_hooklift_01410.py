@@ -8,7 +8,7 @@ from verify_dealer_01410 import BASE, RAX, RBP, RDX, frame, run, world
 from verify_man_pto_01410 import R13, XMM9, actor, body, captured_states, imports, rawbits, state, world_writes
 
 
-def choose_hooklift(mounted, request=ENGAGE_TRUCK_HOOKLIFT, tip=0.0, *, linked=None, speed=0.):
+def choose_hooklift(mounted, request=ENGAGE_TRUCK_HOOKLIFT, tip=0.0, *, linked=None, speed=0., powered_target=None):
     def window(cpu):
         cpu.mem_write(cpu.reg_read(RDX), pack("<I", 42))
         cpu.reg_write(RAX, 1)
@@ -31,6 +31,10 @@ def choose_hooklift(mounted, request=ENGAGE_TRUCK_HOOKLIFT, tip=0.0, *, linked=N
             (state + HOOK_OWNER,pack("<Q",3)), (state+HOOK_PHASE,pack("<f",1.)),
             (state + HOOK_LINK,pack("<Q",body)), (body+0x232,bytes((4,))),
             (body+0x1e4,pack("<f",1.))]
+    if powered_target is not None:
+        writes += captured_states(True,neutral=True) + [
+            (state+MAN_POWER,bytes((1,powered_target,1,1))),
+            (state+HOOK_OWNER,pack("<Q",3)),(state+HOOK_LINK,pack("<Q",body))]
     calls = {}
     for index, (name, callback) in enumerate(callbacks.items()):
         address = frame + 0x1000 + 16 * index
@@ -41,6 +45,8 @@ def choose_hooklift(mounted, request=ENGAGE_TRUCK_HOOKLIFT, tip=0.0, *, linked=N
         assert cpu.mem_read(state+MAN_POWER,3)==bytes((1,TARGET_HOOKLIFT,1))
         assert cpu.mem_read(state+0x10,1)==bytes((6,))
         return bytes(cpu.mem_read(state,0x188))
+    if powered_target is not None:
+        return bytes(cpu.mem_read(state,0x188))
     if not request:
         assert cpu.mem_read(state + 0x10, 2) == bytes((5, 0))
         assert cpu.mem_read(actor + 0x5e4, 4) == bytes(4)
@@ -49,6 +55,12 @@ def choose_hooklift(mounted, request=ENGAGE_TRUCK_HOOKLIFT, tip=0.0, *, linked=N
     return bytes(cpu.mem_read(state, 0x120))
 
 
+for target,action,destination in ((0,13,2),(2,12,0)):
+    offered=choose_hooklift(True,request=0,powered_target=target)
+    assert offered[0x10:0x12]==bytes((6,action)),offered[0x10:0x12]
+    chosen=choose_hooklift(True,request=action,powered_target=target)
+    assert chosen[MAN_POWER:MAN_POWER+3]==bytes((1,destination,0)),chosen[MAN_POWER:MAN_POWER+4]
+print("Tipper and hooklift swap on the radial with a neutral reset.")
 choose_hooklift(False, request=0, tip=.0625)
 choose_hooklift(False, request=5, tip=.0625)
 for mounted in (False, True):
@@ -108,3 +120,11 @@ for linked,owned,expected in ((True,True,2),(False,True,5),(True,False,5)):
     if expected==2:
         assert cpu.mem_read(state+0x188,13)==pack("<QfB",body,.995,5)
 print("Native solver sees a seated frame during the lift only on the linked body.")
+
+# Stock vehicles retain their own cargo solver and HUD, even on a shared chassis.
+from unicorn.x86_const import UC_X86_REG_RCX as RCX
+for name,kind in ((b"runtime-spawn-0-man8",23),(b"runtime-spawn-1-man8",9),(b"stock",9)):
+    writes=world_writes(actor_id=name)+[(state+0x1c4,pack("<f",3.)),(actor+0x5e8,pack("<f",3.))]
+    cpu,_=run(0x728512a,[BASE+0x7285131],{RDX:actor+0x620,RCX:actor+0x620},writes,limit=250)
+    assert cpu.reg_read(RCX)==kind and cpu.mem_read(actor+0x616,1)==bytes((9,))
+print("Only the MAN skips rigid cargo collection.")

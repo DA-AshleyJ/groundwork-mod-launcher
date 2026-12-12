@@ -18,7 +18,7 @@ def link(p,o,a): word(p,o,addressof(a))
 
 class Scene:
     def __init__(self, name=b'runtime-man-hooklift-flatbed-12'):
-        self.w=create_string_buffer(0x3200); self.st=create_string_buffer(0x198)
+        self.w=create_string_buffer(0x3200); self.st=create_string_buffer(0x1c8)
         self.a=create_string_buffer(0x620); self.b=create_string_buffer(0x470)
         self.a_id=create_string_buffer(b'runtime-spawn-0-man8'); self.tip_id=create_string_buffer(name)
         link(self.w,0x2e50,self.a); word(self.w,0x2e58,1); link(self.w,0x29f8,self.b); word(self.w,0x2a00,1)
@@ -204,3 +204,79 @@ for name in (*cargo_ids,b'runtime-low-loader-1'):
     word(f.b,0x88,0)
     assert not begin(addressof(f.w),addressof(table),addressof(saved))
 print("Primary and secondary machine restraints track all deck variants. Owner cannot restrain itself.")
+
+# Native parcels belong to the tub, never the invisible stock K440 bed.
+tub=api.ManTubStep
+tub.argtypes=[c_void_p,c_void_p,c_void_p,c_float]
+tub.restype=None
+f=Scene(b'runtime-man-hooklift-tipper-0')
+cache=create_string_buffer(0x1c8)
+word(f.b,0,1)
+f.b[0x232]=bytes((2,))
+flt(f.b,0x18c,.3984)
+flt(f.b,0x190,-9.8193)
+coords=create_string_buffer(36)
+speed=create_string_buffer(36)
+volumes=create_string_buffer(12)
+radii=create_string_buffer(12)
+phases=create_string_buffer(3)
+for at,obj in ((8,coords),(0x20,speed),(0x50,volumes),(0x68,radii),(0x1d0,phases)):
+    link(f.w,0x1e20+at,obj)
+    word(f.w,0x1e28+at,3)
+for i in range(3):
+    pack_into('<3f',coords,12*i,0.,2.,-1.5)
+    flt(volumes,i*4,.1)
+    flt(radii,i*4,.2)
+flt(coords,12,-2.)
+phases[2]=bytes((1,))
+unchanged=bytes(coords[12:])
+def tub_step(tilt):
+    f.tick+=1
+    word(f.w,0x3168,f.tick)
+    flt(f.a,0x5e4,tilt)
+    tub(addressof(f.w),addressof(cache),addressof(table),.05)
+    assert bytes(coords[12:])==unchanged
+    return rf(f.a,0x5e8)
+assert abs(tub_step(0)-.1)<1e-5
+for i in range(1,51):
+    flt(f.b,0x188,i*.1)
+    assert abs(tub_step(0)-.1)<1e-5
+assert abs(rf(coords,0)-5)<.001
+for i in range(1,51):
+    flt(f.b,0x1e4,i/50)
+    f.b[0x232]=bytes((3,))
+    assert abs(tub_step(0)-.1)<1e-5, i
+for i in reversed(range(50)):
+    flt(f.b,0x1e4,i/50)
+    f.b[0x232]=bytes((5,))
+    assert abs(tub_step(0)-.1)<1e-5
+f.b[0x232]=bytes((2,))
+for i in range(61): reading=tub_step(min(1,i/40))
+assert reading==0 and rf(speed,4)<0 and rf(speed,8)<0
+assert abs(rf(volumes,0)-.1)<1e-6
+print("Tub carries its own native parcel through transport, set-down, lift and discharge. Unrelated and bucket cargo stayed untouched.")
+
+# Exercise the production drawing callback with the same mounted body.
+visual=CDLL(str(dll.with_name("man_tipper_visual.dll")))
+draw=visual.ManTipperDraw
+draw.argtypes=[c_void_p]*6
+scene=Scene(b"runtime-man-hooklift-tipper-0")
+word(scene.b,0,1)
+scene.b[0x232]=bytes((2,))
+def surface(slot,fill,tip):
+    name=create_string_buffer(b"Lowboy_Trailer_ArmAnim%d"%slot)
+    shape=create_string_buffer(28)
+    flt(scene.a,0x5e8,fill)
+    flt(scene.a,0x5e4,tip)
+    if draw(addressof(scene.b),addressof(name),len(name.value),addressof(scene.w),addressof(shape),None):
+        return unpack_from("<7f",shape)
+assert surface(21,0.,0.) is None
+for level in (.1,4.45,11.):
+    for tilt in (0.,.25,.75,1.):
+        tub_pose=surface(11,level,tilt)
+        mask=surface(21,level,tilt)
+        assert tub_pose[:4]==mask[:4]
+        h=.34+.09*level
+        assert abs(mask[5]-tub_pose[5]-h*(1-2*tub_pose[0]**2))<.0001
+        assert abs(mask[6]-tub_pose[6]-h*2*tub_pose[0]*tub_pose[3])<.0001
+print("Soil surface follows the tub hinge, volume and pitch, hidden when empty.")

@@ -77,7 +77,7 @@ __declspec(dllexport) int ManTipperDraw(const unsigned char *body,const char *no
     const unsigned last=root_node ? 0 : (unsigned char)node[length-1]-'0';
     if (first>2 || last>9) return 0;
     const unsigned role=10*first+last;
-    if (role<10 || role>20) return 0;
+    if (role<10 || role>21) return 0;
     const uint64_t owner=read64(body+8),count=read64(world+GW_WORLD_FLEET_COUNT);
     const unsigned char *fleet=(const void *)(uintptr_t)read64(world+GW_WORLD_FLEET);
     if (!fleet || count>512 || owner>=count) return 0;
@@ -104,15 +104,24 @@ __declspec(dllexport) int ManTipperDraw(const unsigned char *body,const char *no
     angle(pitch,&s,&c);
     out->xyz[0]=0;
     out->q[1]=out->q[2]=0;
-    if (role<=12) {
+    if (role<=12 || role==21) {
         float local_y=role==10 ? 0 : hinge_y,local_z=role==10 ? 0 : hinge_z;
+        if (role==21) {
+            float volume;
+            memcpy(&volume,truck+0x5e8,sizeof volume);
+            if (!(volume>.01f && volume<=11.52f)) return 0;
+            const float height=.34f+.090f*volume;
+            local_y+=c*height;
+            local_z-=s*height;
+        }
         if (role==12) {
             local_y+=c*1.42f-s*.075f;
             local_z-=s*1.42f+c*.075f;
         }
         out->xyz[1]=axle_y+local_y;
         out->xyz[2]=axle_z+local_z;
-        angle(-pitch*.5f,&out->q[0],&out->q[3]);
+        /* The top-hinged tailgate hangs upright as the tub tips. */
+        angle(role==12 ? 0 : -pitch*.5f,&out->q[0],&out->q[3]);
         if (lift) move_with_skid(out,transfer,lift);
         return 1;
     }

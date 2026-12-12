@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from struct import pack, pack_into, iter_unpack
+from struct import pack, pack_into, iter_unpack, unpack_from
 from zipfile import ZipFile
 
 from keystone import KS_ARCH_X86, KS_MODE_64, Ks
@@ -78,7 +78,8 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
         validate_hook_motion(hook_track)
         exchange, = [symbol.address for symbol in dll.DIRECTORY_ENTRY_EXPORT.symbols
                      if symbol.name == b"ManHookBodyTick"]
-        if equipment.Misc_VirtualSize < STATE_OFFSET+0x198:
+        tub, = [s.address for s in dll.DIRECTORY_ENTRY_EXPORT.symbols if s.name == b"ManTubStep"]
+        if equipment.Misc_VirtualSize < STATE_OFFSET+0x1c8:
             raise ValueError("Missing MAN body exchange state")
         content.extend(bytes(-len(content) % 16))
         symbols[0x33333333] = origin + len(content)
@@ -165,8 +166,47 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
     content.extend(bytes(-len(content) % 4))
     unwind = origin + len(content)
     content.extend(bytes.fromhex("0107020007011100"))
-    directory = append_unwind_table(pe, dll, content, origin,
-                                    [(wrapper, wrapper + len(code), unwind)])
+    entries = [(wrapper, wrapper + len(code), unwind)]
+    if hook_track is not None:
+        # Publish the volume after the native and optional UK soil solvers.
+        # Earlier writes are reset by the stock bucket and bed totals.
+        from uk_solver_01410 import BED_SITE, NATIVE_SOLVER, SOLVER_PREFIX, SOLVER_SUFFIX
+        downstream = BED_SITE + 5 + unpack_from("<i",pe.get_data(BED_SITE+1,4))[0]
+        signature = SOLVER_PREFIX + relative_call(BED_SITE,downstream) + SOLVER_SUFFIX[:1]  # PTO owns the next branch
+        if pe.get_data(BED_SITE-len(SOLVER_PREFIX),len(signature)) != signature:
+            raise ValueError("Unexpected native cargo dispatch")
+        if downstream != NATIVE_SOLVER:
+            section = pe.get_section_by_rva(downstream)
+            if section is None or section.Name.rstrip(bytes(1)) != b".ukcargo":
+                raise ValueError("Unknown cargo solver")
+        post = origin + len(content)
+        final = bytearray(asm.asm(f"""
+            sub rsp,0x68
+            mov [rsp+0x20],rdx
+            movss [rsp+0x28],xmm2
+            call {downstream}
+            mov [rsp+0x30],rax
+            movups [rsp+0x40],xmm0
+            mov rcx,[rsp+0x20]
+            lea rdx,[rip+0x66666666]
+            lea r8,[rip+0x77777777]
+            movss xmm3,[rsp+0x28]
+            call {origin+tub}
+            mov rax,[rsp+0x30]
+            movups xmm0,[rsp+0x40]
+            add rsp,0x68
+            ret
+        """,post)[0])
+        for marker, dest in ((0x66666666,state),(0x77777777,symbols[0x33333333])):
+            offset = final.index(pack("<I",marker))
+            pack_into("<i",final,offset,dest-(post+offset+4))
+        content.extend(final)
+        content.extend(bytes(-len(content)%4))
+        entries.append((post,post+len(final),origin+len(content)))
+        content.extend(bytes.fromhex("0104010004c20000"))
+        offset = pe.get_offset_from_rva(BED_SITE)
+        image[offset:offset+5] = relative_call(BED_SITE,post)
+    directory = append_unwind_table(pe, dll, content, origin, entries)
     pack_into("<II", image, *directory)
     for site, _, _ in NESTED_SITES:
         offset = pe.get_offset_from_rva(site)

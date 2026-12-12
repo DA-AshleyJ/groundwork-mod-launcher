@@ -24,7 +24,7 @@ MAN_FOCUS = 0x83
 MAN_AXIS = 0x84
 MAN_PANEL = 0x88
 MAN_SWITCH_KEY = 0x89
-STATE_SIZE = 0xB8
+STATE_SIZE = 0x1C8  # Includes the hooklift's physical tub history.
 WORLD_FRAME = 0x7D88
 SIMULATION_FRAME = 0x3168
 MAN_TIP_INPUT = 0x74698F5
@@ -535,6 +535,8 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         man_select_truck:
             cmp qword ptr [r11+{MAN_BODY}],0
             je man_offer
+            cmp dword ptr [r11+{HOOK_PHASE}],0
+            jne man_offer
             mov al,{TARGET_TRUCK}
         man_switch_target:
             cmp byte ptr [r11+{MAN_POWER}],1
@@ -558,6 +560,22 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
             je man_chosen
             mov byte ptr [r11+{OFFER_STEERING}],{SELECT_TRUCK_PTO}
         man_chosen:
+            cmp qword ptr [r11+{MAN_DRAG}],0
+            jne man_keep_circuit
+            cmp qword ptr [r11+{MAN_BODY}],0
+            je man_keep_circuit
+            cmp dword ptr [r11+{HOOK_PHASE}],0
+            jne man_keep_circuit
+            cmp byte ptr [r11+{MAN_TARGET}],{TARGET_HOOKLIFT}
+            jne man_tip_circuit
+            mov byte ptr [r11+{OFFER_STEERING}],{SELECT_TRUCK_PTO}
+            jmp man_keep_circuit
+        man_tip_circuit:
+            mov rax,[r11+{MAN_ACTOR}]
+            cmp dword ptr [rax+0x5e4],0x3a83126f
+            ja man_keep_circuit
+            mov byte ptr [r11+{OFFER_STEERING}],{ENGAGE_TRUCK_HOOKLIFT}
+        man_keep_circuit:
         """
         # Drawbar travel is stored from stowed to grounded. The panel reads
         # travel in the same raising direction as the truck tipper.
@@ -772,7 +790,9 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         hook_request = f"""
             cmp byte ptr [r11+{REQUEST_ACTION}],{ENGAGE_TRUCK_HOOKLIFT}
             jne check_tip_request
-            cmp byte ptr [r11+{MAN_POWER}],0
+            cmp byte ptr [r11+{MAN_POWER}],1
+            jne start_hook_pto
+            cmp byte ptr [r11+{MAN_TARGET}],{TARGET_TRUCK}
             jne man_offer
         start_hook_pto:
             mov rax,qword ptr [r11+{MAN_ACTOR}]

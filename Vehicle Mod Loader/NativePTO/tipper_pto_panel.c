@@ -97,16 +97,16 @@ static int control_rows(const PtoReading *reading, struct ControlRow rows[10]) {
     const BOOL trailer = reading->control_target == PTO_TRAILER;
     int count = 0;
     if (reading->tipper_pto || reading->drawbar_pto) {
-        rows[count++] = (struct ControlRow){L"I / stick right",
+        rows[count++] = (struct ControlRow){native_load,
             reading->drawbar_pto ? L"Load the flatbed" : L"Raise the tipper"};
-        rows[count++] = (struct ControlRow){L"K / stick left",
+        rows[count++] = (struct ControlRow){native_lower,
             reading->drawbar_pto ? L"Lower the flatbed" : L"Lower the tipper"};
         rows[count++] = (struct ControlRow){L"Equipment", L"Stop PTO to return to driving"};
         return count;
     }
     if (trailer) {
-        rows[count++] = (struct ControlRow){L"I / stick right", L"Load flatbed"};
-        rows[count++] = (struct ControlRow){L"K / stick left", L"Lower arm or flatbed"};
+        rows[count++] = (struct ControlRow){native_load, L"Load flatbed"};
+        rows[count++] = (struct ControlRow){native_lower, L"Lower arm or flatbed"};
         if (actions & PTO_BODY_CONNECT)
             rows[count++] = (struct ControlRow){radial ? L"F6 / Equipment" : L"F6", L"Connect / release flatbed"};
         if (actions & PTO_TRAILER_STEERING)
@@ -125,8 +125,8 @@ static int control_rows(const PtoReading *reading, struct ControlRow rows[10]) {
             rows[count++] = (struct ControlRow){
                 reading->native_hook_controls ? native_release : hooklift_connect_key, hooklift_release_label};
         if (actions & PTO_BODY_TIP)
-            rows[count++] = (struct ControlRow){L"Equipment", L"Select Bulk Tipper"};
-        if (actions & PTO_BODY_TAILGATE)
+            rows[count++] = (struct ControlRow){L"Equipment", L"Select TIPPER PTO"};
+        if (!reading->native_hook_controls && (actions & PTO_BODY_TAILGATE))
             rows[count++] = (struct ControlRow){hooklift_tailgate_key, L"Toggle tailgate"};
         if (actions & PTO_DRAWBAR_HITCH)
             rows[count++] = (struct ControlRow){

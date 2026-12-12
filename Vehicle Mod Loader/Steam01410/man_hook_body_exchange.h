@@ -204,6 +204,10 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
                 memcpy(body+0x1c8,&stationary,sizeof stationary);
                 memcpy(body+0x1d4,&stationary,sizeof stationary);
             }
+            if (is_tipper(body) && scalar(state+0x1c4)>0) {
+                put_float(truck+0x5e8,0.f);
+                put_float(state+0x1c4,0.f);
+            }
             put_u64(body,0);
             put_u64(body+8,0);
             put_float(body+GW_TRAILER_BED_PHASE,0.f);

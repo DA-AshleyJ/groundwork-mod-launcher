@@ -173,7 +173,7 @@ print("A lowered attached drawbar prevents driving with PTO off until the deck s
 menu=identifier
 menu_data=bytearray(0x24)
 menu_data[0x14]=1
-for action,text in ((SELECT_DRAWBAR_PTO,b"CONTROL DRAWBAR"),(SELECT_TRUCK_PTO,b"CONTROL TRUCK")):
+for action,text in ((SELECT_DRAWBAR_PTO,b"CONTROL DRAWBAR"),(SELECT_TRUCK_PTO,b"TIPPER PTO")):
     values=[(frame+0x2b30,pack("<Q",world)),(world+0x3178,pack("<Q",2)),
             (world+0x2e58,pack("<Q",3)),(state,offer_bytes(world,2,6,action)),(menu,menu_data)]
     for site,reg,resume in ((0x4925ED1,R8,0x4925ED8),(0x492AF43,R13,0x492AF48)):

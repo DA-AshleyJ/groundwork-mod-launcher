@@ -76,4 +76,5 @@ def rigged_body_model(source):
         node["translation"]=[x,y+_FRAME_SHIFT,z]
         fixed["scenes"][0]["nodes"].append(len(fixed["nodes"]))
         fixed["nodes"].append(node)
-    return write_model(fixed,binary)
+    from PTO.add_tipper_soil import soil_model
+    return soil_model(write_model(fixed,binary),man=True)[0]

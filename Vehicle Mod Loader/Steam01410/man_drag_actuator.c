@@ -243,8 +243,15 @@ __declspec(dllexport) Byte *ManDragStep(Byte *world, Byte *state, const TrackRow
             if (first && count<=512 && index<count*GW_TRAILER_STRIDE && index%GW_TRAILER_STRIDE==0
                     && qword(saved)==1 && qword(saved+8)+1==qword(state+HOOK_OWNER)
                     && is_hook_body(saved) && saved[0x232]==2) {
-                saved[0x232]=state[0x194];
-                put_float(saved+GW_TRAILER_BED_PHASE,scalar(state+0x190));
+                /* The stock K/deck binding must not start a second lift
+                 * when lowering the seated tipper with the same key. */
+                if (scalar(state+HOOK_PHASE)==0 && qword(state+HOOK_OWNER)==qword(saved+8)+1) {
+                    saved[0x232]=2;
+                    put_float(saved+GW_TRAILER_BED_PHASE,0);
+                } else {
+                    saved[0x232]=state[0x194];
+                    put_float(saved+GW_TRAILER_BED_PHASE,scalar(state+0x190));
+                }
             }
         }
     }
@@ -338,3 +345,5 @@ __declspec(dllexport) Byte *ManCargoBegin(Byte *world,const TrackRow *tracks,Byt
     }
     return 0;
 }
+
+#include "man_tub.h"

@@ -228,6 +228,30 @@ def install_native_hitch_action(machine, jump, state, compare, *, allow_legacy):
         add rsp,0x40
         jmp {BASE+NATIVE_HITCH_ACTION+5}
     stock:
+        # A mounted body may only be released via the grounded hook action.
+        # A validated drawbar offer above retains the normal hitch binding.
+        cmp qword ptr [r11+0x178],0
+        je stock_hitch
+        mov rax,[rbp+0xd20]
+        test rax,rax
+        jz stock_hitch
+        cmp rdx,[rax+0x3178]
+        jne stock_hitch
+        cmp rdx,[rax+0x2e58]
+        jae stock_hitch
+        mov r10,[rax+0x2e50]
+        test r10,r10
+        jz stock_hitch
+        imul rax,rdx,0x620
+        add r10,rax
+        cmp r10,[r11+0x60]
+        jne stock_hitch
+        cmp byte ptr [r10+0x616],9
+        jne stock_hitch
+        xor eax,eax
+        add rsp,0x40
+        jmp {BASE+NATIVE_HITCH_ACTION+5}
+    stock_hitch:
         call {BASE+HITCH_FUNCTION}
         add rsp,0x40
         jmp {BASE+NATIVE_HITCH_ACTION+5}

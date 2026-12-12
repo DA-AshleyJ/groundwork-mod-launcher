@@ -45,7 +45,7 @@ def padded(data, pad=b"\0"):
     return data+pad*((-len(data))%4)
 
 
-def soil_model(glb):
+def soil_model(glb, *, man=False):
     magic,version,total = unpack_from("<4sII",glb)
     json_size,json_kind = unpack_from("<I4s",glb,12)
     bin_offset = 20+json_size
@@ -86,6 +86,9 @@ def soil_model(glb):
             z=-3.24+8.63*f+.017*math.sin(u*27)
             top=(math.sin(math.pi*u)*math.sin(math.pi*f))**.55
             y=.007+top*(.026+.018*math.sin(f*29+u*17)*math.sin(u*31-f*17))
+            if man:
+                x *= 1.02
+                z = .085 + 4.78*f + .012*math.sin(u*27)
             vertices.append((x,y,z))
     indices=[]
     for j in range(rows):
@@ -109,7 +112,7 @@ def soil_model(glb):
     model["meshes"].append({"name":"Aggregate soil surface","primitives":[{
         "attributes":{"POSITION":positions,"NORMAL":normals,"TEXCOORD_0":tex},
         "indices":faces,"material":len(model["materials"])-1}]})
-    model["nodes"].append({"name":NODE,"mesh":len(model["meshes"])-1,"translation":[0,HIDDEN_Y,0]})
+    model["nodes"].append({"name":"Lowboy_Trailer_ArmAnim21" if man else NODE,"mesh":len(model["meshes"])-1,"translation":[0,-1000. if man else HIDDEN_Y,0]})
     model["scenes"][model.get("scene",0)]["nodes"].append(len(model["nodes"])-1)
     model["buffers"][0]["byteLength"]=len(binary)
     encoded=padded(json.dumps(model,separators=(",",":")).encode(),b" ")

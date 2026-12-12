@@ -15,6 +15,31 @@ POSE_BYTES = "498b12483b95e0010000"
 
 def install_truck_hooklift(read, append, machine, jump, *, state, track):
     validate_hook_motion(track)
+    # Only omit this runtime ID from the stock rigid dump-bed iterator.
+    # RDX points one machine past the candidate. Leave the actual kind alone.
+    from man_drawbar_01410 import MAN_ID, compare_bytes
+    site = 0x728512A
+    receptor = machine(f"""
+        push r11
+        movzx ecx,byte ptr [rdx-10]
+        cmp ecx,9
+        jne done
+        cmp qword ptr [rdx-0x620],0
+        jl done
+        cmp qword ptr [rdx-0x610],{len(MAN_ID)}
+        jne done
+        mov r11,[rdx-0x618]
+        test r11,r11
+        jz done
+        {compare_bytes("r11",MAN_ID,"done")}
+        mov ecx,23
+    done:
+        pop r11
+        cmp ecx,22
+        jmp {BASE+site+7}
+    """, {}, site, extra_stack=(2,8))
+    jump(site,"0fb649f683f916",receptor)
+
     samples = append(track, 16)
     first, second = unpack_from("<QQ", MATERIAL)
     spawn = machine(f"""
