@@ -88,12 +88,18 @@ static const unsigned char *find_tipper(const unsigned char *world) {
     const unsigned prefix_size=sizeof prefix-1;
     const unsigned char *trailers=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_TRAILERS);
     uint64_t count=read64(world+GW_WORLD_TRAILER_COUNT);
-    if (!trailers || count>16) return 0;
+    /* The world list includes every MAN body and ordinary trailer too.
+       Use the same bound as the Steam mixed-fleet trailer routines. */
+    if (!trailers || count>512) return 0;
     const uint64_t active=read64(world+GW_WORLD_ACTIVE_MACHINE);
     const int driving=!world[GW_WORLD_ON_FOOT] && active<read64(world+GW_WORLD_FLEET_COUNT);
-    const unsigned char *first=0;
+    const unsigned char *machines=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_FLEET);
+    const unsigned char *loader=driving && machines && active<512 ? machines+active*0x620 : 0;
+    const unsigned char *nearest=0;
+    float best=0;
     for (uint64_t i=0;i<count;i++) {
         const unsigned char *record=trailers+i*GW_TRAILER_STRIDE;
+        if (record[0x230]!=1) continue;
         const uint64_t size=read64(record+0x50);
         if (size<=prefix_size || size>prefix_size+20) continue;
         const char *id=(const char *)(uintptr_t)read64(record+0x48);
@@ -104,9 +110,21 @@ static const unsigned char *find_tipper(const unsigned char *world) {
         while (j<size && id[j]>='0' && id[j]<='9') ++j;
         if (j!=size) continue;
         if (driving && read64(record)==1 && read64(record+8)==active) return record;
-        if (!first) first=record;
+        /* While operating an excavator there is no hitch on the active
+           machine. Prefer the nearby UK bed over an older parked one. */
+        float distance=0;
+        if (loader) {
+            Vec origin,target;
+            memcpy(&origin,loader+0x594,sizeof origin);
+            memcpy(&target,record+0x188,sizeof target);
+            distance=length_squared(sub(origin,target));
+        }
+        if (!nearest || distance<best) {
+            best=distance;
+            nearest=record;
+        }
     }
-    return first;
+    return nearest;
 }
 static int in_bed(Vec local_point,float radius) {
     return local_point.x>=TipperRig.cargo_left-radius*.25f && local_point.x<=TipperRig.cargo_right+radius*.25f
@@ -263,7 +281,13 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
             || p.y>TipperRig.cargo_top+radius) {
             p=bed_local(position,pose,tilt);
             const float surface=floor+(previously_sampled?clampf(bed->layer[cell(p)],0,MAX_LAYER_DEPTH):0);
-            if (phase<.94f || !in_bed(p,radius) || p.y<floor-swept || p.y>surface+.12f)
+            /* A fresh pour enters the open tub above its current surface.
+               Catch free, descending parcels once their centres clear the rim.
+               Keep the floor sweep for low frame rates and existing cargo. */
+            const int incoming=velocity[i].y<-.025f && p.y<=TipperRig.cargo_top
+                && p.x>=TipperRig.cargo_left && p.x<=TipperRig.cargo_right
+                && p.z>=TipperRig.cargo_rear && p.z<=TipperRig.cargo_front;
+            if (phase<.94f || !in_bed(p,radius) || p.y<floor-swept || (!incoming && p.y>surface+.12f))
                 continue;
         }
         if (discharge) {
