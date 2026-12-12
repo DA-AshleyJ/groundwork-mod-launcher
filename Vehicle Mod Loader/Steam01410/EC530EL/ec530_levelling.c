@@ -54,16 +54,16 @@ static float clamp(float x,float lo,float hi) {
     return fmaxf(lo,fminf(x,hi));
 }
 
-static const unsigned char *selected_machine(const unsigned char *ctx,const char *model_suffix) {
+static const unsigned char *selected_kind(const unsigned char *ctx,const char *model_suffix,unsigned kind) {
     if (!ctx || U8(ctx,0x100c)) return NULL;
     uint64_t index=U64(ctx,0x3178), count=U64(ctx,0x2e58);
     const unsigned char *fleet=(const unsigned char *)U64(ctx,0x2e50);
     if (!fleet || index>=count) return NULL;
     const unsigned char *m=fleet+index*0x620;
     const char *id=(const char *)U64(m,8);
-    const size_t prefix_length=sizeof(spawn_prefix)-1, suffix_length=sizeof(ec530_suffix)-1;
+    const size_t prefix_length=sizeof(spawn_prefix)-1, suffix_length=strlen(model_suffix);
     uint64_t length=U64(m,0x10);
-    if (!id || U8(m,0x616)!=25 || length<=prefix_length+suffix_length || length>prefix_length+suffix_length+20)
+    if (!id || U8(m,0x616)!=kind || length<=prefix_length+suffix_length || length>prefix_length+suffix_length+20)
         return NULL;
     uint64_t suffix_start=length-suffix_length;
     if (memcmp(id,spawn_prefix,prefix_length) || memcmp(id+suffix_start,model_suffix,suffix_length))
@@ -71,6 +71,22 @@ static const unsigned char *selected_machine(const unsigned char *ctx,const char
     for (size_t pos=prefix_length; pos<suffix_start; ++pos)
         if (id[pos]<'0' || id[pos]>'9') return NULL;
     return m;
+}
+
+static const unsigned char *selected_machine(const unsigned char *ctx,const char *suffix) {
+    return selected_kind(ctx,suffix,25);
+}
+
+static void truck_tick(const unsigned char *ctx,float dt) {
+    const unsigned char *m=selected_kind(ctx,"-scania-xt-6x4",18);
+    scania_audio_update(m!=NULL,m && U8(ctx,0x31b3)==2,m?F32(m,0x594):0,m?F32(m,0x59c):0,dt);
+}
+
+__declspec(dllexport) const void *scania_input(const unsigned char *ctx,const unsigned char *input,
+        struct Control *s,unsigned char *scratch,unsigned test,float dt) {
+    (void)s; (void)scratch;
+    if(!test) truck_tick(ctx,dt);
+    return input;
 }
 
 /* Steam 0.1.4.10 EX-76 joint remap (renderer 0x784bf80, 0x7853fd0).
@@ -589,11 +605,13 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
 
 __declspec(dllexport) const void *ec530_input(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt) {
+    if(!test) truck_tick(ctx,dt);
     return assisted_input(ctx,input,s,scratch,test,dt,&released_rig,ec530_suffix,530);
 }
 
 __declspec(dllexport) const void *ec530_input_with_rig(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig) {
+    if(!test) truck_tick(ctx,dt);
     return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
                           ec530_suffix,530);
 }
@@ -603,6 +621,7 @@ __declspec(dllexport) const void *ec530_input_with_rig(const unsigned char *ctx,
 __declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig,
         const struct CameraConfig *cameras) {
+    if(!test) truck_tick(ctx,dt);
     const unsigned char *ec950=selected_machine(ctx,ec950_suffix);
     if (ec950 && !(test&TEST_ENABLED)) ec950_camera_sample(ctx,ec950,&cameras->ec950_rear);
     if (ec950) {

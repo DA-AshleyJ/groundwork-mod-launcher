@@ -96,6 +96,38 @@ def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=
         return append(payload,16)
     row=calibrated(CALIBRATION) if drawbar else None
     uk_row=calibrated(UK_CALIBRATION) if uk_tipper else None
+    if uk_tipper:
+        # The suspension also sweeps tyres against a hard-coded stock
+        # loading platform independently of the driveable height query.
+        # A UK aggregate body has no ramps for vehicles to drive onto.
+        # Limit the miss to the two wheel-sweep callers. Leave cargo,
+        # equipment and the actual bed solids available to their callers.
+        site=0x7910B93
+        signature="440fb6923002000031c0"
+        for caller in (0x737508C,0x7375167):
+            if read(caller,5)!=b"\xe8"+pack("<i",0x7910B30-caller-5):
+                raise ValueError("The native trailer tyre sweep changed.")
+        if read(0x7911C29,5)!=bytes.fromhex("89014889c8"):
+            raise ValueError("The native trailer tyre result changed.")
+        route=machine(f"""
+            movzx r10d,byte ptr [rdx+0x230]
+            xor eax,eax
+            cmp r10b,1
+            jne stock
+            lea r11,[rip+first]
+            cmp [rsp+0x448],r11
+            je check_uk
+            lea r11,[rip+next]
+            cmp [rsp+0x448],r11
+            jne stock
+        check_uk:
+            {numbered(compare,'qword ptr [rdx+0x48]','qword ptr [rdx+0x50]',
+                      'r11',UK_PREFIX,'stock','tipper_digit')}
+            jmp {BASE+0x7911C29}
+        stock:
+            jmp {BASE+0x7910B9D}
+        """,{"first":0x7375091,"next":0x737516C},site)
+        jump(site,signature,route)
     names=drawbar_ids(allow_legacy) if drawbar else ()
     sites=[]
     for site,opcode,destination,record in DIRECT:

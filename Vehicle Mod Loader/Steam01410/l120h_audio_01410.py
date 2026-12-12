@@ -1,4 +1,4 @@
-"""0.1.4.10 private L120H and 50G paths via the native per-machine mixer.
+"""0.1.4.10 private L120H, 50G and Scania paths via the native per-machine mixer.
 
 The stock cue selector only receives machine *kind*.  Its preload caller must
 stay unchanged: WL-19 and L120H reuse the same stock row.  The in-world caller
@@ -38,6 +38,37 @@ JD_SLOTS = {
 }
 
 
+# TT-64 has two separately controlled drive voices using the same stock file.
+# Give them different takes. Leave reverse and hydraulic cues alone.
+SCANIA_SLOTS = {
+    7: ("Engine_low_exterior.wav", b"audio/trucks/truck-heavy-diesel/engine-idle-loop.wav"),
+    8: ("Engine_load_exterior.wav", b"audio/trucks/truck-heavy-diesel/engine-driving-loop.wav"),
+    9: ("Engine_accel_exterior.wav", b"audio/trucks/truck-heavy-diesel/engine-driving-loop.wav"),
+}
+
+
+def scania_recordings(package):
+    """Validated, cache-hashed PCM sidecar for the selected tractor only."""
+    import io
+    import wave
+    if not package or not any(name.endswith("_interior.wav") for name in package.audio):
+        return None
+    clips = []
+    for view in ("exterior", "interior"):
+        for cue in ("low", "load", "accel"):
+            name = f"Engine_{cue}_{view}.wav"
+            if name not in package.audio:
+                raise ValueError(f"Missing Scania engine recording {name}")
+            with wave.open(io.BytesIO(package.audio[name])) as audio:
+                if (audio.getframerate(), audio.getsampwidth(), audio.getnchannels()) != (48000, 2, 1):
+                    raise ValueError(f"Expected 48 kHz mono PCM16 for {name}")
+                data = audio.readframes(audio.getnframes())
+                if len(data) < 96000 or len(data) != audio.getnframes() * 2:
+                    raise ValueError(f"Incomplete loop in {name}")
+                clips.append(data)
+    return b"GWSV8PCM" + pack("<6I", *(len(c)//2 for c in clips)) + b"".join(clips)
+
+
 def private_key(cue, stock, model="l120h"):
     stem = f"audio/gws-{model}/cue-{cue}".encode("ascii")
     return stem.ljust(len(stock) - 4, b"-") + b".wav"
@@ -47,6 +78,8 @@ def for_model(package):
     """Read only native looping cues defined for this exact model."""
     if package and package.mod_id == "johndeere50g":
         model, slots = "jd50g", JD_SLOTS
+    elif package and package.mod_id == "scania-xt-6x4":
+        model, slots = "scania", SCANIA_SLOTS
     elif package and package.mod_id == "volvo-l120h":
         model, slots = "l120h", SLOTS
     else:
@@ -64,7 +97,7 @@ def for_model(package):
     return result
 
 
-def validate_stock(read, base, *, jd50g=False):
+def validate_stock(read, base, *, jd50g=False, scania=False):
     """Prove the known caller, deployed cue list and actual stock key bytes."""
     # The mixer gets R13 (machine index) earlier from its bounded world scan.
     before = bytes.fromhex("488b85f8050000488b90582e00004939d50f83461a0000"
@@ -78,24 +111,32 @@ def validate_stock(read, base, *, jd50g=False):
         raise ValueError("Unexpected 0.1.4.10 L120H cue list")
     if jd50g and read(CUE_LIST - 11, 6) != bytes(JD_SLOTS):
         raise ValueError("Unexpected 0.1.4.10 50G cue list")
-    for kind in (*KINDS, 13) if jd50g else KINDS:
+    if scania and read(CUE_LIST - 18, 5) != bytes((2, 7, 8, 9, 10)):
+        raise ValueError("Unexpected 0.1.4.10 TT-64 cue list")
+    profiles = {kind: SLOTS for kind in KINDS}
+    if jd50g:
+        profiles[13] = JD_SLOTS
+    if scania:
+        profiles[18] = SCANIA_SLOTS
+    for kind, slots in profiles.items():
         row = COUNT_TABLE + unpack("<i", read(COUNT_TABLE + kind * 4, 4))[0]
         ptr = PATH_TABLE + unpack("<i", read(PATH_TABLE + kind * 4, 4))[0]
-        for slot, (_, key) in (JD_SLOTS if kind == 13 else SLOTS).items():
+        for slot, (_, key) in slots.items():
             size = unpack("<Q", read(row + slot * 8, 8))[0]
             address = unpack("<Q", read(ptr + slot * 8, 8))[0]
             if size != len(key) or read(address - base, size) != key:
                 raise ValueError("Unexpected 0.1.4.10 stock audio profile")
 
 
-def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=None):
-    if not (clips or jd50g):
+def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=None, scania=None):
+    if not (clips or jd50g or scania):
         return None
-    validate_stock(read, base, jd50g=bool(jd50g))
+    validate_stock(read, base, jd50g=bool(jd50g), scania=bool(scania))
     refs, choices, results = {}, [], []
     for model, slots, recordings, suffix, kinds in (
         ("l120h", SLOTS, clips, b"-volvo-l120h", KINDS),
         ("jd50g", JD_SLOTS, jd50g, b"-johndeere50g", (13,)),
+        ("scania", SCANIA_SLOTS, scania, b"-scania-xt-6x4", (18,)),
     ):
         if not recordings:
             continue

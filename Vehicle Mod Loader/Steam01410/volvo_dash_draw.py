@@ -23,8 +23,8 @@ FIELDS = {
     "fill": {"image": "tablet", "tile": [13, 22], "positions": [[194, 108], [207, 108], [220, 108]]},
 }
 
-def probe_stub(origin, data, prepare, asset_slot, site_index, *, secondary_tag=None, secondary_offset=0):
-    tag_left, tag_right = struct.unpack("<QQ", TAG)
+def probe_stub(origin, data, prepare, asset_slot, site_index, *, secondary_tag=None, secondary_offset=0, primary_tag=TAG):
+    tag_left, tag_right = struct.unpack("<QQ", primary_tag)
     miss = "resume"
     next_tag = ""
     if secondary_tag is not None:
@@ -309,17 +309,15 @@ def tablet_panel(base, canvas, art, large, small):
     }
 
 
-def schedule(origin, base, dash, tablet):
-    # Retain the verified render-query stack result and re-use it for both uploads.
+def schedule(origin, base, *uploads):
+    # Each panel receives the original render-query argument.
+    calls = "\n".join(f"mov rcx,[rsp + 0x20]\ncall {upload:#x}" for upload in uploads)
     asm = f"""
         sub rsp,0x38
         mov [rsp + 0x20],rcx
         call {base+RESOURCE_READ:#x}
         mov [rsp + 0x28],rax
-        mov rcx,[rsp + 0x20]
-        call {dash:#x}
-        mov rcx,[rsp + 0x20]
-        call {tablet:#x}
+        {calls}
         mov rax,[rsp + 0x28]
         add rsp,0x38
         ret

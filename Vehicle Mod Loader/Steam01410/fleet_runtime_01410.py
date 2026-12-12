@@ -36,7 +36,7 @@ def scania_cab_placements(stock, cab_rig):
             raise ValueError(f"Unsupported TT-64 placement table in {name}.")
         # Seated-worker entries are offsets from the game's seated pose,
         # unlike cabin-camera entries, which are absolute vehicle coordinates.
-        value = str(cab_rig.eye).encode("ascii") if name == "cabin-cameras.ron" else native[1]
+        value = str(cab_rig.eye if name == "cabin-cameras.ron" else cab_rig.seat_trim).encode("ascii")
         closing = original.rindex(b"}")
         entries = b"".join(b'    "' + key + b'": ' + value + b",\n"
                            for key in (b"sg500", b"scania-xt-6x4")
@@ -70,6 +70,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
 
     l120h_audio = audio_routes(volvo)
     scania = by_id.get("scania-xt-6x4")
+    from l120h_audio_01410 import scania_recordings
+    truck_pcm = scania_recordings(scania)
+    scania_audio = audio_routes(scania)
     ec530el = by_id.get(EC530EL_ID)
     ec950el = by_id.get(EC950EL_ID)
     crane = by_id.get(CRANE_ID)
@@ -83,7 +86,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     elif pto:
         raise ValueError("Select the UK Aggregate Tipper to use its PTO package.")
     drawbar = drawbar_assets(man.payloads) if man else None
-    live_dash = bool((volvo and volvo.runtime == "volvo-full-dash") or (scania and not volvo))
+    live_dash = bool((volvo and volvo.runtime == "volvo-full-dash") or scania)
     if man and drawbar is None:
         raise ValueError("The MAN package needs the drawbar assets for Steam 0.1.4.10.")
     ec530_rig = ec950_rig = None
@@ -96,7 +99,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         (("GroundworkPTO.dll",) if man or tipper else ())
         + (MAN_FILES if man else (("man_tipper_visual.dll",) if tipper else ()))
         + (UK_TIPPER_FILES if tipper else ())
-        + ((EXCAVATOR_DLL,) if excavator_display else ())
+        + ((EXCAVATOR_DLL,) if excavator_display or truck_pcm else ())
         + ((CRANE_PANEL_DLL,) if crane else ())
     )
     if any(not (resources / name).is_file() for name in native_files):
@@ -123,6 +126,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         from ec530_rig import read_ec530_rig
 
         ec530_rig = read_ec530_rig(ec530el.rig)
+    if truck_pcm:
+        sidecars["scania-v8.pcm"] = truck_pcm
+        sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
     if excavator_display:
         from camera_scenery_01410 import SCENERY_FILE, bake
 
@@ -170,6 +176,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     if l120h_audio:
         inputs["l120h_audio_sha256"] = {key.decode("ascii"): sha256(clip).hexdigest()
                                         for key, _, clip in l120h_audio.values()}
+    if scania_audio:
+        inputs["scania_audio_sha256"] = {key.decode("ascii"): sha256(clip).hexdigest()
+                                         for key, _, clip in scania_audio.values()}
     if jd50g_audio:
         inputs["jd50g_audio_sha256"] = {key.decode("ascii"): sha256(clip).hexdigest()
                                        for key, _, clip in jd50g_audio.values()}
@@ -211,7 +220,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               man_lights=man_lights, volvo_lights=bool(volvo and not local), volvo_dash=live_dash,
               drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
               ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig,
-              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio)
+              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm))
         executable = stage / SHARED_EXE
         if not (by_id or addons):
             model_exe.rename(executable)

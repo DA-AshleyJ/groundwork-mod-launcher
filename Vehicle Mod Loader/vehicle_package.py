@@ -60,6 +60,9 @@ DR64_PARTS = frozenset((
 ))
 # Authored filenames and runtime slots in build_volvo_override.LOADER_AUDIO.
 AUDIO_TARGETS = {
+    "Engine_low_interior.wav": "cab-idle.wav",
+    "Engine_load_interior.wav": "cab-drive.wav",
+    "Engine_accel_interior.wav": "cab-acceleration.wav",
     "Engine_low_exterior.wav": "idle.wav",
     "Engine_load_exterior.wav": "drive.wav",
     "Engine_accel_exterior.wav": "acceleration.wav",

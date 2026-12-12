@@ -1,6 +1,10 @@
 """Native cue override route checks against the Steam 0.1.4.10 hook."""
 
 import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from keystone import Ks, KS_ARCH_X86, KS_MODE_64
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_64
@@ -18,12 +22,14 @@ BRANCH = 0x149000000
 ks = Ks(KS_ARCH_X86, KS_MODE_64)
 
 
-def make_branch(target):
+def make_branch(target, truck=False):
+    from build_playthrough_models import match_numbered
     captured = {}
 
     def thunk(code, **kwargs):
         site = kwargs["hook_inside"]
         code = code.replace('lea r11,[rip+audio_ready]', 'mov r11,0x800100')
+        code = code.replace('lea r11,[rip+truck_ready]', 'mov r11,0x800100')
         encoded, _ = ks.asm(code, BRANCH)
         captured[site] = bytes(encoded)
         return BRANCH - BASE
@@ -35,17 +41,17 @@ def make_branch(target):
     def rel(op, source, target):
         return op + struct.pack("<i", target - source - 5)
 
-    install(BASE, thunk, patch, rel, 0x1234)
+    install(BASE, thunk, patch, rel, 0x1234, truck_mixer=truck, match_numbered=match_numbered)
     return captured[target]
 
 
-def route(machine_id, kind=25, *, output_ready=True, export_loaded=True, gain=False, cue_kind=25):
+def route(machine_id, kind=25, *, output_ready=True, export_loaded=True, gain=False, cue_kind=25, truck=False, slot=7, selected=0):
     resume = GAIN_RESUME if gain else RESUME
     uc = Uc(UC_ARCH_X86, UC_MODE_64)
     for address in (BRANCH, BASE + resume, 0x300000, 0x500000, 0x600000, 0x700000, 0x800000, 0x900000):
         uc.mem_map(address & ~0xfff, 0x2000)
     uc.mem_map(0x400000, 0x4000)
-    uc.mem_write(BRANCH, make_branch(GAIN_SITE if gain else SITE))
+    uc.mem_write(BRANCH, make_branch(GAIN_SITE if gain else SITE, truck))
     uc.mem_write(0x800100, struct.pack('<Q', 0x900100 if export_loaded else 0))
     # Clobber every volatile SIMD register as allowed by the Windows ABI.
     probe = ";".join(f"xorps xmm{i},xmm{i}" for i in range(6))
@@ -53,12 +59,14 @@ def route(machine_id, kind=25, *, output_ready=True, export_loaded=True, gain=Fa
     uc.mem_write(0x300100 + 0x8d0, bytes([kind]))
     uc.mem_write(0x300100 + 0x8e0, struct.pack("<Q", 0x500100))
     uc.mem_write(0x300100 + 0x7a0, struct.pack("<Q", 0x600800))
-    uc.mem_write(0x600800 + 8 * 3 + 4, bytes([cue_kind]))
+    uc.mem_write(0x600800 + 8 * 3 + 4, bytes([cue_kind, slot]))
     uc.reg_write(UC_X86_REG_R15, 3)
     for i in range(6):
         uc.reg_write(UC_X86_REG_XMM0 + i, 0x3f000000 + i)
     uc.mem_write(0x300100 + 0x5f8, struct.pack("<Q", 0x400100))
-    uc.mem_write(0x400100 + 0x2e50, struct.pack("<Q", 0x500100))
+    uc.mem_write(0x400100 + 0x2e50, struct.pack("<QQ", 0x500100, 1))
+    uc.mem_write(0x400100 + 0x3178, struct.pack("<Q", selected))
+    uc.mem_write(0x500100 + 0x616, bytes([kind]))
     uc.mem_write(0x500100 + 8, struct.pack("<Q", 0x600100))
     uc.mem_write(0x500100 + 0x10, struct.pack("<Q", len(machine_id)))
     uc.mem_write(0x600100, machine_id.encode())
@@ -66,14 +74,18 @@ def route(machine_id, kind=25, *, output_ready=True, export_loaded=True, gain=Fa
                             (UC_X86_REG_RAX, 0x800100), (UC_X86_REG_RCX, 6),
                             (UC_X86_REG_RBP, 0x300100), (UC_X86_REG_RSP, 0x700800)):
         uc.reg_write(register, value)
-    uc.emu_start(BRANCH, BASE + resume, count=350)
+    uc.emu_start(BRANCH, BASE + resume, count=600)
     assert uc.reg_read(UC_X86_REG_RSP) == 0x700800
     for i in (1, 2, 4, 5):
         assert uc.reg_read(UC_X86_REG_XMM0 + i) == 0x3f000000 + i
     if gain:
         assert uc.reg_read(UC_X86_REG_XMM0) == 0
         return uc.reg_read(UC_X86_REG_XMM3)
-    return uc.reg_read(UC_X86_REG_RCX)
+    start, end = uc.reg_read(UC_X86_REG_RAX), uc.reg_read(UC_X86_REG_RCX)
+    if start != 0x800100:
+        assert end == start + 2
+        return bytes(uc.mem_read(start, 2))
+    return end
 
 
 def test_only_spawned_volvos_lose_stock_cues():
@@ -93,6 +105,23 @@ def test_only_spawned_volvos_lose_stock_cues():
         assert route(machine_id, export_loaded=False) == 0x800106
 
 
+def test_six_recordings_replace_only_the_active_scania_engine():
+    def truck_route(name="runtime-spawn-12-scania-xt-6x4", **kwargs):
+        return route(name, kind=18, cue_kind=18, truck=True, **kwargs)
+
+    assert truck_route() == bytes([2, 10])
+    assert truck_route(selected=1) == 0x800106
+    for slot in (2, 7, 8, 9, 10):
+        assert truck_route(gain=True, slot=slot) == (0 if 7 <= slot <= 9 else 0x3f000003)
+    for case in (dict(name="runtime-spawn-x-scania-xt-6x4"), dict(name="stock"),
+                 dict(name="runtime-spawn-5-scania-xt-6x4-alt"),
+                 dict(export_loaded=False), dict(output_ready=False)):
+        assert truck_route(**case) == 0x800106
+        assert truck_route(gain=True, **case) == 0x3f000003
+    assert route("runtime-spawn-0-volvo-ec950el", truck=True) == 0x800100
+
+
 if __name__ == "__main__":
+    test_six_recordings_replace_only_the_active_scania_engine()
     test_only_spawned_volvos_lose_stock_cues()
-    print("Volvo active and shared cue guard and output fallback passed")
+    print("Scania and Volvo active and shared cue guard and output fallback passed")

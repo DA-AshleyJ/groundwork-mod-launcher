@@ -1,4 +1,4 @@
-"""Suppress native excavator cue loops only for spawned Volvo mods.
+"""Route spawned Volvo and Scania voices to the recording mixer when ready.
 
 The Volvo DLL supplies these voices. Native EX-76 and other machine audio
 must continue using the game's mixer.
@@ -56,6 +56,8 @@ _READY_GUARD = """
         inc r8
         jmp digit_loop
     suppress:
+"""
+_CALL_READY = """
         push rax
         push rcx
         push rbx
@@ -93,12 +95,90 @@ _READY_GUARD = """
 """
 
 
-def install(base, thunk, patch, rel, audio_ready_proc):
+_READY_GUARD += _CALL_READY
+
+
+def truck_guard(match_numbered, *, local):
+    # The active and world audio paths are independent. The controller starts
+    # the dual-perspective stream before either path may yield engine cues.
+    # Keep hydraulic and reverse voices live, including in the cabin.
+    check = match_numbered("rdx", 8, 16, b"runtime-spawn-", b"-scania-xt-6x4",
+                           "truck_digits", "truck_keep")
+    select = """
+        mov rdx,[rbp+0x7a0]
+        cmp byte ptr [rdx+r15*8+4],18
+        jne truck_keep
+        movzx eax,byte ptr [rdx+r15*8+5]
+        sub eax,7
+        cmp eax,2
+        ja truck_keep
+        mov rdx,[rbp+0x8e0]
+    """ if local else """
+        mov rdx,[rbp+0x5f8]
+        cmp r13,[rdx+0x3178]
+        jne truck_keep
+        cmp r13,[rdx+0x2e58]
+        jae truck_keep
+        mov rdx,[rdx+0x2e50]
+        test rdx,rdx
+        jz truck_keep
+        imul r8,r13,0x620
+        add rdx,r8
+    """
+    kind = "byte ptr [rbp+0x8d0]" if local else "r14d"
+    effect = "xorps xmm3,xmm3" if local else """
+        lea rax,[rip+retained_cues]
+        mov [rsp+48],rax
+        lea rcx,[rax+2]
+        mov [rsp+40],rcx
+        jmp truck_keep
+    retained_cues:
+        .byte 2,10
+    """
+    ready = (_CALL_READY.replace("audio_ready", "truck_ready")
+             .replace("keep", "truck_keep").replace("restore", "truck_restore")
+             .replace("no_custom", "truck_no_custom"))
+    return f"""
+        cmp {kind},18
+        jne check_volvo
+        push rax
+        push rcx
+        push rdx
+        push r8
+        push r9
+        push r10
+        push r11
+        {select}
+        test rdx,rdx
+        jz truck_keep
+        cmp byte ptr [rdx+0x616],18
+        jne truck_keep
+        {check}
+        {ready}
+        {effect}
+    truck_keep:
+        pop r11
+        pop r10
+        pop r9
+        pop r8
+        pop rdx
+        pop rcx
+        pop rax
+        jmp finish
+    check_volvo:
+    """
+
+
+def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, match_numbered=None):
+    refs = {"audio_ready": audio_ready_proc}
+    if truck_mixer:
+        refs["truck_ready"] = audio_ready_proc + 8
     # The native sound loop has already selected a fleet machine (r13) and
     # its cue range (rax..rcx). Emptying the range skips its six EX-76 voices.
     # Guard with the exact runtime-spawn ID format; stock kind 25 remains live.
     branch = thunk(f"""
         add rcx,rax
+        {truck_guard(match_numbered, local=False) if truck_mixer else ""}
         cmp r14d,25
         jne finish
         push rdx
@@ -121,12 +201,13 @@ def install(base, thunk, patch, rel, audio_ready_proc):
     finish:
         mov [rbp+0x570],r14
         jmp {base + RESUME:#x}
-    """, hook_inside=SITE, refs={"audio_ready": audio_ready_proc})
+    """, hook_inside=SITE, refs=refs)
     patch(SITE, ORIGINAL, rel(b"\xe9", SITE, branch).ljust(len(ORIGINAL), b"\x90"))
     # The active fleet pointer and kind are saved at 0x4873ea4 / 0x4873f2e.
     # [rbp+0x7a0][r15] = {current_gain:f32, machine_kind:u8, cue:u8, ...}.
     # Set just the matching target gain to zero, before the native fade.
     gain = thunk(f"""
+        {truck_guard(match_numbered, local=True) if truck_mixer else ""}
         cmp byte ptr [rbp+0x8d0],25
         jne finish
         push rdx
@@ -150,6 +231,6 @@ def install(base, thunk, patch, rel, audio_ready_proc):
         xorps xmm0,xmm0
         ucomiss xmm0,dword ptr [rbp+0x6e0]
         jmp {base + GAIN_RESUME:#x}
-    """, hook_inside=GAIN_SITE, refs={"audio_ready": audio_ready_proc})
+    """, hook_inside=GAIN_SITE, refs=refs)
     patch(GAIN_SITE, GAIN_ORIGINAL, rel(b"\xe9", GAIN_SITE, gain).ljust(len(GAIN_ORIGINAL), b"\x90"))
     return {"volvo-native-cue-suppression": branch, "volvo-active-cue-gain": gain}
