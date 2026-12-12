@@ -166,6 +166,7 @@ def suite(args, report):
              label=("source/" if is_source_test else "runtime/") + name)
     test("uk_cargo_01410", exe)
     test("uk_hoist_01410", exe)
+    test("uk_bed_continuity", exe)
     test("scania_model_fit", packages["scania-xt-6x4"], exe)
     test("scania_geometry_01410", exe)
     test("scania_hitch_01410", exe)
@@ -176,6 +177,7 @@ def suite(args, report):
     test("scania_lighting_display", packages["scania-xt-6x4"], exe)
     test("uk_load_geometry", exe, "candidate")
     test("l120h_audio_01410", exe, packages["volvo-l120h"])
+    test("l120h_local", exe, packages["volvo-l120h"])
     test("jd50g_audio_01410", exe, packages["johndeere50g"])
     test("excavator_packages", out)
     for name in ("ec950_ram", "ec950_tooth_route"):

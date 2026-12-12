@@ -1,9 +1,7 @@
 """0.1.4.10 private L120H, 50G and Scania paths via the native per-machine mixer.
 
-The stock cue selector only receives machine *kind*.  Its preload caller must
-stay unchanged: WL-19 and L120H reuse the same stock row.  The in-world caller
-still has the world and machine index and keys its voice cache by index/cue.
-Only that call gets the authored path for a matching machine record.
+The world mixer uses per-machine cues. The local player also has a distinct
+startup bank which needs its own loader voices to keep WL-19 independent.
 """
 
 from struct import pack, unpack
@@ -173,4 +171,119 @@ def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=N
     """, refs=refs)
     patch(WORLD_LOOKUP, rel(b"\xe8", WORLD_LOOKUP, NATIVE_LOOKUP),
           rel(b"\xe8", WORLD_LOOKUP, target))
+    if clips:
+        install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, clips, refs)
     return target
+
+
+# The single-player loop bank is created once before any current machine
+# identity can be used. Steam 0.1.4.10 preloads kind 15 but omits kind 28.
+# Both share the same loader layout. Reserve 28 only inside the local bank.
+LOCAL_END = 0x3C0DF47
+LOCAL_REQUEST = 0x3C0DA9A
+LOCAL_POSITION = 0x487B780
+LOCAL_DISPATCH = 0x487B89B
+
+
+def install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, clips, refs):
+    # Fail closed if a later executable starts assigning kind 28 in this bank.
+    if (read(0x3C0D94F,42) != bytes.fromhex(
+            "48c785e8060000150000000f1005ef3c40060f1185f006000048b8151617191a1b1d1e488985fd060000")
+            or read(0xA011650,13) != bytes((0,1,6,9,10,11,13,14,15,16,18,19,20))
+            or read(0x3C0D987,4) != bytes.fromhex("4883f815")
+            or read(0x487B895,6) != bytes.fromhex("420fb644f804")):
+        raise ValueError("Unexpected local machine audio bank layout")
+
+    def hook(site, opcode, body, links=None):
+        original = bytes.fromhex(opcode)
+        target = thunk(body, refs=links, hook_inside=site)
+        patch(site, original, rel(b"\xe9", site, target).ljust(len(original), b"\x90"))
+
+    cues = [cue for cue in (7,2,3,5) if cue in clips]
+    # Finish all stock rows normally. After the last kind-15 cue append only
+    # supplied clips via the normal allocation, label and voice construction.
+    hook(LOCAL_END, "4939f70f8540fbffff", f"""
+        cmp r15,rsi
+        jne {base+0x3C0DA90:#x}
+        cmp byte ptr [rbp+0x797],15
+        jne {base+0x3C0D980:#x}
+        mov byte ptr [rbp+0x797],28
+        lea r15,[rip+extra_cues]
+        lea rsi,[r15+{len(cues)}]
+        jmp {base+0x3C0DA90:#x}
+    """, {"extra_cues":embed(bytes(cues),1)})
+
+    choices, aliases, supplied = [], {}, []
+    for cue in cues:
+        key = f"l120h_cue_{cue}"
+        aliases[key] = refs[key]
+        supplied.append(f"cmp byte ptr [rcx+r15*8+5],{cue}\nje identify")
+        choices.append(f"""
+            cmp ecx,{cue}
+            jne next_{cue}
+            lea rax,[rip+{key}]
+            mov edx,{len(clips[cue][0])}
+            jmp {base+PRELOAD_LOOKUP+5:#x}
+        next_{cue}:
+        """)
+    hook(LOCAL_REQUEST, "0fb69597070000", f"""
+        movzx edx,byte ptr [rbp+0x797]
+        cmp edx,28
+        jne {base+PRELOAD_LOOKUP:#x}
+        {" ".join(choices)}
+        jmp {base+PRELOAD_LOOKUP:#x}
+    """, aliases)
+
+    # Use the native WL-19 emitter position for both banks. The original
+    # component keeps its kind byte intact throughout the frame.
+    hook(LOCAL_POSITION, "430fb644f904", f"""
+        movzx eax,byte ptr [r9+r15*8+4]
+        cmp eax,28
+        jne keep_kind
+        mov eax,15
+    keep_kind:
+        jmp {base+LOCAL_POSITION+6:#x}
+    """)
+
+    # RDX is the current machine on this path. AL is compared against the
+    # active kind by each of the four native gain branches. Returning 28
+    # instead of 15 for the unselected bank lets the game fade that voice out.
+    select = match_numbered("rdx", 8, 16, b"runtime-spawn-", b"-volvo-l120h",
+                            "loader_digits", "regular")
+    comparisons = "\n".join(supplied)
+    hook(LOCAL_DISPATCH, "488b8da0070000", f"""
+        mov rcx,[rbp+0x7a0]
+        movzx eax,byte ptr [rcx+r15*8+4]
+        cmp eax,15
+        je loader
+        cmp eax,28
+        jne done
+        mov eax,15
+    loader:
+        cmp byte ptr [rbp+0x8d0],15
+        jne done
+        {comparisons}
+        jmp done
+    identify:
+        push r10
+        push r11
+        test rdx,rdx
+        jz regular
+        cmp rdx,[rbp+0x8e0]
+        jne regular
+        cmp byte ptr [rdx+0x616],15
+        jne regular
+        {select}
+        mov eax,15
+        cmp byte ptr [rcx+r15*8+4],28
+        je restore
+        mov eax,28
+        jmp restore
+    regular:
+        movzx eax,byte ptr [rcx+r15*8+4]
+    restore:
+        pop r11
+        pop r10
+    done:
+        jmp {base+LOCAL_DISPATCH+7:#x}
+    """)

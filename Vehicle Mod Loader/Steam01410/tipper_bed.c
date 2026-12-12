@@ -22,6 +22,7 @@ typedef struct {
     int has_pose;
     float volume, discharged;
     unsigned settled;
+    uint32_t sample_tick; /* occupies existing padding before steps */
     uint64_t steps, samples;
     float bed_phase;
     float layer[CELLS];
@@ -172,22 +173,27 @@ static int plausible(Pose pose) {
         && absf(pose.position.x)<10000 && absf(pose.position.y)<10000 && absf(pose.position.z)<10000;
 }
 
+/* The native solver may replace its world or trailer array while the same
+   numbered trailer is still moving. Changing storage cannot release cargo.
+   Carry only continuous samples of this exact bed, never an old pointer. */
+static int same_bed(const Bed *bed,SoilKey key,uint32_t tick,Pose pose,float dt) {
+    if (!bed->has_pose || tick-bed->sample_tick>2u) return 0;
+    for (unsigned i=0;i<sizeof key.pairs;i++)
+        if (bed->soil_key.pairs[i]!=key.pairs[i]) return 0;
+    /* 45 mph is 20.12 m/s. Allow suspension travel and cornering at the
+       bogie but reject teleports and unrelated poses after loading a save. */
+    const float reach=.15f+32.f*dt;
+    if (length_squared(sub(pose.position,bed->previous.position))>reach*reach) return 0;
+    const Quaternion a=pose.rotation,b=bed->previous.rotation;
+    return absf(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w)>.9848f;
+}
+
 __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float phase,float dt) {
     ++bed->steps;
-    if (bed->world!=world) {
-        bed->world=world;
-        bed->has_pose=0;
-        bed->discharged=0;
-        bed->volume=0;
-    }
     const unsigned char *tipper=find_tipper(world);
-    if (bed->trailer!=tipper) {
-        bed->has_pose=0;
-        bed->discharged=0;
-        bed->volume=0;
-    }
+    const float prior_volume=bed->volume;
+    bed->world=world;
     bed->trailer=0;
-    const float last_volume=bed->volume;
     bed->volume=0;
     bed->settled=0;
     bed->samples=0;
@@ -205,7 +211,13 @@ __declspec(dllexport) void TipperStepBed(unsigned char *world,Bed *bed,float pha
         bed->has_pose=0;
         return;
     }
-    bed->soil_key=uk_soil_key(tipper);
+    const SoilKey key=uk_soil_key(tipper);
+    const uint32_t tick=(uint32_t)read64(world+GW_WORLD_TICK);
+    bed->has_pose=same_bed(bed,key,tick,pose,dt);
+    if (!bed->has_pose) bed->discharged=0;
+    const float last_volume=bed->has_pose?prior_volume:0;
+    bed->sample_tick=tick;
+    bed->soil_key=key;
     bed->trailer=tipper;
     const uint64_t active=read64(world+GW_WORLD_ACTIVE_MACHINE), machine_count=read64(world+GW_WORLD_FLEET_COUNT);
     const unsigned char *machines=(const unsigned char *)(uintptr_t)read64(world+GW_WORLD_FLEET);
