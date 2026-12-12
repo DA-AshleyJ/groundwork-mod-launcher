@@ -39,9 +39,11 @@ The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launch
 
 ## What changed in Preview 38
 
-- **Volvo excavators** use recorded idle and working sounds. The EC950EL also has revised lift rams, bucket contact and soil placement. The EWR130E gets its own **Wheeled Excavator** entry alongside the original EX-25.
+- **Volvo excavators** use recorded idle and working sounds. Both cabs show nearby vehicles in the mirrors and rear camera. The EC950EL also has a full Dig Assist monitor, revised lift rams, bucket contact and soil placement. The EWR130E gets its own **Wheeled Excavator** entry alongside the original EX-25.
 - **Loading and haulage** updates cover the L120H engine, Scania 6×4 steering and V8 sound, UK tipper bed, MAN bodies and extendable Dada trailer.
 - **Launcher** changes include Steam build diagnostics. This build also includes the two-setup runtime cache, Mod Studio, language selection, John Deere sound and earlier crane and MAN fixes.
+
+[See the live checks still outstanding and known save issues](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-38).
 
 ## Launcher language
 
