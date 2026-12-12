@@ -6,7 +6,7 @@
       "name": "Volvo EC530EL",
       "category": "Vehicles",
       "file": "volvo-ec530el.gwsvehicle",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "9e41ad0a03a6d24a9a3f5fe14246bb0095d4e3f9d5556f1243d5f658b0bf7341",
       "content": "9e41ad0a03a6d24a9a3f5fe14246bb0095d4e3f9d5556f1243d5f658b0bf7341",
       "requires": [],
@@ -155,12 +155,18 @@
       "name": "Volvo EC950EL",
       "category": "Vehicles",
       "file": "volvo-ec950el.gwsvehicle",
-      "tag": "launcher-preview-35",
-      "sha256": "2f1367398e5daa338a636c470a414c3f7e548c508f46b911018475e694b7c4a6",
-      "content": "2f1367398e5daa338a636c470a414c3f7e548c508f46b911018475e694b7c4a6",
+      "tag": "launcher-preview-36",
+      "sha256": "390954b0f9439407906b6be433bb904ad3c664d7e491e8e99c610bc6c50b534c",
+      "content": "390954b0f9439407906b6be433bb904ad3c664d7e491e8e99c610bc6c50b534c",
       "requires": [],
-      "version": "0.9.0",
+      "version": "0.10.0",
       "history": [
+        {
+          "date": "2026-12-12",
+          "commit": "9483361",
+          "subject": "Fit separate hydraulic rams and align the cutting edge and bucket load",
+          "version": "0.10.0"
+        },
         {
           "date": "2026-12-11",
           "commit": "49f2611",
@@ -286,14 +292,14 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "Volvo EC950EL excavator (FS25 donor port) with continuous engine and hydraulic audio and Dig Assist."
+      "notes": "Volvo EC950EL excavator with revised lift rams, bucket linkage, tooth contact and load geometry."
     },
     {
       "id": "volvo-l120h",
       "name": "Volvo L120H",
       "category": "Vehicles",
       "file": "volvo-l120h.gwsvehicle",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "fa09462adf085257ecdff509b6130492c549b5aa463503d14bf9a9bda1195d82",
       "content": "9aceb78f3eb31a5801df1c903829cd76885624e97ccf460b2e08b53169ad1503",
       "requires": [],
@@ -366,12 +372,18 @@
       "name": "Scania G500 XT 6x4",
       "category": "Vehicles",
       "file": "scania-xt-6x4.gwsvehicle",
-      "tag": "launcher-preview-35",
-      "sha256": "ee59f14b6ab535e896bbe01deebf80f8661a144d402ccc47c75244f4ea36c269",
-      "content": "ee59f14b6ab535e896bbe01deebf80f8661a144d402ccc47c75244f4ea36c269",
+      "tag": "launcher-preview-36",
+      "sha256": "8aba4b106e076ee431cb2ff884e29f48bd7e11628e4241f8a4e5f00f01e745eb",
+      "content": "8aba4b106e076ee431cb2ff884e29f48bd7e11628e4241f8a4e5f00f01e745eb",
       "requires": [],
-      "version": "0.10.0",
+      "version": "0.11.0",
       "history": [
+        {
+          "date": "2026-12-12",
+          "commit": "cc8bfa2",
+          "subject": "Pack six V8 loops for separate cab and exterior sound",
+          "version": "0.11.0"
+        },
         {
           "date": "2026-12-11",
           "commit": "a210749",
@@ -448,14 +460,14 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "Scania G500 XT 6x4 tractor unit on the stock TT-64 rig, with its own dealer entry."
+      "notes": "Scania G500 XT 6x4 with separate V8 cab and exterior recordings. Preview 36 pairs the audio package with 42° low-speed steering and a 45 mph forward limit."
     },
     {
       "id": "man-hooklift",
       "name": "MAN TGS Hooklift",
       "category": "Vehicles",
       "file": "man-hooklift.gwsmod",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "2d8a2c046d64c612312147e3a9da471194fe99189d7150ca15f85afa0324866c",
       "content": "61d3c21632a77a9c922004246547c4642e73501006f5f5c51b8adb882cb0d6ce",
       "requires": [],
@@ -608,7 +620,7 @@
       "name": "UK Aggregate Tipper",
       "category": "Vehicles",
       "file": "uk-aggregate-tipper.gwsmod",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "ca2e4ce3516eda8592df9ae9957d0cca11fe60d22d2fcd4e09c61d33b0fd4b71",
       "content": "ebff4b02f8a6da1c3c66c2aba03c0af1899c47d30ab2ba2596ae0cd5f893b33c",
       "requires": [
@@ -790,7 +802,7 @@
       "name": "Groundwork PTO",
       "category": "Scripts / Tools",
       "file": "groundwork-pto.gwsmod",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "82b6f4011f9cc235832645fcbaf8b9f559b450dd124d435bf95100523123acee",
       "content": "803559d5ae44aed598fb4a701f0d94ac9a9dc952bf190a1cf5ef14a39152f3fe",
       "requires": [],
@@ -894,7 +906,7 @@
       "name": "Groundwork Control Dial",
       "category": "Scripts / Tools",
       "file": "groundwork-control-dial.gwsmod",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "f010f058a7be2d728691813d7760398b0ba6ccded4c6f2dc8e21614b277cf179",
       "content": "54c951ba77cc54991478ca9ab4caaa85f4838d2e3aafb98b9b64ce9f06dd3951",
       "requires": [],
@@ -961,7 +973,7 @@
       "name": "Blackridge Quarry",
       "category": "Maps",
       "file": "blackridge-quarry.groundwork-simulator-map",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "171bd7b55a10dbba3143b3c0c77f4b7e9708d18edfef62c80f9af3a9312354a7",
       "content": "171bd7b55a10dbba3143b3c0c77f4b7e9708d18edfef62c80f9af3a9312354a7",
       "requires": [],
@@ -1028,7 +1040,7 @@
       "name": "High Fell Quarries v7",
       "category": "Maps",
       "file": "high-fell-quarries-v7.groundwork-simulator-map",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "06fb9bd8baeb524b775e8726b644c3561883b3fc85f4221c7b44cff6d77cc017",
       "content": "06fb9bd8baeb524b775e8726b644c3561883b3fc85f4221c7b44cff6d77cc017",
       "requires": [],
@@ -1100,7 +1112,7 @@
       "name": "Liebherr LTM 1050",
       "category": "Vehicles",
       "file": "liebherr-ltm1050.gwsvehicle",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "4d676fe5e79911a684ef8483e11af211f49ae477011db4a28e6cb2f961d8f2fe",
       "content": "4d676fe5e79911a684ef8483e11af211f49ae477011db4a28e6cb2f961d8f2fe",
       "requires": [],
@@ -1142,7 +1154,7 @@
       "name": "John Deere 50G",
       "category": "Vehicles",
       "file": "johndeere50g.gwsvehicle",
-      "tag": "launcher-preview-35",
+      "tag": "launcher-preview-36",
       "sha256": "8c16aee74a6822a9639f978b67d62b078abfe0b8804356cf5b3bd0bcdea5c1aa",
       "content": "8c16aee74a6822a9639f978b67d62b078abfe0b8804356cf5b3bd0bcdea5c1aa",
       "requires": [],
