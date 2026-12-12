@@ -350,6 +350,7 @@ namespace GroundworkLauncher {
         }
 
         public List<string> RefreshLibrary(Settings settings, bool migrate) {
+            if (migrate) PruneVehicleRuntimes(null);
             string folder = EnsureModsFolder(settings);
             var issues = new List<string>();
             var previous = (settings.Mods ?? new List<Mod>()).Where(m => !String.IsNullOrEmpty(m.File)).ToList();
@@ -755,7 +756,7 @@ namespace GroundworkLauncher {
                 if (profile == null) profile = SteamFleetProfile(vehicles);
             }
             var args = new List<string> {"--project", Project, "--game", game,
-                "--library", Path.Combine(Home, "Vehicle Runtimes")};
+                "--library", VehicleLibrary};
             if (profile != null) args.AddRange(new [] { "--profile", profile });
             if (dial != null && Hash(Path.Combine(game, "game.exe")) == Steam01410)
                 args.AddRange(new [] { "--dial-package", dial.File });
@@ -764,6 +765,7 @@ namespace GroundworkLauncher {
             string directory = CallBuilder(args.ToArray());
             string executable = Path.Combine(directory, "Groundwork Shared Vehicle Mods.exe");
             if (!File.Exists(executable)) throw new IOException("The prepared vehicle executable was not produced.");
+            PruneVehicleRuntimes(directory);
             return executable;
         }
 

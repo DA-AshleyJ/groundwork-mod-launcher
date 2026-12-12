@@ -43,6 +43,10 @@ Groundwork Simulator/
 
 Keep packages as files at the top level of `Mods`. The launcher scans that directory. Put source projects, unpacked archives and work in progress in your authoring folder.
 
+## Vehicle runtime storage
+
+The launcher keeps the two most recently used vehicle setups in `%LOCALAPPDATA%\GroundworkLauncher\Vehicle Runtimes`. It clears older generated copies on startup and after preparing a setup. Selecting an older combination rebuilds it from your installed mods. Running copies, folders with modified PTO settings and folders containing a `.keep` file are left alone. Saves, controller profiles and installed mods live outside this cache. Windows may count the same Steam asset pack several times when showing folder sizes.
+
 ## Uninstall the Windows launcher
 
 Close the launcher and open **Windows Settings → Apps → Installed apps → Groundwork Mod Launcher → Uninstall**. If you installed an older preview without that entry, run the [standalone uninstaller](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Uninstall.exe).

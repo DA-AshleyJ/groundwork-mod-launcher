@@ -61,7 +61,7 @@ namespace GroundworkLauncher {
             return catalogue.Packages.Where(package => {
                 var installed = InstalledPackage(package);
                 return installed != null && catalogue.InstallOrder(package)
-                    .Any(entry => !Store.MatchesRelease(InstalledPackage(entry), entry));
+                    .Any(entry => Store.NeedsDownload(InstalledPackage(entry), entry));
             }).ToArray();
         }
 
@@ -155,7 +155,7 @@ namespace GroundworkLauncher {
                     var installed = InstalledPackage(package);
                     install.Text = installed == null ? "Install" : "Update";
                     install.Enabled = !working && package != null && catalogue.InstallOrder(package)
-                        .Any(entry => !Store.MatchesRelease(InstalledPackage(entry), entry));
+                        .Any(entry => Store.NeedsDownload(InstalledPackage(entry), entry));
                     remove.Enabled = !working && installed != null;
                     int count = catalogue == null ? 0 : PendingPackages(catalogue).Length;
                     updateAll.Enabled = !working && count > 0;
@@ -170,7 +170,8 @@ namespace GroundworkLauncher {
                         foreach (var entry in catalogue.Packages.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)) {
                             var current = InstalledPackage(entry);
                             string state = current == null ? "Available" :
-                                !Store.MatchesRelease(current, entry) ? "Update available" :
+                                Store.NeedsDownload(current, entry) ? "Update available" :
+                                !Store.MatchesRelease(current, entry) ? "Newer fleet version" :
                                 catalogue.InstallOrder(entry).Any(dependency => InstalledPackage(dependency) == null) ? "Needs a dependency" :
                                 current.Enabled ? "Installed" : "Installed · disabled";
                             var row = new ListViewItem(new[] { entry.Name, entry.DisplayVersion, entry.Category, state }) { Tag = entry };
@@ -204,7 +205,7 @@ namespace GroundworkLauncher {
                         store.EnsureModsFolder(settings);
                         var required = targets.SelectMany(catalogue.InstallOrder).GroupBy(item => item.Key)
                             .Select(group => group.First()).Where(item =>
-                                !Store.MatchesRelease(InstalledPackage(item), item)).ToArray();
+                                Store.NeedsDownload(InstalledPackage(item), item)).ToArray();
                         var files = await Task.Run(() => required.Select(store.FetchGitHubPackage).ToArray());
                         await ImportFiles(files, "All mods");
                         int remaining = PendingPackages(catalogue).Length;
@@ -222,7 +223,7 @@ namespace GroundworkLauncher {
                     try {
                         store.EnsureModsFolder(settings);
                         var required = catalogue.InstallOrder(target).Where(item =>
-                            !Store.MatchesRelease(InstalledPackage(item), item)).ToArray();
+                            Store.NeedsDownload(InstalledPackage(item), item)).ToArray();
                         var files = await Task.Run(() => required.Select(store.FetchGitHubPackage).ToArray());
                         await ImportFiles(files, "All mods");
                         status.Text = Store.MatchesRelease(InstalledPackage(target), target) ?
