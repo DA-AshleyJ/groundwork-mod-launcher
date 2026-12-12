@@ -35,6 +35,15 @@ MAN_FLATBED = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-flatbed-body"], 0x91, 0, 
 MAN_DRAWBAR = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-drawbar"], 0x92, 1, b"man-hooklift-drawbar", b"MAN Hooklift Drawbar",
                            b"Drawbar trailer for hooklift bodies", b"gwm07",
                            (b"man-hooklift-drag-0", b"runtime-platform-trailer-3"))
+CARGO_BODIES = tuple(
+    TrailerOffer(MAN_TRAILER_DEALER_IDS[f"man-{slug}-body"], token, 0,
+                 b"man-hooklift-"+slug.encode(), b"MAN Hooklift "+title, description, preview)
+    for slug,token,title,description,preview in (
+        ("dropside",0x93,b"Dropside",b"Low steel sides and folding ramp",b"gwm12"),
+        ("cage",0x94,b"Mesh Cage",b"High mesh sides and folding ramp",b"gwm13"),
+        ("bolster",0x95,b"Bolster Bed",b"Four pairs of load stakes and rear ramp",b"gwm14"),
+    )
+)
 UK_KIND, UK_TOKEN, UK_TITLE, UK_DESCRIPTION, UK_SLUG, UK_PREFIX = (
     UK.kind, UK.token, UK.title, UK.description, UK.slug, UK.prefix,
 )

@@ -12,3 +12,15 @@ static inline int man_numbered_id(const unsigned char *name, uint64_t length,
     }
     return 1;
 }
+
+enum { MAN_STANDARD=1, MAN_DROPSIDE, MAN_CAGE, MAN_BOLSTER };
+
+static inline int man_cargo_style(const unsigned char *name,uint64_t length) {
+    #define MAN_STYLE(id,style) if (man_numbered_id(name,length,"runtime-man-hooklift-" id "-",sizeof("runtime-man-hooklift-" id "-")-1)) return style
+    MAN_STYLE("flatbed", MAN_STANDARD);
+    MAN_STYLE("dropside", MAN_DROPSIDE);
+    MAN_STYLE("cage", MAN_CAGE);
+    MAN_STYLE("bolster", MAN_BOLSTER);
+    #undef MAN_STYLE
+    return 0;
+}

@@ -67,12 +67,14 @@ __declspec(dllexport) int ManTipperDraw(const unsigned char *body,const char *no
             return 1;
         }
     }
-    if (!body || !world || !out || length!=sizeof prefix+1 || !same(node,prefix,sizeof prefix-1)
+    const int root_node=length==sizeof root_name-1 && same(node,root_name,sizeof root_name-1);
+    if (!body || !world || !out || (!root_node && (length!=sizeof prefix+1 || !same(node,prefix,sizeof prefix-1)))
             || body[0x230]!=0 || body[0x232]<2 || body[0x232]>5 || read64(body)!=1
             || !(identity(body,0x48,body_id,sizeof body_id-1)
                  || man_numbered_id((const unsigned char *)(uintptr_t)read64(body+0x48),
                                     read64(body+0x50),body_prefix,sizeof body_prefix-1))) return 0;
-    const unsigned first=(unsigned char)node[length-2]-'0',last=(unsigned char)node[length-1]-'0';
+    const unsigned first=root_node ? 1 : (unsigned char)node[length-2]-'0';
+    const unsigned last=root_node ? 0 : (unsigned char)node[length-1]-'0';
     if (first>2 || last>9) return 0;
     const unsigned role=10*first+last;
     if (role<10 || role>20) return 0;
@@ -82,6 +84,9 @@ __declspec(dllexport) int ManTipperDraw(const unsigned char *body,const char *no
     const unsigned char *truck=fleet+owner*0x620;
     if (truck[0x616]!=9 || (read64(truck)>>63)!=0
             || !identity(truck,8,truck_id,sizeof truck_id-1)) return 0;
+    /* Slot 10 is baked into the tub root. Its roller frame must follow
+     * the same travel as the loose hydraulic and tailgate nodes. */
+    if (root_node && transfer) return flatbed_transfer(body,transfer,out);
     const TransferPose *lift=0;
     float phase=0;
     if (body[0x232]==2) {

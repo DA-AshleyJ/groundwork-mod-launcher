@@ -68,7 +68,9 @@ def seat_callback(site):
         cmp byte ptr [{body}+0x230],0
         jne original
         cmp byte ptr [{body}+0x232],2
-        jne original
+        jb original
+        cmp byte ptr [{body}+0x232],5
+        ja original
         {matching(compare_bytes,body,0x48,0x50,'r10',MOUNTED_BODIES,'seat_body','original','seat_body_id')}
     seat_body:
         mov rdx,[{body}+8]

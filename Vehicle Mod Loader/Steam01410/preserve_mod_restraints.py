@@ -1,7 +1,7 @@
 """Keep the MAN drawbar's saved nested flatbed and its occupied cargo."""
 
 from struct import pack
-from man_drawbar_01410 import DRAWBAR_PREFIX, FLATBED_PREFIX, compare_bytes, matching, numbered
+from man_drawbar_01410 import DRAWBAR_PREFIX, CARGO_PREFIXES, compare_bytes, matching, numbered
 
 LOOKUP_SITE = 0x7F22BF5
 LOOKUP_STOCK = bytes.fromhex("41807df80174d4")
@@ -30,6 +30,10 @@ def _owner(match):
 
 
 def lookup(base, match, compare):
+    checks = []
+    for i, prefix in enumerate(CARGO_PREFIXES):
+        checks.append(numbered(compare,'r14','rbx','r10',prefix,f'next_flat_{i}',f'lookup_digit_{i}'))
+        checks.append(f"jmp flatbed\nnext_flat_{i}:")
     return f"""
         cmp byte ptr [r13-8], 1
         jne accepted
@@ -38,7 +42,8 @@ def lookup(base, match, compare):
         {compare('r14', FLATBED, 'rejected')}
         jmp flatbed
         numbered_flatbed:
-        {numbered(compare,'r14','rbx','r10',FLATBED_PREFIX,'rejected','lookup_digit')}
+        {chr(10).join(checks)}
+        jmp rejected
         flatbed:
         lea r10, [rip+expected_caller]
         cmp [rsp+0x68], r10
@@ -57,7 +62,7 @@ def bounds(base, match, literal):
         jbe accepted
         cmp byte ptr [rdx+0x40], 2
         jne rejected
-        {matching(compare_bytes,'rdx',8,0x10,'r10',(FLATBED,FLATBED_PREFIX),'flatbed','rejected','bounds_body')}
+        {matching(compare_bytes,'rdx',8,0x10,'r10',(FLATBED,*CARGO_PREFIXES),'flatbed','rejected','bounds_body')}
         flatbed:
         {_owner(match)}
         movss xmm4, dword ptr [rdx+0x38]

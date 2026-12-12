@@ -14,7 +14,7 @@ import legacy_dock
 import preserve_mod_hitches
 import preserve_mod_restraints as restraints
 from runtime.steam_01410_layout import GAME_SHA256, isolate_profile
-from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
+from uk_tipper_dealer_01410 import CARGO_BODIES, MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
 
 MODEL_RESOLVER = 0x4ab6890
 RESOLVER_STOCK = bytes.fromhex('4157415641554154')
@@ -54,6 +54,8 @@ TRAILERS = (
     (b"runtime-aggregate-tipper-0", 1, 0x81, b"models/aggregate-tipper.glb", b"models/platform-trailer.glb"),
     (b"runtime-low-loader-0", 0, 0xC2, b"models/man-tipper.glb", b"models/low-loader.glb"),
     (b"runtime-low-loader-1", 0, 0xC3, b"models/man-flatbd.glb", b"models/low-loader.glb"),
+    *((offer.prefix+b"0",0,0xC4+i,b"models/man-"+short+b".glb",b"models/low-loader.glb")
+      for i,(offer,short) in enumerate(zip(CARGO_BODIES,(b"dropsd",b"cagebd",b"bolstr"),strict=True))),
 )
 DEALER_CARDS = {
     b"ui/store-cards/gwm00.png": "man-hooklift-dealer.png",
@@ -62,6 +64,8 @@ DEALER_CARDS = {
     b"ui/store-cards/gwm05.png": "man-tipper-dealer.png",
     b"ui/store-cards/gwm06.png": "man-flatbed-dealer.png",
     b"ui/store-cards/gwm07.png": "man-drawbar-dealer.png",
+    **{b"ui/store-cards/"+body.preview+b".png": "man-"+body.slug.split(b"-")[-1].decode()+"-dealer.png"
+       for body in CARGO_BODIES},
 }
 STOCK_CARD = b"ui/store-cards/wl-19.png"
 SCANIA_CARD = b"ui/store-cards/gwm03.png"
@@ -152,9 +156,13 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
             TRAILERS[2][3]: check_glb(man_tipper),
             TRAILERS[3][3]: check_glb(body_model(both_bodies, (21,))),
         })
+        from man_cargo_bodies import cargo_body
+        for index, offer in enumerate(CARGO_BODIES,4):
+            style = offer.slug.split(b"-")[-1].decode()
+            payloads[TRAILERS[index][3]] = check_glb(cargo_body(payloads[TRAILERS[3][3]],style))
     if previews is not None:
         routes = (MACHINES[0][2], MACHINES[1][2], TRAILERS[1][3], TRAILERS[2][3],
-                  TRAILERS[3][3], TRAILERS[0][3])
+                  TRAILERS[3][3], TRAILERS[0][3], *(t[3] for t in TRAILERS[4:]))
         for (key, name), route in zip(DEALER_CARDS.items(), routes, strict=True):
             if route not in payloads:
                 continue
@@ -488,7 +496,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             select = []
             for n, (identity, kind, tag, _, _) in trailer_routes:
                 label = f"trailer_{n+1}"
-                offer = (MAN_DRAWBAR, UK, MAN_TIPPER, MAN_FLATBED)[n]
+                offer = (MAN_DRAWBAR, UK, MAN_TIPPER, MAN_FLATBED, *CARGO_BODIES)[n]
                 aliases = "".join(
                     match_identity(record, off+0x48, off+0x50, "rax", alias, f"alias_{n}_{i}")
                     + f"\njmp trailer_selected_{n}\nalias_{n}_{i}:"

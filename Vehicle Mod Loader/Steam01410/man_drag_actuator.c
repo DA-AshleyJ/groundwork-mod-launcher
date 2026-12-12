@@ -92,9 +92,8 @@ static int is_drag(const Byte *record) {
         || is_id(record, 0x48, "runtime-platform-trailer-3", 26);
 }
 static int is_flatbed(const Byte *record, unsigned offset) {
-    static const char prefix[] = "runtime-man-hooklift-flatbed-";
     return is_id(record, offset, "runtime-low-loader-1", 20)
-        || numbered(record, offset, prefix, sizeof prefix - 1);
+        || man_cargo_style(pointer(record+offset),qword(record+offset+8));
 }
 static int is_generator(const Byte *record, unsigned offset) {
     return is_id(record, offset, "runtime-generator-trailer-0", 27);
@@ -298,4 +297,44 @@ __declspec(dllexport) Byte *ManDragStep(Byte *world, Byte *state, const TrackRow
         put_float(state + PHASE, phase);
     }
     return drag.has_machine_cargo ? drag.flatbed : 0;
+}
+
+#include "man_cargo_pose.h"
+
+/* Native restraints are stored relative to the parked deck. During placement
+ * alone, present the calibrated moving deck instead of the low-loader hitch.
+ * Never rewrite offsets, attachments or saved cargo identities. */
+__declspec(dllexport) Byte *ManCargoBegin(Byte *world,const TrackRow *tracks,Byte *saved) {
+    if (!world || !tracks || !saved) return 0;
+    const uint64_t size=qword(world+GW_WORLD_FLEET_COUNT), count=qword(world+GW_WORLD_TRAILER_COUNT);
+    Byte *fleet=pointer(world+GW_WORLD_FLEET), *first=pointer(world+GW_WORLD_TRAILERS);
+    if (!fleet || !first || size>512 || count>512) return 0;
+    for (uint64_t i=0;i<count;++i) {
+        Byte *deck=first+i*GW_TRAILER_STRIDE;
+        if (qword(deck)!=1 || deck[0x230] || deck[0x232]<2 || deck[0x232]>5 ||
+                !is_flatbed(deck,0x48) || (dword(deck+0x90)==2 && !qword(deck+0x68) && !qword(deck+0x80))) continue;
+        const uint64_t owner=qword(deck+8);
+        if (owner>=size) continue;
+        const Byte *actor=fleet+owner*MACHINE_STRIDE;
+        if (actor[0x616]!=9 || qword(actor)>>63 || !is_id(actor,8,"hooklift-probe-truck",20)) continue;
+        int ambiguous;
+        if (owned_hook_body(world,owner,&ambiguous)!=deck || ambiguous) return 0;
+        Drag cargo={0};
+        cargo.flatbed=deck;
+        if (!checked_flatbed_cargo(&cargo,fleet,size,owner,first,count)) return 0;
+        const float phase=deck[0x232]==2 ? 0 : scalar(deck+GW_TRAILER_BED_PHASE);
+        if (!(phase>=0 && phase<=1)) return 0;
+        const TrackRow *pose=tracks+10*HOOK_TRACK_COUNT+(unsigned)(phase*1024+.5f);
+        float q[4],offset[3],root_q[4],world_q[4],world_xyz[3];
+        man_deck_pose(pose->rotation,pose->translation,q,offset);
+        memcpy(root_q,deck+0x178,sizeof root_q);
+        flatbed_multiply(root_q,q,world_q);
+        flatbed_rotate(root_q,offset,world_xyz);
+        for (unsigned k=0;k<3;++k) world_xyz[k]+=scalar(deck+0x188+k*4);
+        memcpy(saved,deck+0x178,28);
+        memcpy(deck+0x178,world_q,sizeof world_q);
+        memcpy(deck+0x188,world_xyz,sizeof world_xyz);
+        return deck;
+    }
+    return 0;
 }

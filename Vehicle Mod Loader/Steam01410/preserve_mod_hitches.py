@@ -5,9 +5,8 @@ the seated-only check for an already attached hooklift body mid-cycle.
 """
 
 from dataclasses import dataclass
-from man_drawbar_01410 import DRAWBAR_PREFIX, TIPPER_PREFIX, compare_bytes, matching
+from man_drawbar_01410 import CARGO_PREFIXES, DRAWBAR_PREFIX, TIPPER_PREFIX, compare_bytes, matching
 
-FLATBED_PREFIX = b"runtime-man-hooklift-flatbed-"
 
 
 @dataclass(frozen=True)
@@ -60,7 +59,7 @@ def code(site, base, match, man, tub, drawbar):
         jb rejected
         cmp byte ptr [{body}+0x232], 5
         ja rejected
-        {matching(compare_bytes,body,0x48,0x50,scratch,(tub,TIPPER_PREFIX,b'runtime-low-loader-1',FLATBED_PREFIX),'admitted','rejected','tub_id')}
+        {matching(compare_bytes,body,0x48,0x50,scratch,(tub,TIPPER_PREFIX,b'runtime-low-loader-1',*CARGO_PREFIXES),'admitted','rejected','tub_id')}
         maybe_drawbar:
         cmp byte ptr [{body}+0x230], 1
         jne rejected

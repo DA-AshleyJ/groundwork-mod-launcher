@@ -145,11 +145,13 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, previe
                 return offer
             return replace(offer, title=entry["title"].encode(), description=entry["description"].encode())
         offers = tuple(map(customised, offers))
-    from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, STOCK_ROW, UK
+    from uk_tipper_dealer_01410 import CARGO_BODIES, MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, STOCK_ROW, UK
 
     trailers = ((UK,) if uk_tipper else ()) + ((MAN_TIPPER, MAN_FLATBED) if man else ())
     if man and man_drawbar:
         trailers += (MAN_DRAWBAR,)
+    if man:
+        trailers += CARGO_BODIES
     if not offers and not trailers:
         return ()
     for offer in offers:

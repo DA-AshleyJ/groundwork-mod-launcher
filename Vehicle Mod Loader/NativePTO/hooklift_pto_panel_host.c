@@ -302,11 +302,17 @@ static BOOL indexed_body(const char *identity, uint64_t length, const char *pref
 static const wchar_t *body_profile(const char *identity, uint64_t length, unsigned *capabilities) {
     static const char tipper[] = "runtime-man-hooklift-tipper-";
     static const char flatbed[] = "runtime-man-hooklift-flatbed-";
+    static const char dropside[] = "runtime-man-hooklift-dropside-";
+    static const char cage[] = "runtime-man-hooklift-cage-";
+    static const char bolster[] = "runtime-man-hooklift-bolster-";
     if (indexed_body(identity, length, tipper, sizeof tipper - 1)) {
         *capabilities = PTO_BODY_TIP | PTO_BODY_TAILGATE;
         return L"runtime-low-loader-0";
     }
-    if (indexed_body(identity, length, flatbed, sizeof flatbed - 1)) {
+    if (indexed_body(identity, length, flatbed, sizeof flatbed - 1) ||
+            indexed_body(identity, length, dropside, sizeof dropside - 1) ||
+            indexed_body(identity, length, cage, sizeof cage - 1) ||
+            indexed_body(identity, length, bolster, sizeof bolster - 1)) {
         *capabilities = PTO_BODY_SECURE;
         return L"runtime-low-loader-1";
     }
@@ -465,7 +471,7 @@ __declspec(dllexport) void GroundworkHookliftPtoView(unsigned status, unsigned t
         !profile_matches(world)) status = 0;
     const ULONGLONG now = GetTickCount64();
     // The opted-in runtime publishes selection in byte 0, attachment in byte 4
-    // and trailer travel in bytes 6ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“7. The truck retains its normal publisher.
+    // and trailer travel in bytes 6 and 7. The truck retains its normal publisher.
     const uint64_t trailer_state = status && !dedicated && trailer_control_state ? *trailer_control_state : 0;
     const enum PtoControlTarget target = drawbar_only ? PTO_TRAILER
         : ((trailer_state >> 32) & 0xffu) != 1 ? PTO_TRUCK

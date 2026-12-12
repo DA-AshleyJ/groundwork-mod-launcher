@@ -1,4 +1,5 @@
 """Checked, instance-scoped MAN drawbar hitch adapter for Steam 0.1.4.10."""
+from uk_tipper_dealer_01410 import CARGO_BODIES
 from man_drag_equipment_01410 import OFFER_FRAME, OFFER_PRIMARY, OFFER_VEHICLE, OFFER_WORLD
 from man_drag_equipment_01410 import REQUEST_ACTION, REQUEST_VEHICLE, request_scope
 
@@ -10,7 +11,8 @@ MOUNTED_BODIES = (b"runtime-low-loader-0",b"runtime-low-loader-1")
 TIPPER_PREFIX = b"runtime-man-hooklift-tipper-"
 FLATBED_PREFIX = b"runtime-man-hooklift-flatbed-"
 DRAWBAR_PREFIX = b"runtime-man-hooklift-drawbar-"
-MOUNTED_BODIES += (TIPPER_PREFIX, FLATBED_PREFIX)
+CARGO_PREFIXES = (FLATBED_PREFIX, *(offer.prefix for offer in CARGO_BODIES))
+MOUNTED_BODIES += (TIPPER_PREFIX, *CARGO_PREFIXES)
 SELECTED_VEC = 0x50
 OFFER_HITCH_RECORD = 0x180  # 0x110 belongs to the per-tick hook actuator.
 RUNTIME_STATE_SIZE = 0x58
@@ -72,7 +74,7 @@ def matching(compare, record, pointer, length, scratch, names, valid, invalid, n
     check = []
     for index,name in enumerate(names):
         next_name=f"{namespace}_{index}"
-        if name in (TIPPER_PREFIX, FLATBED_PREFIX, DRAWBAR_PREFIX):
+        if name in (TIPPER_PREFIX, *CARGO_PREFIXES, DRAWBAR_PREFIX):
             body = numbered(compare, f"qword ptr [{record}+{pointer}]", f"qword ptr [{record}+{length}]", scratch, name, next_name, next_name+"_digit")
             check.append(f"{body}\njmp {valid}\n{next_name}:")
             continue

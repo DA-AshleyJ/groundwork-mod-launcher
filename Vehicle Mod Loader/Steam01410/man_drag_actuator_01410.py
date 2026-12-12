@@ -71,7 +71,7 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
                 and all(-20 <= component <= 20 for component in row[4:7])):
             raise ValueError("Invalid local restraint pose in drawbar motion table")
 
-    hook_exchange = ""
+    hook_exchange = cargo_finish = ""
     symbols = {0x11111111: state, 0x22222222: table_rva}
     if hook_track is not None:
         from vehicle_man import validate_hook_motion
@@ -90,10 +90,40 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
         call {origin+exchange}
         """
         symbols[0x44444444] = state
+        begin, = [s.address for s in dll.DIRECTORY_ENTRY_EXPORT.symbols if s.name == b"ManCargoBegin"]
+        symbols[0x55555555] = symbols[0x33333333]
+        hook_exchange += f"""
+        mov rcx,[rbp+{WORLD_NATIVE}]
+        lea rdx,[rip+0x55555555]
+        lea r8,[rsp+0x60]
+        call {origin+begin}
+        mov [rsp+0x80],rax
+        """
+        cargo_finish = f"""
+        mov rcx,[rsp+0x80]
+        test rcx,rcx
+        jz cargo_done
+        mov [rsp+0x48],rax
+        movups [rsp+0x50],xmm0
+        mov rax,[rbp+{WORLD_NATIVE}]
+        mov rdx,[rax+0x2e50]
+        mov r8,[rax+0x2e58]
+        call {MACHINE_PLACE}
+        mov rcx,[rsp+0x80]
+        movups xmm0,[rsp+0x60]
+        movups [rcx+0x178],xmm0
+        mov rax,[rsp+0x70]
+        mov [rcx+0x188],rax
+        mov eax,[rsp+0x78]
+        mov [rcx+0x190],eax
+        mov rax,[rsp+0x48]
+        movups xmm0,[rsp+0x50]
+    cargo_done:
+        """
     wrapper = origin + len(content)
     asm = Ks(KS_ARCH_X86, KS_MODE_64)
     code = bytearray(asm.asm(f"""
-        sub rsp, 0x78
+        sub rsp, 0x88
         mov [rsp+0x20], rcx
         mov [rsp+0x28], rdx
         mov [rsp+0x30], r8
@@ -122,10 +152,11 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
         mov rax, [rsp+0x48]
         movups xmm0, [rsp+0x50]
     native_result:
-        add rsp, 0x78
+        {cargo_finish}
+        add rsp, 0x88
         ret
     """, wrapper)[0])
-    if code[:4] != bytes.fromhex("4883ec78"):
+    if code[:7] != bytes.fromhex("4881ec88000000"):
         raise ValueError("Unexpected drawbar wrapper prologue")
     for signature, rva in symbols.items():
         offset = code.index(pack("<I", signature))
@@ -133,7 +164,7 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
     content.extend(code)
     content.extend(bytes(-len(content) % 4))
     unwind = origin + len(content)
-    content.extend(bytes.fromhex("0104010004e20000"))
+    content.extend(bytes.fromhex("0107020007011100"))
     directory = append_unwind_table(pe, dll, content, origin,
                                     [(wrapper, wrapper + len(code), unwind)])
     pack_into("<II", image, *directory)

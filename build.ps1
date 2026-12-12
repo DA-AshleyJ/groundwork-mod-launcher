@@ -72,6 +72,10 @@ $artwork = Join-Path $root "docs/mod-screenshots"
 $manArtwork = Join-Path $artwork "man-hooklift-dealer.png"
 $tipperArtwork = Join-Path $artwork "man-tipper-dealer.png"
 $flatbedArtwork = Join-Path $artwork "man-flatbed-dealer.png"
+$cargoArtwork = foreach ($name in @("dropside","cage","bolster")) {
+    "--add-data"
+    (Join-Path $artwork "man-$name-dealer.png") + ";."
+}
 $volvoArtwork = Join-Path $artwork "volvo-l120h-dealer.png"
 $aggregateArtwork = Join-Path $artwork "uk-aggregate-tipper-dealer.png"
 $lightLayout = Join-Path $launcher "Steam01410/man-vehicle-lights.ron"
@@ -79,7 +83,7 @@ $hookMotion = Join-Path $launcher "Steam01410/truck-hook-motion.bin"
 $volvoDash = Join-Path $launcher "Steam01410/volvo-dash-art.zip"
 $excavatorArt = Join-Path $launcher "Steam01410/EC530EL/ec530_instrument.zip"
 $excavatorLights = Join-Path $launcher "Steam01410/EC530EL/ec530_lights.ron"
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $root "runtime") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --add-data "$excavatorArt;EC530EL" --add-data "$excavatorLights;EC530EL" --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $root "runtime") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." @cargoArtwork --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --add-data "$excavatorArt;EC530EL" --add-data "$excavatorLights;EC530EL" --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }
 
 $rsp = Join-Path $build "launcher.rsp"

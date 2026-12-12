@@ -5,7 +5,7 @@ import json
 
 from runtime.man_drag_lamps import default_drag_lamp_layout
 from man_drawbar_01410 import compare_bytes, matching, numbered
-from uk_tipper_dealer_01410 import MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
+from uk_tipper_dealer_01410 import CARGO_BODIES, MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
 
 TABLE_ADDRESS = 0xA00C510
 TABLE_SIZE = 0x280C
@@ -45,6 +45,7 @@ def install(image, trailer_routes, embed, thunk, patch, rel, literal, *, man, ag
     layouts = []
     if man:
         layouts.extend(((MAN_DRAWBAR, 0, default_drag_lamp_layout()), (MAN_TIPPER, 2, []), (MAN_FLATBED, 3, [])))
+        layouts.extend((offer,i,[]) for i,offer in enumerate(CARGO_BODIES,4))
     if aggregate:
         layouts.append((UK, 1, aggregate_lamp_layout()))
     routes = []

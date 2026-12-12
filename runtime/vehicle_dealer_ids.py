@@ -14,7 +14,10 @@ STEAM_01410_LOADER_IDS = {
     "volvo-ec530el": 3, "volvo-ec950el": 4, "liebherr-ltm1050": 5,
     "johndeere50g": 7,
 }
-MAN_TRAILER_DEALER_IDS = MAN_BODY_DEALER_IDS | {"man-drawbar": MAN_DRAWBAR_DEALER_ID}
+MAN_TRAILER_DEALER_IDS = MAN_BODY_DEALER_IDS | {
+    "man-drawbar": MAN_DRAWBAR_DEALER_ID,
+    "man-dropside-body": 0xfa, "man-cage-body": 0xf9, "man-bolster-body": 0xf8,
+}
 
 
 def studio_loader(vehicles):

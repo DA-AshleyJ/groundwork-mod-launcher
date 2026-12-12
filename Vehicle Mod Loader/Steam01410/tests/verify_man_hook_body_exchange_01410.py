@@ -52,8 +52,17 @@ class Scene:
         cur(addressof(self.w),addressof(self.st),None,.1)
         return rf(self.st,0x100)
 
-for name in (b'runtime-man-hooklift-flatbed-12',b'runtime-man-hooklift-tipper-2',
+cargo_ids = tuple(b'runtime-man-hooklift-'+key+b'-12' for key in
+                  (b'flatbed',b'dropside',b'cage',b'bolster'))
+for name in (*cargo_ids,b'runtime-man-hooklift-tipper-2',
              b'runtime-low-loader-0',b'runtime-low-loader-1'):
+    for mode,travel in ((0,.995238),(4,1.)):
+        stale=Scene(name)
+        stale.b[0x232]=bytes((mode,))
+        flt(stale.b,0x1e4,travel)
+        pose=bytes(stale.b[0x178:0x1e4])
+        assert stale.go()==7 and stale.b[0x232][0]==0 and rf(stale.b,0x1e4)==0
+        assert bytes(stale.b[0x178:0x1e4])==pose and rd(stale.b,0)==0
     f=Scene(name); assert f.go()==7
     before=bytes(f.b[0x178:0x1e4]); assert f.go(7)==0
     assert (rd(f.b,0),rd(f.b,8),f.b[0x232][0],rf(f.b,0x1e4))==(1,0,4,1)
@@ -62,10 +71,21 @@ for name in (b'runtime-man-hooklift-flatbed-12',b'runtime-man-hooklift-tipper-2'
     assert f.go()==8; assert f.go(8)==0
     assert rd(f.st,0x178)==0
     assert rd(f.b,0)==0 and rd(f.b,8)==0 and bytes(f.b[0x178:0x1e4])==before
-    assert f.b[0x232][0] == (4 if b'flatbed' in name or name.endswith(b'loader-1') else 0)
+    assert f.b[0x232][0]==0 and rf(f.b,0x1e4)==0
     assert f.go()==7 and f.go(7)==0
     vals=[f.actor_phase(1) for _ in range(80)]
     assert vals[0]<1 and vals[-1]==0 and rf(f.b,0x1e4)==0 and f.b[0x232]==b'\x02'
+
+# Controller run in the yard. Reject the buried bar, then accept once
+# the game has settled the released body at normal ground height.
+f=Scene()
+pack_into('<4f',f.a,0x594,-220.7968445,-.01606869,132.47424,-.24132)
+pack_into('<7f',f.b,0x178,.000036,0.,-.00041,1.,-219.5021667,-.3453523,123.033188)
+flt(f.b,0x1e4,.995238)
+word(f.b,8,7)
+assert f.go()==0 and rf(f.b,0x1e4)==0 and rd(f.b,8)==7
+flt(f.b,0x18c,.0627)
+assert f.go()==7 and f.go(7)==0 and rd(f.b,0)==1
 
 cases=[
  ('outside pickup longitudinal envelope',lambda f:flt(f.b,0x190,rf(f.b,0x190)+1.05)),
@@ -89,7 +109,7 @@ for other in (b'runtime-man-hooklift-flatbed-extra',b'runtime-man-hooklift-flatb
 f=Scene(); assert f.go()==7; assert f.go(7,stale=True)==7 and not rd(f.b,0)
 assert f.go(7,forged_key=True)==7 and not rd(f.b,0)
 flt(f.b,0x190,rf(f.b,0x190)+1.05); assert f.go(7)==0 and not rd(f.b,0)
-print('Four exact MAN variants lock, grounded release and relock without moving the deck; native reload actuator reaches phase 0.')
+print('All seven MAN identities lock, grounded release and relock without moving the deck; native reload actuator reaches phase 0.')
 print('All disallowed identities, pose, speed, proximity, owner, focus, duplicate and stale request cases fail closed.')
 
 # Advisory states must never submit a request, grant an offer, or move the body.
@@ -145,3 +165,39 @@ assert f.go()==8 and f.go(8)==0
 assert abs(rf(f.b,0x18c)-.0908)<.001 and abs(rf(f.b,0x190)+9.7902)<.001
 assert f.go()==7
 print("Rigid solver round trip, impulse pause, seated transport, grounded release and pickup passed.")
+
+begin=api.ManCargoBegin
+begin.argtypes=[c_void_p,c_void_p,c_void_p]
+begin.restype=c_void_p
+for name in (*cargo_ids,b'runtime-low-loader-1'):
+    f=Scene(name)
+    f.a=create_string_buffer(3*0x620)
+    link(f.w,0x2e50,f.a)
+    word(f.w,0x2e58,3)
+    link(f.a,8,f.a_id)
+    word(f.a,16,len(f.a_id.value))
+    f.a[0x616]=bytes((9,))
+    f.a[0x620+0x616]=bytes((4,))
+    f.a[2*0x620+0x616]=bytes((5,))
+    word(f.b,0,1)
+    word(f.b,0x88,1)
+    f.b[0xb8]=bytes((4,))
+    extra=create_string_buffer(0x38)
+    link(f.b,0x60,extra)
+    word(f.b,0x68,1)
+    word(extra,0,2)
+    extra[0x30]=bytes((5,))
+    before=bytes(f.b)
+    saved=create_string_buffer(28)
+    for mode,phase,z in ((4,1,.0291),(5,.5,None),(2,0,6.8419)):
+        f.b[0x232]=bytes((mode,))
+        flt(f.b,0x1e4,phase)
+        assert begin(addressof(f.w),addressof(table),addressof(saved))==addressof(f.b)
+        delta=rf(f.b,0x190)-rf(saved,24)
+        assert abs(delta-z)<.001 if z is not None else .03<delta<6.84
+        assert bytes(saved)==before[0x178:0x194]
+        f.b[0x178:0x194]=bytes(saved)
+        assert bytes(f.b[:0x178])==before[:0x178]
+    word(f.b,0x88,0)
+    assert not begin(addressof(f.w),addressof(table),addressof(saved))
+print("Primary and secondary machine restraints track all deck variants. Owner cannot restrain itself.")

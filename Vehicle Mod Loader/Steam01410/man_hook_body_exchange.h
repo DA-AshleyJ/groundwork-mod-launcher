@@ -109,6 +109,17 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
     Byte *truck=fleet+owner*MACHINE_STRIDE;
     if (truck[0x604] || truck[0x616]!=9 || qword(truck)>>63 ||
         !is_id(truck,8,"hooklift-probe-truck",20)) return;
+    /* A detached deck with stale lift travel gets pushed below the surface
+     * by the native solver. Leave pose, ownership and cargo to the game. */
+    for (uint64_t i=0;i<bodies;++i) {
+        Byte *record=records+i*GW_TRAILER_STRIDE;
+        if (qword(record) || (record[0x232]!=0 && record[0x232]!=4) || !is_hook_body(record)) continue;
+        const float travel=scalar(record+GW_TRAILER_BED_PHASE);
+        if (travel>0 && travel<=1) {
+            put_float(record+GW_TRAILER_BED_PHASE,0.f);
+            record[0x232]=0;
+        }
+    }
     int ambiguous;
     Byte *body=owned_hook_body(world,owner,&ambiguous);
     if (body && !ambiguous && body[0x232]>=2 && body[0x232]<=5) {
@@ -186,11 +197,8 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
             }
             put_u64(body,0);
             put_u64(body+8,0);
-            if (is_flatbed(body,0x48)) {
-                put_float(body+GW_TRAILER_BED_PHASE,1.f); body[0x232]=4;
-            } else {
-                put_float(body+GW_TRAILER_BED_PHASE,0.f); body[0x232]=0;
-            }
+            put_float(body+GW_TRAILER_BED_PHASE,0.f);
+            body[0x232]=0;
         }
         put_pointer(state+HOOK_LINK,action==HOOK_LOCK ? body : 0);
         body[0x22c]=1;

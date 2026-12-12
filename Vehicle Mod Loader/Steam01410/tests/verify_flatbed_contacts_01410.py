@@ -12,7 +12,7 @@ def bits(value):
     return unpack("<I", pack("<f", value))[0]
 
 
-def query(identity, x, z, yaw=0, origin=(0, 0, 0)):
+def query(identity, x, z, yaw=0, origin=(0, 0, 0), coupled=False, mode=0):
     # The CRT trigonometry leaves are substituted with their exact input angle
     # results. The native deck/contact implementation itself executes unchanged.
     calls = {
@@ -24,6 +24,7 @@ def query(identity, x, z, yaw=0, origin=(0, 0, 0)):
     cpu, _ = run(0x791AF10, [returned], {RCX: order, X1: bits(world_x), X2: bits(world_z)}, [
         (order + 0x48, pack("<QQ", identifier, len(identity))),
         (identifier, identity),
+        (order,pack("<Q",coupled)), (order + 0x232,bytes((mode,))),
         (order + 0x178, pack("<4f", 0, sin(yaw / 2), 0, cos(yaw / 2))),
         (order + 0x188, pack("<3f", *origin)),
         (order + 0x1E0, pack("<f", yaw)),
@@ -95,9 +96,30 @@ for identity in (b"runtime-low-loader-1", b"runtime-man-hooklift-flatbed-3"):
 for identity in (b"stock-low-loader", b"runtime-low-loader-0",
                  b"runtime-man-hooklift-flatbed-x"):
     assert any(box[2]-box[9]<-8 for box in query_solids(identity, 0))
-for identity in (b"runtime-low-loader-1", b"runtime-man-hooklift-flatbed-3"):
-    floor, mid, loaded = [query_solids(identity,mode,True,p)[0] for mode,p in ((4,1),(5,.5),(2,0))]
-    assert abs(floor[2]-1.73)<.01 and abs(loaded[2]-8.52606)<.001, (floor,loaded)
-    assert floor[2] < mid[2] < loaded[2] and loaded[1]>1.1
-    assert abs(loaded[3])<1e-5 and abs(mid[3])>.2
-print("Native solid box generation uses six model-fitted boxes through loading and transport.")
+# At 75-79% travel the parked carrier used to run into its own body.
+# Exercise the native calls during the solver's transient seated mode too.
+for identity in (b"runtime-low-loader-0", b"runtime-low-loader-1",
+                 *(b"runtime-man-hooklift-"+key+b"-3" for key in
+                   (b"flatbed", b"tipper", b"dropside", b"cage", b"bolster"))):
+    for mode,phase in ((4,1.),(5,.755),(3,.786),(5,.5),(2,0.)):
+        assert query_solids(identity,mode,True,phase)==[]
+        for z in (0,1,3,8):
+            assert query(identity,0,z,coupled=True,mode=mode)[0]==0
+    assert query_solids(identity,0) and query_solids(identity,0,True)
+assert query_solids(b"stock-low-loader",5,True)
+assert query_solids(b"runtime-man-hooklift-flatbed-x",5,True)
+print("All seven coupled MAN identities excluded from independent trailer contacts. Loose and unrelated bodies remain solid.")
+
+for key,top in ((b"dropside",.58),(b"cage",1.52),(b"bolster",1.69)):
+    name=b"runtime-man-hooklift-"+key+b"-22"
+    boxes=query_solids(name,0)
+    assert len(boxes) in (6,12)
+    assert abs(boxes[3][8]*2-top)<.001 and abs(boxes[3][0])>1.15
+    assert query(name,0,1)[0]==1 and query(name,0,-6)[0]==0
+    # The raked deck moves the top of a stake forwards relative to its base.
+    z=cos(.03823376)+top*sin(.03823376)
+    assert abs(query(name,1.18,z)[1]-(.50709+cos(.03823376)*top-sin(.03823376)))<.002
+    if key==b"bolster":
+        assert query(name,1.18,1.75)[1]<.55
+    assert not query_solids(name,2,True,0)
+    print(key,len(boxes),"solid boxes, deck travel, rail height and stock fallback verified")

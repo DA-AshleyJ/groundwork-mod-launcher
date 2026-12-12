@@ -40,4 +40,3 @@ def verify(package, runtime):
 
 if __name__ == "__main__":
     verify(*map(Path, sys.argv[1:]))
-
