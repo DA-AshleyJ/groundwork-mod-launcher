@@ -7,11 +7,23 @@ The donor is supplied by the player. No mesh data is included here.
 
 import hashlib
 import json
+from math import cos, sin, radians
 import struct
 from copy import deepcopy
 
 MARKER = "!GWS_DEERE_50G__"
 SOURCE_SHA256 = "2bacfb748d94faf9209bd03c922fd661bd962b8c3e6ec304e2d8141a85b5ddfe"
+
+
+# Match the EX-20C tooth direction about K without moving either linkage pin.
+BUCKET_TILT = radians(40)
+EXHAUST = (-.35, 2.30, -.98)
+
+
+def rotate_bucket(y, z):
+    c, s = cos(BUCKET_TILT), sin(BUCKET_TILT)
+    dy, dz = y - .9162, z - 4.3342
+    return .9162 + c*dy - s*dz, 4.3342 + s*dy + c*dz
 
 
 def fit_model(model: bytes) -> bytes:
@@ -143,8 +155,13 @@ def fit_model(model: bytes) -> bytes:
     rocker = np.array([-0.0716, 1.2618, 4.5287])
     dogbone = np.array([-0.0716, 0.3881, 4.2737])
     joint = np.array([-0.0716, 0.7647, 4.7576])
-    assign(50, bucket, [43, 50])
-    assign(50, span(coord(50), coord(31), K, dogbone), [30])
+    # Keep the donor quick hitch and both halves of the shovel rigid. Stretching
+    # the hitch alone to the stock dogbone separated its two mating hooks.
+    c, s = cos(BUCKET_TILT), sin(BUCKET_TILT)
+    bucket = affine(K, K, np.array([[1, 0, 0], [0, c, -s], [0, s, c]])) @ bucket
+    assert np.linalg.norm(apply(bucket, coord(23)) - apply(bucket, coord(34))) < 1e-5
+    assign(50, bucket, [30, 43, 50])
+    bridge = np.array([apply(bucket, coord(31)), dogbone]) + [0, .2, 0]
     assign(174, span(coord(10), coord(11), rocker, joint, width=1.62), [10])
     assign(176, span(coord(11), coord(31), joint, dogbone), [11])
     boss = apply(stick, coord(10))
@@ -298,10 +315,10 @@ def fit_model(model: bytes) -> bytes:
         + struct.pack("<I4s", len(raw), b"BIN\x00")
         + raw
     )
-    return compact_model(model)
+    return compact_model(model, bridge)
 
 
-def compact_model(model: bytes, decals=True) -> bytes:
+def compact_model(model: bytes, bridge, decals=True) -> bytes:
     """Rebuild contiguous accessor buffers, retaining only materials used by the ten rigid parts."""
     import numpy as np
 
@@ -412,6 +429,61 @@ def compact_model(model: bytes, decals=True) -> bytes:
                         ring(39, side, bolt, radius, 0.048, 0.04, 0.002, 0.013, 6)
                         ring(7, side, bolt, radius, 0.04, 0.001, 0.013, 0.013, 6)
 
+    def add_exhaust(groups):
+        # Socket, short stack, rolled lip and dark bore. The upper mesh binds
+        # 200 mm above the particle origin used by the game.
+        x, y, z = EXHAUST
+        count = 24
+        phase = np.arange(count) * (2*np.pi / count)
+        radial = np.column_stack((np.cos(phase), np.zeros(count), -np.sin(phase)))
+        a = np.arange(count)
+        b = (a + 1) % count
+        idx = np.column_stack((a, b, b+count, a, b+count, a+count)).reshape(-1, 1)
+        section = [(.086, -.26), (.086, -.201), (.078, -.193), (.052, -.193),
+                   (.045, -.184), (.045, -.012), (.048, -.008), (.048, -.003),
+                   (.045, 0), (.037, 0), (.036, -.003), (.036, -.236)]
+        for i, ((r, h), (t, k)) in enumerate(zip(section, section[1:])):
+            vertices = np.vstack([radial*radius + [x, y+.2+height, z]
+                                  for radius, height in ((r, h), (t, k))])
+            normal = radial*(k-h) + [0, r-t, 0]
+            normal /= np.linalg.norm(normal, axis=1)[:, None]
+            mat = 0 if i >= 9 else 37 if i in (1, 7, 8) else 9
+            groups.setdefault(material(mat), []).append(
+                (vertices, np.tile(normal, (2, 1)), np.zeros((2*count, 2)), idx))
+
+    def add_hitch(groups):
+        # Two radiused cheeks join the donor coupler pin to the native dogbone.
+        # Both pins remain on the same rigid part through the entire curl.
+        a, b = bridge
+        direction = b[1:] - a[1:]
+        phase = np.arctan2(direction[1], direction[0])
+
+        def plate(centre, ends, radius, thickness, mat):
+            outline = []
+            for point, start in ends:
+                for t in np.linspace(start, start + np.pi, 13, endpoint=len(ends) == 2 and ends[0][0] is not ends[1][0]):
+                    outline.append(point[1:] + radius * np.array([np.cos(t), np.sin(t)]))
+            outline = np.array(outline)
+            rings = [np.column_stack((np.full(len(outline), centre + dx), outline))
+                     for dx in (-thickness / 2, thickness / 2)]
+            faces = []
+            for i in range(len(outline)):
+                j = (i + 1) % len(outline)
+                l, h = rings
+                faces.extend([(l[i], l[j], h[j]), (l[i], h[j], h[i]),
+                              (l.mean(0), l[j], l[i]), (h.mean(0), h[i], h[j])])
+            triangles = np.array(faces)
+            normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+            normals /= np.linalg.norm(normals, axis=1)[:, None]
+            xyz = triangles.reshape(-1, 3)
+            groups.setdefault(material(mat), []).append(
+                (xyz, np.repeat(normals, 3, axis=0), np.zeros((len(xyz), 2)), np.arange(len(xyz))[:, None]))
+
+        for side in (-1, 1):
+            plate(a[0] + side*.214, [(a, phase + np.pi/2), (b, phase - np.pi/2)], .060, .026, 9)
+        for pin in (a, b):
+            plate(pin[0], [(pin, 0.), (pin, np.pi)], .041, .476, 7)
+
     def shoe_belt(side):
         # TrackBeltPending identifies repeated islands after welding coincident
         # vertices. A continuous donor strip has no independently movable shoes.
@@ -495,6 +567,10 @@ def compact_model(model: bytes, decals=True) -> bytes:
         if mesh["name"] in ("old_rusty_left_track", "old_rusty_right_track"):
             side = 1 if mesh["name"] == "old_rusty_left_track" else -1
             groups = {material(34): [shoe_belt(side)]}
+        if mesh["name"] == "old_rusty_upper":
+            add_exhaust(groups)
+        if mesh["name"] == "old_rusty_bucket":
+            add_hitch(groups)
         if mesh["name"] == "old_rusty_track_frame":
             add_hubs(groups)
         prims = []

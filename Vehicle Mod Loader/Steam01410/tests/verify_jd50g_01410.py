@@ -238,6 +238,36 @@ def load_geometry():
     print("50G load mesh, refresh, both surface queries and EX-20C fallbacks pass")
 
 
+def exhaust():
+    from jd50g_fit import EXHAUST
+    from unicorn.x86_const import UC_X86_REG_R13 as R13, UC_X86_REG_R15 as R15
+
+    for site, register, offset in ((0x3F4B32A, R13, 0x3B0), (0x3F4CA37, R15, 0x1C0)):
+        for kind, slug, active in (
+            (EX, b"runtime-spawn-7-" + SLUG, True),
+            (EX, b"runtime-spawn-7-ex-20c", False),
+            (25, b"runtime-spawn-7-" + SLUG, False),
+        ):
+            old = pack("<3f", -.49, 2.55, -1.78)
+            tail = bytes(range(20))
+            cpu, _ = run(site, [BASE + site + 7], {register: fleet, RBP: frame}, [
+                (fleet + 0x616, bytes((kind,))), (fleet + 8, pack("<QQ", identifier, len(slug))),
+                (identifier, slug), (frame + offset, old + tail),
+            ])
+            expected = pack("<3f", *EXHAUST) if active else old
+            assert cpu.mem_read(frame + offset, 32) == expected + tail
+    from unicorn.x86_const import UC_X86_REG_R12 as R12
+
+    for slug in (b"runtime-spawn-7-" + SLUG, b"runtime-spawn-7-ex-20c"):
+        for level in (0, 1, 2, 5):
+            cpu, _ = run(0x3F4CDB7, [BASE + 0x3F4CDBF], {R15: fleet, RBP: frame}, [
+                (fleet + 0x616, bytes((EX,))), (fleet + 8, pack("<QQ", identifier, len(slug))),
+                (identifier, slug), (frame + 0x3EE, bytes((level,))),
+            ])
+            assert cpu.reg_read(R12) == (min(level, 2) if slug.endswith(SLUG) else level)
+    print("50G upper exhaust, both particle paths, smoke rate and stock fallbacks pass")
+
+
 def swing_motor():
     from math import tau
 
@@ -274,3 +304,4 @@ if __name__ == "__main__":
     collision_profile()
     cab_placement()
     load_geometry()
+    exhaust()

@@ -4,7 +4,7 @@ from struct import pack
 
 from ec950_rig_01410 import float_store, hook, select_model
 
-from Steam01410.jd50g_fit import MARKER
+from Steam01410.jd50g_fit import EXHAUST, MARKER, rotate_bucket
 
 # Model-space pin centres before the EX-20C visual bind offset.
 # The stock constructor registers two boom cylinders. Skip the second on the 50G.
@@ -20,7 +20,7 @@ MOUNTS = (
 # before it applies the coupler, bucket curl, stick, boom and upper rotation.
 # Keep the full EX-20C cutting width. Only its stock Y and Z miss our teeth.
 CUT_SITES = (0x784ABBF, 0x784AC00)
-TOOTH_YZ = (0.005257, 3.473151)
+TOOTH_YZ = rotate_bucket(0.005257, 3.473151)
 
 
 PROFILE_START = 0xB314D20
@@ -45,6 +45,7 @@ def bucket_profile():
     centres = (-.415478, -.2070465, .061304, .268957)
     shell = ((.018, 3.59834), (.026, 4.2895), (.092, 4.4529), (.233, 4.56188),
              (.339, 4.57211), (.471, 4.4893), (.671, 4.2953), (.579, 4.11649))
+    shell = [rotate_bucket(*point) for point in shell]
     teeth = [segment(x, TOOTH_YZ, shell[0], .045594, .011) for x in centres]
     body = [segment(-.0729, a, b, .928166, .022) for a, b in zip(shell, shell[1:])]
     return b"".join(teeth + body)
@@ -109,6 +110,39 @@ def install(base, thunk, patch, rel, match_numbered):
         .byte {",".join(map(str, profile))}
     """)
     routes["jd50g-contents"] = install_contents(base, thunk, patch, rel, match_numbered)
+    # Both particle paths consume a copy of the primary exhaust descriptor.
+    # Retain the upper-body pivot transform, direction and heat.
+    for site, record, offset, opcode, replay in (
+        (0x3F4B32A, "r13", 0x3B0, "488b85c0030000", "mov rax,[rbp+0x3c0]"),
+        (0x3F4CA37, "r15", 0x1C0, "0f1085c0010000", "movups xmm0,[rbp+0x1c0]"),
+    ):
+        select = match_numbered(record, 8, 0x10, b"runtime-spawn-", b"-johndeere50g",
+                                "pipe_digits", "stock_pipe")
+        update = "\n".join(float_store(offset+4*i, v) for i, v in enumerate(EXHAUST))
+        routes[f"jd50g-exhaust-{site:x}"] = hook(thunk, patch, rel, site, bytes.fromhex(opcode), f"""
+            cmp byte ptr [{record}+0x616],13
+            jne stock_pipe
+            {select}
+            {update}
+        stock_pipe:
+            {replay}
+            jmp {base + site + 7:#x}
+        """)
+    # Native level 2 emits 12 to 55 particles/s versus the EX-20C's 60 to
+    # 280 at level 5. Preserve a disabled or already lower smoke setting.
+    select = match_numbered("r15", 8, 0x10, b"runtime-spawn-", b"-johndeere50g",
+                            "smoke_digits", "stock_smoke")
+    routes["jd50g-smoke"] = hook(thunk, patch, rel, 0x3F4CDB7, bytes.fromhex("440fb6a5ee030000"), f"""
+        movzx r12d,byte ptr [rbp+0x3ee]
+        cmp r12d,2
+        jbe stock_smoke
+        cmp byte ptr [r15+0x616],13
+        jne stock_smoke
+        {select}
+        mov r12d,2
+    stock_smoke:
+        jmp {base + 0x3F4CDBF:#x}
+    """)
     return routes
 
 
@@ -122,6 +156,7 @@ INNER_YZ = (
     (.276, 4.535), (.306, 4.538), (.366, 4.531), (.426, 4.505),
     (.481, 4.455), (.521, 4.390),
 )
+INNER_YZ = tuple(rotate_bucket(*point) for point in INNER_YZ)
 CONTENTS = 0x47F29F0
 # Saved caller registers for mesh creation, refresh and both surface queries.
 LOAD_CALLERS = ((0x3FDC95A, 0x1C0), (0x3FDD9F4, 0x1C0),
