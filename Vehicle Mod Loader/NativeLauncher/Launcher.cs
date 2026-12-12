@@ -61,6 +61,7 @@ namespace GroundworkLauncher {
         public string Window { get; set; }
         public int Slot { get; set; }
         public bool Safe { get; set; }
+        public bool TrimBuildCache { get; set; }
         public List<Mod> Mods { get; set; }
         public List<Mod> PendingImports { get; set; }
         public Settings() {
@@ -351,7 +352,10 @@ namespace GroundworkLauncher {
         }
 
         public List<string> RefreshLibrary(Settings settings, bool migrate) {
-            if (migrate) PruneVehicleRuntimes(null);
+            if (migrate) {
+                PruneVehicleRuntimes(null);
+                if (settings.TrimBuildCache) TrimBuilds();
+            }
             string folder = EnsureModsFolder(settings);
             var issues = new List<string>();
             var previous = (settings.Mods ?? new List<Mod>()).Where(m => !String.IsNullOrEmpty(m.File)).ToList();
@@ -1571,7 +1575,7 @@ namespace GroundworkLauncher {
             issuesButton.Visible = issues.Count > 0;
             detailStatus.ForeColor = mod != null && mod.Enabled ? Green : Fade;
             issuesButton.Text = issues.Count + (issues.Count == 1 ? L.T(" folder issue") : L.T(" folder issues"));
-            toggle.Enabled = tool.Enabled = import.Enabled = authorMod.Enabled = configure.Enabled =
+            toggle.Enabled = tool.Enabled = import.Enabled = authorMod.Enabled = configure.Enabled = manageSpace.Enabled =
                 openMods.Enabled = refreshMods.Enabled = issuesButton.Enabled = languagePicker.Enabled = !busy;
         }
         Mod Pto() {
@@ -2065,7 +2069,7 @@ namespace GroundworkLauncher {
                                 throw new IOException(L.T("Select the separate 0.1.4.7 folder containing game.exe and assets\\assets.pak."));
                         }
                         var next = new Settings { Game = steamFolder, MapRuntime = mapFolder,
-                            Slot = settings.Slot, Window = window, Safe = safe.Checked,
+                            Slot = settings.Slot, Window = window, Safe = safe.Checked, TrimBuildCache = settings.TrimBuildCache,
                             Mods = settings.Mods, PendingImports = settings.PendingImports };
                         store.EnsureModsFolder(next);
                         bool changedGame = !String.Equals(store.ModsFolder(settings), store.ModsFolder(next),

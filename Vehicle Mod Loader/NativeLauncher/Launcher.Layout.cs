@@ -795,16 +795,18 @@ namespace GroundworkLauncher {
             foreach (Control navItem in mainNav.Controls) if (navItem is Button) navItem.MaximumSize = new Size(196, 44);
             configure = RailButton(L.T("Launcher settings"), "\uE713", delegate { OpenSettings(); });
             checkUpdates = RailButton(L.T("Check for updates"), "\uE72C", async delegate { await CheckForGitHubUpdates(true); });
-            var system = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize);
+            manageSpace = RailButton(L.T("Manage space"), "\uEDA2", delegate { OpenSpace(); });
+            manageSpace.Name = "ManageSpace";
+            var system = Stack(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize);
             system.AutoSize = true;
             system.Dock = DockStyle.Top;
             system.MaximumSize = new Size(199, 0);
-            system.Controls.AddRange(new Control[] {checkUpdates, configure});
-            system.Controls.Add(BuildLanguagePicker(), 0, 2);
+            system.Controls.AddRange(new Control[] {checkUpdates, manageSpace, configure});
+            system.Controls.Add(BuildLanguagePicker(), 0, 3);
             rail.Controls.Add(system, 0, 3);
             rail.SizeChanged += delegate {
-                int height = rail.Height < 710 ? 35 : 43;
-                rail.RowStyles[0].Height = rail.Height < 710 ? 67 : 84;
+                int height = rail.Height < 660 ? 31 : rail.Height < 750 ? 35 : 43;
+                rail.RowStyles[0].Height = rail.Height < 750 ? 67 : 84;
                 foreach (var b in mainNav.Controls.OfType<Button>().Concat(system.Controls.OfType<Button>()))
                     if (b.Height != height) b.Height = height;
             };

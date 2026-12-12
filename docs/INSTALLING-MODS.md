@@ -49,6 +49,21 @@ Keep packages as files at the top level of `Mods`. The launcher scans that direc
 
 The launcher keeps the two most recently used vehicle setups in `%LOCALAPPDATA%\GroundworkLauncher\Vehicle Runtimes`. It clears older generated copies on startup and after preparing a setup. Selecting an older combination rebuilds it from your installed mods. Running copies, folders with modified PTO settings and folders containing a `.keep` file are left alone. Saves, controller profiles and installed mods live outside this cache. Windows may count the same Steam asset pack several times when showing folder sizes.
 
+### Manage space
+
+In builds with **Manage space** in the left sidebar, close the game, then choose a group to see individual builds or cached files. The list starts with the oldest. Hover over a row to see its full path. Tick individual rows or choose **Select all** for the current group. Selections carry across groups.
+
+![Space management showing three example mod downloads selected for review](mod-screenshots/launcher-manage-space.png)
+
+Choose **Review selection** to see the complete list. **Back** returns without deleting anything. **Delete files** permanently removes the selected items. The launcher checks the files again and skips items that have changed or are in use. File sizes exclude shared Steam hardlinks. Use **Refresh** to scan again.
+
+- **Vehicle builds** lets you clear an older setup while keeping the most recent one. The launcher rebuilds it if you select those mods again.
+- **Old builders** and **Previous launchers** list superseded program files. The current builder and newest recognised launcher backup are protected. Tick the automatic option to keep the current builder, one spare and one launcher backup on startup.
+- **Launcher updates**, **Mod downloads** and **Fleet copies** cover installer or download caches. A bundled mod copy is offered only if its bytes match an installed copy.
+- **Shader caches** lists generated graphics data for inactive profiles. The first launch of that profile may take longer while the game rebuilds the cache.
+
+Save slots, save backups, installed mods, controller settings, custom projects and separate historical backups stay outside the cleanup list.
+
 ## Uninstall the Windows launcher
 
 Close the launcher and open **Windows Settings → Apps → Installed apps → Groundwork Mod Launcher → Uninstall**. If you installed an older preview without that entry, run the [standalone uninstaller](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Uninstall.exe).
