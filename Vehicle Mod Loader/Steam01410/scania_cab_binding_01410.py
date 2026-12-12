@@ -10,7 +10,7 @@ WORKER = 0x4DE4220
 EX76_CAMERA_PIVOT_Y = 1.28
 # The caller adds the EX-20C slew origin. Centre the view between the levers
 # and behind the screen rail, above the seat and clear of the headrest.
-JD50G_EYE = (0.734, 2.710 - 0.8088, 0.145)
+JD50G_EYE = (0.734, 2.590 - 0.8088, 0.145)
 JD50G_SEAT_TRIM = (-0.096, 0.54, -0.495)
 EYE = (0.625, 2.835, 1.987)
 SEAT_TRIM = (0.115, 0.295, 1.057)
