@@ -188,7 +188,7 @@ def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=
     content.extend(bytes.fromhex("0107020007011f00"))
     trampoline_unwind = origin + len(content)
     content.extend(bytes.fromhex("210000") + outer_frame + pack("<III", *parent))
-    contact_wrappers = append_contacts(image,pe,dll,content,origin,man=True,uk_tipper=uk_tipper)
+    contact_wrappers = append_contacts(image,pe,dll,content,origin,man=True,uk_tipper=uk_tipper,track=track_rva)
     fields = append_unwind_table(pe, dll, content, origin,
                                  [(bridge, bridge + len(stub), bridge_unwind),
                                   (trampoline, trampoline + len(entry), trampoline_unwind),

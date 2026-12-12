@@ -1,7 +1,7 @@
 /* Isolated body exchange for the checked MAN 0.1.4.10 world. No desktop keys
  * and no UI-side identity or distance owns a physical mutation. */
 enum {
-    HOOK_BODY_OFFER=0x130, HOOK_BODY_REQUEST=0x131, HOOK_BODY_ENABLED=0x132,
+    HOOK_LINK=0x178, HOOK_BODY_OFFER=0x130, HOOK_BODY_REQUEST=0x131, HOOK_BODY_ENABLED=0x132,
     HOOK_BODY_HINT=0x133,
     HOOK_BODY_KEY=0x138, HOOK_BODY_TICK=0x140, HOOK_BODY_WORLD=0x148,
     HOOK_BODY_REQUEST_KEY=0x150, HOOK_BODY_REQUEST_TICK=0x158, HOOK_BODY_REQUEST_WORLD=0x160,
@@ -99,16 +99,30 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
     const uint64_t key=qword(state+HOOK_BODY_REQUEST_KEY), tick=qword(state+HOOK_BODY_REQUEST_TICK);
     const Byte *request_world=pointer(state+HOOK_BODY_REQUEST_WORLD);
     state[HOOK_BODY_REQUEST]=0;
-    if (!world || !tracks || world[GW_WORLD_ON_FOOT] || state[POWER]!=1 || state[TARGET]!=2 || state[FOCUS]!=1) return;
+    put_pointer(state+HOOK_LINK,0);
+    if (!world || !tracks || world[GW_WORLD_ON_FOOT]) return;
     const uint64_t owner=qword(world+GW_WORLD_ACTIVE_MACHINE),now=qword(world+GW_WORLD_TICK);
     const uint64_t count=qword(world+GW_WORLD_FLEET_COUNT),bodies=qword(world+GW_WORLD_TRAILER_COUNT);
     Byte *fleet=pointer(world+GW_WORLD_FLEET), *records=pointer(world+GW_WORLD_TRAILERS);
     if (!fleet || owner>=count || count>512 || bodies>512 || (bodies && !records)) return;
     Byte *truck=fleet+owner*MACHINE_STRIDE;
-    if (pointer(state+ACTOR)!=truck || qword(state+OWNER)!=owner+1 || qword(state+HOOK_OWNER)!=owner+1 ||
-        pointer(state+HOOK_WORLD)!=world || now-qword(state+HOOK_TICK)>1 ||
-        truck[0x604] || truck[0x616]!=9 || qword(truck)>>63 ||
+    if (truck[0x604] || truck[0x616]!=9 || qword(truck)>>63 ||
         !is_id(truck,8,"hooklift-probe-truck",20)) return;
+    int ambiguous;
+    Byte *body=owned_hook_body(world,owner,&ambiguous);
+    if (body && !ambiguous && body[0x232]>=2 && body[0x232]<=5) {
+        const float saved=scalar(body+GW_TRAILER_BED_PHASE);
+        if (!(saved>=0 && saved<=1)) return;
+        put_pointer(state+HOOK_LINK,body);
+        /* Restore a saved in-flight transfer before accepting any input. */
+        if (qword(state+HOOK_OWNER)!=owner+1) {
+            put_float(state+HOOK_PHASE,body[0x232]==2 ? 0 : body[0x232]==4 ? 1 : saved);
+            put_u64(state+HOOK_OWNER,owner+1);
+        }
+    }
+    if (state[POWER]!=1 || state[TARGET]!=2 || state[FOCUS]!=1 ||
+        pointer(state+ACTOR)!=truck || qword(state+OWNER)!=owner+1 || qword(state+HOOK_OWNER)!=owner+1 ||
+        pointer(state+HOOK_WORLD)!=world || now-qword(state+HOOK_TICK)>1) return;
     /* Stamp advisory as well as actionable state. An offer still needs a body key. */
     put_u64(state+HOOK_BODY_TICK,now);
     put_pointer(state+HOOK_BODY_WORLD,world);
@@ -127,8 +141,6 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
     float sn,cs; hook_yaw(heading,&sn,&cs);
     const HookVector throat=plus3(root,hv(cs*hook.x+sn*hook.z,hook.y,-sn*hook.x+cs*hook.z));
     if (!finite3(throat)) return;
-    int ambiguous;
-    Byte *body=owned_hook_body(world,owner,&ambiguous);
     if (ambiguous) { state[HOOK_BODY_HINT]=HINT_AMBIGUOUS; return; }
     int near=0;
     unsigned action=HOOK_RELEASE;
@@ -167,6 +179,7 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
                 put_float(body+GW_TRAILER_BED_PHASE,0.f); body[0x232]=0;
             }
         }
+        put_pointer(state+HOOK_LINK,action==HOOK_LOCK ? body : 0);
         body[0x22c]=1;
         return;
     }

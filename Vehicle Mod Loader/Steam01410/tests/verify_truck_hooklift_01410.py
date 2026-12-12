@@ -2,13 +2,13 @@
 from struct import pack
 
 from man_drag_equipment_01410 import ENGAGE_TRUCK_HOOKLIFT, OFFER_FRAME, REQUEST_WORLD
-from man_pto_01410 import MAN_AXIS, MAN_BODY, MAN_POWER, MAN_TIP_INPUT, TARGET_HOOKLIFT
+from man_pto_01410 import HOOK_LINK, HOOK_OWNER, HOOK_PHASE, MAN_AXIS, MAN_BODY, MAN_POWER, MAN_TIP_INPUT, TARGET_HOOKLIFT
 from pto_equipment_runtime_01410 import TICK_SITE
 from verify_dealer_01410 import BASE, RAX, RBP, RDX, frame, run, world
-from verify_man_pto_01410 import R13, XMM9, actor, imports, rawbits, state, world_writes
+from verify_man_pto_01410 import R13, XMM9, actor, body, captured_states, imports, rawbits, state, world_writes
 
 
-def choose_hooklift(mounted, request=ENGAGE_TRUCK_HOOKLIFT, tip=0.0):
+def choose_hooklift(mounted, request=ENGAGE_TRUCK_HOOKLIFT, tip=0.0, *, linked=None, speed=0.):
     def window(cpu):
         cpu.mem_write(cpu.reg_read(RDX), pack("<I", 42))
         cpu.reg_write(RAX, 1)
@@ -23,12 +23,24 @@ def choose_hooklift(mounted, request=ENGAGE_TRUCK_HOOKLIFT, tip=0.0):
         (actor + 0x5e4, pack("<f", tip)),
         (state + REQUEST_WORLD, pack("<QQB", world, 3, request)),
     ]
+    if linked:
+        writes += world_writes(owned=True,body_id=linked) + captured_states(True,neutral=True) + [
+            (state + MAN_BODY, bytes(8)),
+            (state + MAN_POWER, bytes((1,TARGET_HOOKLIFT,1,1))),
+            (actor + 0x5e4, bytes(4)), (actor+0x5b4,pack("<f",speed)),
+            (state + HOOK_OWNER,pack("<Q",3)), (state+HOOK_PHASE,pack("<f",1.)),
+            (state + HOOK_LINK,pack("<Q",body)), (body+0x232,bytes((4,))),
+            (body+0x1e4,pack("<f",1.))]
     calls = {}
     for index, (name, callback) in enumerate(callbacks.items()):
         address = frame + 0x1000 + 16 * index
         calls[address] = callback
         writes.append((imports[name], pack("<Q", address)))
     cpu, _ = run(TICK_SITE, [BASE + TICK_SITE + 7], {RBP: frame}, writes, calls, limit=50000)
+    if linked:
+        assert cpu.mem_read(state+MAN_POWER,3)==bytes((1,TARGET_HOOKLIFT,1))
+        assert cpu.mem_read(state+0x10,1)==bytes((6,))
+        return bytes(cpu.mem_read(state,0x188))
     if not request:
         assert cpu.mem_read(state + 0x10, 2) == bytes((5, 0))
         assert cpu.mem_read(actor + 0x5e4, 4) == bytes(4)
@@ -68,3 +80,18 @@ for mounted in (False, True):
         assert cpu.mem_read(state + MAN_AXIS, 4) == pack("<f", keyboard)
         assert cpu.mem_read(frame + 0x5e70, 24) == bytes(24)
 print("The hooklift uses the signed stick or mapped tipper keys without also tipping.")
+
+
+for linked in (b"runtime-man-hooklift-flatbed-0", b"runtime-man-hooklift-tipper-2"):
+    mode = choose_hooklift(True, request=0, linked=linked, speed=-.27)
+    for speed, expected in ((-.27,0.),(0.,1.)):
+        writes = world_writes(owned=True,body_id=linked)+[
+            (state,mode),(state+OFFER_FRAME,bytes(8)), (actor+0x5e4,bytes(4)),
+            (actor+0x5b4,pack("<f",speed)), (body+0x232,bytes((5,))),
+            (frame+0x5e70,pack("<4f",0.,0.,0.,-1.))]
+        cpu,_ = run(MAN_TIP_INPUT,[BASE+MAN_TIP_INPUT+9],
+                    {RBP:frame,R13:actor,XMM9:0},writes,limit=12000)
+        assert cpu.mem_read(state+MAN_AXIS,4)==pack("<f",expected)
+        assert cpu.mem_read(state+MAN_POWER,3)==bytes((1,TARGET_HOOKLIFT,1))
+        mode = bytes(cpu.mem_read(state,0x188))
+print("The attached flatbed and tipper keep PTO through a hitch impulse and resume held raise.")

@@ -18,7 +18,7 @@ def link(p,o,a): word(p,o,addressof(a))
 
 class Scene:
     def __init__(self, name=b'runtime-man-hooklift-flatbed-12'):
-        self.w=create_string_buffer(0x3200); self.st=create_string_buffer(0x178)
+        self.w=create_string_buffer(0x3200); self.st=create_string_buffer(0x188)
         self.a=create_string_buffer(0x620); self.b=create_string_buffer(0x470)
         self.a_id=create_string_buffer(b'hooklift-probe-truck'); self.tip_id=create_string_buffer(name)
         link(self.w,0x2e50,self.a); word(self.w,0x2e58,1); link(self.w,0x29f8,self.b); word(self.w,0x2a00,1)
@@ -58,7 +58,9 @@ for name in (b'runtime-man-hooklift-flatbed-12',b'runtime-man-hooklift-tipper-2'
     before=bytes(f.b[0x178:0x1e4]); assert f.go(7)==0
     assert (rd(f.b,0),rd(f.b,8),f.b[0x232][0],rf(f.b,0x1e4))==(1,0,4,1)
     assert bytes(f.b[0x178:0x1e4])==before
+    assert rd(f.st,0x178)==addressof(f.b)
     assert f.go()==8; assert f.go(8)==0
+    assert rd(f.st,0x178)==0
     assert rd(f.b,0)==0 and rd(f.b,8)==0 and bytes(f.b[0x178:0x1e4])==before
     assert f.b[0x232][0] == (4 if b'flatbed' in name or name.endswith(b'loader-1') else 0)
     assert f.go()==7 and f.go(7)==0
@@ -107,3 +109,14 @@ f=Scene(); assert f.go()==7 and f.go(7)==0
 f.b[0x232]=b'\x02'
 assert f.go()==0 and f.st[0x133][0]==7
 print('MAN approach hint identifies seven blockers without writing the body.')
+
+for mode,progress in ((2,0.),(3,.45),(4,1.),(5,.65)):
+    f=Scene()
+    word(f.st,0x108,0)
+    f.st[0x80]=bytes(1)
+    word(f.b,0,1)
+    flt(f.b,0x1e4,progress)
+    f.b[0x232]=bytes((mode,))
+    assert f.go()==0 and rd(f.st,0x178)==addressof(f.b)
+    assert abs(rf(f.st,0x100)-progress)<1e-5
+print("Reload preserves an attached deck's hydraulic phase without turning on PTO.")

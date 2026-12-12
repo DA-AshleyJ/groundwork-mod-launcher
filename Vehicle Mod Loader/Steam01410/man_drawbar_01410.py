@@ -12,7 +12,7 @@ FLATBED_PREFIX = b"runtime-man-hooklift-flatbed-"
 DRAWBAR_PREFIX = b"runtime-man-hooklift-drawbar-"
 MOUNTED_BODIES += (TIPPER_PREFIX, FLATBED_PREFIX)
 SELECTED_VEC = 0x50
-OFFER_HITCH_RECORD = 0x110
+OFFER_HITCH_RECORD = 0x180  # 0x110 belongs to the per-tick hook actuator.
 RUNTIME_STATE_SIZE = 0x58
 
 # Verified by the solver wrapper immediately before the Equipment tick.

@@ -14,7 +14,7 @@ from unicorn.x86_const import (
     UC_X86_REG_XMM8 as X8, UC_X86_REG_XMM9 as X9, UC_X86_REG_XMM11 as X11,
 )
 from man_drag_equipment_01410 import (
-    OFFER_FRAME, OFFER_PRIMARY, OFFER_VEHICLE, OFFER_WORLD, REQUEST_WORLD,
+    OFFER_FRAME, OFFER_PRIMARY, OFFER_STEERING, OFFER_VEHICLE, OFFER_WORLD, REQUEST_WORLD,
 )
 from man_drawbar_01410 import (
     DRAWBAR_ID, DRAWBAR_PREFIX, HITCH_FUNCTION, LEGACY_ID, MAN_ID,
@@ -123,7 +123,12 @@ def equipment(*, request=0, ask_owner=OWNER+1, **parameters):
     vals += [(STATE+REQUEST_WORLD, pack("<QQB", world, ask_owner, request))]
     callbacks,writes=focus_calls()
     cpu,_=run(TICK_SITE,[BASE+TICK_SITE+7],{RBP:frame},vals+writes,callbacks,limit=35_000)
-    offer=cpu.mem_read(STATE+OFFER_PRIMARY,1)[0]
+    primary=cpu.mem_read(STATE+OFFER_PRIMARY,1)[0]
+    secondary=cpu.mem_read(STATE+OFFER_STEERING,1)[0]
+    # Empty MAN reserves primary for PTO. Check the actual hitch sector too.
+    offer = secondary if primary == 5 and secondary in (1, 2) else (0 if primary == 5 else primary)
+    if not parameters and not request and "--baseline" not in sys.argv:
+        assert (primary, secondary) == (5, 1), (primary, secondary)
     assert cpu.mem_read(STATE+SELECTED_VEC,8) == bytes(8), "candidate leaked out of native scope"
     return offer, outcome(cpu)
 

@@ -8,13 +8,16 @@ SOLIDS = 0x7918BB0
 SOLIDS_BYTES = bytes.fromhex("55415741564155")
 
 
-def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=False):
+def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=False, track=0):
     exports = {s.name:s.address for s in dll.DIRECTORY_ENTRY_EXPORT.symbols}
     assembler = Ks(KS_ARCH_X86, KS_MODE_64)
     wrappers = []
     def append(code, unwind):
         address = origin + len(content)
-        data = bytes(assembler.asm(code, address)[0])
+        data = bytearray(assembler.asm(code, address)[0])
+        if "0x11223344" in code:
+            offset = data.index(pack("<I",0x11223344))
+            data[offset:offset+4] = pack("<i",track-(address+offset+4))
         content.extend(data)
         content.extend(bytes(-len(content) % 4))
         metadata = origin + len(content)
@@ -27,11 +30,14 @@ def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=Fals
     """, "0107050007300670056004e002f00000")
     profiles = [prefix for prefix, selected in ((b"ManFlatbed", man), (b"UkTipper", uk_tipper))
                 if selected]
+    pose = "lea r8,[rip+0x11223344]" if track else "xor r8d,r8d"
     surface_select = "\n".join(f"""
-        mov rcx,[rsp+0x20]
+        mov rcx,[rsp+0x38]
         movss xmm1,[rsp+0x28]
         movss xmm2,[rsp+0x2c]
         lea r9,[rsp+0x30]
+        {pose if prefix==b"ManFlatbed" else ""}
+        mov [rsp+0x20],r8
         call {origin + exports[prefix + b'Surface']}
         cmp eax,-1
         jne authored
@@ -39,17 +45,18 @@ def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=Fals
     solid_select = "\n".join(f"""
         mov rcx,[rsp+0x28]
         mov rdx,[rsp+0x20]
+        {pose if prefix==b"ManFlatbed" else ""}
         call {origin + exports[prefix + b'Solids']}
         test eax,eax
         jnz done_solids
     """ for prefix in profiles)
     query = append(f"""
         sub rsp,0x58
-        mov [rsp+0x20],rcx
+        mov [rsp+0x38],rcx
         movss [rsp+0x28],xmm1
         movss [rsp+0x2c],xmm2
         {surface_select}
-        mov rcx,[rsp+0x20]
+        mov rcx,[rsp+0x38]
         movss xmm1,[rsp+0x28]
         movss xmm2,[rsp+0x2c]
         call {original_query}

@@ -38,7 +38,33 @@ static void flatbed_ramp_pose(const unsigned char *body,DrawPose *pose) {
     pose->xyz[2]=-.82f;
 }
 
-static void flatbed_geometry(const unsigned char *body,FlatbedBox boxes[6]) {
+/* The native trailer keeps its hitch datum behind the MAN. Transform the
+ * parked deck, ramp and contact boxes from their shared axle onto the track. */
+static int flatbed_transfer(const unsigned char *body,const TransferPose *track,DrawPose *out) {
+    if (!track || read64(body)!=1 || body[0x232]<2 || body[0x232]>5) return 0;
+    float phase;
+    memcpy(&phase,body+0x1e4,sizeof phase);
+    if (!(phase>=0 && phase<=1)) return 0;
+    if (body[0x232]==2) phase=0;
+    const TransferPose *sample=track+(unsigned)(phase*1024+.5f);
+    const float bind_inverse[4]={-.019115714f,0,0,.999817312f};
+    const float axle[3]={0,.08911515f,-.83f};
+    float rotated[3];
+    flatbed_multiply(sample->q,bind_inverse,out->q);
+    flatbed_rotate(out->q,axle,rotated);
+    for (unsigned i=0;i<3;++i) out->xyz[i]=sample->xyz[i]-rotated[i];
+    return 1;
+}
+
+static void flatbed_move(const DrawPose *pose,float *xyz,float *q) {
+    float rotated[3],rotation[4];
+    flatbed_rotate(pose->q,xyz,rotated);
+    flatbed_multiply(pose->q,q,rotation);
+    for (unsigned i=0;i<3;++i) xyz[i]=pose->xyz[i]+rotated[i];
+    memcpy(q,rotation,sizeof rotation);
+}
+
+static void flatbed_geometry(const unsigned char *body,FlatbedBox boxes[6],const TransferPose *track) {
     const FlatbedBox fixed[5]={
         {{0,.408f,1.701f},{1.231f,.034f,2.471f},{.019115714f,0,0,.999817312f}},
         {{0,1.132f,4.320f},{1.155f,.399f,.224f},{0,0,0,1}},
@@ -56,9 +82,12 @@ static void flatbed_geometry(const unsigned char *body,FlatbedBox boxes[6]) {
     boxes[5].half[1]=.035f;
     boxes[5].half[2]=.85f;
     memcpy(boxes[5].q,ramp.q,sizeof ramp.q);
+    DrawPose pose;
+    if (flatbed_transfer(body,track,&pose))
+        for (unsigned i=0;i<6;++i) flatbed_move(&pose,boxes[i].centre,boxes[i].q);
 }
 
-__declspec(dllexport) int ManFlatbedSolids(const unsigned char *body,FlatbedBoxes *output) {
+__declspec(dllexport) int ManFlatbedSolids(const unsigned char *body,FlatbedBoxes *output,const TransferPose *track) {
     if (!flatbed_identity(body) || !output || !output->data ||
             output->capacity<6 || output->length<6) return 0;
     FlatbedBox boxes[6];
@@ -66,7 +95,7 @@ __declspec(dllexport) int ManFlatbedSolids(const unsigned char *body,FlatbedBoxe
     memcpy(body_q,body+0x178,sizeof body_q);
     memcpy(body_xyz,body+0x188,sizeof body_xyz);
     for (unsigned i=0;i<4;++i) if (!(body_q[i]>=-1 && body_q[i]<=1)) return 0;
-    flatbed_geometry(body,boxes);
+    flatbed_geometry(body,boxes,track);
     for (unsigned i=0;i<6;++i) {
         unsigned char *record=output->data+i*0x3c;
         float centre[3],rotation[4];
@@ -82,13 +111,13 @@ __declspec(dllexport) int ManFlatbedSolids(const unsigned char *body,FlatbedBoxe
 }
 
 __declspec(dllexport) int ManFlatbedSurface(const unsigned char *body,
-        float x,float z,float *height) {
+        float x,float z,float *height,const TransferPose *track) {
     if (!flatbed_identity(body)) return -1;
     FlatbedBox boxes[6];
     float body_q[4],body_xyz[3];
     memcpy(body_q,body+0x178,sizeof body_q);
     memcpy(body_xyz,body+0x188,sizeof body_xyz);
-    flatbed_geometry(body,boxes);
+    flatbed_geometry(body,boxes,track);
     int found=0;
     for (unsigned i=0;i<6;++i) {
         float centre[3],q[4],normal[3],surface[3];

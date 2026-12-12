@@ -78,7 +78,7 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None):
         validate_hook_motion(hook_track)
         exchange, = [symbol.address for symbol in dll.DIRECTORY_ENTRY_EXPORT.symbols
                      if symbol.name == b"ManHookBodyTick"]
-        if equipment.Misc_VirtualSize < STATE_OFFSET+0x178:
+        if equipment.Misc_VirtualSize < STATE_OFFSET+0x188:
             raise ValueError("Missing MAN body exchange state")
         content.extend(bytes(-len(content) % 16))
         symbols[0x33333333] = origin + len(content)

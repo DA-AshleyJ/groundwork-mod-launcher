@@ -56,10 +56,16 @@ __declspec(dllexport) int ManTipperDraw(const unsigned char *body,const char *no
         uint64_t length,const unsigned char *world,DrawPose *out,const TransferPose *transfer) {
     static const char prefix[]="Lowboy_Trailer_ArmAnim";
     static const char ramp_name[]="Lowboy_Trailer_Ramp";
-    if (out && length==sizeof ramp_name-1 && same(node,ramp_name,sizeof ramp_name-1)
-            && flatbed_identity(body)) {
-        flatbed_ramp_pose(body,out);
-        return 1;
+    static const char root_name[]="Lowboy_Trailer";
+    if (out && flatbed_identity(body)) {
+        if (length==sizeof root_name-1 && same(node,root_name,sizeof root_name-1))
+            return flatbed_transfer(body,transfer,out);
+        if (length==sizeof ramp_name-1 && same(node,ramp_name,sizeof ramp_name-1)) {
+            DrawPose pose;
+            flatbed_ramp_pose(body,out);
+            if (flatbed_transfer(body,transfer,&pose)) flatbed_move(&pose,out->xyz,out->q);
+            return 1;
+        }
     }
     if (!body || !world || !out || length!=sizeof prefix+1 || !same(node,prefix,sizeof prefix-1)
             || body[0x230]!=0 || body[0x232]<2 || body[0x232]>5 || read64(body)!=1

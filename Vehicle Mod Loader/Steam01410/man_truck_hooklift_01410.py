@@ -1,7 +1,7 @@
 """Drive the MAN's ten resident hook meshes independently from the tipper."""
 from struct import unpack_from
 
-from man_pto_01410 import HOOK_OWNER, HOOK_PHASE
+from man_pto_01410 import HOOK_LINK, HOOK_OWNER, HOOK_PHASE
 from vehicle_man import (HOOK_PART_COUNT as PART_COUNT, HOOK_STEPS as STEPS,
                          HOOK_TRACK_BYTES as TRACK_BYTES, validate_hook_motion)
 
@@ -162,8 +162,11 @@ def install_truck_hooklift(read, append, machine, jump, *, state, track):
         branch = machine(f"""
             push r11
             lea r11,[rip+hook_state]
+            cmp qword ptr [r11+{HOOK_LINK}],{body}
+            je linked
             cmp qword ptr [r11+0x68],{body}
             jne stock
+        linked:
             cmp dword ptr [r11+{HOOK_PHASE}],0
             jne finish
         stock:

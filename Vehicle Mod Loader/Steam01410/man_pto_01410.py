@@ -36,6 +36,7 @@ TARGET_DRAWBAR = 1
 TARGET_HOOKLIFT = 2
 HOOK_PHASE = 0x100
 HOOK_OWNER = 0x108
+HOOK_LINK = 0x178  # Exact connected tipper or flatbed, independent of the tip valve.
 HOOK_BODY_OFFER = 0x130
 HOOK_BODY_HINT = 0x133
 HOOK_BODY_REQUEST = 0x131
@@ -118,8 +119,10 @@ def empty_hook_approach(compare):
         jnz hold_drive
         cmp byte ptr [r13+0x604],0
         jne hold_drive
-        test dword ptr [r13+0x5e4],0x7fffffff
-        jnz hold_drive
+        mov eax,dword ptr [r13+0x5e4]
+        and eax,0x7fffffff
+        cmp eax,0x3a83126f
+        ja hold_drive
         cmp qword ptr [r11+{MAN_BODY}],0
         jne hold_drive
         cmp qword ptr [r11+{MAN_DRAG}],0
@@ -127,8 +130,9 @@ def empty_hook_approach(compare):
         mov r10,qword ptr [rbp+{WORLD_FRAME}]
         test r10,r10
         jz hold_drive
-        cmp qword ptr [r11+{MAN_WORLD}],r10
-        jne hold_drive
+        # Input and equipment may operate on separate world copies. Validate
+        # the current driver, owner and live trailer list in the input world.
+        # OFFER_FRAME only advances when the stopped truck has a menu offer.
         cmp byte ptr [r10+0x100c],0
         jne hold_drive
         mov rdx,qword ptr [r10+0x3178]
@@ -162,6 +166,7 @@ def empty_hook_approach(compare):
         jnz hook_approach_attachments
 
     hook_approach_input:
+        mov dword ptr [rbp+0x5e84],0
         jmp resume
     check_drawbar:
     """
@@ -242,6 +247,19 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
             mov qword ptr [rbp+0x5e70],0
             mov qword ptr [rbp+0x5e78],0
         """
+    settle_input = f"""
+        jbe input_still
+        cmp eax,0x3f000000
+        ja disarm
+        cmp byte ptr [r11+{MAN_TARGET}],{TARGET_HOOKLIFT}
+        jne disarm
+        cmp qword ptr [r11+{HOOK_LINK}],0
+        je disarm
+        mov dword ptr [r11+{MAN_AXIS}],0
+        mov dword ptr [rbp+0x5e84],0
+        jmp hold_drive
+    input_still:
+    """ if truck_hooklift and drawbar_pto else ""
     sample = """
         lea r10,[rip+uk_sample]
         movss dword ptr [r10],xmm9
@@ -281,7 +299,7 @@ def install_man_inputs(machine,jump,compare,*,state,drawbar_pto=False,allow_lega
         mov eax,dword ptr [r13+0x5b4]
         and eax,0x7fffffff
         cmp eax,0x3d75c28f
-        ja disarm
+        {settle_input or 'ja disarm'}
 
         {drawbar_source}
         mov rdx,qword ptr [r10+0x29f8]
@@ -575,7 +593,7 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
     hook_offer = ""
     hook_panel = ""
     hook_reset = hook_key = hook_body_request = hook_body_offer = ""
-    primary_gate = ""
+    primary_gate = hook_settle = hook_change = ""
     primary_offer = "mov byte ptr [r11+{0}],5".format(OFFER_PRIMARY)
     if body_exchange:
         refs["man_body_engine"] = refs["man_body_hint"] = refs["man_body_blocker"] = phase+0x180
@@ -675,6 +693,35 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         """
     empty_bed = ""
     if truck_hooklift:
+        # An owned hook body can briefly tug the parked chassis. Stop the
+        # actuator during the impulse but keep the selected valve engaged.
+        hook_settle = f"""
+            jbe man_still
+            cmp eax,0x3f000000
+            ja man_unparked
+            cmp word ptr [r11+{MAN_POWER}],0x0201
+            jne man_unparked
+            cmp qword ptr [r11+{HOOK_LINK}],0
+            je man_unparked
+            mov dword ptr [r11+{MAN_AXIS}],0
+            jmp man_offer
+        man_still:
+        """
+        # A lock or grounded release can change the tipper valve's witness
+        # without changing the driver or active hydraulic circuit.
+        hook_change = f"""
+            je man_check_drag
+            cmp word ptr [r11+{MAN_POWER}],0x0201
+            jne man_changed
+            cmp qword ptr [r11+{MAN_OWNER}],rdx
+            jne man_changed
+            cmp qword ptr [r11+{HOOK_OWNER}],rdx
+            jne man_changed
+            cmp dword ptr [r11+{HOOK_PHASE}],0x3f800000
+            jne man_changed
+            mov qword ptr [r11+{MAN_BODY}],r10
+        man_check_drag:
+        """
         # The stock tip axis can leave the empty K440 bed raised (observed
         # 0.0625). The MAN has no bed until attached. Only clear that residual
         # on a stationary, positively identified empty carrier. The live list
@@ -719,7 +766,7 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
             cmp rax,qword ptr [r11+{MAN_OWNER}]
             jne start_normal_pto
             cmp dword ptr [r11+{HOOK_PHASE}],0
-            jne man_offer
+            jne start_hook_pto
         start_normal_pto:
         """
         hook_request = f"""
@@ -818,7 +865,7 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         cmp qword ptr [r11+{MAN_ACTOR}],rax
         jne man_changed
         cmp qword ptr [r11+{MAN_BODY}],r10
-        jne man_changed
+        {hook_change or 'jne man_changed'}
         {drawbar_present}
         cmp qword ptr [r11+{MAN_OWNER}],rdx
         je man_eligible
@@ -865,7 +912,7 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         mov eax,dword ptr [rax+0x5b4]
         and eax,0x7fffffff
         cmp eax,0x3d75c28f
-        ja man_unparked
+        {hook_settle or 'ja man_unparked'}
         {empty_bed}
         {drawbar_keyboard}
         mov rcx,qword ptr [r11+{MAN_WORLD}]

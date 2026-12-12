@@ -5,7 +5,7 @@ import sys
 from man_drag_equipment_01410 import OFFER_FRAME
 from man_pto_01410 import (
     HOOK_OWNER, HOOK_PHASE, MAN_AUTO_PARK_RELEASE, MAN_BODY, MAN_DRAG,
-    MAN_ID, MAN_POWER, MAN_TIP_INPUT, TARGET_HOOKLIFT,
+    MAN_ID, MAN_WORLD, MAN_POWER, MAN_TIP_INPUT, TARGET_HOOKLIFT,
 )
 from verify_dealer_01410 import BASE, RAX, RBP, frame, identifier, run, world
 from verify_man_pto_01410 import R13, XMM9, actor, body, captured_states, rawbits, state, world_writes
@@ -13,13 +13,15 @@ from verify_man_pto_01410 import R13, XMM9, actor, body, captured_states, rawbit
 
 def fixture(vector, *, speed=0, phase=.6, attached=False, cached_body=False,
             owner=3, focus=True, pto=False, actor_id=MAN_ID, tipped=0,
-            world_active=True, pending=False):
+            world_active=True, pending=False, age=0):
     writes = world_writes(owned=attached, actor_id=actor_id) + captured_states(pto, focus)
     writes += [
         (state + MAN_BODY, pack("<Q", body if cached_body else 0)),
         (state + MAN_DRAG, pack("<Q", 0)),
         (state + MAN_POWER, bytes((pto, TARGET_HOOKLIFT, 1, focus))),
         (state + OFFER_FRAME, bytes(8)),
+        (world + 0x3168, pack("<Q",age)),
+        (state + MAN_WORLD, pack("<Q",world+0x800)),
         (state + HOOK_OWNER, pack("<Q", owner)),
         (state + HOOK_PHASE, pack("<f", phase)),
         (actor + 0x5b4, pack("<f", speed)),
@@ -59,6 +61,8 @@ for vector in (reverse, (0.,.21,0.,-.8), (.52,0.,0.,.8), (.42,.66,0.,.8), (0.,.8
 for phase in (.0001, .5, .9999, 1.):
     for vector in (reverse, (0., 0., 1., 0.)):
         want(vector, vector, phase=phase)
+want(reverse,reverse,phase=1,age=1,tipped=4e-33)
+want(reverse,reverse,phase=1,age=400,speed=-1.)
 want(reverse,(0.,0.,0.,0.),attached=True)
 want(reverse,(0.,0.,0.,0.),cached_body=True)
 want(reverse,(0.,0.,0.,0.),pending=True)

@@ -52,7 +52,7 @@ print("MAN flatbed rear and side ghost contacts rejected at three headings and t
 print("Visible deck support, stock low-loader, MAN tipper and unrelated identities retained.")
 
 
-def query_solids(identity, mode):
+def query_solids(identity, mode, coupled=False, phase=.5):
     from verify_dealer_01410 import RDX, R8, frame, scratch
 
     next_allocation = [scratch + 0x16000]
@@ -74,7 +74,8 @@ def query_solids(identity, mode):
     cpu, _ = run(0x7918BB0, [returned], {RCX: frame, RDX: order}, [
         (order + 0x48, pack("<QQ", identifier, len(identity))), (identifier, identity),
         (order + 0x178, pack("<4f", 0, 0, 0, 1)),
-        (order + 0x232, bytes((mode,))), (order + 0x1E4, pack("<f", .5)),
+        (order,pack("<Q",coupled)),
+        (order + 0x232, bytes((mode,))), (order + 0x1E4, pack("<f", phase)),
         (BASE+0x9878C18,pack("<Q",returned+0x100)),
         (BASE+0x9878C10,pack("<Q",returned+0x110)),
     ], calls=calls, limit=15000)
@@ -94,4 +95,9 @@ for identity in (b"runtime-low-loader-1", b"runtime-man-hooklift-flatbed-3"):
 for identity in (b"stock-low-loader", b"runtime-low-loader-0",
                  b"runtime-man-hooklift-flatbed-x"):
     assert any(box[2]-box[9]<-8 for box in query_solids(identity, 0))
+for identity in (b"runtime-low-loader-1", b"runtime-man-hooklift-flatbed-3"):
+    floor, mid, loaded = [query_solids(identity,mode,True,p)[0] for mode,p in ((4,1),(5,.5),(2,0))]
+    assert abs(floor[2]-1.73)<.01 and abs(loaded[2]-8.52606)<.001, (floor,loaded)
+    assert floor[2] < mid[2] < loaded[2] and loaded[1]>1.1
+    assert abs(loaded[3])<1e-5 and abs(mid[3])>.2
 print("Native solid box generation uses six model-fitted boxes through loading and transport.")
