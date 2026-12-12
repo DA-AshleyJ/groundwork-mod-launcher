@@ -131,6 +131,29 @@ def verify_mask(path):
 
 
 
+def road_test(pe, count=20):
+    # The live 0.1.4.10 EC950 dump released twenty parcels of this size.
+    # Also test a full 3.28 m3 bucket equivalent at the same parcel size.
+    # Exercise a bootstrapped trailer, a 90-degree bend, then braking.
+    bed = Bed(pe)
+    bed.particles([((-130 + .13*(i%5-2), 2.4, 84 + .25*((i//5)%6)), (0., -4., 0.),
+                    (.0079474729,), (.13082,), (0,)) for i in range(count)])
+    volume, _, settled = bed.tick()
+    assert settled == count and abs(volume-count*.0079474729)<.00005
+    px,pz,yaw = -130.,84.,0.
+    for step in range(210):
+        speed = min(10., step/3., (209-step)/3.)
+        if 60 <= step < 150:
+            yaw += 1.57079632679 / 90
+        px += speed*sin(yaw)/30
+        pz += speed*cos(yaw)/30
+        bed.u.mem_write(bed.trailer+0x178, pack("<7f",0,sin(yaw/2),0,cos(yaw/2),px,0,pz))
+        carried, discharged, settled = bed.tick()
+        assert (carried,discharged,settled)==(volume,0.,count), (step,carried,discharged,settled)
+        assert abs(bed.visible_soil()-(1.662+.103*volume))<.001
+    print(f"UK cargo solver kept {count} parcels through a simulated bend and stop.")
+
+
 def switch_test(pe):
     # Switch hitch to a second numbered trailer then return to the previous
     # one. Cargo stays in world space, unrelated MAN bodies stay untouched.
@@ -154,6 +177,8 @@ def switch_test(pe):
 def run(path):
     verify_mask(path)
     pe = pefile.PE(str(path), fast_load=True)
+    road_test(pe)
+    road_test(pe, 413)
     switch_test(pe)
     bed = Bed(pe, 18)
     bed.place(0x30238, b"runtime-aggregate-tipper-0", -90)
