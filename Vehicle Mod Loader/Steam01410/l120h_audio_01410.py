@@ -67,6 +67,28 @@ def scania_recordings(package):
     return b"GWSV8PCM" + pack("<6I", *(len(c)//2 for c in clips)) + b"".join(clips)
 
 
+def loader_recordings(package):
+    """Pass complete loader sets to the per-seat mixer. Partial packages stay native."""
+    import io
+    import wave
+
+    if not package or package.mod_id != "volvo-l120h":
+        return None
+    recordings = []
+    for cue in (7, 5, 2, 3):
+        filename = SLOTS[cue][0]
+        if filename not in package.audio:
+            return None
+        with wave.open(io.BytesIO(package.audio[filename])) as sound:
+            if (sound.getframerate(), sound.getsampwidth(), sound.getnchannels()) != (48000, 2, 1):
+                return None
+            data = sound.readframes(sound.getnframes())
+            if len(data) != sound.getnframes()*2 or len(data)<9600 or not any(data):
+                return None
+            recordings.append(data)
+    return b"GWSWLPCM" + pack("<4I", *(len(take)//2 for take in recordings)) + b"".join(recordings)
+
+
 def private_key(cue, stock, model="l120h"):
     stem = f"audio/gws-{model}/cue-{cue}".encode("ascii")
     return stem.ljust(len(stock) - 4, b"-") + b".wav"
@@ -181,8 +203,10 @@ def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=N
     """, refs=refs)
     patch(WORLD_LOOKUP, rel(b"\xe8", WORLD_LOOKUP, NATIVE_LOOKUP),
           rel(b"\xe8", WORLD_LOOKUP, target))
-    if clips or ewr:
-        install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, clips, refs, ewr)
+    # Keep every WL-19 local voice for fallback. The EWR tyre bank is
+    # independent of the loader's four-channel recording stream.
+    if ewr:
+        install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, None, refs, ewr)
     return target
 
 

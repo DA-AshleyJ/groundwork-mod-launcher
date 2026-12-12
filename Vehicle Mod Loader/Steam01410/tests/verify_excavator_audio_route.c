@@ -22,6 +22,11 @@ static SHORT WINAPI fixture_key(int key) { (void)key; return 0; }
 #define EC530_MIRRORS
 #include "../EC530EL/ec530_levelling.c"
 
+static int loader_selected;
+void loader_audio_update(int active,float x,float z,float lift,float tilt,float dt) {
+    (void)x;(void)z;(void)lift;(void)tilt;(void)dt;
+    loader_selected=active;
+}
 void scania_audio_update(int active,int cab,float x,float z,float dt) {
     (void)dt;
     truck_selected=active; truck_cab=cab; truck_x=x; truck_z=z;
@@ -163,6 +168,14 @@ int main(void) {
     set_id("runtime-spawn-2-man-hooklift");
     tick(input);
     assert(!truck_selected && !truck_cab);
+    machine[0x616]=15;
+    set_id("runtime-spawn-7-volvo-l120h");
+    tick(input);
+    assert(loader_selected && !truck_selected);
+    set_id("runtime-spawn-7-wl-19");
+    tick(input);
+    assert(!loader_selected);
+    puts("PASS L120H selected separately from WL-19.");
     puts("PASS Scania V8 selection, motion inputs, live camera, menu and truck change.");
     puts("PASS active cab and exterior camera routing on EC950 and EC530.");
     puts("PASS EC530 standalone/fleet and EC950 audio routing, neutral and working controls, menu/seat loss, invalid rig, disabled EC530.");

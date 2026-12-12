@@ -49,7 +49,9 @@ static int truck_active(void) {
 }
 
 __declspec(dllexport) int scania_audio_ready(void) {
-    return truck_active() && InterlockedCompareExchange(&device_ready,0,0);
+    /* Existing callback ABI, discriminator 1 for Scania, 2 for L120H. */
+    if(!InterlockedCompareExchange(&device_ready,0,0)) return 0;
+    return truck_active()?1:(loader_active()?2:0);
 }
 
 static float next_truck_sample(ScaniaClip *clip,double step) {

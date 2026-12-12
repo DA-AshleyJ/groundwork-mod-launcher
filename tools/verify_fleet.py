@@ -190,6 +190,8 @@ def suite(args, report):
     test("excavator_packages", out)
     for name in ("ec950_ram", "ec950_tooth_route"):
         test(name, exe, packages["volvo-ec950el"])
+    test("ec950_mirrors", packages["volvo-ec950el"])
+    test("ec950_display_routes", packages["volvo-ec950el"], exe)
     test("ec950_tooth", exe.parent / "ec530_levelling.dll", packages["volvo-ec950el"])
     for name in ("ec950_bucket_frame", "ec950_heap"):
         test(name, exe)

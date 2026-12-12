@@ -17,6 +17,7 @@
 /* Pump, swing, travel and bucket demand crossfade the two recorded takes. */
 static volatile LONG requested_hydraulic,requested_slew,requested_track,requested_bucket,requested_active;
 static volatile LONG requested_volume=1000;
+static volatile LONG loader_idle_level=700,loader_pressure_level=780,loader_lift_level=820;
 static volatile LONG requested_cab;
 static volatile LONG device_ready;
 static volatile LONG64 last_update_ms;
@@ -126,6 +127,15 @@ static int settings_volume(const char *text,LONG *volume) {
     if(!setting_bool(text,"sound_muted",&muted) ||
        !setting_float(text,"master_volume",&master) ||
        !setting_float(text,"vehicle_volume",&vehicle)) return 0;
+    float idle=.7f,pressure=.78f,lift=.82f;
+    int muted_idle=0;
+    setting_float(text,"idle_volume",&idle);
+    setting_float(text,"hydraulic_volume",&pressure);
+    setting_float(text,"boom_volume",&lift);
+    setting_bool(text,"idle_sound_muted",&muted_idle);
+    InterlockedExchange(&loader_idle_level,muted_idle?0:(LONG)lrintf(idle*1000));
+    InterlockedExchange(&loader_pressure_level,(LONG)lrintf(pressure*1000));
+    InterlockedExchange(&loader_lift_level,(LONG)lrintf(lift*1000));
     *volume=muted?0:(LONG)lrintf(master*vehicle*1000.0f);
     return 1;
 }
@@ -205,7 +215,9 @@ static float take_sample(const int16_t *pcm,unsigned frame,unsigned next,float t
     return pcm[frame]+t*(pcm[next]-pcm[frame]);
 }
 
+static int loader_active(void);
 #include "scania_audio.h"
+#include "l120h_audio.h"
 
 /* Run the recorded track loop from actual tread speed. Smooth both
    the rate and gain, then park the cursor in silence when stopped. */
@@ -239,6 +251,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
                      ;
     if(!recording_idle || !recording_work || (!active && recording_gain<.0001f)) {
         memset(samples,0,count*sizeof(*samples));
+        mix_loader(samples,count);
         mix_truck(samples,count);
         return;
     }
@@ -283,6 +296,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
         recording_frame+=speed*(1.0+fminf(.004f,fmaxf(-.004f,drift)));
         if(recording_frame>=LOOP_FRAMES) recording_frame-=LOOP_FRAMES;
     }
+    mix_loader(samples,count);
     mix_truck(samples,count);
 }
 
@@ -365,6 +379,29 @@ static BOOL CALLBACK start(PINIT_ONCE marker,void *parameter,void **context) {
     SetThreadPriority(thread,THREAD_PRIORITY_BELOW_NORMAL);
     CloseHandle(thread);
     return TRUE;
+}
+
+void loader_audio_update(int active,float x,float z,float lift,float tilt,float dt) {
+    static float last_x,last_z,last_lift,last_tilt;
+    if(!active || !isfinite(x+z+lift+tilt)) {
+        InterlockedExchange64(&loader_timestamp,0);
+        return;
+    }
+    InitOnceExecuteOnce(&loader_once,load_loader,NULL,NULL);
+    if(!loader_clips[3].frames) return;
+    float speed=0,arms=0,curl=0;
+    if(loader_active() && dt>.00001f && dt<.25f) {
+        float metres=hypotf(x-last_x,z-last_z);
+        if(metres<45.f*dt) speed=fminf(1,fmaxf(0,metres/dt-.08f)*.18f);
+        arms=fminf(1,fmaxf(0,fabsf(lift-last_lift)/dt-.01f)*1.8f);
+        curl=fminf(1,fmaxf(0,fabsf(tilt-last_tilt)/dt-.01f)*1.3f);
+    }
+    last_x=x; last_z=z; last_lift=lift; last_tilt=tilt;
+    InterlockedExchange(&loader_motion,(LONG)lrintf(speed*1000));
+    InterlockedExchange(&loader_lift,(LONG)lrintf(arms*1000));
+    InterlockedExchange(&loader_pressure,(LONG)lrintf(fmaxf(arms,curl)*1000));
+    InterlockedExchange64(&loader_timestamp,(LONG64)GetTickCount64());
+    InitOnceExecuteOnce(&once,start,NULL,NULL);
 }
 
 void scania_audio_update(int active,int cab,float x,float z,float dt) {

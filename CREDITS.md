@@ -15,3 +15,8 @@
 ## Dada Low Loader
 
 [Low Loader v1.0 by Dada](https://www.farming2015mods.com/farming-simulator-22-mods/fs-22-trailers/fs22-low-loader-v1-0/). The converted three-axle model and textures are included with permission confirmed by the project owner. The Groundwork adaptation adds a two-stage centre deck, side extensions, fitted wheels, lighting and steering controls.
+
+
+## Volvo cab audio
+
+The tracked machines use the supplied [EC950F cab recording and processing notes](Vehicle%20Mod%20Loader/Steam01410/EC530EL/audio_assets/SOURCE.md). The [EWR130E mix](Vehicle%20Mod%20Loader/Steam01410/ewr_recordings/SOURCE.md) combines the project’s cab loops with Joseph Sardin’s CC0 EC55B recordings. It approximates a wheeled excavator.

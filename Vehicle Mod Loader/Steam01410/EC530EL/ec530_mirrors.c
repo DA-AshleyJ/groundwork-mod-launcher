@@ -40,9 +40,22 @@ struct LooseSoil {
     unsigned count;
     struct SoilParcel parcels[MAX_NEARBY_PARCELS];
 };
+/* Bounded, pointer-free simulation snapshots. The worker never dereferences
+   a machine or trailer record while the game can move its backing array. */
+#define FLEET_LIMIT 48
+struct ReflectedVehicle {
+    Vec position,axis[3];
+    float distance2,tip,slew,boom,stick,bucket;
+    unsigned shape,paint;
+};
+struct ReflectedFleet {
+    unsigned count;
+    struct ReflectedVehicle items[FLEET_LIMIT];
+};
+static void sample_fleet(const unsigned char *,const unsigned char *,Vec,struct ReflectedFleet *);
 static struct Scene {
     Vec root;
-    float heading,slew;
+    float heading,slew,pitch,roll;
     float arm_pose[3];
     const struct RearCamera *rear_camera;
     int payload, bucket_angle;
@@ -50,6 +63,7 @@ static struct Scene {
     unsigned serial;
     struct YardTerrain soil;
     struct LooseSoil loose;
+    struct ReflectedFleet fleet;
 } scene;
 
 static Vec add(Vec a,Vec b){return (Vec){a.x+b.x,a.y+b.y,a.z+b.z};}
@@ -107,6 +121,8 @@ static void copy_loose_soil(struct LooseSoil *to,const struct LooseSoil *from) {
     memcpy(to->parcels,from->parcels,from->count*sizeof(from->parcels[0]));
 }
 
+static float camera_angle(float a) {return fabsf(a)<1.57f?a:0.f;}
+
 /* Pose follows the simulation tick. Large height queries stay on the
    simulator thread, but only refresh at 5 Hz or when the grid needs to
    follow the machine. The worker keeps its last complete terrain snapshot. */
@@ -116,6 +132,7 @@ static void sample_machine(const unsigned char *ctx,const unsigned char *m,unsig
     static Vec last_terrain_root;
     static const struct RearCamera *last_camera;
     static struct LooseSoil loose;
+    struct ReflectedFleet nearby={0};
     Vec root={at(m,0x594),at(m,0x598),at(m,0x59c)};
     float heading=at(m,0x5a0),slew=at(m,0x5dc);
     float arm_pose[]={at(m,0x5c8),at(m,0x5d4),at(m,0x5d8)};
@@ -126,6 +143,7 @@ static void sample_machine(const unsigned char *ctx,const unsigned char *m,unsig
              || fabsf(root.z-last_terrain_root.z)>=TERRAIN_RECENTER_METRES;
     struct YardTerrain next;
     sample_loose_soil(ctx,root,&loose);
+    sample_fleet(ctx,m,root,&nearby);
     if(refresh) {
         next.maximum=0;
         next.x0=floorf(root.x*2)*.5f-RANGE;
@@ -157,11 +175,14 @@ static void sample_machine(const unsigned char *ctx,const unsigned char *m,unsig
     scene.root=root;
     scene.heading=heading;
     scene.slew=slew;
+    scene.pitch=camera_angle(at(m,0x5a4));
+    scene.roll=camera_angle(at(m,0x5a8));
     scene.rear_camera=rear_camera;
     scene.payload=payload;
     scene.bucket_angle=bucket_angle;
     memcpy(scene.arm_pose,arm_pose,sizeof(arm_pose));
     copy_loose_soil(&scene.loose,&loose);
+    scene.fleet=nearby;
     ++scene.serial;
     if(refresh) {
         next.serial=scene.soil.serial+1;
@@ -204,6 +225,7 @@ static uint32_t tint(uint32_t base,float factor) {
 }
 
 #include "scenery_draw.h"
+#include "fleet_draw.h"
 
 struct RayFace {Vec origin,u,v;uint32_t color;unsigned decal;};
 struct RayDecal {unsigned image;float uv[6];};
@@ -387,6 +409,7 @@ static void draw_parcels(const struct LooseSoil *loose,const struct ReflectionVi
 
 static void draw_reflected_world(const struct Scene *scene_state,const struct ReflectionView *view,
                                  const Vec *rays,struct MirrorPixel *samples,uint32_t *canvas) {
+    draw_fleet(&scene_state->fleet,view,rays,samples);
     draw_scenery(view,rays,samples);
     draw_parcels(&scene_state->loose,view,rays,samples);
     for(unsigned i=0;i<view->width*view->height;++i) {
@@ -500,12 +523,13 @@ static void draw_mirror(const struct Scene *s,uint32_t *canvas,unsigned which) {
 
 #ifdef EC530_REAR
 #include "rear_draw.h"
+#include "ec950_mirror_draw.h"
 #include "ec950_instrument.h"
 #endif
 
 struct Frame {
 #ifdef EC530_REAR
-    uint32_t images[3][WIDTH*HEIGHT];
+    uint32_t images[4][WIDTH*HEIGHT];
     unsigned rear_serial;
     const struct RearCamera *rear_camera;
 #else
@@ -535,8 +559,11 @@ static DWORD WINAPI mirror_worker(void *unused) {
     while(WaitForSingleObject(work_event,INFINITE)==WAIT_OBJECT_0) {
         AcquireSRWLockShared(&mutex);
         snapshot.root=scene.root;
+        snapshot.fleet=scene.fleet;
         snapshot.heading=scene.heading;
         snapshot.slew=scene.slew;
+        snapshot.pitch=scene.pitch;
+        snapshot.roll=scene.roll;
         snapshot.rear_camera=scene.rear_camera;
         snapshot.payload=scene.payload;
         snapshot.bucket_angle=scene.bucket_angle;
@@ -563,6 +590,8 @@ static DWORD WINAPI mirror_worker(void *unused) {
                 last_assist_word=snapshot.assist_word;
             }
             memcpy(next->images[0],instrument,sizeof(instrument));
+            draw_ec950_mirror(&snapshot,next->images[1],0);
+            draw_ec950_mirror(&snapshot,next->images[3],1);
         } else
 #endif
         {
@@ -627,16 +656,26 @@ __declspec(dllexport) void ec530_mirrors(uint32_t *left,uint32_t *right,
 }
 
 #ifdef EC530_REAR
-__declspec(dllexport) void ec950_displays(uint32_t *instrument,uint32_t *rear,volatile LONG *frame) {
+__declspec(dllexport) void ec950_all_displays(uint32_t *instrument,uint32_t *rear,
+                                             volatile LONG *frame,uint32_t *mirrors) {
     if (!TryAcquireSRWLockShared(&completed_lock)) return;
     const struct Frame *latest=&completed[active_buffer];
     if (latest->rear_camera && latest->serial!=(unsigned)*frame) {
         memcpy(instrument,latest->images[0],sizeof(latest->images[0]));
+        if(mirrors) {
+            memcpy(mirrors,latest->images[1],sizeof(latest->images[1]));
+            memcpy(mirrors+WIDTH*HEIGHT,latest->images[3],sizeof(latest->images[3]));
+        }
         memcpy(rear,latest->images[2],sizeof(latest->images[2]));
         InterlockedExchange(frame+1,latest->render_us);
         InterlockedExchange(frame,(LONG)latest->serial);
     }
     ReleaseSRWLockShared(&completed_lock);
+}
+
+/* Previous two-screen builds retain their original three-argument ABI. */
+__declspec(dllexport) void ec950_displays(uint32_t *instrument,uint32_t *rear,volatile LONG *frame) {
+    ec950_all_displays(instrument,rear,frame,NULL);
 }
 #endif
 

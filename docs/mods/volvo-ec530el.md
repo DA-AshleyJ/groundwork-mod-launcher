@@ -10,6 +10,10 @@ Enable **Volvo EC530EL** in **Play → Session mods** and choose **Play solo**. 
 
 **V** switches between travel and digging. In digging mode, **W/S** extend and retract the stick, **A/D** slew left and right, **I/K** lower and raise the boom, and **J/L** curl and empty the bucket. Press **F2** to check your bindings. For twin joysticks, use the game's ISO excavator layout.
 
+## Check behind the cab
+
+In Preview 38 both side mirrors and the rear monitor show nearby vehicles and trailers as you slew. The yellow counterweight can block one mirror. Look at the other side or use the rear monitor for a wider view. The displays use simplified vehicle shapes and colours.
+
 ## Make a level pass
 
 1. Lower the bucket until the edge is at the depth you want. Set the cutting angle with **J/L**.

@@ -156,11 +156,16 @@
       "category": "Vehicles",
       "file": "volvo-ec950el.gwsvehicle",
       "tag": "launcher-preview-38",
-      "sha256": "390954b0f9439407906b6be433bb904ad3c664d7e491e8e99c610bc6c50b534c",
-      "content": "390954b0f9439407906b6be433bb904ad3c664d7e491e8e99c610bc6c50b534c",
+      "sha256": "db61580b0dd5cbc3f10c3b77e6b693f4582df4d2236e1b9f6bad604a088c49ca",
+      "content": "db61580b0dd5cbc3f10c3b77e6b693f4582df4d2236e1b9f6bad604a088c49ca",
       "requires": [],
-      "version": "0.10.0",
+      "version": "0.11.0",
       "history": [
+        {
+          "date": "2026-12-12",
+          "version": "0.11.0",
+          "subject": "Add independent left and right door mirrors, vehicle reflections and the full Dig Assist monitor"
+        },
         {
           "date": "2026-12-12",
           "commit": "9483361",
@@ -292,7 +297,7 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "Heavy tracked excavator with recorded engine audio, separate lift rams, tooth-aligned digging and a bucket load monitor."
+      "notes": "Tracked excavator with two live mirrors, rear camera, Dig Assist with bucket load, revised lift rams and recorded engine audio."
     },
     {
       "id": "volvo-l120h",

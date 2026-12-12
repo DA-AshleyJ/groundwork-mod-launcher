@@ -1,4 +1,4 @@
-"""Private mirror texture upload for the pinned EC530EL test runtime."""
+"""Volvo cabin screen and side mirror surfaces for Steam 0.1.4.10."""
 from struct import pack, unpack
 from keystone import Ks, KS_ARCH_X86, KS_MODE_64
 from volvo_dash_draw import BYTE_COUNT, HEIGHT, RESOURCE_READ, WIDTH, make_stub
@@ -23,7 +23,14 @@ EC950_INSTRUMENT_RECORD=EC950_FRAME+0x100
 EC950_REAR_RECORD=EC950_INSTRUMENT_RECORD+0x100
 EC950_INSTRUMENT_IMAGE=EC950_REAR_RECORD+0x100
 EC950_REAR_IMAGE=EC950_INSTRUMENT_IMAGE+BYTE_COUNT
-EC950_SIZE=EC950_REAR_IMAGE+BYTE_COUNT
+EC950_LEFT_TAG=bytes.fromhex('5c485dff5f4a60ff604b61ff614c62ff')
+EC950_RIGHT_TAG=bytes.fromhex('624562ff654765ff664866ff674967ff')
+EC950_LEFT_RECORD=EC950_REAR_IMAGE+BYTE_COUNT
+EC950_RIGHT_RECORD=EC950_LEFT_RECORD+0x100
+# The fourth display argument is a contiguous left/right RGBA pair.
+EC950_LEFT_IMAGE=EC950_RIGHT_RECORD+0x100
+EC950_RIGHT_IMAGE=EC950_LEFT_IMAGE+BYTE_COUNT
+EC950_SIZE=EC950_RIGHT_IMAGE+BYTE_COUNT
 
 
 def assemble(code,origin):
@@ -36,6 +43,8 @@ def prepare(origin, state, stock, asset_slot, site, *, ec530=True, ec950=None):
         surfaces.extend((
             (bytes.fromhex(ec950["instrument_tag"]),EC950_INSTRUMENT_RECORD),
             (bytes.fromhex(ec950["rear_tag"]),EC950_REAR_RECORD),
+            (EC950_LEFT_TAG,EC950_LEFT_RECORD),
+            (EC950_RIGHT_TAG,EC950_RIGHT_RECORD),
         ))
     if len({tag for tag,_ in surfaces})!=len(surfaces):
         raise ValueError("Cab displays need distinct texture tags")
@@ -122,7 +131,7 @@ def schedule_mirrors(origin,base,state,uploads,*,ec530=True,ec950=False):
     if ec530:
         callbacks.append((MIRROR_PROC,(LEFT_IMAGE,RIGHT_IMAGE,REAR_IMAGE,MIRROR_FRAME)))
     if ec950:
-        callbacks.append((EC950_PROC,(EC950_INSTRUMENT_IMAGE,EC950_REAR_IMAGE,EC950_FRAME)))
+        callbacks.append((EC950_PROC,(EC950_INSTRUMENT_IMAGE,EC950_REAR_IMAGE,EC950_FRAME,EC950_LEFT_IMAGE)))
     render=[]
     for index,(function,pointers) in enumerate(callbacks):
         arguments="\n".join(

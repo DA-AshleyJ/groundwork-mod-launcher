@@ -155,6 +155,8 @@ def truck_guard(match_numbered, *, local):
         jne truck_keep
         {check}
         {ready}
+        cmp r11d,1
+        jne truck_keep
         {effect}
     truck_keep:
         pop r11
@@ -169,16 +171,86 @@ def truck_guard(match_numbered, *, local):
     """
 
 
+def loader_guard(match_numbered, *, local):
+    # The shared vehicle callback returns 2 only for a live L120H stream.
+    # Never gate WL-19 or any local voice during startup or device loss.
+    check = match_numbered("rdx", 8, 16, b"runtime-spawn-", b"-volvo-l120h",
+                           "loader_digits", "loader_keep")
+    select = """
+        mov rdx,[rbp+0x7a0]
+        cmp byte ptr [rdx+r15*8+4],15
+        jne loader_keep
+        movzx eax,byte ptr [rdx+r15*8+5]
+        cmp eax,7
+        ja loader_keep
+        mov r8d,0xac
+        bt r8d,eax
+        jnc loader_keep
+        mov rdx,[rbp+0x8e0]
+    """ if local else """
+        mov rdx,[rbp+0x5f8]
+        test rdx,rdx
+        jz loader_keep
+        cmp r13,[rdx+0x3178]
+        jne loader_keep
+        cmp r13,[rdx+0x2e58]
+        jae loader_keep
+        mov rdx,[rdx+0x2e50]
+        test rdx,rdx
+        jz loader_keep
+        imul r8,r13,0x620
+        add rdx,r8
+    """
+    ready = (_CALL_READY.replace("audio_ready", "loader_ready")
+             .replace("keep", "loader_keep").replace("restore", "loader_restore")
+             .replace("no_custom", "loader_no_custom"))
+    # Overwrite the saved end of the world cue range, leaving other machines intact.
+    effect = "xorps xmm3,xmm3" if local else "mov rax,[rsp+48]\nmov [rsp+40],rax"
+    kind = "byte ptr [rbp+0x8d0]" if local else "r14d"
+    return f"""
+        cmp {kind},15
+        jne not_loader
+        push rax
+        push rcx
+        push rdx
+        push r8
+        push r9
+        push r10
+        push r11
+        {select}
+        test rdx,rdx
+        jz loader_keep
+        cmp byte ptr [rdx+0x616],15
+        jne loader_keep
+        {check}
+        {ready}
+        cmp r11d,2
+        jne loader_keep
+        {effect}
+    loader_keep:
+        pop r11
+        pop r10
+        pop r9
+        pop r8
+        pop rdx
+        pop rcx
+        pop rax
+        jmp finish
+    not_loader:
+    """
+
+
 def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, match_numbered=None):
     refs = {"audio_ready": audio_ready_proc}
     if truck_mixer:
-        refs["truck_ready"] = audio_ready_proc + 8
+        refs["truck_ready"] = refs["loader_ready"] = audio_ready_proc + 8
     # The native sound loop has already selected a fleet machine (r13) and
     # its cue range (rax..rcx). Emptying the range skips its six EX-76 voices.
     # Guard with the exact runtime-spawn ID format; stock kind 25 remains live.
     branch = thunk(f"""
         add rcx,rax
         {truck_guard(match_numbered, local=False) if truck_mixer else ""}
+        {loader_guard(match_numbered, local=False) if truck_mixer else ""}
         cmp r14d,25
         jne finish
         push rdx
@@ -208,6 +280,7 @@ def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, mat
     # Set just the matching target gain to zero, before the native fade.
     gain = thunk(f"""
         {truck_guard(match_numbered, local=True) if truck_mixer else ""}
+        {loader_guard(match_numbered, local=True) if truck_mixer else ""}
         cmp byte ptr [rbp+0x8d0],25
         jne finish
         push rdx

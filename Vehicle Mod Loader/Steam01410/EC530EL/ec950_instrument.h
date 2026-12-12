@@ -1,7 +1,52 @@
 #ifndef EC950_INSTRUMENT_H
 #define EC950_INSTRUMENT_H
 
-/* The simulator tick publishes Dig Assist status alongside native bucket load. */
+#include <stdlib.h>
+#include <wchar.h>
+#include <math.h>
+
+/* Same sign/magnitude fields as ec530_levelling.c::publish. */
+static int ec950_field(unsigned word, unsigned shift) {
+    unsigned field=(word>>shift)&511;
+    int magnitude=(int)(field&255);
+    return (field&256)?-magnitude:magnitude;
+}
+
+static void monitor_text(HDC dc,HFONT font,int x,int y,COLORREF colour,const wchar_t *text) {
+    SelectObject(dc,font);
+    SetTextColor(dc,colour);
+    TextOutW(dc,x,y,text,(int)wcslen(text));
+}
+
+static void monitor_line(HDC dc,int x,int y,int x2,int y2,COLORREF colour) {
+    SetDCPenColor(dc,colour);
+    MoveToEx(dc,x,y,NULL);
+    LineTo(dc,x2,y2);
+}
+
+/* Side view of the cutting edge relative to grade. The hinge turns with the
+   bucket, while the teeth move above/below the fixed target line. */
+static void monitor_profile(HDC dc,int angle,int delta,int enabled,COLORREF accent) {
+    const COLORREF grid=RGB(42,67,82);
+    for(int x=142;x<248;x+=17) monitor_line(dc,x,31,x,84,grid);
+    for(int y=37;y<84;y+=12) monitor_line(dc,133,y,248,y,grid);
+    int offset=delta>24?24:delta< -24?-24:delta;
+    int y=60-offset/3;
+    if(enabled)
+        for(int x=133;x<246;x+=8) monitor_line(dc,x,60,x+5,60,RGB(112,200,154));
+    double slope=sin(angle*.0174532925199433);
+    int tip=(int)lround(9*slope);
+    POINT shape[]={{153,y-6-tip},{162,y-14-tip},{184,y-14},{205,y-3},
+                   {224,y+tip},{187,y+tip},{168,y+4-tip},{153,y-6-tip}};
+    SetDCPenColor(dc,accent);
+    Polyline(dc,shape,(int)(sizeof(shape)/sizeof(shape[0])));
+    monitor_line(dc,160,y-9-tip,187,y-20,accent);
+    monitor_line(dc,176,y-14,185,y-20,accent);
+    monitor_line(dc,186,y+tip+1,225,y+tip+1,accent);
+    monitor_line(dc,225,y+tip-2,225,y+tip+2,accent);
+}
+
+/* Called by the single camera worker only when a displayed reading changes. */
 static void draw_ec950_instrument(uint32_t *canvas,int payload,int angle,LONG assist) {
     static HDC dc;
     static HBITMAP bitmap;
@@ -20,54 +65,48 @@ static void draw_ec950_instrument(uint32_t *canvas,int payload,int angle,LONG as
         bitmap=CreateDIBSection(dc,&format,DIB_RGB_COLORS,(void **)&pixels,NULL,0);
         if (!bitmap) {DeleteDC(dc);dc=NULL;return;}
         SelectObject(dc,bitmap);
-        heading=CreateFontW(-17,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,
+        SelectObject(dc,GetStockObject(DC_PEN));
+        heading=CreateFontW(-16,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,
                             ANTIALIASED_QUALITY,0,L"Segoe UI");
-        small=CreateFontW(-12,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,
+        small=CreateFontW(-12,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,
                           ANTIALIASED_QUALITY,0,L"Segoe UI");
-        big=CreateFontW(-27,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,
+        big=CreateFontW(-24,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,
                         ANTIALIASED_QUALITY,0,L"Consolas");
         SetBkMode(dc,TRANSPARENT);
     }
-
-    HBRUSH border=CreateSolidBrush(RGB(53,78,92));
-    RECT surface={0,0,WIDTH,HEIGHT}, frame={5,5,251,155};
-    RECT top_rule={14,34,242,35}, bottom_rule={14,118,242,119};
-    HBRUSH background=CreateSolidBrush(RGB(17,30,38));
-    FillRect(dc,&surface,background);
-    FrameRect(dc,&frame,border);
-    FillRect(dc,&top_rule,border);
-    FillRect(dc,&bottom_rule,border);
-    DeleteObject(background);
-    DeleteObject(border);
-
-    SelectObject(dc,heading);
-    SetTextColor(dc,RGB(217,237,245));
-    TextOutW(dc,13,9,L"BUCKET MONITOR",14);
-    SelectObject(dc,small);
-    SetTextColor(dc,RGB(171,195,207));
-    TextOutW(dc,204,14,L"EC950EL",7);
-    TextOutW(dc,14,46,L"BUCKET LOAD",11);
-    TextOutW(dc,137,46,L"BUCKET ANGLE",12);
-    static const wchar_t *const states[]={L"ASSIST OFF",L"GRADE READY",L"HOLDING GRADE",
-        L"MANUAL OVERRIDE",L"RETURN TO DIG",L"REACH LIMIT",L"STANDBY",L"ANGLE SAVED"};
+    const COLORREF rule=RGB(56,82,99),text=RGB(235,246,252),label=RGB(171,199,215);
+    static const wchar_t *const states[]={L"OFF",L"READY",L"GRADE HOLD",L"MANUAL",
+        L"RECALLING",L"REACH LIMIT",L"STANDBY",L"ANGLE SAVED"};
     unsigned state=((unsigned)assist>>18)&7;
-    int delta=((unsigned)assist>>9)&511;
-    if (delta&256) delta=-(delta&255);
-    else delta&=255;
-    TextOutW(dc,14,126,states[state],(int)wcslen(states[state]));
-    wchar_t grade[24];
-    int grade_length=swprintf_s(grade,sizeof(grade)/sizeof(grade[0]),L"%+d cm",delta);
-    if(state && grade_length>0) TextOutW(dc,178,126,grade,grade_length);
-
-    SelectObject(dc,big);
-    SetTextColor(dc,RGB(233,245,250));
-    wchar_t load_label[16],angle_label[16];
-    int load_length=swprintf_s(load_label,sizeof(load_label)/sizeof(load_label[0]),L"%d.%d m\x00B3",payload/10,payload%10);
-    int angle_length=swprintf_s(angle_label,sizeof(angle_label)/sizeof(angle_label[0]),L"%d\x00B0",angle);
-    if (load_length>0) TextOutW(dc,14,69,load_label,load_length);
-    if (angle_length>0) TextOutW(dc,137,69,angle_label,angle_length);
+    int delta=ec950_field((unsigned)assist,9);
+    int saved=ec950_field((unsigned)assist,21);
+    int edge=ec950_field((unsigned)assist,0);
+    COLORREF status=state==5?RGB(255,180,70):state==2?RGB(121,231,168):RGB(142,211,246);
+    RECT surface={0,0,WIDTH,HEIGHT};
+    SetDCBrushColor(dc,RGB(16,30,40));
+    FillRect(dc,&surface,(HBRUSH)GetStockObject(DC_BRUSH));
+    monitor_text(dc,heading,10,4,text,L"DIG ASSIST");
+    monitor_text(dc,small,198,7,label,L"EC950EL");
+    monitor_line(dc,9,26,247,26,rule);
+    monitor_line(dc,128,31,128,130,rule);
+    monitor_line(dc,9,81,247,81,rule);
+    monitor_line(dc,9,133,247,133,rule);
+    monitor_text(dc,small,10,30,label,L"CUTTING EDGE");
+    monitor_text(dc,small,10,84,label,L"BUCKET ANGLE");
+    monitor_text(dc,small,139,84,label,L"SAVED ANGLE");
+    wchar_t value[32];
+    swprintf_s(value,sizeof(value)/sizeof(value[0]),L"%+d cm",delta);
+    monitor_text(dc,big,14,46,state?status:text,state?value:L"-- cm");
+    monitor_profile(dc,angle,delta,state!=0,RGB(175,226,245));
+    swprintf_s(value,sizeof(value)/sizeof(value[0]),L"%d\x00b0",edge);
+    monitor_text(dc,big,14,100,text,value);
+    swprintf_s(value,sizeof(value)/sizeof(value[0]),L"%d\x00b0",saved);
+    monitor_text(dc,big,141,100,state?text:label,state?value:L"--");
+    monitor_text(dc,small,10,137,status,states[state]);
+    swprintf_s(value,sizeof(value)/sizeof(value[0]),L"LOAD  %d.%d m\x00b3",payload/10,payload%10);
+    monitor_text(dc,small,101,137,text,value);
+    monitor_text(dc,small,204,137,label,L"Ctrl+M");
     GdiFlush();
-
     for (unsigned i=0;i<WIDTH*HEIGHT;++i) {
         uint32_t bgra=pixels[i];
         canvas[i]=0xff000000|(bgra&0x00ff00)|((bgra&255)<<16)|((bgra>>16)&255);

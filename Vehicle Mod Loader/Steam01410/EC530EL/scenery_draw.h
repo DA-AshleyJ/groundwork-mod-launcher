@@ -292,7 +292,11 @@ static void shade_scenery(const struct Scenery *sc,Vec o,Vec d,struct MirrorPixe
 }
 
 static void draw_scenery(const struct ReflectionView *view,const Vec *rays,struct MirrorPixel *pixels) {
-    unsigned foliage=FOLIAGE_PIXEL_BUDGET,structures=STRUCTURE_PIXEL_BUDGET,props=PROP_PIXEL_BUDGET;
+    /* Preserve the density of the mirror pass on the larger reversing screen. */
+    unsigned area=view->width*view->height;
+    unsigned foliage=FOLIAGE_PIXEL_BUDGET*area/(VIEW_W*VIEW_H);
+    unsigned structures=STRUCTURE_PIXEL_BUDGET*area/(VIEW_W*VIEW_H);
+    unsigned props=PROP_PIXEL_BUDGET*area/(VIEW_W*VIEW_H);
     for(unsigned i=0;i<scenery_count;++i) {
         const struct Scenery *sc=&scenery[i];
         /* Each class gets geometry time. Foliage cannot exhaust the house

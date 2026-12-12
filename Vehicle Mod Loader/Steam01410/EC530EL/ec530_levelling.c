@@ -78,6 +78,9 @@ static const unsigned char *selected_machine(const unsigned char *ctx,const char
 }
 
 static void truck_tick(const unsigned char *ctx,float dt) {
+    const unsigned char *loader=selected_kind(ctx,"-volvo-l120h",15);
+    loader_audio_update(loader!=NULL,loader?F32(loader,0x594):0,loader?F32(loader,0x59c):0,
+                        loader?F32(loader,0x5c8):0,loader?F32(loader,0x5d8):0,dt);
     const unsigned char *m=selected_kind(ctx,"-scania-xt-6x4",18);
     scania_audio_update(m!=NULL,m && U8(ctx,0x31b3)==2,m?F32(m,0x594):0,m?F32(m,0x59c):0,dt);
 }

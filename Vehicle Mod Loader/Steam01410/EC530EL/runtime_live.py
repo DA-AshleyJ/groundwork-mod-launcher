@@ -13,6 +13,7 @@ from .mirror_bridge import (
     LEFT_RECORD, RIGHT_RECORD, REAR_RECORD, LEFT_IMAGE, RIGHT_IMAGE, REAR_IMAGE,
     EC950_PROC, EC950_FRAME, EC950_SIZE, EC950_INSTRUMENT_RECORD, EC950_REAR_RECORD,
     EC950_INSTRUMENT_IMAGE, EC950_REAR_IMAGE,
+    EC950_LEFT_RECORD, EC950_RIGHT_RECORD, EC950_LEFT_IMAGE, EC950_RIGHT_IMAGE,
 )
 
 ROOT=Path(__file__).resolve().parent
@@ -77,7 +78,7 @@ def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec
     if ec530:
         render_exports.append(('ec530',b'ec530_mirrors',MIRROR_PROC))
     if ec950:
-        render_exports.append(('ec950',b'ec950_displays',EC950_PROC))
+        render_exports.append(('ec950',b'ec950_all_displays',EC950_PROC))
         render_exports.append(('ec950_geometry',b'ec950_bucket_geometry',GEOMETRY_PROC))
     render_exports.append(('audio_ready',b'ec950_audio_ready',AUDIO_READY_PROC))
     render_exports.append(('truck_ready',b'scania_audio_ready',0x218))
@@ -314,9 +315,15 @@ def display(base,state,embed,patch,add_unwind,*,loader_display=None,ec530=True,e
             ec950_instrument_image=state+EC950_INSTRUMENT_IMAGE,
             ec950_rear_image=state+EC950_REAR_IMAGE,
             ec950_frame=state+EC950_FRAME,
+            ec950_left=state+EC950_LEFT_RECORD,
+            ec950_right=state+EC950_RIGHT_RECORD,
+            ec950_left_image=state+EC950_LEFT_IMAGE,
+            ec950_right_image=state+EC950_RIGHT_IMAGE,
         )
         textures.extend(((EC950_INSTRUMENT_RECORD,EC950_INSTRUMENT_IMAGE,EC950_FRAME),
-                         (EC950_REAR_RECORD,EC950_REAR_IMAGE,EC950_FRAME)))
+                         (EC950_REAR_RECORD,EC950_REAR_IMAGE,EC950_FRAME),
+                         (EC950_LEFT_RECORD,EC950_LEFT_IMAGE,EC950_FRAME),
+                         (EC950_RIGHT_RECORD,EC950_RIGHT_IMAGE,EC950_FRAME)))
     for record,texture,frame in textures:
         surface=emit(lambda address:upload_image(address,base,base+state,record,texture,base+layout,frame=frame))
         add_unwind(surface,embed(b'',1),UNWIND_UPLOAD)

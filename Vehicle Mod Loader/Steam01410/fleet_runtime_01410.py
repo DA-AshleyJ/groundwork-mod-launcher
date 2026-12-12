@@ -76,7 +76,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
 
     l120h_audio = audio_routes(volvo)
     scania = by_id.get("scania-xt-6x4")
-    from l120h_audio_01410 import scania_recordings
+    from l120h_audio_01410 import loader_recordings, scania_recordings
+    loader_pcm = loader_recordings(volvo)
     truck_pcm = scania_recordings(scania)
     scania_audio = audio_routes(scania)
     ec530el = by_id.get(EC530EL_ID)
@@ -107,7 +108,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         + (MAN_FILES if man else (("man_tipper_visual.dll",) if tipper else ()))
         + (("dada.dll",) if dada else ())
         + (UK_TIPPER_FILES if tipper else ())
-        + ((EXCAVATOR_DLL,) if excavator_display or truck_pcm else ())
+        + ((EXCAVATOR_DLL,) if excavator_display or truck_pcm or loader_pcm else ())
         + ((CRANE_PANEL_DLL,) if crane else ())
         + (("EwrWheels.dll",) if ewr else ())
     )
@@ -135,6 +136,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         from ec530_rig import read_ec530_rig
 
         ec530_rig = read_ec530_rig(ec530el.rig)
+    if loader_pcm:
+        sidecars["l120h.pcm"] = loader_pcm
+        sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
     if truck_pcm:
         sidecars["scania-v8.pcm"] = truck_pcm
         sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
@@ -239,7 +243,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               man_lights=man_lights, volvo_lights=bool(volvo and not local), volvo_dash=live_dash,
               drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
               ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig,
-              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm),
+              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm or loader_pcm),
               ewr_tyre=ewr.audio["Bucket_empty_travel.wav"] if ewr else None)
         executable = stage / SHARED_EXE
         if not (by_id or addons or dada):
