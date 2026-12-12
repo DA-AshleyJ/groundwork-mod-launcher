@@ -26,7 +26,7 @@ namespace GroundworkLauncher {
             get {
                 if (!string.IsNullOrWhiteSpace(Version)) return Version;
                 const string prefix = "launcher-preview-";
-                return Tag != null && Tag.StartsWith(prefix) ? "Preview " + Tag.Substring(prefix.Length) : Tag ?? "";
+                return Tag != null && Tag.StartsWith(prefix) ? L.T("Preview ") + Tag.Substring(prefix.Length) : Tag ?? "";
             }
         }
     }
@@ -42,7 +42,7 @@ namespace GroundworkLauncher {
         const string CatalogueUrl = "https://raw.githubusercontent.com/DA-AshleyJ/groundwork-mod-launcher/main/downloads/mod-catalogue.json";
         const string ReleaseUrl = "https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/";
         const string LatestReleaseApi = "https://api.github.com/repos/DA-AshleyJ/groundwork-mod-launcher/releases/latest";
-        internal const int LauncherPreview = 31;
+        internal const int LauncherPreview = 32;
 
         public int Version { get; set; }
         public GitHubPackage[] Packages { get; set; }
@@ -85,10 +85,10 @@ namespace GroundworkLauncher {
             int preview;
             if (!Matches(tag, @"\Alauncher-preview-[0-9]{1,6}\z") ||
                 !Int32.TryParse(tag.Substring(prefix.Length), out preview))
-                throw new InvalidDataException("GitHub returned an unsupported launcher version.");
+                throw new InvalidDataException(L.T("GitHub returned an unsupported launcher version."));
             if (preview <= LauncherPreview) return null;
             var assets = release["assets"] as System.Collections.IEnumerable;
-            if (assets == null) throw new InvalidDataException("GitHub returned no launcher downloads.");
+            if (assets == null) throw new InvalidDataException(L.T("GitHub returned no launcher downloads."));
             var update = new GitHubLauncherUpdate { Tag = tag };
             foreach (var entry in assets.OfType<Dictionary<string,object>>()) {
                 string name = Store.Field(entry, "name", "");
@@ -98,14 +98,14 @@ namespace GroundworkLauncher {
                 if (name == GitHubLauncherUpdate.Fleet) update.FleetHash = digest.Substring(7);
             }
             if (update.PortableHash == null || update.FleetHash == null)
-                throw new InvalidDataException("GitHub returned incomplete launcher checksums.");
+                throw new InvalidDataException(L.T("GitHub returned incomplete launcher checksums."));
             return update;
         }
 
         internal static string DownloadLauncher(GitHubLauncherUpdate update, string home, bool fleet) {
             string file = fleet ? GitHubLauncherUpdate.Fleet : GitHubLauncherUpdate.Portable;
             string checksum = fleet ? update.FleetHash : update.PortableHash;
-            return DownloadVerified(update.Tag, file, checksum, "the launcher", Path.Combine(home, "Launcher Updates"));
+            return DownloadVerified(update.Tag, file, checksum, L.T("the launcher"), Path.Combine(home, "Launcher Updates"));
         }
 
         internal static GitHubCatalogue Parse(string json) {
@@ -113,7 +113,7 @@ namespace GroundworkLauncher {
                 .Deserialize<GitHubCatalogue>(json);
             if (catalogue == null || catalogue.Version != 1 || catalogue.Packages == null ||
                     catalogue.Packages.Length == 0 || catalogue.Packages.Length > 100)
-                throw new InvalidDataException("GitHub returned an unsupported mod catalogue.");
+                throw new InvalidDataException(L.T("GitHub returned an unsupported mod catalogue."));
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var package in catalogue.Packages) {
                 if (package == null || !Matches(package.Id, @"\A[a-z0-9][a-z0-9-]{0,63}\z") ||
@@ -123,7 +123,7 @@ namespace GroundworkLauncher {
                         !Matches(package.Tag, @"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,64}\z") ||
                         !Matches(package.Sha256, @"\A[0-9a-f]{64}\z") || !Matches(package.Content, @"\A[0-9a-f]{64}\z") ||
                         package.Requires == null)
-                    throw new InvalidDataException("GitHub returned an invalid mod entry.");
+                    throw new InvalidDataException(L.T("GitHub returned an invalid mod entry."));
             }
             foreach (var package in catalogue.Packages) catalogue.InstallOrder(package);
             return catalogue;
@@ -147,7 +147,7 @@ namespace GroundworkLauncher {
             if (complete.Contains(id)) return;
             GitHubPackage package;
             if (id == null || !available.TryGetValue(id, out package) || !visiting.Add(id))
-                throw new InvalidDataException("The GitHub catalogue has an invalid dependency.");
+                throw new InvalidDataException(L.T("The GitHub catalogue has an invalid dependency."));
             foreach (string dependency in package.Requires)
                 AddDependency(dependency, available, complete, visiting, ordered);
             if (package.Id == "man-hooklift")
@@ -172,7 +172,7 @@ namespace GroundworkLauncher {
                     client.DownloadFile(ReleaseUrl + Uri.EscapeDataString(tag) + "/" +
                         Uri.EscapeDataString(file), pending);
                 if (Store.Hash(pending) != checksum)
-                    throw new InvalidDataException("The download checksum did not match for " + name + ".");
+                    throw new InvalidDataException(L.T("The download checksum did not match for ") + name + ".");
                 if (File.Exists(target)) File.Replace(pending, target, null);
                 else File.Move(pending, target);
                 return target;
@@ -218,7 +218,7 @@ namespace GroundworkLauncher {
             if (Key(inspected) != package.Key || !MatchesRelease(inspected, package) ||
                     !(inspected.Requires ?? new string[0]).OrderBy(id => id, StringComparer.Ordinal)
                         .SequenceEqual(package.Requires.OrderBy(id => id, StringComparer.Ordinal)))
-                throw new InvalidDataException("The download does not match the catalogue entry for " + package.Name + ".");
+                throw new InvalidDataException(L.T("The download does not match the catalogue entry for ") + package.Name + ".");
             return file;
         }
 
@@ -226,14 +226,14 @@ namespace GroundworkLauncher {
             string modsFolder = Path.GetFullPath(EnsureModsFolder(settings));
             string installedPath = Path.GetFullPath(mod.File);
             if (!SameFile(Path.GetDirectoryName(installedPath), modsFolder) || !File.Exists(installedPath))
-                throw new IOException("Refresh the Mods folder before uninstalling this package.");
+                throw new IOException(L.T("Refresh the Mods folder before uninstalling this package."));
             CheckPackageFile(installedPath);
             string key = Key(mod);
             var dependent = settings.Mods.FirstOrDefault(other => other.Enabled && Key(other) != key &&
                 ((other.Requires ?? new string[0]).Contains(mod.Id) ||
                  (mod.Id == "groundwork-pto" && other.RuntimeRole == "man-hooklift")));
             if (dependent != null)
-                throw new InvalidOperationException(dependent.Name + " requires this package. Disable or uninstall it first.");
+                throw new InvalidOperationException(dependent.Name + L.T(" requires this package. Disable or uninstall it first."));
 
             var copies = new List<string> { installedPath };
             foreach (string path in Directory.GetFiles(modsFolder)) {

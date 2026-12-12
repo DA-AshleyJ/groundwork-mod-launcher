@@ -15,22 +15,22 @@ namespace GroundworkLauncher {
             if (args.Length != 3 || args[0] != "--apply-launcher-update") return false;
             try {
                 int pid;
-                if (!Int32.TryParse(args[1], out pid)) throw new InvalidDataException("Invalid launcher process.");
+                if (!Int32.TryParse(args[1], out pid)) throw new InvalidDataException(L.T("Invalid launcher process."));
                 string target = args[2];
                 // The old launcher remains alive until the updater signals that it has opened its process handle.
                 using (var ready = System.Threading.EventWaitHandle.OpenExisting("Local\\GroundworkUpdate-" + pid))
                 using (var previous = Process.GetProcessById(pid)) {
                     if (!String.Equals(previous.MainModule.FileName, target, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("The update target is not the running launcher.");
+                        throw new InvalidDataException(L.T("The update target is not the running launcher."));
                     var handle = previous.Handle;
                     ready.Set();
-                    if (!previous.WaitForExit(15000)) throw new IOException("The running launcher did not close.");
+                    if (!previous.WaitForExit(15000)) throw new IOException(L.T("The running launcher did not close."));
                 }
                 using (Installation.Lock(Installation.Home))
                     InstallLauncher(Application.ExecutablePath, target);
                 Process.Start(new ProcessStartInfo(target) { WorkingDirectory = Path.GetDirectoryName(target), UseShellExecute = false });
             } catch (Exception error) { FaultLog.Record("FleetSetup.cs", error);
-                Application.Run(new Launcher(null, "Launcher update could not finish. " + error.Message));
+                Application.Run(new Launcher(null, L.T("Launcher update could not finish. ") + error.Message));
             }
             return true;
         }
@@ -54,7 +54,7 @@ namespace GroundworkLauncher {
                     WorkingDirectory = Path.GetDirectoryName(install)
                 });
             } catch (Exception error) { FaultLog.Record("FleetSetup.cs", error);
-                Application.Run(new Launcher(null, "Fleet setup could not finish. " + error.Message));
+                Application.Run(new Launcher(null, L.T("Fleet setup could not finish. ") + error.Message));
             }
             return true;
         }
@@ -72,10 +72,10 @@ namespace GroundworkLauncher {
                     string filename = resource.Substring(ResourcePrefix.Length);
                     if (Path.GetFileName(filename) != filename ||
                         !Regex.IsMatch(filename, @"\A[a-z0-9][a-z0-9-]*\.(gwsvehicle|gwsmod|groundwork-simulator-map)\z"))
-                        throw new InvalidDataException("The fleet has an invalid package name.");
+                        throw new InvalidDataException(L.T("The fleet has an invalid package name."));
                     string id = Path.GetFileNameWithoutExtension(filename);
                     using (var input = assembly.GetManifestResourceStream(resource)) {
-                        if (input == null) throw new InvalidDataException("The setup is missing " + filename + ".");
+                        if (input == null) throw new InvalidDataException(L.T("The setup is missing ") + filename + ".");
                         QueuePackageUpgrade(id, filename, input, packageFolder, installed, pending);
                     }
                 }
@@ -115,7 +115,7 @@ namespace GroundworkLauncher {
         }
 
         internal static bool SamePackageBytes(Stream source, string path) {
-            if (!source.CanSeek) throw new InvalidDataException("Fleet package stream must be seekable.");
+            if (!source.CanSeek) throw new InvalidDataException(L.T("Fleet package stream must be seekable."));
             if (new FileInfo(path).Length != source.Length) return false;
             long start = source.Position;
             try {
@@ -132,7 +132,7 @@ namespace GroundworkLauncher {
             string directory = Path.GetDirectoryName(launcher);
             string uninstaller = Path.Combine(directory, Installation.UninstallerName);
             using (var payload = assembly.GetManifestResourceStream(Installation.UninstallerResource)) {
-                if (payload == null) throw new InvalidDataException("Fleet setup is missing its Windows uninstaller.");
+                if (payload == null) throw new InvalidDataException(L.T("Fleet setup is missing its Windows uninstaller."));
                 StagePackage(payload, uninstaller);
             }
             using (var key = registry.CreateSubKey(Installation.RegistryName)) {

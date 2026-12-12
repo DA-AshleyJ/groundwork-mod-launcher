@@ -21,49 +21,49 @@ namespace GroundworkLauncher {
             if (!Categories.Contains(category) || !manifest.ContainsKey("placements")) return "";
             string target = Store.Field(manifest, "target_map", "");
             if (!Regex.IsMatch(target, @"^[a-z0-9][a-z0-9_-]{0,63}$"))
-                throw new InvalidDataException("Placements require a valid target_map slug.");
+                throw new InvalidDataException(L.T("Placements require a valid target_map slug."));
             var rows = List(manifest, "placements");
             if (rows.Length == 0 || rows.Length > 512)
-                throw new InvalidDataException("A package needs between 1 and 512 placements.");
+                throw new InvalidDataException(L.T("A package needs between 1 and 512 placements."));
             foreach (var value in rows) {
                 var row = Object(value);
                 string reference = Store.Field(row, "asset_id", "");
                 if (!Regex.IsMatch(reference, @"^[a-z0-9][a-z0-9_-]{0,79}$"))
-                    throw new InvalidDataException("Each placement requires a valid asset_id.");
+                    throw new InvalidDataException(L.T("Each placement requires a valid asset_id."));
                 Position(row);
                 if (row.ContainsKey("heading")) Number(row["heading"]);
                 if (row.ContainsKey("scale") && (category != "Prefabs" || Number(row["scale"]) <= 0 || Number(row["scale"]) > 8))
-                    throw new InvalidDataException("Only prefabs support scale, which must be positive and no greater than 8.");
+                    throw new InvalidDataException(L.T("Only prefabs support scale, which must be positive and no greater than 8."));
             }
             return target;
         }
         static Dictionary<string, object> Object(object value) {
             var obj = value as Dictionary<string, object>;
-            if (obj == null) throw new InvalidDataException("Expected a JSON object.");
+            if (obj == null) throw new InvalidDataException(L.T("Expected a JSON object."));
             return obj;
         }
         static object[] List(Dictionary<string, object> obj, string field) {
             object value;
             if (!obj.TryGetValue(field, out value) || !(value is IList))
-                throw new InvalidDataException("Missing array " + field + ".");
+                throw new InvalidDataException(L.T("Missing array ") + field + ".");
             return ((IList)value).Cast<object>().ToArray();
         }
         static double Number(object input) {
             if (!(input is double || input is decimal || input is float || input is int || input is long))
-                throw new InvalidDataException("Placement coordinates and transforms must be numbers.");
+                throw new InvalidDataException(L.T("Placement coordinates and transforms must be numbers."));
             double result = Convert.ToDouble(input, CultureInfo.InvariantCulture);
             if (Double.IsNaN(result) || Double.IsInfinity(result))
-                throw new InvalidDataException("Placement coordinates must be finite.");
+                throw new InvalidDataException(L.T("Placement coordinates must be finite."));
             return result;
         }
         static double[] Position(Dictionary<string, object> row) {
             var position = List(row, "position");
-            if (position.Length != 3) throw new InvalidDataException("Use [X, Y, Z] for each placement position.");
+            if (position.Length != 3) throw new InvalidDataException(L.T("Use [X, Y, Z] for each placement position."));
             return position.Select(Number).ToArray();
         }
         static Dictionary<string, object> Read(ZipArchive zip, string name, int limit) {
             var entry = zip.GetEntry(name);
-            if (entry == null || entry.Length > limit) throw new InvalidDataException("Missing or oversized " + name + ".");
+            if (entry == null || entry.Length > limit) throw new InvalidDataException(L.T("Missing or oversized ") + name + ".");
             using (var reader = new StreamReader(entry.Open())) {
                 return Serializer().Deserialize<Dictionary<string, object>>(reader.ReadToEnd());
             }
@@ -108,24 +108,24 @@ namespace GroundworkLauncher {
                     using (var pack = ZipFile.OpenRead(mod.File)) {
                         var config = Read(pack, "manifest.json", 65536);
                         if (Target(config, mod.Category) != baseSlug)
-                            throw new InvalidDataException(mod.Name + " targets a different map.");
+                            throw new InvalidDataException(mod.Name + L.T(" targets a different map."));
                         int index = 0;
                         foreach (var value in List(config, "placements")) {
                             var row = Object(value);
                             var pos = Position(row);
                             if (pos[0] < xmin || pos[0] > xmax || pos[2] < zmin || pos[2] > zmax)
-                                throw new InvalidDataException(mod.Name + " has a placement outside the map bounds.");
+                                throw new InvalidDataException(mod.Name + L.T(" has a placement outside the map bounds."));
                             string asset = Store.Field(row, "asset_id", "");
                             string recordId = slug + "-" + Array.IndexOf(Categories, mod.Category) + "-" + mod.Id + "-" + (++index);
-                            if (!ids.Add(recordId)) throw new InvalidDataException("Duplicate placement ID " + recordId);
+                            if (!ids.Add(recordId)) throw new InvalidDataException(L.T("Duplicate placement ID ") + recordId);
                             string label = Store.Field(row, "label", mod.Name);
                             if (label.Length == 0 || label.Length > 120 || label.Any(Char.IsControl))
-                                throw new InvalidDataException("Each placement label needs 1 to 120 printable characters.");
+                                throw new InvalidDataException(L.T("Each placement label needs 1 to 120 printable characters."));
                             object heading;
                             bool rotated = row.TryGetValue("heading", out heading);
                             double angle = rotated ? Number(heading) : 0;
                             if (mod.Category == "Prefabs") {
-                                if (!props.Contains(asset)) throw new InvalidDataException("Unknown stock prefab: " + asset);
+                                if (!props.Contains(asset)) throw new InvalidDataException(L.T("Unknown stock prefab: ") + asset);
                                 object scale;
                                 entities.Add(new Dictionary<string, object> {
                                     {"id", recordId}, {"assetId", asset}, {"label", label}, {"position", pos},
@@ -137,7 +137,7 @@ namespace GroundworkLauncher {
                                 Dictionary<string, object> template;
                                 bool facility = asset == "mobile-trommel" || asset == "small-conveyor";
                                 if ((mod.Category == "Production Facilities") != facility || !templates.TryGetValue(asset, out template))
-                                    throw new InvalidDataException("Unsupported " + mod.Category + " prototype: " + asset);
+                                    throw new InvalidDataException(L.T("Unsupported ") + L.T(mod.Category) + L.T(" prototype: ") + asset);
                                 var spawn = new Dictionary<string, object>(template);
                                 spawn["id"] = recordId; spawn["label"] = label; spawn["position"] = pos;
                                 if (rotated) { spawn["heading"] = angle; spawn["rotation"] = new[] {0, angle, 0}; }

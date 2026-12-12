@@ -75,7 +75,7 @@ namespace GroundworkLauncher {
 
         public List<SaveSummary> ReadSaveSlots(string profile) {
             if (!Regex.IsMatch(profile, @"\A(?:groundwork-(?:simulator|map-mods0|mix-test0|tipper-v1|mods-test)|gws-map-[0-9a-f]{12})\z"))
-                throw new InvalidDataException("The session has an invalid save profile.");
+                throw new InvalidDataException(L.T("The session has an invalid save profile."));
             string folder = Path.Combine(saves, profile, profile, "data", "saves", "slots");
             string index = Path.Combine(folder, "slots.ron");
             var metadata = new Dictionary<int, Dictionary<string, string>>();
@@ -110,16 +110,16 @@ namespace GroundworkLauncher {
                     row.MapPackage = ReadSaveField(fields, "map_package");
                     row.Name = ReadSaveField(fields, "save_name");
                     if (String.IsNullOrWhiteSpace(row.Name))
-                        row.Name = String.IsNullOrWhiteSpace(row.Map) ? "Save " + slot.ToString("00") : row.Map;
+                        row.Name = String.IsNullOrWhiteSpace(row.Map) ? L.T("Save ") + slot.ToString("00") : row.Map;
                     row.Difficulty = ReadSaveField(fields, "difficulty");
                     long seconds = SaveNumber(fields, "play_time_seconds");
                     if (seconds >= 0)
-                        row.PlayTime = seconds >= 3600 ? (seconds / 3600) + "h " + (seconds / 60 % 60) + "m" :
-                            seconds >= 60 ? (seconds / 60) + "m" : seconds + "s";
+                        row.PlayTime = seconds >= 3600 ? (seconds / 3600) + L.T("h ") + (seconds / 60 % 60) + L.T("m") :
+                            seconds >= 60 ? (seconds / 60) + L.T("m") : seconds + L.T("s");
                     long time = SaveNumber(fields, "saved_unix_millis");
                     row.LastSavedAt = time >= 0 && time <= 253402300799999
                         ? new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(time) : save.LastWriteTimeUtc;
-                    row.LastSaved = row.LastSavedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));
+                    row.LastSaved = row.LastSavedAt.ToLocalTime().ToString("g", L.Culture);
                 }
                 slots.Add(row);
             }
@@ -138,12 +138,12 @@ namespace GroundworkLauncher {
                 string sessionMap, string removedKey, Action<string,string> transform, bool preserveCargo = false) {
             if (sourceSlot < 1 || sourceSlot > 10 || destinationSlot < 1 || destinationSlot > 10 ||
                     String.Equals(Path.GetFullPath(previousFolder), Path.GetFullPath(destinationFolder), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Choose separate source and destination profiles.");
+                throw new InvalidDataException(L.T("Choose separate source and destination profiles."));
             if (removedKey == null && before.Keys.Any(key => !after.ContainsKey(key)))
-                throw new InvalidDataException("The destination must keep every previous vehicle mod.");
+                throw new InvalidDataException(L.T("The destination must keep every previous vehicle mod."));
             if (removedKey != null && (!before.ContainsKey(removedKey) ||
                     !new HashSet<string>(before.Keys.Where(key => key != removedKey)).SetEquals(after.Keys)))
-                throw new InvalidDataException("This copy must keep every other package from the selected save.");
+                throw new InvalidDataException(L.T("This copy must keep every other package from the selected save."));
             string oldName = "slot-" + sourceSlot.ToString("00");
             string newName = "slot-" + destinationSlot.ToString("00");
             string extension = ".groundwork-simulator";
@@ -153,27 +153,27 @@ namespace GroundworkLauncher {
             var json = new System.Web.Script.Serialization.JavaScriptSerializer();
             string sourceReceipt = source + ".launcher-mods.json";
             if (before.Count != 0 || File.Exists(sourceReceipt)) {
-                if (!File.Exists(sourceReceipt)) throw new IOException("The previous save has no launcher mod record.");
+                if (!File.Exists(sourceReceipt)) throw new IOException(L.T("The previous save has no launcher mod record."));
                 var recorded = json.Deserialize<Dictionary<string,string>>(File.ReadAllText(sourceReceipt));
                 if (recorded == null || !new HashSet<string>(before.Keys).SetEquals(recorded.Keys))
-                    throw new IOException("The previous save requires a different mod selection.");
+                    throw new IOException(L.T("The previous save requires a different mod selection."));
             }
             string oldIndex = File.ReadAllText(Path.Combine(previousFolder, "slots.ron"));
             var entry = SaveEntry.Matches(oldIndex).Cast<Match>().SingleOrDefault(
                 m => m.Groups["slot"].Value == sourceSlot.ToString(CultureInfo.InvariantCulture));
-            if (entry == null) throw new IOException("Groundwork has no index entry for this save.");
+            if (entry == null) throw new IOException(L.T("Groundwork has no index entry for this save."));
             if (stockMap != null) {
                 var path = Regex.Match(entry.Value, @"(?m)^\s*map_package:\s*""(?<path>(?:[^""\\]|\\.)*)"",");
                 string recordedMap = path.Success ? ReadRonText(path.Groups["path"].Value) : "";
                 if (!File.Exists(recordedMap) || !SameSaveMap(Hash(recordedMap), Hash(stockMap)))
-                    throw new IOException("This save uses a different map. Select its matching worksite first.");
+                    throw new IOException(L.T("This save uses a different map. Select its matching worksite first."));
             }
             var number = entry.Groups["slot"];
             string newEntry = entry.Value.Remove(number.Index-entry.Index,number.Length)
                 .Insert(number.Index-entry.Index,destinationSlot.ToString(CultureInfo.InvariantCulture));
             if (sessionMap != null) {
                 var map = Regex.Match(newEntry, @"(?m)^\s*map_package:\s*""(?<path>(?:[^""\\]|\\.)*)""").Groups["path"];
-                if (!map.Success || !File.Exists(sessionMap)) throw new IOException("The session map could not be located.");
+                if (!map.Success || !File.Exists(sessionMap)) throw new IOException(L.T("The session map could not be located."));
                 string escaped = sessionMap.Replace("\\", "\\\\").Replace("\"", "\\\"");
                 newEntry = newEntry.Remove(map.Index, map.Length).Insert(map.Index, escaped);
             }
@@ -184,13 +184,13 @@ namespace GroundworkLauncher {
                                               4096, FileOptions.DeleteOnClose)) {
                 if (File.Exists(target) || File.Exists(receipt) || File.Exists(Path.Combine(destinationFolder,newName+".previous"+extension)) ||
                         Directory.EnumerateFiles(destinationFolder,newName+extension+".tipper-cargo-*.dat").Any())
-                    throw new IOException("The destination slot is occupied. Choose an empty slot.");
+                    throw new IOException(L.T("The destination slot is occupied. Choose an empty slot."));
                 bool hadIndex = File.Exists(index);
                 string original = hadIndex ? File.ReadAllText(index) : "SaveSlotIndex(\n    version: 1,\n    entries: {\n    },\n)\n";
                 if (SaveEntry.Matches(original).Cast<Match>().Any(m=>m.Groups["slot"].Value == destinationSlot.ToString()))
-                    throw new IOException("The destination already has a save index entry.");
+                    throw new IOException(L.T("The destination already has a save index entry."));
                 var header = Regex.Match(original, @"(?m)^\s*entries:\s*\{");
-                if (!header.Success) throw new IOException("The destination save index could not be read.");
+                if (!header.Success) throw new IOException(L.T("The destination save index could not be read."));
                 string stage = Path.Combine(destinationFolder, ".copy-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(stage);
                 string stagedSave = Path.Combine(stage,"save"), stagedIndex = Path.Combine(stage,"index");
@@ -198,7 +198,7 @@ namespace GroundworkLauncher {
                 var movedCargo = new List<string>();
                 try {
                     using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read)) {
-                        if (input.Length == 0) throw new IOException("The source save is empty.");
+                        if (input.Length == 0) throw new IOException(L.T("The source save is empty."));
                         if (transform != null) transform(source, stagedSave);
                         else using (var output = new FileStream(stagedSave, FileMode.CreateNew)) input.CopyTo(output);
                     }
@@ -213,7 +213,7 @@ namespace GroundworkLauncher {
                             string updatedHash = Hash(stagedSave);
                             if (updatedHash != sourceHash) {
                                 if (!preserveCargo)
-                                    throw new IOException("This checkpoint has an active companion cargo file. The original was kept.");
+                                    throw new IOException(L.T("This checkpoint has an active companion cargo file. The original was kept."));
                                 oldCargoHash = sourceHash;
                                 newCargoHash = updatedHash;
                             }
@@ -221,7 +221,7 @@ namespace GroundworkLauncher {
                     }
                     for (int i = 0; i < cargoFiles.Length; i++)
                         File.Copy(cargoFiles[i], Path.Combine(stage, "cargo-" + i.ToString(CultureInfo.InvariantCulture)));
-                    if (hadIndex && original != File.ReadAllText(index)) throw new IOException("The destination changed during the copy.");
+                    if (hadIndex && original != File.ReadAllText(index)) throw new IOException(L.T("The destination changed during the copy."));
                     for (int i = 0; i < cargoFiles.Length; i++) {
                         string name = newName + Path.GetFileName(cargoFiles[i]).Substring(oldName.Length);
                         if (oldCargoHash != null && name.EndsWith(oldCargoHash + ".dat", StringComparison.OrdinalIgnoreCase))
@@ -254,16 +254,16 @@ namespace GroundworkLauncher {
         internal int CopyWithoutVehicleMod(Settings settings, Mod map, List<Mod> placements, bool staged,
                 List<Mod> vehicles, Mod dial, int sourceSlot, Mod target) {
             if (!CanRemoveFromSave(target) || !vehicles.Any(mod => Key(mod) == Key(target)))
-                throw new InvalidDataException("Select a supported vehicle mod used in this save.");
+                throw new InvalidDataException(L.T("Select a supported vehicle mod used in this save."));
             var game = CompatibleGame(settings, allowSteam01410: true);
             if (Hash(Path.Combine(game,"game.exe")) != Steam01410)
-                throw new InvalidDataException("Removing a vehicle from a copy requires Steam Groundwork 0.1.4.10.");
+                throw new InvalidDataException(L.T("Removing a vehicle from a copy requires Steam Groundwork 0.1.4.10."));
 
             var reduced = vehicles.Where(mod => Key(mod) != Key(target)).ToList();
             string before = PreviewSaveProfile(settings, false, staged, map, placements, vehicles);
             string after = PreviewSaveProfile(settings, false, staged, map, placements, reduced);
             var empty = ReadSaveSlots(after).FirstOrDefault(row => !row.Exists);
-            if (empty == null) throw new IOException("There is no empty slot for this mod selection.");
+            if (empty == null) throw new IOException(L.T("There is no empty slot for this mod selection."));
             string sourceFolder = Path.Combine(saves,before,before,"data","saves","slots");
             string destinationFolder = Path.Combine(saves,after,after,"data","saves","slots");
             string stockMap = Path.Combine(game,"assets","maps","main-map.groundwork-simulator-map");
@@ -280,7 +280,7 @@ namespace GroundworkLauncher {
 
         internal string BackupSave(string profile, int slot) {
             var save = ReadSaveSlots(profile).SingleOrDefault(row => row.Slot == slot && row.Exists);
-            if (save == null) throw new FileNotFoundException("Choose an existing save to back up.");
+            if (save == null) throw new FileNotFoundException(L.T("Choose an existing save to back up."));
             string folder = Path.Combine(saves, profile, profile, "data", "saves", "slots");
             string prefix = "slot-" + slot.ToString("00") + ".";
             string backups = Path.Combine(Home, "Save Backups");
@@ -293,7 +293,7 @@ namespace GroundworkLauncher {
                 foreach (string file in Directory.EnumerateFiles(folder, prefix + "*"))
                     File.Copy(file, Path.Combine(pending, Path.GetFileName(file)));
                 if (!File.Exists(Path.Combine(pending, prefix + "groundwork-simulator")))
-                    throw new FileNotFoundException("The save disappeared during backup.");
+                    throw new FileNotFoundException(L.T("The save disappeared during backup."));
                 string index = Path.Combine(folder, "slots.ron");
                 if (File.Exists(index)) File.Copy(index, Path.Combine(pending, "slots.ron"));
                 Directory.Move(pending, target);
@@ -306,8 +306,8 @@ namespace GroundworkLauncher {
             public string Profile, Folder, Destination, StockMap, WorksiteUpgrade;
             public Dictionary<string,string> Previous;
             public override string ToString() {
-                string owners = Previous.Count == 0 ? "No vehicle mods" : String.Join(", ", Previous.Values.OrderBy(s => s));
-                return "Slot " + Save.Slot.ToString("00") + " · " + Save.Name + " · " + owners + " · " + Save.LastSaved;
+                string owners = Previous.Count == 0 ? L.T("No vehicle mods") : String.Join(", ", Previous.Values.OrderBy(s => s));
+                return L.T("Slot ") + Save.Slot.ToString("00") + " · " + Save.Name + " · " + owners + " · " + Save.LastSaved;
             }
         }
 
@@ -440,7 +440,7 @@ namespace GroundworkLauncher {
                 loadedSlots = null;
                 UpdateSaveSlotLabels();
                 UpdateSelectedSaveDetails();
-                RenderRecentSaves(null, "Reading saves…");
+                RenderRecentSaves(null, L.T("Reading saves…"));
             }
             savePreview = LoadSessionSaves(config, site, legacy, staged, placements, vehicles, version);
             ApplySavePreview(savePreview, version);
@@ -462,13 +462,13 @@ namespace GroundworkLauncher {
                 loadingSaveLabels = false;
                 UpdateSaveSlotLabels();
                 UpdateSelectedSaveDetails();
-                RenderRecentSaves(rows, "No saves for this setup.");
+                RenderRecentSaves(rows, L.T("No saves for this setup."));
             } catch (Exception) {
                 if (!IsDisposed && version == savePreviewVersion && loadedSlots == null) {
                     loadingSaveLabels = false;
                     UpdateSaveSlotLabels();
                     UpdateSelectedSaveDetails();
-                    RenderRecentSaves(null, "Save details unavailable.");
+                    RenderRecentSaves(null, L.T("Save details unavailable."));
                 }
             }
         }
@@ -476,11 +476,11 @@ namespace GroundworkLauncher {
         void UpdateSaveSlotLabels() {
             // Slot numbers stay selectable while their descriptions load. Disabling a
             // focused WinForms control moves focus to the next editor automatically.
-            var rows = loadedSlots == null ? Enumerable.Range(1, 10).Select(slot => "Slot " + slot.ToString("00")).ToArray() :
-                loadedSlots.Select(row => SlotLabel(row) + (row.Exists ? row.Name + " · " + SaveTiming(row) : "Empty")).ToArray();
+            var rows = loadedSlots == null ? Enumerable.Range(1, 10).Select(slot => L.T("Slot ") + slot.ToString("00")).ToArray() :
+                loadedSlots.Select(row => SlotLabel(row) + (row.Exists ? row.Name + " · " + SaveTiming(row) : L.T("Empty"))).ToArray();
             foreach (var selector in new[] {saveSlot, mapSlot, stockSlot}) {
                 if (selector.DroppedDown) continue;
-                var choices = selector == stockSlot ? new[] {"Game menu"}.Concat(rows).ToArray() : rows;
+                var choices = selector == stockSlot ? new[] {L.T("Game menu")}.Concat(rows).ToArray() : rows;
                 selector.SetChoices(choices, Math.Max(selector.SelectedIndex, 0));
                 int preferred = choices.Max(choice => TextRenderer.MeasureText(choice, selector.Font).Width) + 45;
                 selector.DropDownWidth = Math.Min(Screen.FromControl(this).WorkingArea.Width - 30,
@@ -489,12 +489,12 @@ namespace GroundworkLauncher {
         }
 
         static string SlotLabel(SaveSummary row) {
-            return "Slot " + row.Slot.ToString("00") + " · ";
+            return L.T("Slot ") + row.Slot.ToString("00") + " · ";
         }
 
         static string SaveTiming(SaveSummary row) {
-            return "Saved " + row.LastSaved + "  ·  " +
-                (String.IsNullOrEmpty(row.PlayTime) ? "Playtime unavailable" : row.PlayTime + " played");
+            return L.T("Saved ") + row.LastSaved + "  ·  " +
+                (String.IsNullOrEmpty(row.PlayTime) ? L.T("Playtime unavailable") : row.PlayTime + L.T(" played"));
         }
 
         void UpdateSelectedSaveDetails() {
@@ -503,11 +503,11 @@ namespace GroundworkLauncher {
             var selector = SlotSelector(site, VehiclesFor(site));
             int slot = SelectedSoloSlot(selector);
             if (launch != null)
-                launch.Text = site.Kind == WorksiteKind.Legacy ? "Open map menu" : slot == 0 ? "Open game menu" : "Play solo";
+                launch.Text = site.Kind == WorksiteKind.Legacy ? L.T("Open map menu") : slot == 0 ? L.T("Open game menu") : L.T("Play solo");
             var row = loadedSlots != null && slot > 0 ? loadedSlots[slot - 1] : null;
             bool existing = row != null && row.Exists;
-            launchSummary.Text = busy ? "Preparing session…" : site.Name +
-                (slot > 0 ? "   /   Slot " + slot.ToString("00") : "   /   Game menu");
+            launchSummary.Text = busy ? L.T("Preparing session…") : site.Name +
+                (slot > 0 ? L.T("   /   Slot ") + slot.ToString("00") : L.T("   /   Game menu"));
             recentSaves.Invalidate(true);
             bool placementVariant = AvailablePlacements(site).Any(IsSessionSelected);
             int savedDifficulty = existing ? Array.IndexOf(Difficulties, row.Difficulty) : -1;
@@ -519,15 +519,15 @@ namespace GroundworkLauncher {
                 if (mapDifficulty.DroppedDown) mapDifficulty.DroppedDown = false;
                 selector.Focus();
             }
-            mapDifficulty.SetChoices(Difficulties, savedDifficulty >= 0 ? savedDifficulty : newDifficulty);
+            mapDifficulty.SetChoices(Difficulties.Select(L.T).ToArray(), savedDifficulty >= 0 ? savedDifficulty : newDifficulty);
             mapDifficulty.Enabled = canChooseDifficulty;
-            sessionHint.Text = loadingSaveLabels ? "Reading saves…" :
-                site.Kind == WorksiteKind.Legacy ? "Choose a map in Groundwork." :
-                slot == 0 ? "Game menu opens Groundwork without choosing a save." :
+            sessionHint.Text = loadingSaveLabels ? L.T("Reading saves…") :
+                site.Kind == WorksiteKind.Legacy ? L.T("Choose a map in Groundwork.") :
+                slot == 0 ? L.T("Game menu opens Groundwork without choosing a save.") :
                 !existing && site.Kind == WorksiteKind.Stock && (placementVariant || selector == saveSlot)
-                    ? "Open Your saves to use an existing MAIN MAP v2 save with these mods." :
-                existing ? "Last saved " + row.LastSaved + (String.IsNullOrEmpty(row.PlayTime) ? "" : "  ·  " + row.PlayTime + " played") :
-                "Play solo opens this slot. Online co-op opens the game menu.";
+                    ? L.T("Open Your saves to use an existing MAIN MAP v2 save with these mods.") :
+                existing ? L.T("Last saved ") + row.LastSaved + (String.IsNullOrEmpty(row.PlayTime) ? "" : "  ·  " + row.PlayTime + L.T(" played")) :
+                L.T("Play solo opens this slot. Online co-op opens the game menu.");
         }
 
         void RenderRecentSaves(List<SaveSummary> rows, string emptyMessage) {
@@ -571,17 +571,17 @@ namespace GroundworkLauncher {
             var selector = SlotSelector(site, VehiclesFor(site));
             PreloadSaves(true);
             busy = true;
-            footer.Text = "Reading local saves…";
+            footer.Text = L.T("Reading local saves…");
             ShowDetail();
             try {
                 var rows = await savePreview;
                 if (rows != null && !IsDisposed) {
                     ShowSaveSlots(site.Name, rows, selector);
-                    footer.Text = "Local saves checked.";
+                    footer.Text = L.T("Local saves checked.");
                 }
             } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error);
                 footer.Text = error.Message;
-                ShowMessages("Could not read saves", new[] {error.Message});
+                ShowMessages(L.T("Could not read saves"), new[] {error.Message});
             } finally {
                 busy = false;
                 if (!IsDisposed) ShowDetail();
@@ -589,19 +589,19 @@ namespace GroundworkLauncher {
         }
 
         Mod ChooseVehicleToRemove(IWin32Window owner, List<Mod> removable) {
-            using (var dialog = new Form { Text = "Copy a save without a mod", StartPosition = FormStartPosition.CenterParent,
+            using (var dialog = new Form { Text = L.T("Copy a save without a mod"), StartPosition = FormStartPosition.CenterParent,
                 ClientSize = new Size(475, 248), Padding = new Padding(16), BackColor = Sidebar, ForeColor = Ink,
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
                 var layout = Stack(SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize);
-                var detail = TextLabel("Choose a vehicle mod to remove from the copy. The launcher keeps your original save.", 10, Ink);
+                var detail = TextLabel(L.T("Choose a vehicle mod to remove from the copy. The launcher keeps your original save."), 10, Ink);
                 detail.MaximumSize = new Size(438,0);
                 var list = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
-                    DisplayMember = "Name", AccessibleName = "Vehicle mod to remove" };
+                    DisplayMember = "Name", AccessibleName = L.T("Vehicle mod to remove") };
                 list.Items.AddRange(removable.Cast<object>().ToArray());
                 list.SelectedIndex = 0;
                 var actions = Inline();
-                var cancel = Action("Cancel");
-                var copy = Action("Create copy", true);
+                var cancel = Action(L.T("Cancel"));
+                var copy = Action(L.T("Create copy"), true);
                 cancel.DialogResult = DialogResult.Cancel;
                 copy.DialogResult = DialogResult.OK;
                 actions.Controls.AddRange(new Control[] {copy,cancel});
@@ -623,16 +623,16 @@ namespace GroundworkLauncher {
             panel.RowStyles[1].Height = 68;
             panel.RowStyles[2].Height = 67;
             panel.RowStyles[4].Height = 50;
-            panel.Controls.Add(TextLabel("Online co-op", 13.5f, Ink, FontStyle.Bold), 0, 0);
-            var help = TextLabel("Choose Host or Join. Check setup codes first, then use the lobby code inside Groundwork.",
+            panel.Controls.Add(TextLabel(L.T("Online co-op"), 13.5f, Ink, FontStyle.Bold), 0, 0);
+            var help = TextLabel(L.T("Choose Host or Join. Check setup codes first, then use the lobby code inside Groundwork."),
                 10, Ink);
-            help.MaximumSize = new Size(490, 0);
+            help.AutoSize = false; help.Dock = DockStyle.Fill;
             panel.Controls.Add(help, 0, 1);
-            var safety = TextLabel("Co-op is unverified with two players. Match the game build, worksite and mod packages. Mods are not sent automatically.",
+            var safety = TextLabel(L.T("Co-op is unverified with two players. Match the game build, worksite and mod packages. Mods are not sent automatically."),
                 9, Fade);
-            safety.MaximumSize = new Size(490, 0);
+            safety.AutoSize = false; safety.Dock = DockStyle.Fill;
             panel.Controls.Add(safety, 0, 2);
-            var guide = Action("Set up co-op", true);
+            var guide = Action(L.T("Set up co-op"), true);
             guide.Dock = DockStyle.Fill;
             guide.AutoSize = false;
             guide.Margin = Padding.Empty;
@@ -640,7 +640,7 @@ namespace GroundworkLauncher {
             guide.Enabled = site.Kind != WorksiteKind.Legacy;
             panel.Controls.Add(guide, 0, 4);
             if (site.Kind == WorksiteKind.Legacy)
-                help.Text = "Online co-op is unavailable for legacy maps.";
+                help.Text = L.T("Online co-op is unavailable for legacy maps.");
             return panel;
         }
 
@@ -665,7 +665,7 @@ namespace GroundworkLauncher {
                 page.Padding = new Padding(25, 0, 25, 18);
                 page.RowStyles[0].Height = 74;
                 page.RowStyles[2].Height = 384;
-                var change = Selector("Save worksite", worksites.Select(w => w.Name).ToArray());
+                var change = Selector(L.T("Save worksite"), worksites.Select(w => w.Name).ToArray());
                 change.SelectedIndex = selectedWorksiteIndex;
                 change.Width = 238;
                 change.Dock = DockStyle.None;
@@ -676,7 +676,7 @@ namespace GroundworkLauncher {
                     ShowWorkspace(false);
                     await ViewSaves();
                 };
-                var heading = Header(TextLabel("Your saves", 23, Ink, FontStyle.Bold), change);
+                var heading = Header(TextLabel(L.T("Your saves"), 23, Ink, FontStyle.Bold), change);
                 page.Controls.Add(heading, 0, 0);
                 var layout = Stack(SizeType.Absolute, SizeType.Percent, SizeType.Absolute);
                 Card(layout);
@@ -684,11 +684,11 @@ namespace GroundworkLauncher {
                 layout.RowStyles[0].Height = 0;
                 layout.RowStyles[2].Height = 56;
                 page.Controls.Add(layout, 0, 1);
-                var rows = new PackageGrid { Dock = DockStyle.Fill, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                var rows = new PackageGrid { Name = "SaveRows", Dock = DockStyle.Fill, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                     RowHeadersVisible = false, ReadOnly = true, MultiSelect = false, AllowUserToAddRows = false,
                     AllowUserToDeleteRows = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                     BackgroundColor = PanelColor, BorderStyle = BorderStyle.None, EnableHeadersVisualStyles = false,
-                    GridColor = Line, AccessibleName = "Local save slots" };
+                    GridColor = Line, AccessibleName = L.T("Local save slots") };
                 rows.DefaultCellStyle = new DataGridViewCellStyle { ForeColor = Ink, BackColor = PanelColor,
                     SelectionBackColor = Selection, SelectionForeColor = Ink };
                 rows.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { ForeColor = Fade, BackColor = BaseColor };
@@ -699,15 +699,16 @@ namespace GroundworkLauncher {
                 rows.DefaultCellStyle.Padding = rows.ColumnHeadersDefaultCellStyle.Padding = new Padding(8,0,0,0);
                 rows.ColumnHeadersDefaultCellStyle.SelectionBackColor = Sidebar;
                 rows.ColumnHeadersDefaultCellStyle.BackColor = PanelColor;
-                foreach (string title in new[] {"Slot", "Save", "Map", "Difficulty", "Played", "Last saved"})
+                foreach (string title in new[] {L.T("Slot"), L.T("Save"), L.T("Map"), L.T("Difficulty"), L.T("Played"), L.T("Last saved")})
                     rows.Columns.Add(title, title);
-                rows.Columns[0].FillWeight = 40;
+                rows.Columns[0].FillWeight = 48;
+                rows.Columns[0].MinimumWidth = TextRenderer.MeasureText(rows.Columns[0].HeaderText, rows.Font).Width + 25;
                 rows.Columns[4].FillWeight = 55;
-                rows.Columns[5].FillWeight = 110;
+                rows.Columns[5].FillWeight = 123;
                 foreach (DataGridViewColumn column in rows.Columns)
                     column.SortMode = DataGridViewColumnSortMode.NotSortable;
                 foreach (var save in saves)
-                    rows.Rows.Add(save.Slot.ToString("00"), save.Exists ? save.Name : "Empty", save.Map, save.Difficulty,
+                    rows.Rows.Add(save.Slot.ToString("00"), save.Exists ? save.Name : L.T("Empty"), save.Map, L.T(save.Difficulty),
                         save.PlayTime, save.LastSaved);
                 int selectedRow = selector == null ? 0 : selector == stockSlot ? Math.Max(0, selector.SelectedIndex - 1) : selector.SelectedIndex;
                 rows.CurrentCell = rows.Rows[selectedRow].Cells[0];
@@ -719,7 +720,7 @@ namespace GroundworkLauncher {
                 var vehicles = VehiclesFor(site);
                 var placements = MapPackagesFor(site).Where(m => !String.IsNullOrEmpty(m.MapTarget)).ToList();
                 bool staged = UsesMapRuntime(site);
-                var backup = Action("Back up slot");
+                var backup = Action(L.T("Back up slot"));
                 backup.Enabled = saves[selectedRow].Exists;
                 rows.SelectionChanged += delegate {
                     backup.Enabled = rows.CurrentRow != null && saves[rows.CurrentRow.Index].Exists;
@@ -731,14 +732,14 @@ namespace GroundworkLauncher {
                     try {
                         string folder = await Task.Run(() => store.BackupSave(store.PreviewSaveProfile(settings,
                             site.Kind == WorksiteKind.Legacy, staged, site.Map, placements, vehicles), slot));
-                        if (!dialog.IsDisposed) ShowMessages("Save backed up", new[] { folder });
-                    } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error); if (!dialog.IsDisposed) ShowMessages("Could not back up save", new[] {error.Message}); }
+                        if (!dialog.IsDisposed) ShowMessages(L.T("Save backed up"), new[] { folder });
+                    } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error); if (!dialog.IsDisposed) ShowMessages(L.T("Could not back up save"), new[] {error.Message}); }
                     finally { SaveOperation(false); }
                 };
                 actions.Controls.Add(backup);
                 var removable = vehicles.Where(Store.CanRemoveFromSave).ToList();
                 if (removable.Count > 0 && site.Kind != WorksiteKind.Legacy) {
-                    var remove = Action("Copy without mod…");
+                    var remove = Action(L.T("Copy without mod…"));
                     remove.Enabled = saves[selectedRow].Exists;
                     rows.SelectionChanged += delegate {
                         remove.Enabled = rows.CurrentRow != null && saves[rows.CurrentRow.Index].Exists;
@@ -756,18 +757,18 @@ namespace GroundworkLauncher {
                             sessionSelections[Store.Key(target)] = false;
                             var reducedSelector = SlotSelector(site,VehiclesFor(site));
                             if (reducedSelector != null) SelectSaveSlot(reducedSelector,destination);
-                            ShowMessages("Save copy created", new[] {"Use slot " + destination.ToString("00") +
-                                " to play without " + target.Name + ". The original save stays with the original mod selection."});
+                            ShowMessages(L.T("Save copy created"), new[] {L.T("Use slot ") + destination.ToString("00") +
+                                L.T(" to play without ") + target.Name + L.T(". The original save stays with the original mod selection.")});
                             EndSaveView();
                             PreloadSaves(true);
                         } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error);
-                            if (!dialog.IsDisposed) ShowMessages("Could not remove the mod from this copy", new[] {error.Message});
+                            if (!dialog.IsDisposed) ShowMessages(L.T("Could not remove the mod from this copy"), new[] {error.Message});
                         } finally { SaveOperation(false); }
                     };
                     actions.Controls.Add(remove);
                 }
                 if (selector != null) {
-                    var use = Action("Use this slot", true);
+                    var use = Action(L.T("Use this slot"), true);
                     use.Click += delegate {
                         if (rows.CurrentRow == null) return;
                         SelectSaveSlot(selector, saves[rows.CurrentRow.Index].Slot);
@@ -775,7 +776,7 @@ namespace GroundworkLauncher {
                     };
                     actions.Controls.Add(use);
                     if (vehicles.Count > 0 || (staged && (site.Kind == WorksiteKind.Stock || Store.HasPreviousMapVersion(site.Map)))) {
-                        var copy = Action("Use existing save…");
+                        var copy = Action(L.T("Use existing save…"));
                         copy.Enabled = saves.Any(save => !save.Exists);
                         copy.Click += async delegate {
                             if (rows.CurrentRow == null) return;
@@ -786,17 +787,17 @@ namespace GroundworkLauncher {
                             try {
                                 var sources = await Task.Run(() => store.FindVehicleSaveSources(settings,site.Map,placements,staged,vehicles));
                                 if (dialog.IsDisposed) return;
-                                if (sources.Count == 0) throw new IOException("No compatible saves were found for this worksite and vehicle selection.");
-                                using (var sourceDialog = new Form {Text="Copy into slot "+slot.ToString("00"), BackColor=Sidebar,
+                                if (sources.Count == 0) throw new IOException(L.T("No compatible saves were found for this worksite and vehicle selection."));
+                                using (var sourceDialog = new Form {Text=L.T("Copy into slot ")+slot.ToString("00"), BackColor=Sidebar,
                                         ForeColor=Ink, StartPosition=FormStartPosition.CenterParent, Padding=new Padding(14),
                                         ClientSize=new Size(735,270), MinimumSize=new Size(520,200), MinimizeBox=false}) {
                                     var content = Stack(SizeType.AutoSize,SizeType.Percent,SizeType.AutoSize);
-                                    content.Controls.Add(TextLabel("Choose the save to back up and copy into this session.",10,Fade),0,0);
+                                    content.Controls.Add(TextLabel(L.T("Choose the save to back up and copy into this session."),10,Fade),0,0);
                                     var list = new ListBox {Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=Ink,
-                                        HorizontalScrollbar=true,AccessibleName="Compatible saves"};
+                                        HorizontalScrollbar=true,AccessibleName=L.T("Compatible saves")};
                                     list.Items.AddRange(sources.Cast<object>().ToArray()); list.SelectedIndex=0;
                                     content.Controls.Add(FramedList(list),0,1);
-                                    var buttons=Inline(); var cancel=Action("Cancel"); var accept=Action("Copy save",true);
+                                    var buttons=Inline(); var cancel=Action(L.T("Cancel")); var accept=Action(L.T("Copy save"),true);
                                     cancel.DialogResult=DialogResult.Cancel; accept.DialogResult=DialogResult.OK;
                                     buttons.Controls.Add(cancel); buttons.Controls.Add(accept); content.Controls.Add(buttons,0,2);
                                     sourceDialog.Controls.Add(content); sourceDialog.CancelButton=cancel; sourceDialog.AcceptButton=accept;
@@ -814,7 +815,7 @@ namespace GroundworkLauncher {
                                 }
                                 if (dialog.IsDisposed) return;
                                 SelectSaveSlot(selector,slot); EndSaveView(); PreloadSaves(true);
-                            } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error); if (!dialog.IsDisposed) ShowMessages("Could not copy save",new[] {error.Message}); }
+                            } catch (Exception error) { FaultLog.Record("SaveBrowser.cs", error); if (!dialog.IsDisposed) ShowMessages(L.T("Could not copy save"),new[] {error.Message}); }
                             finally { SaveOperation(false); }
                         };
                         heading.ColumnCount++;

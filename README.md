@@ -6,6 +6,10 @@ A Windows x64 launcher for Groundwork Simulator mods. The current fleet targets 
 
 [Download the latest release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation and controls](docs/INSTALLING-MODS.md) · [Mod authoring](MOD-AUTHORING.md) · [Credits](CREDITS.md)
 
+## Launcher language
+
+Choose a language below the settings button in the left sidebar. The launcher switches immediately and remembers the choice on this PC. You can change it before choosing a game folder. The launcher, Mod Studio and map editor share the selection. This setting does not change Groundwork’s language, save files, mod names or text supplied by mod authors.
+
 ## Install and play
 
 Run [Groundwork-Mod-Launcher-Fleet-Setup.exe](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe). It installs the launcher as a Windows app, creates a Start menu entry and registers an uninstaller under **Settings → Apps → Installed apps**. The uninstaller leaves Groundwork, saves, backups and launcher settings in place; deleting installed and cached mod packages is a separate option.
