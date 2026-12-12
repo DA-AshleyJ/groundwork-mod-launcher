@@ -128,10 +128,12 @@ for name,kind in ((b"runtime-spawn-0-man8",23),(b"runtime-spawn-1-man8",9),(b"st
     cpu,_=run(0x728512a,[BASE+0x7285131],{RDX:actor+0x620,RCX:actor+0x620},writes,limit=250)
     assert cpu.reg_read(RCX)==kind and cpu.mem_read(actor+0x616,1)==bytes((9,))
 print("Only the MAN skips rigid cargo collection.")
-from unicorn.x86_const import UC_X86_REG_RSI as RSI, UC_X86_REG_XMM7 as XMM7, UC_X86_REG_XMM6 as XMM6
+from unicorn.x86_const import UC_X86_REG_R12 as R12, UC_X86_REG_XMM0 as XMM0
 for name,amount,capacity in ((b"runtime-spawn-0-man8",7.25,11.51),(b"runtime-spawn-1-man8",3.,22.)):
-    writes=world_writes(actor_id=name)+[(state+0x1c4,pack("<f",7.25)),(actor+0x5e8,pack("<f",3.))]
-    cpu,_=run(0x4bb1f05,[BASE+0x4bb1f0d],{RSI:actor,XMM6:rawbits(22.)},writes,limit=250)
-    assert cpu.reg_read(XMM6)==rawbits(capacity) and cpu.reg_read(XMM7)==rawbits(amount)
-    assert cpu.mem_read(actor+0x5e8,4)==pack("<f",3.)
-print("The MAN HUD uses body volume and capacity without writing a second truck load.")
+    writes=world_writes(actor_id=name)+[(state+0x1c4,pack("<f",7.25)),(frame+0xf50,pack("<f",3.)),
+                                      (actor+0x5e8,pack("<f",0.))]
+    cpu,_=run(0x4baf522,[BASE+0x4baf527],{R12:actor,RCX:BASE+0xa238908,RAX:9,RBP:frame,XMM0:rawbits(3.)},writes,limit=250)
+    assert abs(cpu.reg_read(XMM0)-rawbits(amount/capacity))<=1
+    assert cpu.mem_read(frame+0xf50,4)==pack("<f",amount)
+    assert cpu.mem_read(actor+0x5e8,4)==pack("<f",0.)
+print("MAN truck HUD formats volume and normalised load without creating a second bed.")
