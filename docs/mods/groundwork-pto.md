@@ -1,20 +1,30 @@
 # Groundwork PTO
 
-The power take-off module supplies the hydraulic controls for supported tipper and hooklift equipment. It provides the control panel and follows the equipment you are operating.
+The power take-off (PTO) powers the hydraulics on supported equipment. The panel shows which attachment you are controlling. Check its heading before moving a loaded body, especially when a truck and trailer both have hydraulic equipment.
 
-![Full Tipper PTO panel showing bed angle, raise, hold and lower controls, and hydraulic oil readings](../mod-screenshots/groundwork-pto-full.png)
+![The UK Aggregate Tipper raised behind a tractor, with its hydraulic ram extended](../mod-screenshots/uk-aggregate-tipper.jpg)
 
-## Install
+## Choose the right equipment
 
-In the current launcher, open **GitHub mods**, select **Groundwork PTO** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/groundwork-pto.gwsmod) and choose **Install from file**.
+- **[UK Aggregate Tipper](uk-aggregate-tipper.md)** requires the Groundwork PTO package. Install both, then select the trailer in **Play → Session mods**. The launcher brings its PTO into the session.
+- **[MAN TGS Hooklift](man-hooklift.md)** includes its hooklift controls. Select the MAN for its truck and drawbar functions. You only need the separate PTO package if you also select the UK tipper.
 
-## Use the controls
+## Operate the UK tipper
 
-Select the [UK Aggregate Tipper](uk-aggregate-tipper.md) or [MAN TGS Hooklift](man-hooklift.md) under **Play → Session mods**. The UK tipper requires the separate Groundwork PTO package. The MAN package includes its hooklift controls.
+Hitch the trailer, stop and set the parking brake. From the towing vehicle, open the control dial and choose **Equipment → Engage PTO**. On a controller, hold the **right stick up** to raise the bed or **down** to lower it. Release the stick to hold the angle.
 
-- **UK tipper** — Hitch a compatible towing vehicle, park and open **Equipment**. With the supplied keyboard profile and a TT-66, **Ctrl+P** or **Numpad 9** opens the panel, **P** or **Numpad 0** toggles PTO, **I** or **Numpad 8** raises, **F8** or **Numpad 5** holds, and **K** or **Numpad 2** lowers. Check the active panel for your bindings.
-- **MAN** — Sit in the truck and choose **Equipment → PTO ON**. Use the hooklift panel and left stick for the arm. Choose **PTO OFF** to restore steering.
+On the keyboard, hold the key shown beside **Raise bed** or **Lower bed**. The supplied profile pairs **I** with **Numpad 8** to raise and **K** with **Numpad 2** to lower. Release the key to hold the angle. Lower the bed fully and choose **Equipment → Stop PTO** to close the panel and return to driving.
 
-[Panel layout and binding settings](../INSTALLING-MODS.md#configure-the-pto-panel)
+![Earlier full PTO panel with bed angle at 28.6 degrees, Raise highlighted and pressure and temperature readings](../mod-screenshots/groundwork-pto-full.png)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)
+The earlier panel pictured here shows five number pad shortcuts. In sessions where the Equipment dial controls the PTO, use the dial to open and close the panel. The older keyboard toggles for PTO and panel visibility are disabled in this mode.
+
+## Switch functions on the MAN
+
+Park and choose **Engage PTO** for an empty hook. With a tipper mounted, select **Tipper PTO** to empty it or **Hooklift PTO** to lift the entire body on or off the truck. **Control Drawbar** selects a hitched drawbar trailer.
+
+The MAN uses the **left stick**. Move it right to load or tip, left to lower, and centre it before attaching or releasing a body. **Stop PTO** returns the stick to steering.
+
+If an action is missing, check the hitch, the parking brake and the vehicle you are sitting in. See [panel layout and keyboard settings](../INSTALLING-MODS.md#configure-the-pto-panel) to customise the display.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)

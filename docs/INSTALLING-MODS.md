@@ -2,10 +2,12 @@
 
 ## Quick start for Steam 0.1.4.10
 
-1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports all seven vehicle packages, Groundwork PTO, Control Dial and two quarry maps. Setup adds a Start menu shortcut for next time. No Python installation is required.
+[Browse all mods with screenshots and controls](mods/README.md) · [Published files and release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest)
+
+1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports the vehicles, equipment, tools and maps bundled with that release. Setup adds a Start menu shortcut for next time. No Python installation is required.
 2. If setup cannot find the game, open **Launcher settings → Steam game folder**, select the folder containing `game.exe` and save. In Steam, **Manage → Browse local files** opens that folder.
 3. In **Play**, choose **MAIN MAP v2** or a quarry and tick the mods you want under **Session mods**. Select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Use existing save…** and follow the prompts to copy it.
-4. If the MAN opens the game menu, choose **Load Existing Game** for the selected save or **New Game** for an empty slot. In the game, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle. Use **Tab** after delivery to cycle to vehicles you own.
+4. If Groundwork opens the game menu, choose **Load Existing Game** for the selected save or **New Game** for an empty slot. In the game, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle. Use **Tab** after delivery to cycle to vehicles you own.
 
 For individual mods, open the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe) and use **GitHub mods**. Select a package and click **Install**. The catalogue also installs Groundwork PTO for the UK Aggregate Tipper.
 
@@ -85,7 +87,7 @@ To remove a mod, select it and click **Uninstall**. The launcher moves copies of
 
 For an individual file, choose **Install from file**. You can use a [release download](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) or a [starter package](../README.md#download-starter-packages). If a download comes inside a ZIP, extract the package from that outer ZIP and keep its original extension.
 
-The screenshots below use an earlier launcher layout. Follow the control names in the steps for Preview 27.
+The screenshots below use an earlier launcher layout. Follow the current control names in the steps.
 
 ![Mods screen with markers for Import mods, the category list, Refresh and the package enable checkboxes.](guide-images/mod-library.png)
 
@@ -161,52 +163,40 @@ MAN bulk cargo has not been verified in multiplayer. Use an empty MAN body for a
 
 ## Using the mods
 
-See the [individual mod guides](mods/README.md) for controls and setup for each vehicle, tool and map.
+[Browse the illustrated mod guides](mods/README.md) for the controls and setup for each machine. In **Play → Session mods**, tick the packages you want before starting. Use **Field Journal → Machine Dealer → Machines & Equipment** to buy vehicles and attachments. **Tab** cycles through delivered vehicles and **F2** shows your active controls.
 
-### Volvo L120H
+### Excavators and loaders
 
-Select **Volvo L120H** under **Session mods**, then order **Volvo L120H** in **Machines & Equipment**. The loader uses the normal Groundwork loader controls for driving, lifting and tipping the bucket.
+- [John Deere 50G](mods/johndeere50g.md) for confined spaces and short trenches.
+- [Volvo EC530EL](mods/volvo-ec530el.md) for setting a grade and recalling the bucket angle.
+- [Volvo EC950EL](mods/volvo-ec950el.md) for bulk digging and loading.
+- [Volvo EWR130E](mods/volvo-ewr130e.md) for wheeled travel and tiltrotator work. Preview 38 adds this dealer entry alongside the stock EX-25.
+- [Volvo L120H](mods/volvo-l120h.md) for moving material from a stockpile.
 
-### Volvo EC530EL
+### Crane and haulage
 
-Import **volvo-ec530el.gwsvehicle**, tick **Volvo EC530EL** in **Play → Session mods**, then order **Volvo EC530EL** in **Machines & Equipment**. Use Groundwork's excavator joystick setup and the usual excavator controls.
-
-In the operator's seat, press **Ctrl+M** to open **Dig Assist**. Bring the cutting edge to the height you want and click **Set grade**. This captures the height and bucket pitch and enables assistance. **Save bucket angle** updates the pitch. **Return to Dig** or **Ctrl+R** restores that pitch. Close the panel with **Esc** or **Ctrl+M** before moving the controls.
-
-### Liebherr LTM 1050
-
-Enable **Liebherr LTM 1050** under **Session mods**. Order it from **Mobile Crane** in the dealer. See the [crane guide](mods/liebherr-ltm1050.md) for cab, boom and hook controls.
-
-### Volvo EC950EL
-
-Install **Volvo EC950EL** from **GitHub mods**, tick it under **Session mods**, then order it in **Machines & Equipment**. Use Groundwork's excavator bindings for the tracks, slew, boom, stick and bucket. See the [EC950EL guide](mods/volvo-ec950el.md).
-
-### Scania G500 XT 6x4
-
-Import [scania-xt-6x4.gwsvehicle](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/scania-xt-6x4.gwsvehicle) through **Install from file**, or install **Scania G500 XT 6x4** from **GitHub mods**, then tick it in **Play → Session mods**. In Groundwork, open **Field Journal → Machine Dealer → Machines & Equipment** and order **Scania G500 XT 6x4**. Use **Tab** after delivery to cycle to vehicles you own. Drive it with the normal Groundwork road-tractor controls.
+- [Liebherr LTM 1050](mods/liebherr-ltm1050.md) for cab selection, lifting and winching.
+- [Scania G500 XT 6x4](mods/scania-xt-6x4.md) for coupling, reversing and towing.
+- [Dada Low Loader](mods/dada-low-loader.md) for deck adjustment and steering lock in Preview 38.
 
 ### MAN Hooklift bodies and drawbar
 
-Install **MAN TGS Hooklift** and **Groundwork PTO**. Choosing the MAN in **GitHub mods** installs both. Enable the MAN in **Play → Session mods**. In **Machines & Equipment**, the truck, **MAN Hooklift Tipper Body**, **MAN Hooklift Flatbed Body** and **MAN Hooklift Drawbar** are separate purchases. Sit in the truck and choose **Equipment → PTO ON** to operate hooklift hydraulics. Choose **PTO OFF** to regain steering control.
+The [MAN TGS Hooklift](mods/man-hooklift.md) includes its own hydraulic controls. The dealer sells the truck, drawbar and five bodies separately. Buy the body you need for the job. A tipper handles soil, a bolster bed carries long loads and the flatbed, dropside and mesh cage provide different sides for loads on the deck.
 
 ### Quarry maps and Control Dial
 
-Import **Blackridge Quarry** or **High Fell Quarries v7**, select it under **Play → Change map** and start an empty slot for that map. Import **Groundwork Control Dial** and enable it in the launcher to use its icon and highlight changes in-game.
+Select [Blackridge Quarry](mods/blackridge-quarry.md) or [High Fell Quarries v7](mods/high-fell-quarries-v7.md) under **Play → Change map**. The optional [Control Dial](mods/groundwork-control-dial.md) changes the in-game icons and selection highlight.
 
 ### Use the tipper and its PTO together
 
-Install **UK Aggregate Tipper** and **Groundwork PTO** from the [release downloads](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest). Enable the trailer under **Vehicles**. The launcher includes its installed PTO automatically. In-game, order the trailer under **Machines & Equipment**, hitch it to a compatible towing vehicle, park and open **Equipment** from the towing vehicle to operate the tipper.
+Install the [UK Aggregate Tipper](mods/uk-aggregate-tipper.md) with [Groundwork PTO](mods/groundwork-pto.md). **GitHub mods** resolves this dependency. Select the trailer in the session, order it from the dealer and hitch a compatible tractor.
 
-For a diagnostic log, add `StatusLog=1` under `[Diagnostics]` in the active runtime's `Tipper PTO.ini`. Logging is off by default.
+1. Park with the bed down. Load the trailer between the sidewalls and check that the soil settles inside.
+2. At the delivery point, stop and set the parking brake. In the towing vehicle, hold **1** for the dial and choose **Equipment → Engage PTO**.
+3. Hold **I / K** or **Numpad 8 / 2** to raise or lower. Release to hold the angle. With a controller, use the right stick up or down. Lower the body before choosing **Stop PTO**.
+4. Empty the trailer before saving. Its soil can disappear when you reopen the save.
 
-On Steam 0.1.4.10, both packages work in the combined fleet or in a UK tipper session. Use **Install from file** to update your existing entries, select the UK trailer and open Equipment from its towing vehicle. The following cargo-preview notes cover the original 0.1.4.8 release.
-
-- **Loading** — Park the trailer with the bed down. Pour loose material inside the sides with a nearby excavator. The load display appears automatically while operating the excavator within 24 m of the supported trailer. Successive bucketfuls build a visible soil layer. The rendered depth is increased for readability. The measured capacity is 15.5 m³, about 29 t at the reference bulk density.
-- **Tipping** — Hitch a compatible tractor and park. **Ctrl+P** opens or closes the panel. **P** or **Numpad 0** toggles PTO. **I** or **Numpad 8** raises, **F8** or **Numpad 5** holds and **K** or **Numpad 2** lowers. The keys are configurable in the staged `Tipper PTO.ini` while the game is closed. Your edits persist for that prepared session.
-- **Custom maps** — Select the map under **Play** and tick the vehicles you want under **Session mods**. The map, placements and vehicle selection form their own local save profile.
-- **Preview limits** — Cargo tracking covers one supported trailer. Soil height growth was confirmed in Blackridge. Tailgate discharge passed the simulation checks. A complete in-game dump remains unverified, a reloaded test save opened with an empty bed, and multiplayer remains untested.
-
-The legacy standalone tipper ZIP remains available for old standalone saves. For a new installation, use the two packages and the current launcher.
+When the dial controls activation, the older standalone PTO toggle and panel shortcuts do not apply. To log a problem, set `StatusLog=1` in the `[Diagnostics]` section of the prepared session’s `Tipper PTO.ini`.
 
 ### Configure the PTO panel
 
@@ -234,7 +224,7 @@ OffsetY=36
 
 `Layout` accepts `Full` or `Compact`. Full adds the air, hydraulic pressure and oil temperature gauges. `Corner` accepts `TopLeft`, `TopRight`, `BottomLeft` or `BottomRight`. `ScalePercent` accepts 65–160. Offsets measure the gap inwards from the selected edges at 100% Windows scaling. The panel fits within the game window. Set `Visible=0` to start with the panel hidden.
 
-Edit `[Keys]` to change the bindings. PTO defaults to `P` or `NUMPAD0`. The panel defaults to `Ctrl+P` or `NUMPAD9`. Use `NONE` to disable a binding. Edit `[Engine]` to adjust the raise, hold and lower RPM targets from 600 to 1,800. Relaunch the game to apply changes.
+Edit `[Keys]` to change the bindings. For older sessions without dial activation, PTO defaults to `P` or `NUMPAD0`. The panel defaults to `Ctrl+P` or `NUMPAD9`. Use `NONE` to disable a binding. Edit `[Engine]` to adjust the raise, hold and lower RPM targets from 600 to 1,800. Relaunch the game to apply changes.
 
 ## Troubleshooting
 

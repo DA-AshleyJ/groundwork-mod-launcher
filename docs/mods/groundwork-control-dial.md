@@ -1,17 +1,17 @@
 # Groundwork Control Dial
 
-An optional interface mod that changes the in-game Control Dial's icons and selection highlights.
+This optional mod changes the dial icons and highlights the selected action in blue. The available actions depend on your vehicle and what you have attached.
 
-![The modified Control Dial open in Groundwork, showing the icons and blue selection highlight](../mod-screenshots/groundwork-control-dial.png)
+![Open Control Dial showing the highlighted sector and vehicle action icons](../mod-screenshots/groundwork-control-dial.png)
 
-## Install
+## Open the dial
 
-In the current launcher, open **GitHub mods**, select **Groundwork Control Dial** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/groundwork-control-dial.gwsmod) and choose **Install from file**.
+Use **GitHub mods** in the [Windows launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) or [download Groundwork Control Dial](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/groundwork-control-dial.gwsmod) and choose **Install from file**. Tick **Groundwork Control Dial** under **Play → Session mods** before starting.
 
-## Use the dial
+1. Hold **1** on the default keyboard layout to open the dial. Check **F2** if you have changed the binding.
+2. Move towards the action you want. Look for the blue highlight before releasing the control.
+3. For a trailer, sit in the towing vehicle and open **Equipment**. If a hydraulic action is missing, check the hitch and the [PTO requirements](groundwork-pto.md).
 
-Tick **Groundwork Control Dial** in **Play → Session mods**. Start your usual session and open the in-game Control Dial with your normal binding. Select the same actions you normally use. Equipment entries follow the current vehicle and its installed equipment.
+To return to the original icons, untick the dial in **Session mods** and restart your session.
 
-To return to the standard icons, untick **Groundwork Control Dial** and relaunch the session.
-
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
