@@ -15,7 +15,7 @@ namespace GroundworkLauncher {
         async Task CheckForGitHubUpdates(bool manual) {
             if (!checkUpdates.Enabled) return;
             checkUpdates.Enabled = false;
-            if (manual) footer.Text = "Checking GitHub for updatesÃ¢â‚¬Â¦";
+            if (manual) footer.Text = "Checking GitHub for updates…";
             var release = Installation.CranePreview
                 ? Task.FromResult<GitHubLauncherUpdate>(null)
                 : Task.Run(() => GitHubCatalogue.ReadLauncherUpdate());
@@ -69,7 +69,7 @@ namespace GroundworkLauncher {
             if (busy || launcherUpdate == null) return;
             var update = launcherUpdate;
             busy = true; ShowDetail();
-            footer.Text = "Downloading and verifying the launcher updateÃ¢â‚¬Â¦";
+            footer.Text = "Downloading and verifying the launcher update…";
             try {
                 string staged = await Task.Run(() => GitHubCatalogue.DownloadLauncher(update, store.Home,
                     String.Equals(Application.ExecutablePath, Installation.LauncherPath, StringComparison.OrdinalIgnoreCase)));
@@ -173,7 +173,7 @@ namespace GroundworkLauncher {
                                 Store.NeedsDownload(current, entry) ? "Update available" :
                                 !Store.MatchesRelease(current, entry) ? "Newer fleet version" :
                                 catalogue.InstallOrder(entry).Any(dependency => InstalledPackage(dependency) == null) ? "Needs a dependency" :
-                                current.Enabled ? "Installed" : "Installed Ã‚Â· disabled";
+                                current.Enabled ? "Installed" : "Installed · disabled";
                             var row = new ListViewItem(new[] { entry.Name, entry.DisplayVersion, entry.Category, state }) { Tag = entry };
                             packages.Items.Add(row);
                             if (previous != null && previous.Key == entry.Key) row.Selected = true;
@@ -184,7 +184,7 @@ namespace GroundworkLauncher {
                     buttonsState();
                 };
                 Func<Task> load = async () => {
-                    working = true; status.Text = "Checking GitHubÃ¢â‚¬Â¦"; buttonsState();
+                    working = true; status.Text = "Checking GitHub…"; buttonsState();
                     try {
                         catalogue = await Task.Run(() => GitHubCatalogue.Read());
                         int count = ShowGitHubUpdateCount(catalogue);
@@ -200,7 +200,7 @@ namespace GroundworkLauncher {
                     var targets = PendingPackages(catalogue);
                     if (targets.Length == 0) return;
                     working = true; buttonsState();
-                    status.Text = "Downloading and verifying mod updatesÃ¢â‚¬Â¦";
+                    status.Text = "Downloading and verifying mod updates…";
                     try {
                         store.EnsureModsFolder(settings);
                         var required = targets.SelectMany(catalogue.InstallOrder).GroupBy(item => item.Key)
@@ -218,7 +218,7 @@ namespace GroundworkLauncher {
                     var target = selected();
                     if (working || target == null) return;
                     working = true;
-                    status.Text = "Downloading " + target.Name + " from GitHubÃ¢â‚¬Â¦";
+                    status.Text = "Downloading " + target.Name + " from GitHub…";
                     buttonsState();
                     try {
                         store.EnsureModsFolder(settings);
@@ -269,7 +269,7 @@ namespace GroundworkLauncher {
             }
 
             busy = true; ShowDetail();
-            footer.Text = "Archiving " + mod.Name + "Ã¢â‚¬Â¦";
+            footer.Text = "Archiving " + mod.Name + "…";
             try {
                 await Task.Run(() => store.ArchiveMod(settings, mod));
                 sessionSelections.Remove(Store.Key(mod));
