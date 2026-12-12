@@ -19,7 +19,7 @@ ROOT=Path(__file__).resolve().parent
 DLL='ec530_levelling.dll'
 CONTROL=0x180
 RESOLVER=0x1F0
-CUT_PROC=0x208
+GEOMETRY_PROC=0x208
 AUDIO_READY_PROC=0x210
 CANVAS=0x800
 TICK=0x745CCD0
@@ -78,7 +78,7 @@ def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec
         render_exports.append(('ec530',b'ec530_mirrors',MIRROR_PROC))
     if ec950:
         render_exports.append(('ec950',b'ec950_displays',EC950_PROC))
-        render_exports.append(('ec950_cut',b'ec950_cut_contact',CUT_PROC))
+        render_exports.append(('ec950_geometry',b'ec950_bucket_geometry',GEOMETRY_PROC))
     render_exports.append(('audio_ready',b'ec950_audio_ready',AUDIO_READY_PROC))
     load_exports=[]
     for key,export,offset in render_exports:

@@ -73,54 +73,132 @@ static const unsigned char *selected_machine(const unsigned char *ctx,const char
     return m;
 }
 
-/* The EC950 native terrain query still uses the stock EX-76 contact anchor.
-   Called only by the exact-ID guarded private EC950 hook. Endpoint triples in
-   this engine are X,Z,Y; the authored bucket points are ordinary X,Y,Z. */
-__declspec(dllexport) int ec950_cut_contact(double *a,double *b,double *descriptor,
-                                            const double *local_shift) {
-    if (!a || !b || !descriptor || !local_shift) return 0;
-    for (int i=0;i<3;++i)
-        if (!isfinite(a[i]) || !isfinite(b[i])) return 0;
-    for (int i=6;i<10;++i)
-        if (!isfinite(descriptor[i])) return 0;
-    double x[3]={descriptor[6],0.0,descriptor[7]};
-    double z[3]={b[0]-a[0],b[2]-a[2],b[1]-a[1]};
-    double length=sqrt(z[0]*z[0]+z[1]*z[1]+z[2]*z[2]);
-    double x_length=sqrt(x[0]*x[0]+x[2]*x[2]);
-    if (!isfinite(length) || length<.002 || length>.05 ||
-        !isfinite(x_length) || x_length<.99 || x_length>1.01) return 0;
-    for (int i=0;i<3;++i) { x[i]/=x_length; z[i]/=length; }
-    double cross_axis=x[0]*z[0]+x[2]*z[2];
-    if (fabs(cross_axis)>.02) return 0;
-    for (int i=0;i<3;++i) z[i]-=cross_axis*x[i];
-    length=sqrt(z[0]*z[0]+z[1]*z[1]+z[2]*z[2]);
-    if (!isfinite(length) || length<.99 || length>1.01) return 0;
-    for (int i=0;i<3;++i) z[i]/=length;
-    double horizontal=sqrt(z[0]*z[0]+z[2]*z[2]);
-    /* At a vertical bucket the horizontal projection tends to zero; the
-       measured 3D A/B axis remains well-defined, so skip only this optional
-       horizontal-direction cross-check. */
-    if (horizontal>=.05 &&
-        (z[0]*descriptor[8]+z[2]*descriptor[9])/horizontal<.995)
-        return 0;
-    double y[3]={z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2],
-                 z[0]*x[1]-z[1]*x[0]};
-    double shift[3];
-    for (int i=0;i<3;++i) {
-        if (!isfinite(local_shift[i]) || fabs(local_shift[i])>3.0) return 0;
-        shift[i]=local_shift[0]*x[i]+local_shift[1]*y[i]+local_shift[2]*z[i];
+/* Steam 0.1.4.10 EX-76 joint remap (renderer 0x784bf80, 0x7853fd0).
+   The physical angle is offset from the mesh's neutral pose and each
+   direction has its own scale. */
+static double ec950_joint(double angle,double neutral,double low,double high,
+                          double visual_low,double visual_high) {
+    if (angle<neutral) return visual_low*fmin(1.,(angle-neutral)/(low-neutral));
+    return visual_high*fmin(1.,(angle-neutral)/(high-neutral));
+}
+
+static void rotate_pair(double *a,double *b,double angle) {
+    double c=cos(angle),s=sin(angle),x=*a,y=*b;
+    *a=c*x-s*y;
+    *b=s*x+c*y;
+}
+
+/* Transform a bucket bind point through the rendered joints, in X,Y,Z order. */
+static int ec950_point(double xyz[3],const double *point,const double *rig,
+                       const unsigned char *m,const float *body) {
+    const double boom=F32(m,0x5c8),stick=F32(m,0x5d4),bucket=F32(m,0x5d8),swing=F32(m,0x5dc);
+    if (!isfinite(boom+stick+bucket+swing)) return 0;
+    double angles[3]={
+        ec950_joint(bucket,-.065488225,-3.05,.15,-2.77,.2),
+        ec950_joint(stick,-.080408163,-2.08,.05,-2.3,.15),
+        ec950_joint(boom,-.091153845,-.87,.48,-.9,.66)
+    };
+    double x=point[0],y=point[1],z=point[2];
+    for(int i=0;i<3;i++) {
+        const double *pivot=rig+3+3*i;
+        y-=pivot[1]; z-=pivot[2];
+        rotate_pair(&y,&z,angles[i]);
+        y+=pivot[1]; z+=pivot[2];
     }
-    /* Both the query packet and the later terrain edit/credit stack readers
-       must see the same shifted pair. Leave the footprint axes and width. */
-    for (int i=0;i<2;++i) {
-        double *point=i?b:a;
-        point[0]+=shift[0]; point[1]+=shift[2]; point[2]+=shift[1];
-        descriptor[i*3]=point[0];
-        descriptor[i*3+1]=point[1];
-        descriptor[i*3+2]=point[2];
+    rotate_pair(&z,&x,swing);
+    /* Native transform from 0x784d450, XYZW rotation followed by XYZ
+       position, including rotation about a supporting track edge. */
+    const double a=body[0],b=body[1],c=body[2],w=body[3];
+    const double tx=2.*(b*z-c*y),ty=2.*(c*x-a*z),tz=2.*(a*y-b*x);
+    xyz[0]=body[4]+x+w*tx+b*tz-c*ty;
+    xyz[1]=body[5]+y+w*ty+c*tx-a*tz;
+    xyz[2]=body[6]+z+w*tz+a*ty-b*tx;
+    return isfinite(xyz[0]+xyz[1]+xyz[2]);
+}
+
+static int sample_named(const unsigned char *p,const char *name) {
+    size_t len=strlen(name);
+    return U64(p,8) && U64(p,0x10)==len && !memcmp((const char *)U64(p,8),name,len);
+}
+
+/* Use the measured inner shell for the native digging bucket. Preserve the
+   engine's allocation, sample names and material parameters. Other layouts
+   (including older rigs) use the translated original samples below. */
+static int ec950_shell(unsigned char *result,unsigned char *samples,
+                       const double *rig,const unsigned char *m,const float *body) {
+    if (!(rig[12]>0.) || !sample_named(samples,"tooth_1") ||
+        !sample_named(samples+3*0x48,"tooth_4") ||
+        !sample_named(samples+4*0x48,"cutting_floor") ||
+        !sample_named(samples+21*0x48,"top_lip")) return 0;
+    double points[20][3];
+    for (int i=0;i<20;i++)
+        if (!ec950_point(points[i],rig+13+3*i,rig,m,body)) return 0;
+    const double width=rig[73];
+    if (!(width>0.) || !isfinite(width)) return 0;
+    for (int n=0;n<22;n++) {
+        unsigned char *p=samples+n*0x48;
+        const int index=n<4?0:n-3;
+        const double lane=n<4?(n-1.5)*rig[12]/3.:0.;
+        for (int i=0;i<3;i++) {
+            const double offset=lane*F32(p,0x30+4*i);
+            *(float *)(p+0x18+4*i)=(float)(points[index][i]+offset);
+            *(float *)(p+0x24+4*i)=(float)(points[index+1][i]+offset);
+        }
+        if (n>=4) *(float *)(p+0x3c)=(float)width;
+    }
+    for (int i=0;i<3;i++) {
+        const double half=.5*width*F32(samples,0x30+4*i);
+        *(float *)(result+0x1c+4*i)=(float)(points[0][i]-half);
+        *(float *)(result+0x28+4*i)=(float)(points[0][i]+half);
+        *(float *)(result+0x34+4*i)=(float)points[0][i];
     }
     return 1;
 }
+
+/* Steam 0.1.4.10 builds the guide, hydraulic probes and both terrain
+   paths from the bucket geometry at 0x784e570. Each native sample has two
+   world-space endpoints. Move them together before the game computes
+   bounds, previous/current motion, material queries and payload credit. */
+__declspec(dllexport) int ec950_bucket_geometry(unsigned char *result,const double *rig,
+                                               const unsigned char *m,const float *body) {
+    double xyz[3],tooth[3]={0},delta[3],edge_delta[3];
+    if (!result || !rig || !m || U8(m,0x616)!=25 || U64(result,0)==(UINT64_C(1)<<63)
+        || U8(result,0x18)!=1 || !body || !ec950_point(xyz,rig,rig,m,body)) return 0;
+    unsigned char *samples=(unsigned char *)U64(result,8);
+    const uint64_t count=U64(result,0x10);
+    if (count>U64(result,0) || count>1024 || (count && !samples)) return 0;
+    size_t teeth=0;
+    for (size_t n=0;n<count;n++) {
+        const unsigned char *p=samples+0x48*n;
+        const char *name=(const char *)U64(p,8);
+        if (name && U64(p,0x10)>=6 && !memcmp(name,"tooth_",6)) {
+            for (int i=0;i<3;i++) tooth[i]+=F32(p,0x18+4*i);
+            ++teeth;
+        }
+    }
+    for (int i=0;i<3;i++) {
+        const double centre=F32(result,0x34+4*i);
+        edge_delta[i]=xyz[i]-centre;
+        delta[i]=teeth ? xyz[i]-tooth[i]/teeth : edge_delta[i];
+        if (!isfinite(delta[i]+edge_delta[i]) || fabs(delta[i])>10. || fabs(edge_delta[i])>10.)
+            return 0;
+    }
+    if (count==22 && teeth==4 && ec950_shell(result,samples,rig,m,body)) return 1;
+    for (int i=0;i<3;i++) {
+        *(float *)(result+0x1c+4*i)+=(float)edge_delta[i];
+        *(float *)(result+0x28+4*i)+=(float)edge_delta[i];
+        *(float *)(result+0x34+4*i)=(float)xyz[i];
+    }
+    for (size_t n=0;n<count;n++) {
+        unsigned char *p=samples+0x48*n;
+        for (int i=0;i<3;i++) {
+            *(float *)(p+0x18+4*i)+=(float)delta[i];
+            *(float *)(p+0x24+4*i)+=(float)delta[i];
+        }
+    }
+    return 1;
+}
+
 static const unsigned char *audio_machine;
 static float audio_x,audio_z;
 

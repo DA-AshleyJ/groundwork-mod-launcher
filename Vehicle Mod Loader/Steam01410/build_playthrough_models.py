@@ -325,6 +325,16 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     if ec950el:
         from ec950_rig_01410 import install as install_ec950el
 
+        if ec950_rig.get("bucket_linkage"):
+            from ec950_bucket_ram import install as fit_bucket_ram
+            from ec950_bucket_frame import install as fit_bucket_frame
+            from ec950_payload_width import install as fit_payload_width
+            witness["ec950el-payload-width"] = fit_payload_width(
+                base, thunk, patch, rel, ec950_rig["linkage_measurements"], match_numbered)
+            witness["ec950el-bucket-frame"] = fit_bucket_frame(
+                base, thunk, patch, rel, ec950_rig["pivots"], match_numbered)
+            witness["ec950el-bucket-ram"] = fit_bucket_ram(
+                base, thunk, patch, rel, ec950_rig["bucket_linkage"], match_numbered)
         witness.update(install_ec950el(
             base, thunk, patch, rel, rig=ec950_rig, with_ec530el=excavator,
             match_numbered=match_numbered,

@@ -1,4 +1,7 @@
-"""Verify an EC950 cut helper across the authored bucket travel.
+"""Verify the legacy Preview 30 and earlier EC950 cut helper.
+
+For the shared bucket geometry in Preview 31, run verify_ec950_tooth.py
+and verify_ec950_tooth_route.py under Vehicle Mod Loader/Steam01410/tests.
 
 Inputs are immutable QA artefacts. No game is launched and no source is edited.
 """

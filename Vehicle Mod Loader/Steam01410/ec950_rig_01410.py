@@ -31,10 +31,7 @@ BUCKET_CONTOUR_LOADS = (
 )
 STOCK_BUCKET_CONTOUR = 0xb3b2a0c
 STOCK_BUCKET_WIDTH = 0xb264cb0
-# Measured from the same native query and RenderDoc a3 matrix in the private
-# frame1054 proof. A second pose must validate this before release.
-STOCK_CUT_ANCHOR_LOCAL = (-0.02446143135, 4.09596825881, 8.52148474523)
-EC950_CUT_PROC = 0x208
+EC950_GEOMETRY_PROC = 0x208
 
 
 def tag_excavator(model):
@@ -304,68 +301,69 @@ def install_bucket_contour(base, thunk, patch, rel, contour, match_numbered):
     return result
 
 
-def install_bucket_contact(base, state, thunk, patch, rel, linkage, match_numbered):
-    """Private EC950 tooth anchor correction shared by query, edit and credit."""
-    site = 0x7601fd2
-    original = bytes.fromhex("c644242000")
+def contact_rig(linkage, pivots, width):
     tooth = linkage["teeth_contact"]
-    delta = tuple(tooth[i] - STOCK_CUT_ANCHOR_LOCAL[i] for i in range(3))
-    assert all(abs(value) < 3 for value in delta)
-    encoded = ",".join(map(str, pack("<3d", *delta)))
-    select = match_numbered("rbp", 0xe90, 0xe98, b"runtime-spawn-",
-                            b"-volvo-ec950el", "ec950_cut_digits", "stock")
+    values = [*tooth, *pivots["tool"], *pivots["stick"], *pivots["boom"]]
+    # The EX-76 has four native tooth probes, a floor, sixteen curved
+    # segments and a lip. Store their bind points in order from tip to lip.
+    contour = linkage.get("collision_contour", ())
+    teeth = linkage.get("cutting_teeth", ())
+    if len(contour) == 25 and len(teeth) == 5:
+        span = teeth[-1][0] - teeth[0][0]
+        values += [span, *[x for i in [19, *range(17, -1, -1), 21] for x in contour[i]], width]
+    else:
+        values.append(0.)
+    return ",".join(map(str, pack(f"<{len(values)}d", *values)))
+
+
+def install_bucket_geometry(base, state, thunk, patch, rel, linkage, match_numbered, pivots, width):
+    """Align each native bucket sample before the game constructs its snapshots."""
+    # The Win64 home slot for RDX is free throughout 0x784e570. Save the
+    # actual record here because hydraulic prediction uses trial poses and
+    # the active machine record can still contain the previous tick.
+    site = 0x784e5cc
+    original = bytes.fromhex("4889ce80ba0a06000000")
+    save = hook(thunk, patch, rel, site, original, f"""
+        mov [rbp+0x2c8],rdx
+        mov rsi,rcx
+        cmp byte ptr [rdx+0x60a],0
+        jmp {base + site + len(original):#x}
+    """)
+    # All valid results pass through this common return. The original
+    # function still owns its stack frame and outgoing argument space.
+    # Ask the same native body transform used by the presented attachment
+    # for its quaternion and translation. A track lifted off the ground
+    # changes both, even when the saved pitch and roll are zero.
+    site = 0x784f193
+    original = bytes.fromhex("4889f00f28b500020000")
     code = f"""
-        pushfq
-        push rax
-        push rcx
-        push rdx
-        push r8
-        push r9
-        push r10
-        push r11
-        cmp byte ptr [rbp+0x149e],25
+        mov r8,[rbp+0x2c8]
+        cmp byte ptr [r8+0x616],25
         jne stock
-        {select}
-        lea rax,[rip+cut_proc]
+        {select_machine(match_numbered, "r8")}
+        lea rax,[rip+geometry_proc]
         mov rax,[rax]
         test rax,rax
         jz stock
-        sub rsp,0x80
-        movdqu [rsp+0x20],xmm0
-        movdqu [rsp+0x30],xmm1
-        movdqu [rsp+0x40],xmm2
-        movdqu [rsp+0x50],xmm3
-        movdqu [rsp+0x60],xmm4
-        movdqu [rsp+0x70],xmm5
-        lea rcx,[rbp+0x2188]
-        lea rdx,[rbp+0x20e8]
-        lea r8,[rbp+0x21f0]
-        lea r9,[rip+ec950_tooth_shift]
-        call rax
-        movdqu xmm0,[rsp+0x20]
-        movdqu xmm1,[rsp+0x30]
-        movdqu xmm2,[rsp+0x40]
-        movdqu xmm3,[rsp+0x50]
-        movdqu xmm4,[rsp+0x60]
-        movdqu xmm5,[rsp+0x70]
-        add rsp,0x80
+        mov [rsp+0x40],rax
+        lea rcx,[rsp+0x20]
+        mov rdx,r8
+        call {base + 0x784d450:#x}
+        mov rcx,rsi
+        lea rdx,[rip+ec950_geometry_rig]
+        mov r8,[rbp+0x2c8]
+        lea r9,[rsp+0x20]
+        call qword ptr [rsp+0x40]
     stock:
-        pop r11
-        pop r10
-        pop r9
-        pop r8
-        pop rdx
-        pop rcx
-        pop rax
-        popfq
-        mov byte ptr [rsp+0x20],0
+        mov rax,rsi
+        movaps xmm6,[rbp+0x200]
         jmp {base + site + len(original):#x}
-    ec950_tooth_shift:
-        .byte {encoded}
+    ec950_geometry_rig:
+        .byte {contact_rig(linkage, pivots, width)}
     """
-    branch = thunk(code, refs={"cut_proc": state + EC950_CUT_PROC}, hook_inside=site)
-    patch(site, original, rel(b"\xe9", site, branch))
-    return branch
+    apply = thunk(code, refs={"geometry_proc": state + EC950_GEOMETRY_PROC}, hook_inside=site)
+    patch(site, original, rel(b"\xe9", site, apply).ljust(len(original), b"\x90"))
+    return {"ec950el-bucket-pose": save, "ec950el-bucket-geometry": apply}
 
 
 def install_bucket_travel(base, thunk, patch, rel, limits, match_numbered):
@@ -495,6 +493,7 @@ def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spac
         if contour := linkage.get("collision_contour"):
             result.update(install_bucket_contour(base, thunk, patch, rel, contour, match_numbered))
         if excavator_state is not None:
-            result["ec950el-tooth-cut-contact"] = install_bucket_contact(
-                base, excavator_state, thunk, patch, rel, linkage, match_numbered)
+            result.update(install_bucket_geometry(
+                base, excavator_state, thunk, patch, rel, linkage, match_numbered, pivots,
+                rig["linkage_measurements"].get("bucket_inside_width_m", 0.)))
     return result
