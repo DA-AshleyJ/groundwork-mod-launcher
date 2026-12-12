@@ -2,7 +2,7 @@
 
 A tracked excavator for digging, loading and grading. Its Dig Assist panel can hold a cutting grade as you move the stick.
 
-The cab sound layer blends engine load, hydraulic pump demand and slew motor tone continuously with the controls.
+The Preview 31 source build blends recorded idle and working engine sounds with hydraulic, track and slew sounds. It follows the playback device selected in Groundwork when Windows exposes a matching device. While the Volvo audio output is active, the launcher silences the stock excavator loop for the selected Volvo. Stock machines keep their own sound. The diesel sound combines the recorded cab audio with firing and injector noise that follows engine load. This update requires the new launcher. The EC530EL package is unchanged.
 
 The EC530EL model was ported to Groundwork Simulator from the Farming Simulator 25 Volvo EC530EL & EC950EL mod, credited to FS Miner and CYSG. [Original mod on Mod Network](https://mod-network.com/en/fs25-mods/detail/104394/volvo-ec530el-amp-ec950el-v1000)
 

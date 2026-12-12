@@ -1,6 +1,6 @@
 # Groundwork Mod Launcher
 
-[Launcher Preview 27 release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-27) list the current downloads, known issues and verification coverage.
+[Published release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) list the current downloads, known issues and verification coverage.
 
 A Windows x64 launcher for Groundwork Simulator mods. The current fleet targets the Windows Steam 0.1.4.10 build. It prepares separate game sessions from your own Steam installation; no Python installation is needed to run the launcher.
 
@@ -32,7 +32,7 @@ The MAN package includes its tipper body, flatbed body and drawbar. Groundwork P
 
 **Play → Online co-op** guides Host and Join. The launcher compares setup codes for the prepared files; Groundwork supplies a separate lobby code to connect players. Packages are not sent between players. A two-player live session with this combined release is still unverified.
 
-Archive checks, native fixtures and launcher UI checks do not establish every live game behaviour. The exact combined release still needs gameplay checks for purchase, controls, work interaction, sale and save/reopen across the fleet. Known open items include the EC950EL's early terrain cut and bucket linkage, loaded Scania and tipper dynamics, the MAN's full hooklift cycle, excavator audio under game volume controls and the Liebherr's rated-load and physical controller behaviour. See each [mod guide](docs/mods/README.md) for its controls; do not use an earlier preview's result as proof of this build.
+Archive checks, native fixtures and launcher UI checks do not establish every live game behaviour. The exact combined release still needs gameplay checks for purchase, controls, work interaction, sale and save/reopen across the fleet. Known open items include EC950EL dig and dump behaviour on slopes, loaded Scania and tipper dynamics, the MAN's full hooklift cycle, excavator audio under game volume controls and the Liebherr's rated-load and physical controller behaviour. See each [mod guide](docs/mods/README.md) for its controls; do not use an earlier preview's result as proof of this build.
 
 ## Build a vehicle mod
 

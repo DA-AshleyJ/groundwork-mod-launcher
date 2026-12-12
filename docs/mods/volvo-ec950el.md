@@ -19,6 +19,10 @@ Use the current launcher release with Steam 0.1.4.10.
 
 An earlier isolated save test passed forward and reverse travel, steering and slew in both directions, and the full 130° bucket range.
 
-Preview 26 accepts older EC950EL packages that omit a separate bucket pickup point. It includes a revised audio route and changes to the terrain cut origin. The bucket linkage can still misalign. Soil pickup at the visible teeth, live hydraulic travel, grade control and in-game audio controls remain unverified. See the [release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-26).
+## Preview 31 source build
+
+Update the launcher and the EC950EL package together. The vehicle has separate mirrored lift rams, rigid pin eyes and a revised bucket linkage. The runtime uses the visible cutting edge for the ground guide and soil pickup. The visible load follows the bucket walls, with an uneven surface that rises as the bucket fills. Recorded engine sound follows the output device selected in Groundwork when Windows exposes a matching playback device. While the Volvo audio output is active, the launcher silences the stock excavator loop for the selected Volvo. Stock machines keep their own sound. The diesel sound combines the recorded cab audio with firing and injector noise that follows engine load.
+
+To reproduce the package, use Python with NumPy and the repository build requirements. Run `python tools/fit_ec950_hydraulics.py <previous-package> <new-directory>` from the repository root with the [Preview 30 EC950EL](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-30/volvo-ec950el.gwsvehicle). The script checks the input digest, leaves the original intact and writes the new package, model and rig in the new directory. Use the resulting vehicle file when building the fleet.
 
 [All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)
