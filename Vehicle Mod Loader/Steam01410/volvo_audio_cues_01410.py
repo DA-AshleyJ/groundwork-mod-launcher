@@ -9,23 +9,15 @@ ORIGINAL = bytes.fromhex("4801c14c89b570050000")
 RESUME = SITE + len(ORIGINAL)
 
 
-def install(base, thunk, patch, rel, audio_ready_proc):
-    # The native sound loop has already selected a fleet machine (r13) and
-    # its cue range (rax..rcx). Emptying the range skips its six EX-76 voices.
-    # Guard with the exact runtime-spawn ID format; stock kind 25 remains live.
-    branch = thunk(f"""
-        add rcx,rax
-        cmp r14d,25
-        jne finish
-        push rdx
-        push r8
-        push r9
-        push r10
-        push r11
-        mov rdx,[rbp+0x5f8]
-        mov rdx,[rdx+0x2e50]
-        imul r8,r13,0x620
-        add rdx,r8
+# update_gameplay_loop_audio sets an independent local MachineAudioLoop
+# gain on every frame, even when no shared vehicle loops were spawned.
+GAIN_SITE = 0x487BE9B
+GAIN_ORIGINAL = bytes.fromhex("0f57c00f2e85e0060000")
+GAIN_RESUME = GAIN_SITE + len(GAIN_ORIGINAL)
+
+# RDX is the machine. Both callers save the scratch registers below.
+# The native gain path also has live volatile SIMD values across the call.
+_READY_GUARD = """
         mov r8,[rdx+0x10]
         cmp r8,29
         jb keep
@@ -69,7 +61,13 @@ def install(base, thunk, patch, rel, audio_ready_proc):
         push rbx
         mov rbx,rsp
         and rsp,-16
-        sub rsp,32
+        sub rsp,128
+        movaps [rsp+32],xmm0
+        movaps [rsp+48],xmm1
+        movaps [rsp+64],xmm2
+        movaps [rsp+80],xmm3
+        movaps [rsp+96],xmm4
+        movaps [rsp+112],xmm5
         lea r11,[rip+audio_ready]
         mov rax,[r11]
         test rax,rax
@@ -80,12 +78,39 @@ def install(base, thunk, patch, rel, audio_ready_proc):
     no_custom:
         xor r11d,r11d
     restore:
+        movaps xmm0,[rsp+32]
+        movaps xmm1,[rsp+48]
+        movaps xmm2,[rsp+64]
+        movaps xmm3,[rsp+80]
+        movaps xmm4,[rsp+96]
+        movaps xmm5,[rsp+112]
         mov rsp,rbx
         pop rbx
         pop rcx
         pop rax
         test r11d,r11d
         jz keep
+"""
+
+
+def install(base, thunk, patch, rel, audio_ready_proc):
+    # The native sound loop has already selected a fleet machine (r13) and
+    # its cue range (rax..rcx). Emptying the range skips its six EX-76 voices.
+    # Guard with the exact runtime-spawn ID format; stock kind 25 remains live.
+    branch = thunk(f"""
+        add rcx,rax
+        cmp r14d,25
+        jne finish
+        push rdx
+        push r8
+        push r9
+        push r10
+        push r11
+        mov rdx,[rbp+0x5f8]
+        mov rdx,[rdx+0x2e50]
+        imul r8,r13,0x620
+        add rdx,r8
+        {_READY_GUARD}
         mov rcx,rax
     keep:
         pop r11
@@ -98,4 +123,33 @@ def install(base, thunk, patch, rel, audio_ready_proc):
         jmp {base + RESUME:#x}
     """, hook_inside=SITE, refs={"audio_ready": audio_ready_proc})
     patch(SITE, ORIGINAL, rel(b"\xe9", SITE, branch).ljust(len(ORIGINAL), b"\x90"))
-    return {"volvo-native-cue-suppression": branch}
+    # The active fleet pointer and kind are saved at 0x4873ea4 / 0x4873f2e.
+    # [rbp+0x7a0][r15] = {current_gain:f32, machine_kind:u8, cue:u8, ...}.
+    # Set just the matching target gain to zero, before the native fade.
+    gain = thunk(f"""
+        cmp byte ptr [rbp+0x8d0],25
+        jne finish
+        push rdx
+        push r8
+        push r9
+        push r10
+        push r11
+        mov rdx,[rbp+0x7a0]
+        cmp byte ptr [rdx+r15*8+4],25
+        jne keep
+        mov rdx,[rbp+0x8e0]
+        {_READY_GUARD}
+        xorps xmm3,xmm3
+    keep:
+        pop r11
+        pop r10
+        pop r9
+        pop r8
+        pop rdx
+    finish:
+        xorps xmm0,xmm0
+        ucomiss xmm0,dword ptr [rbp+0x6e0]
+        jmp {base + GAIN_RESUME:#x}
+    """, hook_inside=GAIN_SITE, refs={"audio_ready": audio_ready_proc})
+    patch(GAIN_SITE, GAIN_ORIGINAL, rel(b"\xe9", GAIN_SITE, gain).ljust(len(GAIN_ORIGINAL), b"\x90"))
+    return {"volvo-native-cue-suppression": branch, "volvo-active-cue-gain": gain}

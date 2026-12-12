@@ -42,6 +42,8 @@ int main(void) {
     assert(resolve_settings_path());
     assert(swprintf_s(expected,1024,L"C:\\GroundworkAudioTestRoaming\\gws-map-123456abcdef\\gws-map-123456abcdef\\config\\settings.ron")>0);
     assert(!wcscmp(settings_path,expected));
+    assert(output_device("audio_output_device: None,")==WAVE_MAPPER);
+    assert(output_device("audio_output_device: Some(\"no such playback device\"),")==WAVE_MAPPER);
     LONG volume=-1;
     const char *normal="sound_muted: false,\nmaster_volume: 0.25,\nvehicle_volume: 0.8,\n";
     const char *muted="sound_muted: true,\nmaster_volume: 0.25,\nvehicle_volume: 0.8,\n";

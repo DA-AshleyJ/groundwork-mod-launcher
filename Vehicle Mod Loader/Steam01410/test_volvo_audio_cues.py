@@ -7,6 +7,9 @@ from unicorn import Uc, UC_ARCH_X86, UC_MODE_64
 from unicorn.x86_const import UC_X86_REG_R13, UC_X86_REG_R14, UC_X86_REG_RAX
 from unicorn.x86_const import UC_X86_REG_RBP, UC_X86_REG_RCX, UC_X86_REG_RSP
 
+from unicorn.x86_const import UC_X86_REG_R15, UC_X86_REG_XMM0, UC_X86_REG_XMM3
+
+from volvo_audio_cues_01410 import GAIN_ORIGINAL, GAIN_RESUME, GAIN_SITE
 from volvo_audio_cues_01410 import ORIGINAL, RESUME, SITE, install
 
 
@@ -15,34 +18,45 @@ BRANCH = 0x149000000
 ks = Ks(KS_ARCH_X86, KS_MODE_64)
 
 
-def make_branch():
+def make_branch(target):
     captured = {}
 
     def thunk(code, **kwargs):
-        captured["code"] = code
+        site = kwargs["hook_inside"]
         code = code.replace('lea r11,[rip+audio_ready]', 'mov r11,0x800100')
         encoded, _ = ks.asm(code, BRANCH)
-        captured["bytes"] = bytes(encoded)
+        captured[site] = bytes(encoded)
         return BRANCH - BASE
 
     def patch(site, original, replacement):
-        assert site == SITE and original == ORIGINAL and len(replacement) == len(ORIGINAL)
+        assert original == {SITE: ORIGINAL, GAIN_SITE: GAIN_ORIGINAL}[site]
+        assert len(replacement) == len(original)
 
     def rel(op, source, target):
         return op + struct.pack("<i", target - source - 5)
 
     install(BASE, thunk, patch, rel, 0x1234)
-    return captured["bytes"]
+    return captured[target]
 
 
-def route(machine_id, kind=25, *, output_ready=True, export_loaded=True):
+def route(machine_id, kind=25, *, output_ready=True, export_loaded=True, gain=False, cue_kind=25):
+    resume = GAIN_RESUME if gain else RESUME
     uc = Uc(UC_ARCH_X86, UC_MODE_64)
-    for address in (BRANCH, BASE + RESUME, 0x300000, 0x500000, 0x600000, 0x700000, 0x800000, 0x900000):
+    for address in (BRANCH, BASE + resume, 0x300000, 0x500000, 0x600000, 0x700000, 0x800000, 0x900000):
         uc.mem_map(address & ~0xfff, 0x2000)
     uc.mem_map(0x400000, 0x4000)
-    uc.mem_write(BRANCH, make_branch())
+    uc.mem_write(BRANCH, make_branch(GAIN_SITE if gain else SITE))
     uc.mem_write(0x800100, struct.pack('<Q', 0x900100 if export_loaded else 0))
-    uc.mem_write(0x900100, bytes((0xb8, int(output_ready), 0, 0, 0, 0xc3)))
+    # Clobber every volatile SIMD register as allowed by the Windows ABI.
+    probe = ";".join(f"xorps xmm{i},xmm{i}" for i in range(6))
+    uc.mem_write(0x900100, bytes(ks.asm(f"{probe};mov eax,{int(output_ready)};ret")[0]))
+    uc.mem_write(0x300100 + 0x8d0, bytes([kind]))
+    uc.mem_write(0x300100 + 0x8e0, struct.pack("<Q", 0x500100))
+    uc.mem_write(0x300100 + 0x7a0, struct.pack("<Q", 0x600800))
+    uc.mem_write(0x600800 + 8 * 3 + 4, bytes([cue_kind]))
+    uc.reg_write(UC_X86_REG_R15, 3)
+    for i in range(6):
+        uc.reg_write(UC_X86_REG_XMM0 + i, 0x3f000000 + i)
     uc.mem_write(0x300100 + 0x5f8, struct.pack("<Q", 0x400100))
     uc.mem_write(0x400100 + 0x2e50, struct.pack("<Q", 0x500100))
     uc.mem_write(0x500100 + 8, struct.pack("<Q", 0x600100))
@@ -52,17 +66,27 @@ def route(machine_id, kind=25, *, output_ready=True, export_loaded=True):
                             (UC_X86_REG_RAX, 0x800100), (UC_X86_REG_RCX, 6),
                             (UC_X86_REG_RBP, 0x300100), (UC_X86_REG_RSP, 0x700800)):
         uc.reg_write(register, value)
-    uc.emu_start(BRANCH, BASE + RESUME, count=350)
+    uc.emu_start(BRANCH, BASE + resume, count=350)
+    assert uc.reg_read(UC_X86_REG_RSP) == 0x700800
+    for i in (1, 2, 4, 5):
+        assert uc.reg_read(UC_X86_REG_XMM0 + i) == 0x3f000000 + i
+    if gain:
+        assert uc.reg_read(UC_X86_REG_XMM0) == 0
+        return uc.reg_read(UC_X86_REG_XMM3)
     return uc.reg_read(UC_X86_REG_RCX)
 
 
 def test_only_spawned_volvos_lose_stock_cues():
     for machine_id in ("runtime-spawn-0-volvo-ec530el", "runtime-spawn-123-volvo-ec950el"):
         assert route(machine_id) == 0x800100
+        assert route(machine_id, gain=True) == 0
+        for case in (dict(kind=24), dict(cue_kind=24), dict(output_ready=False), dict(export_loaded=False)):
+            assert route(machine_id, gain=True, **case) == 0x3f000003
     for machine_id in ("stock-ex-76", "runtime-spawn-x-volvo-ec530el",
                        "runtime-spawn-1-volvo-ec530ex", "runtime-spawn-1-volvo-ec950el-extra",
                        "runtime-spawn-1-other-machine"):
         assert route(machine_id) == 0x800106
+        assert route(machine_id, gain=True) == 0x3f000003
     assert route("runtime-spawn-0-volvo-ec530el", kind=24) == 0x800106
     for machine_id in ("runtime-spawn-0-volvo-ec530el", "runtime-spawn-123-volvo-ec950el"):
         assert route(machine_id, output_ready=False) == 0x800106
@@ -71,4 +95,4 @@ def test_only_spawned_volvos_lose_stock_cues():
 
 if __name__ == "__main__":
     test_only_spawned_volvos_lose_stock_cues()
-    print("Volvo cue override guard and output fallback: 12 cases passed")
+    print("Volvo active and shared cue guard and output fallback passed")
