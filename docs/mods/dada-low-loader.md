@@ -4,7 +4,7 @@ The Dada carries machinery on a low deck with folding rear ramps. Its centre sec
 
 ![A red Dada Low Loader behind a tractor on a forest road, showing the low centre deck and upright ramps](../mod-screenshots/dada-low-loader-side.png)
 
-> This guide covers the Preview 38 build. You need both the matching launcher and the vehicle package. Check the [release list](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) for availability.
+> The extended ramp and Liebherr restraint changes require a launcher built after Preview 38. You need both the matching launcher and the vehicle package. Check the [release list](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) for availability.
 
 ## Set the deck length
 

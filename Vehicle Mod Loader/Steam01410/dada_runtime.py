@@ -23,3 +23,44 @@ def reserve(image,phase,standalone):
     for index in range(28):
         offset=raw+4096+2048+160*index
         image[offset:offset+148]=stock
+
+
+def append_cargo_fit(image, pe, dll, content, origin, state):
+    """The HUD, candidate selection and restraint writer share this query."""
+    from struct import pack, pack_into
+    from keystone import Ks, KS_ARCH_X86, KS_MODE_64
+    from uk_solver_01410 import relative_call
+
+    native = 0x791A380
+    callers = (0x3AF8D0F, 0x58544D3, 0x585B2C5, 0x7425592,
+               0x742577C, 0x7429C61, 0x791C87F, 0x7C5E925)
+    entry, = [symbol.address for symbol in dll.DIRECTORY_ENTRY_EXPORT.symbols
+              if symbol.name == b"DadaCargoFit"]
+    address = origin + len(content)
+    asm = Ks(KS_ARCH_X86, KS_MODE_64)
+    stub = bytearray(asm.asm(f"""
+        sub rsp,0x38
+        mov [rsp+0x20],rdx
+        mov [rsp+0x28],r8
+        mov [rsp+0x30],rcx
+        call {native}
+        mov rdx,[rsp+0x20]
+        mov r8,[rsp+0x28]
+        mov rcx,[rsp+0x30]
+        lea r9,[rip+0x11223344]
+        call {origin+entry}
+        add rsp,0x38
+        ret
+    """, address)[0])
+    patch = stub.index(pack("<I", 0x11223344))
+    pack_into("<i", stub, patch, state-address-patch-4)
+    for site in callers:
+        offset = pe.get_offset_from_rva(site)
+        if image[offset:offset+5] != relative_call(site, native):
+            raise ValueError(f"Unexpected native cargo fit query at {site:#x}")
+        image[offset:offset+5] = relative_call(site, address)
+    content.extend(stub)
+    content.extend(bytes(-len(content) % 4))
+    unwind = origin + len(content)
+    content.extend(bytes.fromhex("0104010004620000"))
+    return address, address+len(stub), unwind

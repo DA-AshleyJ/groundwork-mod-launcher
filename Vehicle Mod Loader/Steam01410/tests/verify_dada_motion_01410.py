@@ -25,6 +25,7 @@ def run(path):
     cpu.mem_write(world+0x3178, pack("<Q", 1))
     cpu.mem_write(trailer+0x190, pack("<f", 0.))
     cpu.mem_write(trailer+0x1e4, pack("<f", 0.))
+    cpu.mem_write(trailer+0x90, pack("<I", 2))  # Native empty cargo option
     deck = bed.state + 4096
     # The existing Bed fixture stubs the native physics call. Simulate
     # foreground, process and key state so no actual Windows input is read.
@@ -69,6 +70,15 @@ def run(path):
     cpu.mem_write(trailer+0x1e4, pack("<f", 1.))
     check(step(home, wider), (.511, 0.))
     cpu.mem_write(trailer+0x1e4, pack("<f", 0.))
+    # A secured machine, additional load or nested trailer locks both controls.
+    for field, full, empty in ((0x90, 1, 2), (0x68, 1, 0), (0x10, 1, 0), (0x80, 1, 0)):
+        cpu.mem_write(trailer+field, pack("<I", full))
+        check(step(home, wider), (.511, 0.))
+        assert unpack("<I", cpu.mem_read(deck+28, 4))[0] == 0
+        cpu.mem_write(trailer+field, pack("<I", empty))
+    check(step(home, wider), (.511, .55/30))
+    check(step(narrower), (.511, 0.))
+    print("PASS Dada cargo interlock and adjustment after release")
     print("PASS Dada extension, retraction, axle travel, width, pin catch and ramp gate")
 
     root, obj, lamp, stack = 0x140000, 0x150000, 0x160000, 0x2f0008

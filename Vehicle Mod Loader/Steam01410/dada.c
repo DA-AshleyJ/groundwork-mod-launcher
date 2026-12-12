@@ -43,6 +43,7 @@ static void setGeometry(Fleet *state,int k,Deck *deck){
     row[0x0c/4]=-6.192f-l;
     row[0x44/4]=8.97f+l;
     row[0x48/4]=-1.6f-l*.5f;
+    row[0x4c/4]=2.55f+2*deck->width;
     row[0x50/4]=12.88f+l;
     row[0x60/4]=-1.493f-l;
     row[0x64/4]=-2.772f-l;
@@ -78,14 +79,14 @@ __declspec(dllexport) void TipperStepBed(Byte *world,Fleet *state,float unused,f
             float was=d->length;
             int slow=dist2<6.25f*dt*dt&&absval(cross)<.35f*dt+.00025f;
             int stopped=dist2<.04f*dt*dt;
-            if(!focused(base)||!slow||fl(t+0x1e4)>.01f){
+            if(!focused(base)||!slow||fl(t+0x1e4)>.01f||t[0x90]!=2||num(t+0x68)||t[0x10]||num(t+0x80)){
                 secure(state,k);
             }else{
                 int home=key(base,0x24);
                 if(stopped){
                     if(home&&!d->held)d->released=1;
                     int width=key(base,0x21)-key(base,0x22);
-                    if(width)d->width=limit(d->width+width*dt*.55f,.70f);
+                    if(width){d->width=limit(d->width+width*dt*.55f,.70f);setGeometry(state,k,d);}
                 }
                 d->held=home;
                 if(d->released){
@@ -202,4 +203,48 @@ __declspec(dllexport) int ManFlatbedSolids(const Byte*t,Boxes*out,const Fleet*st
         }
     }
     return 1;
+}
+
+// The native DR-64 fit query uses the drill truck's tandem and front axle.
+// Keep the game's mass, speed and parking brake results. Only substitute
+// the support test for the authored LTM on a matching numbered Dada.
+static int liebherr(const Byte *m){
+    static const char prefix[]="runtime-spawn-",suffix[]="-liebherr-ltm1050";
+    if(m[0x616]!=20)return 0;
+    uint64_t n=num(m+0x10),start=sizeof prefix-1,end=sizeof suffix-1;
+    const char *p=(const char*)num(m+8);
+    if(!p||n<=start+end||n>start+end+20||!match(p,prefix,sizeof prefix-1)
+        ||!match(p+n-end,suffix,sizeof suffix-1))return 0;
+    for(uint64_t i=start;i<n-end;i++)if(p[i]<'0'||p[i]>'9')return 0;
+    return 1;
+}
+
+__declspec(dllexport) Byte *DadaCargoFit(Byte *fit,const Byte *t,const Byte *m,const Fleet *state){
+    // Preserve a successful native fit, including front tyres resting
+    // against the step up to the neck.
+    int k=id(t);
+    if(fit[14]||k<0||!liebherr(m))return fit;
+    const Deck *d=&state->deck[k];
+    const float *q=(const float*)(t+0x178),*chassis=(const float*)(m+0x3fc);
+    float right[3],up[3],forward[3],centre[3];
+    rotate(q,1,0,0,right);rotate(q,0,1,0,up);rotate(q,0,0,1,forward);
+    float norm=0;
+    for(int i=0;i<4;i++)norm+=chassis[i]*chassis[i];
+    if(!(norm>.98f&&norm<1.02f&&up[1]>.7f))return fit;
+    // Match crane_rig_01410.WHEEL_CENTRES. Support the wheel centres
+    // on timber or deployed side boards, never on the ramps or neck.
+    static const float axles[]={1.348f,-1.697f,-3.356f};
+    for(int axle=0;axle<3;axle++)for(int side=0;side<2;side++){
+        rotate(chassis,side?-.983f:.994f,0,axles[axle],centre);
+        float x=0,y=0,z=0;
+        for(int j=0;j<3;j++){
+            float r=centre[j]+(fl(m+0x594+4*j)-fl(t+0x188+4*j));
+            x+=r*right[j];y+=r*up[j];z+=r*forward[j];
+        }
+        float width=1.275f+((z+d->length>=-4.87f&&z<=2.79f)?d->width:0);
+        if(!(z>=-5.13f-d->length&&z<=2.885f&&absval(x)<=width
+             &&y>=.68f&&y<=1.25f))return fit;
+    }
+    fit[14]=1;
+    return fit;
 }

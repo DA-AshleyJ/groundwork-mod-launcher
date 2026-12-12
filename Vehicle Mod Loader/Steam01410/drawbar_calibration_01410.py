@@ -128,6 +128,9 @@ def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=
             jmp {BASE+0x7910B9D}
         """,{"first":0x7375091,"next":0x737516C},site)
         jump(site,signature,route)
+    if dada:
+        from dada_sweep import install
+        install(machine, jump, compare, dada)
     names=drawbar_ids(allow_legacy) if drawbar else ()
     sites=[]
     for site,opcode,destination,record in DIRECT:

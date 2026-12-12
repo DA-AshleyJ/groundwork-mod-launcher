@@ -127,7 +127,9 @@ def apply_uk_visual(image, compiled, *, dada=False,man=False,tipper=False):
     contacts=[]
     if dada:
         from man_flatbed_contacts_01410 import append_contacts
+        from dada_runtime import append_cargo_fit
         contacts=append_contacts(image,pe,dll,content,origin,track=phase.VirtualAddress+4096+128,chain=man or tipper)
+        contacts.append(append_cargo_fit(image, pe, dll, content, origin, phase.VirtualAddress+4096+128))
     fields = append_unwind_table(pe, dll, content, origin,
                                  [(bridge, bridge + len(stub), bridge_unwind),
                                   (trampoline, trampoline + len(entry), trampoline_unwind)]+contacts)

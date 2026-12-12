@@ -167,6 +167,7 @@ def suite(args, report):
              label=("source/" if is_source_test else "runtime/") + name)
     test("dada_steering_01410", exe, "--man")
     test("dada_motion_01410", exe)
+    test("dada_cargo_01410", exe)
     test("ewr_dealer_01410", exe)
     test("ewr_drive", exe.parent / "EwrWheels.dll")
     test("ewr_01410", exe, packages["volvo-ewr130e"])
