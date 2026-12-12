@@ -25,7 +25,7 @@ sys.path[:0] = list(map(str, (ROOT, LOADER, STEAM)))
 from package_protection import package_digest
 
 STOCK = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
-MAPS = {"blackridge-quarry", "high-fell-quarries-v7"}
+MAPS = {"beckdale", "blackridge-quarry", "high-fell-quarries-v7"}
 DIAL = "groundwork-control-dial"
 MODS = MAPS | {DIAL, "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
                "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g",

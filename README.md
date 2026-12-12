@@ -8,7 +8,7 @@ Run vehicle, equipment and map mods in Groundwork Simulator on Windows x64. The 
 
 ## Find your mod
 
-The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) lists what you can install today. **Preview 38** adds the Dada Low Loader and Volvo EWR130E. These entries need the matching launcher and packages. Screenshots show the machines in Groundwork, including earlier test builds.
+The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) includes Fleet Setup with all 15 packages. The smaller GitHub edition lets you choose individual downloads.
 
 ### Excavators and loaders
 
@@ -37,6 +37,12 @@ The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launch
 - [Beckdale](docs/mods/beckdale.md) — Haul paydirt to a lakeside wash plant and work the valley’s quarry, clay pit and sand bank.
 - [Blackridge Quarry](docs/mods/blackridge-quarry.md) — Run short hauls between stepped quarry benches.
 - [High Fell Quarries v7](docs/mods/high-fell-quarries-v7.md) — Follow the reservoir roads between four quarries.
+
+## What changed in Preview 40
+
+Fleet Setup now includes [Beckdale](docs/mods/beckdale.md). Choose **Play → Change map → Beckdale** and start in an empty slot. The first job takes you from the garage to the lakeside wash yard. The [field map](docs/mod-screenshots/beckdale.png) shows the three filling stations and the routes to the other workings.
+
+If you already installed Beckdale from **GitHub mods**, the same map and saves carry over.
 
 ## What changed in Preview 39
 
