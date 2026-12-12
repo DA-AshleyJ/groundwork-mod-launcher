@@ -20,7 +20,7 @@ class Scene:
     def __init__(self, name=b'runtime-man-hooklift-flatbed-12'):
         self.w=create_string_buffer(0x3200); self.st=create_string_buffer(0x198)
         self.a=create_string_buffer(0x620); self.b=create_string_buffer(0x470)
-        self.a_id=create_string_buffer(b'hooklift-probe-truck'); self.tip_id=create_string_buffer(name)
+        self.a_id=create_string_buffer(b'runtime-spawn-0-man8'); self.tip_id=create_string_buffer(name)
         link(self.w,0x2e50,self.a); word(self.w,0x2e58,1); link(self.w,0x29f8,self.b); word(self.w,0x2a00,1)
         link(self.a,8,self.a_id); word(self.a,16,len(self.a_id.value))
         self.a[0x616]=b'\x09'; self.a[0x607]=b'\x01'
@@ -161,7 +161,10 @@ assert level==1
 f.actor_phase(0)  # Return the valve to neutral before release.
 flt(f.b,0x18c,.3984)
 flt(f.b,0x190,-9.8193)
+# Native independent axle speed persisted on the stationary, rigid chassis.
+for at in (0x194,0x1c8): pack_into('<3f',f.b,at,-.221,-7.906665,.704)
 assert f.go()==8 and f.go(8)==0
+assert not any(f.b[0x194:0x1ac]+f.b[0x1c8:0x1e0])
 assert abs(rf(f.b,0x18c)-.0908)<.001 and abs(rf(f.b,0x190)+9.7902)<.001
 assert f.go()==7
 print("Rigid solver round trip, impulse pause, seated transport, grounded release and pickup passed.")

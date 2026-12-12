@@ -80,8 +80,12 @@ static int grounded_body_pose(const Byte *body,float sn,float cs,HookVector thro
        wider horizontal window; release keeps the original limits. */
     const int assist=approach_lock>0;
     const float yaw_cos=assist ? .93969262f : .978f; /* 20 degrees */
-    if (!small3(field3(body+0x194),.08f) || !small3(field3(body+0x1a0),.12f) ||
-        !(up.y>.987f && forward.x*sn+forward.z*cs>yaw_cos)) return 0;
+    /* A rigidly seated record carries the stock trailer's calculated axle
+     * velocity even while the braked truck and its deck are stationary.
+     * Only loose pickups and pre-seat releases need the loose-body check. */
+    if (approach_lock>=0 && (!small3(field3(body+0x194),.08f) ||
+            !small3(field3(body+0x1a0),.12f))) return 0;
+    if (!(up.y>.987f && forward.x*sn+forward.z*cs>yaw_cos)) return 0;
     const float lateral=cs*e.x-sn*e.z, length=sn*e.x+cs*e.z;
     /* Capture deadbands, not a search radius. Refuse a gap or sideways body. */
     const float along=assist ? 1.f : .10f;
@@ -108,7 +112,7 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
     if (!fleet || owner>=count || count>512 || bodies>512 || (bodies && !records)) return;
     Byte *truck=fleet+owner*MACHINE_STRIDE;
     if (truck[0x604] || truck[0x616]!=9 || qword(truck)>>63 ||
-        !is_id(truck,8,"hooklift-probe-truck",20)) return;
+        !is_id(truck,8,"runtime-spawn-0-man8",20)) return;
     /* A detached deck with stale lift travel gets pushed below the surface
      * by the native solver. Leave pose, ownership and cargo to the game. */
     for (uint64_t i=0;i<bodies;++i) {
@@ -194,6 +198,11 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
                 const HookVector ground=plus3(field3(body+0x188),offset);
                 memcpy(body+0x188,&ground,sizeof ground);
                 memcpy(body+0x1bc,&ground,sizeof ground);
+                const HookVector stationary={0,0,0};
+                memcpy(body+0x194,&stationary,sizeof stationary);
+                memcpy(body+0x1a0,&stationary,sizeof stationary);
+                memcpy(body+0x1c8,&stationary,sizeof stationary);
+                memcpy(body+0x1d4,&stationary,sizeof stationary);
             }
             put_u64(body,0);
             put_u64(body+8,0);

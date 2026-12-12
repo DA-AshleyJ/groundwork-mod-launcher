@@ -159,6 +159,11 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     if man:
         for name in ("Hooklift PTO.ini", "hooklift-hydraulic.wav"):
             sidecars[name] = man.payloads[name]
+        # The stock save loader restores dealer trucks by the runtime-spawn-
+        # prefix. Keep the packaged PTO panel bound to that same identity.
+        from dealer_catalogue_01410 import MAN_ID
+        sidecars["Hooklift PTO.ini"] = sidecars["Hooklift PTO.ini"].replace(
+            b"SpawnId=hooklift-probe-truck", b"SpawnId=" + MAN_ID)
     inputs = {
         "game_version": GAME_VERSION,
         "save_profile": profile,

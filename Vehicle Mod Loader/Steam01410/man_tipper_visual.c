@@ -8,7 +8,7 @@
 int _fltused=0;
 typedef struct { float q[4],xyz[3]; } DrawPose;
 typedef struct { float q[4],xyz[3],padding; } TransferPose;
-static const char body_id[]="runtime-low-loader-0",truck_id[]="hooklift-probe-truck";
+static const char body_id[]="runtime-low-loader-0",truck_id[]="runtime-spawn-0-man8";
 static const char body_prefix[]="runtime-man-hooklift-tipper-";
 static const float axle_y=.9115999341f,axle_z=6.009101868f;
 static const float hinge_y=.17f,hinge_z=.10f;

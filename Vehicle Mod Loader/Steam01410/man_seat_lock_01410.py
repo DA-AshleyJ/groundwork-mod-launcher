@@ -11,7 +11,7 @@ from uk_solver_01410 import append_uk_section,relative_call,section_origin
 
 TRUCK_POSE=0x784D450
 POSE_SIGNATURE=bytes.fromhex("5657534881ecc0000000440f29bc24b0000000")
-TRUCK_ID=b"hooklift-probe-truck"
+TRUCK_ID=b"runtime-spawn-0-man8"
 BODY_ID=b"runtime-low-loader-0"
 GOOSENECK=(0.0,.3984,-9.8193)
 FRAME=0xF8

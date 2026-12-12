@@ -40,7 +40,7 @@ print("MAN Equipment keeps separate PTO and hitch options and publishes the chos
 # The renderer and simulation use separate world buffers.
 snapshot = world + 0x4000
 machine = fleet + 0xc40
-name = b"hooklift-probe-truck"
+name = b"runtime-spawn-0-man8"
 fingerprint = 0x811c9d09
 for byte in name:
     fingerprint = ((fingerprint ^ byte) * 0x01000193) & 0xffffffff

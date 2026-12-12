@@ -10,7 +10,7 @@ from man_drawbar_01410 import (
 )
 
 BASE = 0x140000000
-MAN_ID = b"hooklift-probe-truck"
+MAN_ID = b"runtime-spawn-0-man8"
 TIPPER_ID = b"runtime-low-loader-0"
 MAN_WORLD = 0x58
 MAN_ACTOR = 0x60

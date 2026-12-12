@@ -4,7 +4,7 @@ from man_drag_equipment_01410 import OFFER_FRAME, OFFER_PRIMARY, OFFER_VEHICLE, 
 from man_drag_equipment_01410 import REQUEST_ACTION, REQUEST_VEHICLE, request_scope
 
 BASE = 0x140000000
-MAN_ID = b"hooklift-probe-truck"
+MAN_ID = b"runtime-spawn-0-man8"
 DRAWBAR_ID = b"man-hooklift-drag-0"
 LEGACY_ID = b"runtime-platform-trailer-3"
 MOUNTED_BODIES = (b"runtime-low-loader-0",b"runtime-low-loader-1")

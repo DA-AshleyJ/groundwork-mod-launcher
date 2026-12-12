@@ -259,7 +259,7 @@ __declspec(dllexport) Byte *ManDragStep(Byte *world, Byte *state, const TrackRow
     if (!fleet || size > 512 || owner >= size) return 0;
     Byte *actor = fleet + MACHINE_STRIDE * owner;
     if (actor[0x616] != 9 || actor[0x604] || qword(actor) >> 63 != 0
-            || actor[0x607] != 1 || !is_id(actor, 8, "hooklift-probe-truck", 20)) return 0;
+            || actor[0x607] != 1 || !is_id(actor, 8, "runtime-spawn-0-man8", 20)) return 0;
     const float speed = scalar(actor + 0x5b4);
     if (!(speed >= -.06f && speed <= .06f)) return 0;
     step_truck_hook(world, state, actor, owner, dt);
@@ -316,7 +316,7 @@ __declspec(dllexport) Byte *ManCargoBegin(Byte *world,const TrackRow *tracks,Byt
         const uint64_t owner=qword(deck+8);
         if (owner>=size) continue;
         const Byte *actor=fleet+owner*MACHINE_STRIDE;
-        if (actor[0x616]!=9 || qword(actor)>>63 || !is_id(actor,8,"hooklift-probe-truck",20)) continue;
+        if (actor[0x616]!=9 || qword(actor)>>63 || !is_id(actor,8,"runtime-spawn-0-man8",20)) continue;
         int ambiguous;
         if (owned_hook_body(world,owner,&ambiguous)!=deck || ambiguous) return 0;
         Drag cargo={0};

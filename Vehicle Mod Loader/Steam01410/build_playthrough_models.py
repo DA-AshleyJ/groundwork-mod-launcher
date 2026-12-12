@@ -41,7 +41,7 @@ CRANE_CARD = b"ui/store-cards/gwm09.png"
 JD50G_MODEL = b"models/jd50g.glb"
 JD50G_CARD = b"ui/store-cards/gwm11.png"
 MACHINES = (
-    (b"hooklift-probe-truck", 9, b"models/manhl.glb", b"models/dt-88.glb"),
+    (b"runtime-spawn-0-man8", 9, b"models/manhl.glb", b"models/dt-88.glb"),
     (b"runtime-spawn-14-volvo-l120h", 15, b"models/l120h.glb", b"models/wl-19.glb"),
     (b"runtime-spawn-0-scania-xt-6x4", 18, b"models/sg500.glb", b"models/tt-64.glb"),
     (b"runtime-spawn-0-volvo-ec530el", 25, EC530EL_MODEL, b"models/ex-76.glb"),
