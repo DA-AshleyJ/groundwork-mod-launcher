@@ -47,6 +47,7 @@ namespace GroundworkLauncher {
         public string Category { get; set; }
         public string MapTarget { get; set; }
         public string RuntimeRole { get; set; }
+        public string StockTarget { get; set; }
         public string[] Requires { get; set; }
         public string File { get; set; }
         public string ContentSha256 { get; set; }
@@ -344,6 +345,7 @@ namespace GroundworkLauncher {
 
         static bool StillCurrent(Mod mod, FileInfo info) {
             return mod != null && mod.LastWriteUtcTicks == info.LastWriteTimeUtc.Ticks &&
+                (mod.StockTarget != null || !info.Extension.Equals(".gwsvehicle", StringComparison.OrdinalIgnoreCase)) &&
                 mod.FileLength == info.Length;
         }
 
@@ -439,13 +441,14 @@ namespace GroundworkLauncher {
         Mod Inspect(string source, string selectedCategory, Mod previous = null) {
             string extension = Path.GetExtension(source).ToLowerInvariant();
             string category = selectedCategory, name = Path.GetFileNameWithoutExtension(source), id = "", target = "", role = "";
-            string contentSha256 = null;
+            string contentSha256 = null, stockTarget = null;
             string[] required = new string[0];
             bool protectedPackage = (extension == ".gwsmod" || extension == ".gwsvehicle") && ProtectedPackage(source);
             if (extension == ".gwsvehicle") {
                 var output = CallBuilder("--project", Project, "--validate", source);
                 var data = Json.Deserialize<Dictionary<string, object>>(output);
                 category = "Vehicles"; name = Field(data, "name", ""); id = Field(data, "mod_id", "");
+                stockTarget = Field(data, "stock_target", "");
                 contentSha256 = Field(data, "content_sha256", null);
             } else if (extension == ".groundwork-simulator-map" || extension == ".gwsmod") {
                 CallBuilder("--author", "check", source);
@@ -498,7 +501,7 @@ namespace GroundworkLauncher {
                 name.Length < 1 || name.Length > 120 || name.Any(Char.IsControl))
                 throw new InvalidDataException("The mod needs a valid ID and display name.");
             return new Mod { Id = id, Name = name, File = source, Category = category, MapTarget = target,
-                RuntimeRole = role, Requires = required, ContentSha256 = contentSha256 };
+                RuntimeRole = role, StockTarget = stockTarget, Requires = required, ContentSha256 = contentSha256 };
         }
 
         static bool ProtectedPackage(string path) {
@@ -1262,7 +1265,8 @@ namespace GroundworkLauncher {
                         .ThenBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase))
                     list.Items.Add(new ListViewItem(new[] {mod.Name,
                         mod.RuntimeRole == Store.ControlDialRole ? "Interface" :
-                        mod.RuntimeRole == "aggregate-tipper-pto" ? "Required tool" : "Vehicle"}));
+                        mod.RuntimeRole == "aggregate-tipper-pto" ? "Required tool" :
+                        !String.IsNullOrEmpty(mod.StockTarget) ? "Replaces " + mod.StockTarget : "Vehicle"}));
                 var warning = TextLabel("No mods selected for this launch.", 10, Fade);
                 warning.Anchor = AnchorStyles.None;
                 if (stock) layout.Controls.Add(warning, 0, 2);
@@ -1457,6 +1461,9 @@ namespace GroundworkLauncher {
             detailStatus.Text = mod == null ? "" : InGame(mod) ? (mod.Enabled ? "Enabled for launch" : "Disabled")
                 : mod.Category == "Scripts / Tools" ? "On-demand tools and files" : "Library only";
             detailBody.Text = mod == null ? "" :
+                !String.IsNullOrEmpty(mod.StockTarget) ? "Replaces " + mod.StockTarget +
+                    " for this session. Uses the existing dealer entry and controls." :
+                mod.Id == "johndeere50g" ? "Separate Machine Dealer entry with EX-20C controls. The original EX-20C remains available." :
                 mod.Id == "volvo-l120h" ? "Articulated wheel loader with a 9 m³ bucket." :
                 mod.Id == "uk-aggregate-tipper" ? "15.5 m³ tipper trailer with staged PTO tipping." : Capability(mod.Category);
             if (mod != null && !String.IsNullOrEmpty(mod.MapTarget))

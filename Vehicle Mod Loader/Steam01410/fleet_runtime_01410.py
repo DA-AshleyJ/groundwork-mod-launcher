@@ -16,7 +16,7 @@ from runtime.steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_pro
 from volvo_dash_01410 import ART
 from EC530EL.runtime_live import DLL as EXCAVATOR_DLL
 from vehicle_man import MAN, carrier_hook_motion, drawbar_assets
-from vehicle_package import CRANE_ID, EC530EL_ID, EC950EL_ID
+from vehicle_package import JD50G_ID, CRANE_ID, EC530EL_ID, EC950EL_ID
 from vehicle_tipper import DIAL, PTO, TIPPER, TIPPER_RIG_MEMBER, validate_cargo_pair
 
 UK_TIPPER_FILES = ("tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll")
@@ -53,14 +53,14 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     replacements = {}
     by_id = {}
     for vehicle, _ in vehicles:
-        if vehicle.runtime in STOCK:
+        if vehicle.runtime in STOCK and vehicle.mod_id != JD50G_ID:
             asset = STOCK[vehicle.runtime][0]
             if asset in replacements:
                 raise ValueError("Select only one replacement for " + vehicle.runtime[6:])
             replacements[asset] = check_glb(vehicle.model)
         else:
             by_id[vehicle.mod_id] = vehicle
-    if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID}:
+    if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     volvo = by_id.get("volvo-l120h")
     from l120h_audio_01410 import for_model as l120h_audio_routes
@@ -70,6 +70,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     ec530el = by_id.get(EC530EL_ID)
     ec950el = by_id.get(EC950EL_ID)
     crane = by_id.get(CRANE_ID)
+    jd50g = by_id.get(JD50G_ID)
     man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
     if not (man or tipper or vehicles):
         raise ValueError("Choose a vehicle or trailer that uses Groundwork PTO.")
@@ -186,7 +187,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
-        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane,
+        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g,
         drawbar_art=drawbar.art if drawbar else None,
     )
     # Stock asset keys already exist in the native index. The existing decoder
@@ -213,7 +214,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
                      legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                      hook_track=hook_track,
                      custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
-                     ec530el=bool(ec530el), ec950el=bool(ec950el), crane=bool(crane), uk_tipper=bool(tipper),
+                     ec530el=bool(ec530el), ec950el=bool(ec950el), crane=bool(crane), jd50g=bool(jd50g), uk_tipper=bool(tipper),
                      tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
                      consume_source=True)
         stage_stock_files(stock, stage)

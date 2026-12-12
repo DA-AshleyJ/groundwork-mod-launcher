@@ -1,5 +1,28 @@
 # Mod author guide
 
+## Vehicle export checks
+
+Run **Match nodes** before packing. It checks named parts and material UV references. For each textured primitive, export the UV set referenced by each texture. For example, `texCoord: 0` needs `TEXCOORD_0`. A value of `-1` is invalid. Choose the correct UV map in the exporter or disconnect the unused texture. Do not assign channel zero to a mesh without UVs. Validate the final GLB with the Khronos glTF Validator.
+
+A `stock-*` runtime normally swaps a model on the existing machine. A new dealer offer needs a reserved ID, model route, thumbnail, ownership mapping and persistent spawn identity. Check the package details in the launcher before playing.
+
+The Steam 0.1.4.10 adapter recognises the **John Deere 50G** package ID `johndeere50g` with runtime `stock-ex-20c` and a PNG thumbnail. It adds offer 7 using native kind 13. The original EX-20C stays available. The compatibility fit runs only for the known original model digest and leaves the archive untouched. Other exports must already fit the rig. Keep your own project's ID.
+
+For the original 50G export the launcher fits the ten moving and fixed groups, builds 48 independent shoes on each track, removes the baked arm cylinders and sets the native cylinders' pin positions. EX-20C moving meshes bind 0.2 m above the physical pivot coordinates. The 50G uses a separate slew motor profile and four measured tooth contacts. The game rotates the cutting edge with the coupler, bucket, stick, boom and cab.
+
+For new ports, test a purchased machine in a separate save alongside its stock counterpart.
+- In digging mode, slew in both directions. The cab and boom should turn together while the tracks and blade stay still.
+- Check forward travel, reverse and turning. Each belt needs separate connected shoes after coincident vertices are welded. One continuous strip can pass a visual inspection and still fail to animate.
+- Measure the tooth tips relative to the bucket pin in the same coordinate system as the contact points. Test the open, mid-curl and closed positions. Lower onto undisturbed soil and check the guide, first disturbance and bucket fill. A matching guide alone does not prove material transfer.
+- Save and reopen with the cab turned. Confirm both dealer entries and check that the stock machine still behaves normally.
+
+```powershell
+python tools/modkit.py inspect-vehicle --runtime stock-ex-20c model.glb
+python tools/modkit.py check johndeere50g.gwsvehicle
+python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 johndeere50g.gwsvehicle
+```
+
+
 [Download and import a starter package for any category](README.md#download-starter-packages).
 
 Start by importing the unedited starter for your category and testing it in a disposable save. That gives you a working example to compare against when you change the model, terrain or placements.

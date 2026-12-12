@@ -8,6 +8,10 @@ from struct import pack, unpack_from
 CAMERA = 0x4DE3DB0
 WORKER = 0x4DE4220
 EX76_CAMERA_PIVOT_Y = 1.28
+# The caller adds the EX-20C slew origin. Centre the view between the levers
+# and behind the screen rail, above the seat and clear of the headrest.
+JD50G_EYE = (0.734, 2.710 - 0.8088, 0.145)
+JD50G_SEAT_TRIM = (-0.096, 0.54, -0.495)
 EYE = (0.625, 2.835, 1.987)
 SEAT_TRIM = (0.115, 0.295, 1.057)
 STEERING_HUB = (0.625, 2.310, 2.435)
@@ -235,7 +239,7 @@ def install_crane_camera_modes(base, thunk, patch, rel):
 
 
 def install(base, thunk, patch, rel, literal, match_numbered, *,
-            cab_rig=DEFAULT_CAB_RIG, ec530_rig=None, ec950_rig=None, crane_eye=None):
+            cab_rig=DEFAULT_CAB_RIG, ec530_rig=None, ec950_rig=None, crane_eye=None, jd50g=False):
     # Normal Win64 calls. The original lookup takes the destination in RCX and
     # the native kind in DL. Each selected record comes from that caller's frame.
     sites = (
@@ -256,6 +260,9 @@ def install(base, thunk, patch, rel, literal, match_numbered, *,
         if cab_rig is not None:
             placements.append(("scania", 18, b"-scania-xt-6x4",
                                cab_rig.eye if camera else cab_rig.seat_trim))
+        if jd50g:
+            placements.append(("jd50g", 13, b"-johndeere50g",
+                               JD50G_EYE if camera else JD50G_SEAT_TRIM))
         if camera and crane_eye is not None:
             placements.append(("crane", 20, b"-liebherr-ltm1050", crane_eye))
         if camera and ec530_rig is not None and ec530_rig.cabin_camera_m is not None:

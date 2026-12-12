@@ -125,7 +125,12 @@ def validate(path):
         metadata = read_addon(path).metadata
     elif path.suffix.casefold() == ".gwsvehicle":
         package = vehicle_runtime.read_package(path)
-        metadata = {"name": package.name, "mod_id": package.mod_id}
+        from stock_rigs import STOCK
+        from vehicle_package import JD50G_ID
+
+        replacement = package.runtime in STOCK and package.mod_id != JD50G_ID
+        metadata = {"name": package.name, "mod_id": package.mod_id,
+                    "stock_target": package.runtime[6:].upper() if replacement else ""}
     else:
         raise ValueError("Choose a Groundwork vehicle or runtime add-on package.")
     return {**metadata, "content_sha256": package_digest(path)}
