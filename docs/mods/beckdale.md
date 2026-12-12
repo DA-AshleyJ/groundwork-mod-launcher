@@ -6,6 +6,8 @@ Haul paydirt to the lakeside wash plant, then explore the stepped quarry, clay p
 
 ## Start a shift
 
+Fleet Setup includes Beckdale from Preview 40. See the [installation guide](../INSTALLING-MODS.md) for setup and updates.
+
 In **GitHub mods**, install **Beckdale** under **Maps**. For a manual install, [download the map](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/beckdale-0-1-0/beckdale.groundwork-simulator-map) and choose **Install from file**. In **Play**, choose **Change map → Beckdale**, select an empty slot and start **Play solo**. No vehicle mods are required.
 
 Press **E** to enter the pickup and hold **R** by a marked pump to refuel. Each station has two points. Find Beckdale Garage at E14, Mill End at D9 and High Moor at M4 on the [field map](../mod-screenshots/beckdale.png).
