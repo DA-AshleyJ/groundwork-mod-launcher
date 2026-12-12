@@ -1,9 +1,9 @@
-"""0.1.4.10 private L120H paths via the native per-machine mixer.
+"""0.1.4.10 private L120H and 50G paths via the native per-machine mixer.
 
 The stock cue selector only receives machine *kind*.  Its preload caller must
 stay unchanged: WL-19 and L120H reuse the same stock row.  The in-world caller
 still has the world and machine index and keys its voice cache by index/cue.
-Only that call gets the authored path for a matching L120H record.
+Only that call gets the authored path for a matching machine record.
 """
 
 from struct import pack, unpack
@@ -26,29 +26,45 @@ SLOTS = {
 }
 
 
-def private_key(cue, stock):
-    stem = f"audio/gws-l120h/cue-{cue}".encode("ascii")
+# Keep the v1 vehicle archive readable by older launchers. The travel
+# recording uses the existing empty-travel field only on this machine.
+JD_SLOTS = {
+    0: ("Engine_low_exterior.wav", b"audio/excavator/rusty/engine-idle-loop.wav"),
+    1: ("Engine_load_exterior.wav", b"audio/excavator/rusty/engine-load-loop.wav"),
+    2: ("Hydraulic_pressure.wav", b"audio/excavator/hydraulic-loop.wav"),
+    3: ("Hydraulic_lift.wav", b"audio/excavator/boom-raise-loop.wav"),
+    4: ("Bucket_empty_travel.wav", b"audio/excavator/track-loop.wav"),
+    6: ("Hydraulic_relief.wav", b"audio/excavator/cylinder-relief-loop.wav"),
+}
+
+
+def private_key(cue, stock, model="l120h"):
+    stem = f"audio/gws-{model}/cue-{cue}".encode("ascii")
     return stem.ljust(len(stock) - 4, b"-") + b".wav"
 
 
 def for_model(package):
-    """Return only the four native looping cues, never remap stock audio."""
-    if not package or package.mod_id != "volvo-l120h":
+    """Read only native looping cues defined for this exact model."""
+    if package and package.mod_id == "johndeere50g":
+        model, slots = "jd50g", JD_SLOTS
+    elif package and package.mod_id == "volvo-l120h":
+        model, slots = "l120h", SLOTS
+    else:
         return {}
     result = {}
-    for cue, (filename, stock) in SLOTS.items():
+    for cue, (filename, stock) in slots.items():
         data = package.audio.get(filename)
         if data is not None:
             if not 0 < len(data) <= MAX_AUDIO:
                 raise ValueError(f"Invalid audio size for {filename}")
             _wave_clip(data, filename)
-            result[cue] = (private_key(cue, stock), stock, data)
+            result[cue] = (private_key(cue, stock, model), stock, data)
     if sum(len(clip) for _, _, clip in result.values()) > MAX_TOTAL_AUDIO:
-        raise ValueError("L120H audio exceeds the package audio limit")
+        raise ValueError(f"{model} audio exceeds the package audio limit")
     return result
 
 
-def validate_stock(read, base):
+def validate_stock(read, base, *, jd50g=False):
     """Prove the known caller, deployed cue list and actual stock key bytes."""
     # The mixer gets R13 (machine index) earlier from its bounded world scan.
     before = bytes.fromhex("488b85f8050000488b90582e00004939d50f83461a0000"
@@ -60,37 +76,43 @@ def validate_stock(read, base):
             raise ValueError("Unexpected 0.1.4.10 audio selector call")
     if read(CUE_LIST, 4) != bytes((7, 2, 3, 5)):
         raise ValueError("Unexpected 0.1.4.10 L120H cue list")
-    for kind in KINDS:
+    if jd50g and read(CUE_LIST - 11, 6) != bytes(JD_SLOTS):
+        raise ValueError("Unexpected 0.1.4.10 50G cue list")
+    for kind in (*KINDS, 13) if jd50g else KINDS:
         row = COUNT_TABLE + unpack("<i", read(COUNT_TABLE + kind * 4, 4))[0]
         ptr = PATH_TABLE + unpack("<i", read(PATH_TABLE + kind * 4, 4))[0]
-        for slot, (_, key) in SLOTS.items():
+        for slot, (_, key) in (JD_SLOTS if kind == 13 else SLOTS).items():
             size = unpack("<Q", read(row + slot * 8, 8))[0]
             address = unpack("<Q", read(ptr + slot * 8, 8))[0]
             if size != len(key) or read(address - base, size) != key:
                 raise ValueError("Unexpected 0.1.4.10 stock audio profile")
 
 
-def install(read, base, embed, thunk, patch, rel, match_numbered, clips):
-    if not clips:
+def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=None):
+    if not (clips or jd50g):
         return None
-    validate_stock(read, base)
-    refs = {}
-    choices, results = [], []
-    for cue, (alias, stock, _) in sorted(clips.items()):
-        if cue not in SLOTS or alias != private_key(cue, stock) or stock != SLOTS[cue][1]:
-            raise ValueError("Unsupported L120H audio route")
-        key = f"l120h_cue_{cue}"
-        refs[key] = embed(alias, 1)
-        choices.append(f"cmp ecx,{cue}\nje result_{cue}")
-        results.append(f"result_{cue}: lea rax,[rip+{key}]\nmov edx,{len(alias)}\nret")
+    validate_stock(read, base, jd50g=bool(jd50g))
+    refs, choices, results = {}, [], []
+    for model, slots, recordings, suffix, kinds in (
+        ("l120h", SLOTS, clips, b"-volvo-l120h", KINDS),
+        ("jd50g", JD_SLOTS, jd50g, b"-johndeere50g", (13,)),
+    ):
+        if not recordings:
+            continue
+        for kind in kinds:
+            choices.append(f"cmp edx,{kind}\nje select_{model}")
+        results.append(f"select_{model}:")
+        results.append(match_numbered("r8", 8, 0x10, b"runtime-spawn-", suffix, model+"_digits", "stock"))
+        for cue, (alias, stock, _) in sorted(recordings.items()):
+            if cue not in slots or alias != private_key(cue, stock, model) or stock != slots[cue][1]:
+                raise ValueError(f"Unsupported {model} audio route")
+            key = f"{model}_cue_{cue}"
+            refs[key] = embed(alias, 1)
+            results.append(f"cmp ecx,{cue}\njne next_{key}\nlea rax,[rip+{key}]\nmov edx,{len(alias)}\nret\nnext_{key}:")
+        results.append("jmp stock")
     choose = "\n".join(choices)
     route = "\n".join(results)
     target = thunk(f"""
-        cmp edx,15
-        je l120h_possible
-        cmp edx,28
-        jne stock
-    l120h_possible:
         mov r9,[rbp+0x5f8]
         test r9,r9
         jz stock
@@ -103,7 +125,6 @@ def install(read, base, embed, thunk, patch, rel, match_numbered, clips):
         add r8,r9
         cmp dl,[r8+0x616]
         jne stock
-        {match_numbered('r8', 8, 0x10, b'runtime-spawn-', b'-volvo-l120h', 'l120h_digits', 'stock')}
         {choose}
     stock:
         jmp {base+NATIVE_LOOKUP:#x}

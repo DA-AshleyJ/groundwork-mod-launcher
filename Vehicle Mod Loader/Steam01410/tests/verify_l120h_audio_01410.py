@@ -33,18 +33,18 @@ def key_result(site, kind, cue, *, name=b"runtime-spawn-7-volvo-l120h",
     return image.get_data(cpu.reg_read(RAX)-BASE, cpu.reg_read(RDX))
 
 
-def native_mixer_handoff(cue, expected, *, model):
+def native_mixer_handoff(cue, expected, *, model, kind=15):
     """Keep the engine loader call intact and pass the same ABI as stock."""
     request = [
         (frame + 0x5F8, pack("<Q", world)),
         (world + 0x2E50, pack("<QQ", order, 1)),
         (order + 8, pack("<QQ", identifier, len(model))),
-        (order + 0x616, b"\x0f"),
+        (order + 0x616, bytes((kind,))),
         (identifier, model),
     ]
     mixer = 0x2C3390
     cpu, _ = run(WORLD_LOOKUP, [BASE + mixer],
-                 {RBP:frame, R13:0, RCX:cue, RDX:15}, request)
+                 {RBP:frame, R13:0, RCX:cue, RDX:kind}, request)
     arg = image.get_data(cpu.reg_read(RDX) - BASE, cpu.reg_read(R8))
     assert arg == expected
     assert cpu.reg_read(RCX) == frame + 0x370
