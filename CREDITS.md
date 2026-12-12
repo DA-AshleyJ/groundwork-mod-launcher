@@ -21,3 +21,7 @@
 ## Volvo cab audio
 
 The tracked machines use the supplied [EC950F cab recording and processing notes](Vehicle%20Mod%20Loader/Steam01410/EC530EL/audio_assets/SOURCE.md). The [EWR130E mix](Vehicle%20Mod%20Loader/Steam01410/ewr_recordings/SOURCE.md) combines the project’s cab loops with Joseph Sardin’s CC0 EC55B recordings. It approximates a wheeled excavator.
+
+## Hand rake
+
+Adapted from [veilednet’s Rake Mod](https://github.com/veilednet/groundwork-rake-mod/tree/1b417229e8455d8a32040afc1eab40a7019bad18), copyright 2026 Rake Mod contributors, [MIT](Vehicle%20Mod%20Loader/Rake/LICENSE.txt). The launcher uses a named plug-in with updated 0.1.4.10 width, outline and HUD support. The private session builder uses [LIEF](https://lief-project.github.io/), [Apache License 2.0](Vehicle%20Mod%20Loader/Rake/Apache-2.0.txt).

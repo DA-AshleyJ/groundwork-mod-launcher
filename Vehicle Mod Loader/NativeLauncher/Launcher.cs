@@ -61,6 +61,7 @@ namespace GroundworkLauncher {
         public string Window { get; set; }
         public int Slot { get; set; }
         public bool Safe { get; set; }
+        public bool RakeEnabled { get; set; }
         public bool TrimBuildCache { get; set; }
         public List<Mod> Mods { get; set; }
         public List<Mod> PendingImports { get; set; }
@@ -111,7 +112,7 @@ namespace GroundworkLauncher {
         string Builder {
             get {
                 lock (builderLock) {
-                    if (builderPath == null) builderPath = ExtractBuilder();
+                    if (builderPath == null) builderPath = ExtractRuntimeFile("VehicleRuntimeBuilder", "Vehicle Runtime Builder.exe");
                     return builderPath;
                 }
             }
@@ -691,12 +692,12 @@ namespace GroundworkLauncher {
                     return Hash(identity);
             }
         }
-        string ExtractBuilder() {
-            using (var resource = typeof(Store).Assembly.GetManifestResourceStream("VehicleRuntimeBuilder")) {
+        string ExtractRuntimeFile(string resourceName, string filename, string destination = null) {
+            using (var resource = typeof(Store).Assembly.GetManifestResourceStream(resourceName)) {
                 if (resource == null) throw new InvalidDataException(L.T("The launcher is missing its embedded vehicle runtime builder."));
                 string digest = Hash(resource);
-                string folder = Path.Combine(Home, "Runtime Builder", digest);
-                string path = Path.Combine(folder, "Vehicle Runtime Builder.exe");
+                string folder = destination ?? Path.Combine(Home, "Runtime Builder", digest);
+                string path = Path.Combine(folder, filename);
                 if (File.Exists(path) && Hash(path) == digest) return path;
 
                 Directory.CreateDirectory(folder);
@@ -716,6 +717,8 @@ namespace GroundworkLauncher {
             var mods = packages.OrderBy(Key, StringComparer.Ordinal).ToList();
             var identity = new List<string> { mods.Count == 0 ? "groundwork-coop-v2" : "groundwork-coop-v3",
                 "exe=" + Hash(executable) };
+            if (Path.GetFileName(executable) == RakeExe)
+                identity.Add(RakeDll + "=" + Hash(Path.Combine(Path.GetDirectoryName(executable), RakeDll)));
             if (mods.Count > 0) {
                 string root = Path.GetDirectoryName(executable);
                 string map = "assets/maps/main-map.groundwork-simulator-map";
@@ -746,7 +749,10 @@ namespace GroundworkLauncher {
             return "\"" + Regex.Replace(escaped, @"(\\+)$", "$1$1") + "\"";
         }
         public string CallBuilder(params string[] args) {
-            var info = new ProcessStartInfo(Builder, String.Join(" ", args.Select(Quote))) {
+            return RunBuilder(Builder, args);
+        }
+        static string RunBuilder(string executable, params string[] args) {
+            var info = new ProcessStartInfo(executable, String.Join(" ", args.Select(Quote))) {
                 CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
                 RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8, StandardOutputEncoding = Encoding.UTF8
             };
@@ -1555,6 +1561,7 @@ namespace GroundworkLauncher {
             onlinePlay.Enabled = coOpTab.Enabled = !busy && !legacy;
             savesTab.Enabled = recentLink.Enabled = browseTab.Enabled = installTab.Enabled = !busy;
             launch.Enabled = !busy;
+            rakeToggle.Enabled = !busy && !legacy;
             sessionPackages.Enabled = !busy;
             saveSlot.Visible = !mapSession && !legacy && !plainStock;
             mapSlot.Visible = mapSession;
@@ -1808,6 +1815,7 @@ namespace GroundworkLauncher {
             string difficulty = Difficulties[mapDifficulty.SelectedIndex];
             string window = legacy ? Store.UseGameDisplaySetting : Store.ParseWindowSize(sessionWindow.Text);
             bool safe = sessionSafe.Checked;
+            bool rake = !legacy && rakeToggle.Checked;
             busy = true; footer.Text = L.T("Preparing game files…"); ShowDetail();
             try {
                 if (window == null) throw new ArgumentException(L.T(Store.InvalidWindowSize));
@@ -1836,6 +1844,7 @@ namespace GroundworkLauncher {
                     : vehicles.Count > 0 ? store.PrepareVehicles(settings, vehicles, dial: dial) : Path.Combine(settings.Game, "game.exe"));
                 if (dial != null) path = await Task.Run(() =>
                     store.PrepareControlDial(settings, path, dial, !mapSession && vehicles.Count == 0));
+                if (rake) path = await Task.Run(() => store.PrepareRake(path, settings.Game));
                 if (online && prepared != null) {
                     var code = await Task.Run(() => Store.OnlineSetupCode(path, packages));
                     if (!IsDisposed) { prepared(code); footer.Text = L.T("Online setup ready."); }
@@ -1854,7 +1863,9 @@ namespace GroundworkLauncher {
                     localVehicleProfile: Installation.CranePreview || vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" ||
                         vehicle.Id == "volvo-ec950el"));
                 if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
-                Process.Start(new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false });
+                var start = new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false };
+                if (rake) start.EnvironmentVariables["GWS_RAKE_INI"] = store.RakeSettings;
+                Process.Start(start);
                 footer.Text = online ? L.T("Open Multiplayer (Beta) in Groundwork to host or join.") :
                     legacy ? L.T("Game started. Choose your map in New Game.") :
                     openManMenu ? L.T("MAN session started. Select your slot in Load Existing Game.") :
@@ -1880,6 +1891,8 @@ namespace GroundworkLauncher {
             var names = mods.OrderBy(Store.Key, StringComparer.Ordinal).ToList();
             var setupCode = await Task.Run(() => Store.OnlineSetupCode(executable, names));
             bool joining = joinCode != null;
+            bool rake = Path.GetFileName(executable) == Store.RakeExe;
+            bool modded = mods.Count > 0 || rake;
             using (var dialog = new Form { Text = joining ? L.T("Join co-op") : L.T("Host co-op"),
                 StartPosition = FormStartPosition.CenterParent, BackColor = Sidebar, ForeColor = Ink,
                 ClientSize = new Size(660, 520), Padding = new Padding(22),
@@ -1889,7 +1902,7 @@ namespace GroundworkLauncher {
                 layout.RowStyles[0].Height = 51;
                 layout.RowStyles[1].Height = 78;
                 layout.RowStyles[2].Height = 57;
-                layout.RowStyles[4].Height = joining && mods.Count > 0 ? 58 : 0;
+                layout.RowStyles[4].Height = joining && modded ? 58 : 0;
                 layout.RowStyles[5].Height = 60;
                 layout.RowStyles[6].Height = 48;
                 layout.Controls.Add(TextLabel(joining ? L.T("Check before joining") : L.T("Check before hosting"),
@@ -1901,21 +1914,22 @@ namespace GroundworkLauncher {
                 instruction.MaximumSize = new Size(560, 0);
                 layout.Controls.Add(instruction, 0, 1);
                 var setup = TextLabel(L.T("Setup code  ") + setupCode +
-                    (mods.Count > 0 ? L.T("    ·    Check this with the other player before opening the game.") :
+                    (modded ? L.T("    ·    Check this with the other player before opening the game.") :
                     L.T("    ·    Stock game")), 10, Fade);
                 setup.MaximumSize = new Size(560, 0);
                 layout.Controls.Add(setup, 0, 2);
                 var packages = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
                     BorderStyle = BorderStyle.None, AccessibleName = L.T("Online setup packages") };
-                packages.Items.AddRange(names.Count == 0 ? new[] { L.T("Stock game") } :
+                packages.Items.AddRange(!modded ? new[] { L.T("Stock game") } :
                     names.Select(DescribeMod).ToArray());
+                if (rake) packages.Items.Add(L.T("Rake") + "  ·  Home");
                 layout.Controls.Add(FramedList(packages), 0, 3);
                 var note = TextLabel(L.T("Co-op is unverified with two players. A matching setup code checks files, not multiplayer behaviour. Mods are not transferred automatically."), 9, Fade);
                 note.MaximumSize = new Size(560, 0);
                 layout.Controls.Add(note, 0, 5);
                 var open = Action(joining ? L.T("Open game to join") : L.T("Open game to host"), true);
                 open.DialogResult = DialogResult.OK;
-                if (joining && mods.Count > 0) {
+                if (joining && modded) {
                     var hostCode = new TextBox { AccessibleName = L.T("Host setup code"), MaxLength = 40,
                         BackColor = PanelColor, ForeColor = Ink };
                     var row = Inline();
@@ -2069,7 +2083,7 @@ namespace GroundworkLauncher {
                                 throw new IOException(L.T("Select the separate 0.1.4.7 folder containing game.exe and assets\\assets.pak."));
                         }
                         var next = new Settings { Game = steamFolder, MapRuntime = mapFolder,
-                            Slot = settings.Slot, Window = window, Safe = safe.Checked, TrimBuildCache = settings.TrimBuildCache,
+                            Slot = settings.Slot, Window = window, Safe = safe.Checked, RakeEnabled = settings.RakeEnabled, TrimBuildCache = settings.TrimBuildCache,
                             Mods = settings.Mods, PendingImports = settings.PendingImports };
                         store.EnsureModsFolder(next);
                         bool changedGame = !String.Equals(store.ModsFolder(settings), store.ModsFolder(next),

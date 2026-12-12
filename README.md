@@ -6,6 +6,12 @@ Run vehicle, equipment and map mods in Groundwork Simulator on Windows x64. The 
 
 ![A MAN TGS hooklift truck receiving material from an excavator in Groundwork Simulator](docs/mod-screenshots/man-hooklift-loaded.png)
 
+## Hand rake
+
+Tick **Rake** on Play, then choose **Play solo** or **Online co-op**. Equip the rake and press **Home**. Use up and down to select speed or size, left and right to adjust it, and Home to close. The square ranges from 0.75 m to 6 m. Reset to stock restores the standard width and speed. Settings are kept in `%LOCALAPPDATA%\GroundworkLauncher\rake_mod.ini`.
+
+For co-op, both players need the same launcher build, map, packages and Rake selection. Compare the setup codes and agree the speed and size separately. Live two-player terrain changes remain unverified. The launcher prepares a separate game executable and leaves Steam files alone. Allow enough free space for one more copy of your session executable.
+
 ## Find your mod
 
 The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) includes Fleet Setup with all 15 packages. The smaller GitHub edition lets you choose individual downloads.

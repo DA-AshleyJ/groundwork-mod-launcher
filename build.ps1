@@ -90,6 +90,12 @@ $excavatorLights = Join-Path $launcher "Steam01410/EC530EL/ec530_lights.ron"
 & $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $root "runtime") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." @cargoArtwork --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --add-data "$excavatorArt;EC530EL" --add-data "$excavatorLights;EC530EL" --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }
 
+$rake = Join-Path $launcher "Rake"
+& $Python (Join-Path $rake "build_plugin.py") $dist
+if ($LASTEXITCODE) { throw "Rake plugin compilation failed." }
+& $Python -m PyInstaller --noconfirm --onefile --name "RakeBuilder" --distpath $dist --workpath $build --specpath $build (Join-Path $rake "prepare_rake.py")
+if ($LASTEXITCODE) { throw "Rake session builder compilation failed." }
+
 $rsp = Join-Path $build "launcher.rsp"
 $builder = Join-Path $dist "Vehicle Runtime Builder.exe"
 $previews = @{
@@ -156,10 +162,15 @@ if ($FleetPackagesDirectory) {
     "/reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationCore.dll",
     "/reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\WindowsBase.dll",
     ('/win32icon:"' + (Join-Path $native "Groundwork.ico") + '"'),
+    ('/resource:"' + (Join-Path $dist "RakeBuilder.exe") + '",RakeBuilder'),
+    ('/resource:"' + (Join-Path $dist "GroundworkRake.dll") + '",RakePlugin'),
+    ('/resource:"' + (Join-Path $rake "LICENSE.txt") + '",RakeLicence'),
+    ('/resource:"' + (Join-Path $rake "Apache-2.0.txt") + '",LiefLicence'),
     ('/resource:"' + $builder + '",VehicleRuntimeBuilder'),
     ('/resource:"' + (Join-Path $root "examples/starters/starter-worksite.groundwork-simulator-map") + '",Studio.StarterMap'),
     ('/out:"' + (Join-Path $application $launcherName) + '"'),
     ('"' + (Join-Path $native "Launcher.cs") + '"'),
+    ('"' + (Join-Path $native "Rake.cs") + '"'),
     ('"' + (Join-Path $native "Launcher.Layout.cs") + '"'),
     ('"' + (Join-Path $native "VehicleRuntimeCache.cs") + '"'),
     ('"' + (Join-Path $native "SpaceManagement.cs") + '"'),

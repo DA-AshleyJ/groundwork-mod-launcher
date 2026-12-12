@@ -25,7 +25,7 @@ namespace GroundworkLauncher {
         ComboBox sessionWindow;
         TableLayoutPanel sessionOptions;
         Panel soloSlotField, difficultyField;
-        CheckBox sessionSafe;
+        CheckBox sessionSafe, rakeToggle;
         Button onlinePlay, saveInfoButton;
         TextBox search;
         LauncherSelector libraryFilter, mapDifficulty;
@@ -1430,10 +1430,23 @@ namespace GroundworkLauncher {
             launch.MinimumSize = new Size(202, 46);
             launch.Font = new Font("Segoe UI Semibold", 12);
             launch.Click += async delegate { await Launch(); };
-            var actions = Across(143, -100, 0, 0);
+            rakeToggle = new SafeCheck { Text = L.T("Rake"), Checked = settings.RakeEnabled,
+                Name = "RakeToggle", AccessibleName = L.T("Rake"), Width = 124, Anchor = AnchorStyles.Left };
+            hints.SetToolTip(rakeToggle, L.T("Rake") + "  ·  Home  ·  0.75–6 m");
+            rakeToggle.CheckedChanged += delegate {
+                if (settings.RakeEnabled == rakeToggle.Checked) return;
+                settings.RakeEnabled = rakeToggle.Checked;
+                try { store.Save(settings); }
+                catch (Exception error) {
+                    settings.RakeEnabled = !settings.RakeEnabled;
+                    rakeToggle.Checked = settings.RakeEnabled;
+                    footer.Text = error.Message;
+                }
+            };
+            var actions = Across(143, -100, 0, 0, 0);
             readiness = OneLine("", Green, 11);
             readiness.Font = new Font("Segoe UI Semibold", 11);
-            actions.Controls.AddRange(new Control[] {readiness, launchSummary, onlinePlay, launch});
+            actions.Controls.AddRange(new Control[] {readiness, launchSummary, rakeToggle, onlinePlay, launch});
             launch.Margin = new Padding(2, 0, 0, 0);
             page.Controls.Add(actions, 0, 2);
             page.SizeChanged += delegate {

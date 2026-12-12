@@ -1,4 +1,5 @@
 [
+  ["Rake", "耙子", "Грабли", "Rastrillo", "Ancinho", "Rechen", "Râteau", "熊手", "Grabie", "갈퀴"],
   ["Build mod", "制作模组", "Собрать мод", "Crear mod", "Criar mod", "Mod erstellen", "Créer un mod", "MOD作成", "Zbuduj mod", "모드 제작"],
   ["Package type", "包类型", "Тип пакета", "Tipo de paquete", "Tipo de pacote", "Pakettyp", "Type de paquet", "パッケージ種別", "Typ pakietu", "패키지 유형"],
   ["Vehicle model (GLB)", "车辆模型 (GLB)", "Модель машины (GLB)", "Modelo del vehículo (GLB)", "Modelo do veículo (GLB)", "Fahrzeugmodell (GLB)", "Modèle du véhicule (GLB)", "車両モデル (GLB)", "Model pojazdu (GLB)", "차량 모델(GLB)"],

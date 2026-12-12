@@ -14,6 +14,7 @@ namespace GroundworkLauncher {
         const string Evicted = ".evicted-";
 
         static readonly HashSet<string> VehicleSupportFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            RakeDll, RakeExe + ".sha256", "rake_mod.log",
             "shared.json", "default.ron", "dxcompiler.dll", "dxil.dll", "steam_api64.dll",
             "model-textures.packaged.json", "save-profile.txt", "steam_appid.txt",
             "GroundworkPTO.dll", "GroundworkTipperPTO.dll", "hooklift-hydraulic.wav"
@@ -154,7 +155,7 @@ namespace GroundworkLauncher {
                 }
                 var file = (FileInfo)item;
                 if (plan != null && relative != "shared.json") plan.Add(file);
-                bool executable = prefix == "" && (name == SharedExe ||
+                bool executable = prefix == "" && (name == SharedExe || name == RakeExe ||
                     Regex.IsMatch(name, @"\AControl Dial [0-9a-f]{16}-[0-9a-f]{16}-[0-9a-f]{16}\.exe\z"));
                 string expected = Field(entry.Sidecars, relative, "");
                 if (prefix == "") {
