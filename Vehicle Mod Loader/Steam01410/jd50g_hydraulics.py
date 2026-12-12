@@ -108,4 +108,85 @@ def install(base, thunk, patch, rel, match_numbered):
     deere_profile:
         .byte {",".join(map(str, profile))}
     """)
+    routes["jd50g-contents"] = install_contents(base, thunk, patch, rel, match_numbered)
     return routes
+
+
+# Inside the bucket side plates, lip to heel to the upper rim. Physical
+# coordinates exclude the 200 mm mesh bind offset. Keep the game's 22 points.
+INNER_YZ = (
+    (.070, 3.710), (.070, 3.800), (.070, 3.900), (.070, 4.000),
+    (.070, 4.100), (.070, 4.200), (.070, 4.270), (.070, 4.314),
+    (.078, 4.359), (.090, 4.394), (.107, 4.421), (.131, 4.449),
+    (.156, 4.475), (.186, 4.498), (.216, 4.515), (.246, 4.528),
+    (.276, 4.535), (.306, 4.538), (.366, 4.531), (.426, 4.505),
+    (.481, 4.455), (.521, 4.390),
+)
+CONTENTS = 0x47F29F0
+# Saved caller registers for mesh creation, refresh and both surface queries.
+LOAD_CALLERS = ((0x3FDC95A, 0x1C0), (0x3FDD9F4, 0x1C0),
+                (0x4341469, 0x1A0), (0x4341C9C, 0x1A0))
+
+
+def load_profile():
+    # Undo the EX-20C fill frame. Preserve its orientation so the native
+    # partial-fill clipper and soil surface still respond to bucket rotation.
+    q, w = -.9199653864, .3919996619
+    c, s = 1 - 2 * q * q, 2 * q * w
+    def pair(y, z):
+        y -= .9162 - .5571002364
+        z -= 4.3342 - .4881922603
+        return pack("<2f", c*y + s*z, c*z - s*y)
+
+    return b"".join(pair(y, z) for y, z in INNER_YZ)
+
+
+def install_contents(base, thunk, patch, rel, match_numbered):
+    # Replace only the completed profile of an ordinary 50G bucket. Keep
+    # the allocation, capacity, load simulation and stock attachments intact.
+    profile = load_profile()
+    original = bytes.fromhex("48890e48894608")
+    calls = "\n".join(f"""
+        lea r10, [{base + caller:#x}]
+        cmp [rbp+0x1d8], r10
+        jne skip_{caller}
+        mov r9, [rbp+{offset:#x}]
+        jmp check_record
+    skip_{caller}:
+    """ for caller, offset in LOAD_CALLERS)
+    select = match_numbered("r9", 8, 0x10, b"runtime-spawn-", b"-johndeere50g",
+                            "load_digits", "stock")
+    return hook(thunk, patch, rel, CONTENTS, original, f"""
+        mov [rsi], rcx
+        mov [rsi+8], rax
+        cmp bl, 13
+        jne stock
+        test dil, dil
+        jnz stock
+        cmp qword ptr [rsi+0x50], 22
+        jne stock
+        {calls}
+        jmp stock
+    check_record:
+        test r9,r9
+        jz stock
+        cmp byte ptr [r9+0x616],13
+        jne stock
+        {select}
+        mov r11,[rsi+0x48]
+        test r11,r11
+        jz stock
+        {float_store(0x58, .420, "rsi")}
+        lea r10,[rip+inside]
+        xor ecx,ecx
+    copy_pair:
+        mov rax,[r10+rcx*8]
+        mov [r11+rcx*8],rax
+        inc ecx
+        cmp ecx,22
+        jb copy_pair
+    stock:
+        jmp {base + CONTENTS + len(original):#x}
+    inside:
+        .byte {",".join(map(str, profile))}
+    """)

@@ -210,6 +210,34 @@ def cab_placement():
     print("50G driver, first-person eye and native EX-20C camera fallback pass")
 
 
+def load_geometry():
+    from jd50g_hydraulics import CONTENTS, LOAD_CALLERS, INNER_YZ
+    from unicorn.x86_const import UC_X86_REG_RSI as RSI
+
+    for caller, offset in LOAD_CALLERS:
+        for slug, size, mode, active in (
+            (b"runtime-spawn-7-" + SLUG, 22, 0, True),
+            (b"runtime-spawn-7-ex-20c", 22, 0, False),
+            (b"runtime-spawn-7-" + SLUG, 19, 0, False),
+            (b"runtime-spawn-7-" + SLUG, 22, 1, False),
+        ):
+            cpu, _ = run(CONTENTS, [BASE + CONTENTS + 7],
+                         {RSI: order, RBX: EX, RDI: mode, RBP: frame}, [
+                (frame + 0x1D8, pack("<Q", BASE + caller)), (frame + offset, pack("<Q", fleet)),
+                (fleet + 0x616, bytes((EX,))), (fleet + 8, pack("<QQ", identifier, len(slug))),
+                (identifier, slug), (order + 0x48, pack("<QQf", world, size, .4384)),
+            ])
+            assert cpu.mem_read(order + 0x48, 20) == pack("<QQf", world, size, .420 if active else .4384)
+            if not active:
+                assert cpu.mem_read(world, 176) == bytes(176)
+                continue
+            for i, (y, z) in enumerate(INNER_YZ):
+                u, v = unpack("<2f", cpu.mem_read(world + i*8, 8))
+                assert abs(.35909976 - .692673*u + .721252*v - y) < .00002
+                assert abs(3.84600774 - .721252*u - .692673*v - z) < .00002
+    print("50G load mesh, refresh, both surface queries and EX-20C fallbacks pass")
+
+
 def swing_motor():
     from math import tau
 
@@ -245,3 +273,4 @@ if __name__ == "__main__":
     tooth_positions()
     collision_profile()
     cab_placement()
+    load_geometry()
