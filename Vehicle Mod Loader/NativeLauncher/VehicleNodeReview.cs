@@ -57,7 +57,7 @@ namespace GroundworkLauncher {
         }
 
         static bool ReviewNodes(Form owner, NodeReview data, Dictionary<string, int[]> choices, Store store, string input, string stage) {
-            using (var form = new Form { Text = "Match vehicle nodes", StartPosition = FormStartPosition.CenterParent,
+            using (var form = new Form { Text = L.T("Match vehicle nodes"), StartPosition = FormStartPosition.CenterParent,
                 BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(850, 540), MinimumSize = new Size(690, 460),
                 Padding = new Padding(20), MinimizeBox = false, MaximizeBox = false }) {
                 var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6 };
@@ -68,46 +68,46 @@ namespace GroundworkLauncher {
                 form.Controls.Add(layout);
                 var summary = TextLabel("", 11, Ink, FontStyle.Bold);
                 layout.Controls.Add(summary, 0, 0); layout.SetColumnSpan(summary, 2);
-                layout.Controls.Add(TextLabel("Rig parts (* required)", 10, Fade), 0, 1);
-                var filter = new TextBox { AccessibleName = "Filter source nodes", Font = new Font("Segoe UI", 10) };
+                layout.Controls.Add(TextLabel(L.T("Rig parts (* required)"), 10, Fade), 0, 1);
+                var filter = new TextBox { AccessibleName = L.T("Filter source nodes"), Font = new Font("Segoe UI", 10) };
                 var search = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
-                search.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 60));
+                search.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                 search.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-                search.Controls.Add(TextLabel("Search", 10, Fade), 0, 0); search.Controls.Add(InputFrame(filter), 1, 0);
+                search.Controls.Add(TextLabel(L.T("Search"), 10, Fade), 0, 0); search.Controls.Add(InputFrame(filter), 1, 0);
                 layout.Controls.Add(search, 1, 1);
-                var targets = NodeList("Rig parts");
-                var sources = NodeList("Source nodes");
+                var targets = NodeList(L.T("Rig parts"));
+                var sources = NodeList(L.T("Source nodes"));
                 if (data.runtime != "wl19") sources.SelectionMode = SelectionMode.MultiExtended;
                 layout.Controls.Add(targets, 0, 2); layout.Controls.Add(sources, 1, 2);
                 var detail = TextLabel("", 9, Gold);
                 detail.Dock = DockStyle.Fill; detail.AutoSize = false; detail.AutoEllipsis = true; detail.UseMnemonic = false;
                 layout.Controls.Add(detail, 0, 3);
                 var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-                var assign = Action("Assign"); var clear = Action("Clear"); var explore = Action("Explore 3D");
+                var assign = Action(L.T("Assign")); var clear = Action(L.T("Clear")); var explore = Action(L.T("Explore 3D"));
                 buttons.Controls.Add(assign); buttons.Controls.Add(clear); buttons.Controls.Add(explore);
                 layout.Controls.Add(buttons, 1, 3);
-                var help = TextLabel("Only the package copy changes. Check left and right, scale and pivots. " +
-                    (data.runtime == "wl19" ? "Each part needs its own mesh root." :
-                    "Ctrl-select sibling nodes to group them. Tyre hints identify possible shells, not complete wheels."), 9, Fade);
+                var help = TextLabel(L.T("Only the package copy changes. Check left and right, scale and pivots. ") +
+                    (data.runtime == "wl19" ? L.T("Each part needs its own mesh root.") :
+                    L.T("Ctrl-select sibling nodes to group them. Tyre hints identify possible shells, not complete wheels.")), 9, Fade);
                 help.Dock = DockStyle.Fill; help.AutoSize = false;
                 layout.Controls.Add(help, 0, 4); layout.SetColumnSpan(help, 2);
-                var done = Action("Use matches", true); var cancel = Action("Cancel");
+                var done = Action(L.T("Use matches"), true); var cancel = Action(L.T("Cancel"));
                 cancel.DialogResult = DialogResult.Cancel; form.CancelButton = cancel;
                 layout.Controls.Add(done, 0, 5); layout.Controls.Add(cancel, 1, 5);
                 var ids = new List<int>();
-                Func<int, string> label = i => (String.IsNullOrEmpty(data.names[i]) ? "(unnamed)" : data.names[i]) + "  #" + i;
+                Func<int, string> label = i => (String.IsNullOrEmpty(data.names[i]) ? L.T("(unnamed)") : data.names[i]) + "  #" + i;
                 Func<NodeRow, string> caption = row => {
                     int[] selected;
                     var status = choices.TryGetValue(row.target, out selected)
-                        ? (selected.Length == 1 ? label(selected[0]) : selected.Length + " grouped nodes")
-                        : (row.required || row.suggestions.Length != 0 ? row.status : "Optional");
+                        ? (selected.Length == 1 ? label(selected[0]) : selected.Length + L.T(" grouped nodes"))
+                        : (row.required || row.suggestions.Length != 0 ? L.T(row.status) : L.T("Optional"));
                     return (row.required ? "* " : "   ") + row.target + "   —   " + status;
                 };
                 Action update = delegate {
                     int required = data.rows.Count(r => r.required);
                     int matched = data.rows.Count(r => r.required && choices.ContainsKey(r.target));
-                    summary.Text = matched + " of " + required + " required parts matched     ·     " + data.names.Length +
-                        " source nodes     ·     " + (data.size / 1048576.0).ToString("0.0") + " MiB";
+                    summary.Text = matched + L.T(" of ") + required + L.T(" required parts matched     ·     ") + data.names.Length +
+                        L.T(" source nodes     ·     ") + (data.size / 1048576.0).ToString("0.0") + " MiB";
                     done.Enabled = matched == required;
                 };
                 Action refresh = delegate {
@@ -127,9 +127,9 @@ namespace GroundworkLauncher {
                             if (current.Contains(i)) sources.SetSelected(ids.Count - 1, true);
                         }
                     } finally { sources.EndUpdate(); }
-                    detail.Text = row.status == "Tyre hint" ? "Possible tyre shells marked •. Check the axle and side." :
-                        row.suggestions.Length > 1 ? "Multiple candidates. Check the nodes marked •." :
-                        "Select a source node, then choose Assign.";
+                    detail.Text = row.status == "Tyre hint" ? L.T("Possible tyre shells marked •. Check the axle and side.") :
+                        row.suggestions.Length > 1 ? L.T("Multiple candidates. Check the nodes marked •.") :
+                        L.T("Select a source node, then choose Assign.");
                 };
                 foreach (var row in data.rows) targets.Items.Add(caption(row));
                 filter.TextChanged += delegate { refresh(); };
@@ -142,17 +142,17 @@ namespace GroundworkLauncher {
                 assign.Click += delegate {
                     var row = data.rows[targets.SelectedIndex];
                     var selected = sources.SelectedIndices.Cast<int>().Select(i => ids[i]).ToArray();
-                    if (selected.Length == 0) { detail.Text = "Select a source node first."; return; }
+                    if (selected.Length == 0) { detail.Text = L.T("Select a source node first."); return; }
                     foreach (var other in choices)
                         if (row.target != other.Key && other.Value.Intersect(selected).Any()) {
-                            detail.Text = "Already assigned to " + other.Key + ". Clear that match first."; return;
+                            detail.Text = L.T("Already assigned to ") + other.Key + L.T(". Clear that match first."); return;
                         }
                     choices[row.target] = selected;
                     changed();
                 };
                 explore.Click += async delegate {
                     explore.Enabled = false;
-                    detail.Text = "Preparing 3D node view…";
+                    detail.Text = L.T("Preparing 3D node view…");
                     try {
                         string preview = Path.Combine(stage, "preview-" + Guid.NewGuid().ToString("N") + ".bin");
                         await Task.Run(() => store.CallBuilder("--author", "preview-vehicle", "--output", preview, "--", input));
@@ -161,7 +161,7 @@ namespace GroundworkLauncher {
                             filter.Clear();
                             int position = ids.IndexOf(index);
                             if (position >= 0) sources.SetSelected(position, true);
-                            detail.Text = "Selected " + data.names[index] + " #" + index + ". Choose Assign to use it.";
+                            detail.Text = L.T("Selected ") + data.names[index] + " #" + index + L.T(". Choose Assign to use it.");
                         }
                     } catch (Exception error) { FaultLog.Record("VehicleNodeReview.cs", error); detail.Text = error.Message; }
                     finally { explore.Enabled = true; }

@@ -36,11 +36,11 @@ namespace GroundworkLauncher {
         bool moved;
         public StudioViewport(byte[] data) {
             SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint|ControlStyles.ResizeRedraw,true);
-            Dock=DockStyle.Fill; Cursor=Cursors.Cross; AccessibleName="Interactive vehicle model";
+            Dock=DockStyle.Fill; Cursor=Cursors.Cross; AccessibleName=L.T("Interactive vehicle model");
             using(var input=new BinaryReader(new MemoryStream(data))) {
                 HasFaces=new string(input.ReadChars(4))=="GWTR";
                 if(!HasFaces) {
-                    if(input.ReadInt32()!=1) throw new InvalidDataException("Unknown preview");
+                    if(input.ReadInt32()!=1) throw new InvalidDataException(L.T("Unknown preview"));
                     int count=input.ReadInt32();
                     var grouped=new Dictionary<int,List<Point3>>();
                     for(int i=0;i<count;i++) {
@@ -53,11 +53,11 @@ namespace GroundworkLauncher {
                 } else while(input.BaseStream.Position<input.BaseStream.Length) {
                     int id=input.ReadInt32(),n=input.ReadInt32(),m=input.ReadInt32();
                     if(n<1||n>800000||m<3||m>2400000||m%3!=0||12L*n+4L*m>input.BaseStream.Length-input.BaseStream.Position)
-                        throw new InvalidDataException("Invalid triangle preview");
+                        throw new InvalidDataException(L.T("Invalid triangle preview"));
                     var p=new Part {Id=id,Vertices=new Point3[n],Screen=new Point3[n],Indices=new int[m]};
                     for(int i=0;i<m;i++) {
                         int index=input.ReadInt32();
-                        if(index<0||index>=n) throw new InvalidDataException("Invalid vertex");
+                        if(index<0||index>=n) throw new InvalidDataException(L.T("Invalid vertex"));
                         p.Indices[i]=index;
                     }
                     for(int i=0;i<n;i++) p.Vertices[i]=ReadPoint(input);

@@ -13,6 +13,7 @@ namespace GroundworkLauncher {
     internal static class LauncherUninstall {
         [STAThread]
         static void Main() {
+            L.Load(Installation.Home);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             string launcher = Installation.LauncherPath;
@@ -32,24 +33,24 @@ namespace GroundworkLauncher {
         }
 
         static Form Dialog(string launcher, string startupError = null) {
-            var form = new Form { Text = "Uninstall " + Installation.AppName, StartPosition = FormStartPosition.CenterScreen,
-                ClientSize = new Size(480, 228), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
+            var form = new Form { Text = L.T("Uninstall ") + Installation.AppName, StartPosition = FormStartPosition.CenterScreen,
+                ClientSize = new Size(600, 300), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
                 MinimizeBox = false, Font = new Font("Segoe UI", 10), Padding = new Padding(20) };
             var content = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            content.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(430, 0), Margin = new Padding(0,0,0,12),
-                Text = "Remove the installed launcher and its Start menu shortcut. Groundwork, saves, save backups and settings stay on this PC." }, 0, 0);
-            var packages = new CheckBox { Text = "Permanently delete installed and cached mod packages", AutoSize = true,
+            content.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(542, 0), Margin = new Padding(0,0,0,12),
+                Text = L.T("Remove the installed launcher and its Start menu shortcut. Groundwork, saves, save backups and settings stay on this PC.") }, 0, 0);
+            var packages = new CheckBox { Text = L.T("Permanently delete installed and cached mod packages"), AutoSize = true, MaximumSize = new Size(542, 0),
                 Margin = new Padding(0,0,0,8) };
             content.Controls.Add(packages, 0, 1);
             var status = new Label { Dock = DockStyle.Fill, Text = startupError ?? "" };
             content.Controls.Add(status, 0, 2);
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
-            var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
-            var uninstall = new Button { Text = "Uninstall", AutoSize = true, Enabled = startupError == null };
+            var cancel = new Button { Text = L.T("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
+            var uninstall = new Button { Text = L.T("Uninstall"), AutoSize = true, Enabled = startupError == null };
             buttons.Controls.Add(cancel);
             buttons.Controls.Add(uninstall);
             content.Controls.Add(buttons, 0, 3);
@@ -57,17 +58,17 @@ namespace GroundworkLauncher {
             form.CancelButton = cancel;
             packages.CheckedChanged += delegate {
                 status.Text = packages.Checked
-                    ? "You’ll need to reinstall any packages required by your modded saves." : "";
+                    ? L.T("You’ll need to reinstall any packages required by your modded saves.") : "";
             };
             uninstall.Click += delegate {
                 try {
                     using (var key = Registry.CurrentUser.OpenSubKey(Installation.RegistryFolder, true))
                         Remove(launcher, Installation.ShortcutPath, Installation.Home, packages.Checked, key);
-                    status.Text = Installation.AppName + " has been uninstalled.";
+                    status.Text = Installation.AppName + L.T(" has been uninstalled.");
                     uninstall.Enabled = packages.Enabled = false;
-                    cancel.Text = "Close";
+                    cancel.Text = L.T("Close");
                 } catch (IOException error) {
-                    status.Text = "Close the launcher and retry. " + error.Message;
+                    status.Text = L.T("Close the launcher and retry. ") + error.Message;
                 } catch (Exception error) {
                     status.Text = error.Message;
                 }
@@ -79,7 +80,7 @@ namespace GroundworkLauncher {
             using (Installation.Lock(home)) {
                 string folder = Path.GetDirectoryName(launcher);
                 if (Directory.Exists(folder) && !PlainDirectory(folder))
-                    throw new IOException("The launcher program folder is a link.");
+                    throw new IOException(L.T("The launcher program folder is a link."));
                 var packages = deletePackages ? PackageFiles(home).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
                     : new string[0];
 

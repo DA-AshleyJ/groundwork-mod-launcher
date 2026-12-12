@@ -73,14 +73,14 @@ namespace GroundworkLauncher {
             public int Revision;
             public MapSurface() {
                 DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.FromArgb(15,19,23);
-                Dock=DockStyle.Fill;TabStop=true;AccessibleName="Worksite plan";
+                Dock=DockStyle.Fill;TabStop=true;AccessibleName=L.T("Worksite plan");
             }
             protected override void Dispose(bool disposing){if(disposing&&raster!=null)raster.Dispose();base.Dispose(disposing);}
             public void LoadMap(MapData map,string file) {
                 int n=checked(map.dims.pointsX*map.dims.pointsZ);
                 var h=new float[n];
                 using(var r=new BinaryReader(File.OpenRead(file))){
-                    if(r.BaseStream.Length!=n*7L)throw new IOException("Incomplete terrain data.");
+                    if(r.BaseStream.Length!=n*7L)throw new IOException(L.T("Incomplete terrain data."));
                     Buffer.BlockCopy(r.ReadBytes(n*4),0,h,0,n*4);
                     surfaces=r.ReadBytes(n);mask=r.ReadBytes(n);water=r.ReadBytes(n);
                 }
@@ -154,12 +154,12 @@ namespace GroundworkLauncher {
             public void DeleteSelected() {
                 var o=Selected;
                 if(o==null)return;
-                if(Initial.ContainsKey(o)&&!o.id.StartsWith("studio-")){Hint("Original map objects can be moved. Only Studio additions can be removed.");return;}
+                if(Initial.ContainsKey(o)&&!o.id.StartsWith("studio-")){Hint(L.T("Original map objects can be moved. Only Studio additions can be removed."));return;}
                 int at=Data.points.IndexOf(o);Data.points.Remove(o);Selected=null;
                 Record(delegate{Data.points.Insert(at,o);Selected=o;},delegate{Data.points.Remove(o);Selected=null;});
             }
             public void Commit(MapObject o,MapObject original) {
-                if(!InMap(o.x,o.z)||o.scale>8){o.Restore(original);Hint("Check map bounds and the maximum prefab scale of 8.");Invalidate();return;}
+                if(!InMap(o.x,o.z)||o.scale>8){o.Restore(original);Hint(L.T("Check map bounds and the maximum prefab scale of 8."));Invalidate();return;}
                 var next=o.Copy();
                 Record(delegate{o.Restore(original);Selected=o;},delegate{o.Restore(next);Selected=o;});
             }
@@ -271,7 +271,7 @@ namespace GroundworkLauncher {
                 }
                 double x,z;
                 bool valid=World(e.Location,out x,out z);
-                Coordinate(valid?String.Format("X {0:0.0}    Z {1:0.0}    Height {2:0.00} m",x,z,Heights[Nearest(x,z)]):"Outside worksite");
+                Coordinate(valid?String.Format(L.T("X {0:0.0}    Z {1:0.0}    Height {2:0.00} m"),x,z,Heights[Nearest(x,z)]):L.T("Outside worksite"));
                 if(valid&&drag && Selected!=null){dirty=true;
                     double a=RoundMetre(x+fromX),b=RoundMetre(z+fromZ);
                     if(InMap(a,b)){Selected.x=a;Selected.z=b;}

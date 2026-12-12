@@ -10,13 +10,13 @@ namespace GroundworkLauncher {
         async Task OpenOnlineGuide() {
             if (busy || worksites == null) return;
             if (worksites[selectedWorksiteIndex].Kind == WorksiteKind.Legacy) {
-                footer.Text = "Online co-op is unavailable for legacy maps.";
+                footer.Text = L.T("Online co-op is unavailable for legacy maps.");
                 return;
             }
             bool joining = false;
             string enteredCode = "";
             using (var dialog = new Form {
-                Text = "Online co-op",
+                Text = L.T("Online co-op"),
                 StartPosition = FormStartPosition.CenterParent,
                 BackColor = BaseColor, ForeColor = Ink,
                 Font = new Font("Segoe UI", 10.5f),
@@ -35,10 +35,10 @@ namespace GroundworkLauncher {
                 body.RowStyles[5].Height = 54;
                 dialog.Controls.Add(body);
 
-                body.Controls.Add(TextLabel("Play together", 21, Ink, FontStyle.Bold), 0, 0);
+                body.Controls.Add(TextLabel(L.T("Play together"), 21, Ink, FontStyle.Bold), 0, 0);
                 var introduction = TextLabel(
-                    "Co-op has not been verified with two players. Choose Host or Join, then compare setup codes. " +
-                    "Groundwork gives the host a separate lobby code for connecting.", 10.5f, Fade);
+                    L.T("Co-op has not been verified with two players. Choose Host or Join, then compare setup codes. ") +
+                    L.T("Groundwork gives the host a separate lobby code for connecting."), 10.5f, Fade);
                 introduction.Dock = DockStyle.Fill;
                 introduction.AutoSize = false;
                 body.Controls.Add(introduction, 0, 1);
@@ -53,8 +53,8 @@ namespace GroundworkLauncher {
                 hostCard.RowStyles[0].Height = joinCard.RowStyles[0].Height = 48;
                 choices.Controls.Add(hostCard, 0, 0);
                 choices.Controls.Add(joinCard, 1, 0);
-                var hostChoice = Action("Host a game", true);
-                var joinChoice = Action("Join a game");
+                var hostChoice = Action(L.T("Host a game"), true);
+                var joinChoice = Action(L.T("Join a game"));
                 foreach (var choice in new[] {hostChoice, joinChoice}) {
                     choice.Dock = DockStyle.Fill;
                     choice.AutoSize = false;
@@ -63,13 +63,13 @@ namespace GroundworkLauncher {
                 hostCard.Controls.Add(hostChoice, 0, 0);
                 joinCard.Controls.Add(joinChoice, 0, 0);
                 var hostSteps = TextLabel(
-                    "1  Prepare and copy your setup code.\r\n" +
-                    "2  In Groundwork, open Multiplayer (Beta) and choose Host Game.\r\n" +
-                    "3  Send your friend the lobby code shown there.", 10, Ink);
+                    L.T("1  Prepare and copy your setup code.\r\n") +
+                    L.T("2  In Groundwork, open Multiplayer (Beta) and choose Host Game.\r\n") +
+                    L.T("3  Send your friend the lobby code shown there."), 10, Ink);
                 var joinSteps = TextLabel(
-                    "1  Ask your host for their setup code.\r\n" +
-                    "2  Compare setups in the launcher.\r\n" +
-                    "3  In Groundwork, choose Join by Code and enter their lobby code.", 10, Ink);
+                    L.T("1  Ask your host for their setup code.\r\n") +
+                    L.T("2  Compare setups in the launcher.\r\n") +
+                    L.T("3  In Groundwork, choose Join by Code and enter their lobby code."), 10, Ink);
                 foreach (var label in new[] {hostSteps, joinSteps}) {
                     label.Dock = DockStyle.Fill;
                     label.AutoSize = false;
@@ -84,16 +84,16 @@ namespace GroundworkLauncher {
                 details.RowStyles[1].Height = 42;
                 details.Margin = new Padding(0);
                 body.Controls.Add(details, 0, 4);
-                var detailTitle = TextLabel("Before you host", 11, Ink, FontStyle.Bold);
+                var detailTitle = TextLabel(L.T("Before you host"), 11, Ink, FontStyle.Bold);
                 details.Controls.Add(detailTitle, 0, 0);
                 var explanation = TextLabel(
-                    "Keep the selected map and mods as shown on Play. Your friend needs the same setup. " +
-                    "The setup code checks files. The lobby code connects players in the game.", 10, Fade);
+                    L.T("Keep the selected map and mods as shown on Play. Your friend needs the same setup. ") +
+                    L.T("The setup code checks files. The lobby code connects players in the game."), 10, Fade);
                 explanation.Dock = DockStyle.Fill;
                 explanation.AutoSize = false;
                 details.Controls.Add(explanation, 0, 1);
                 var code = new TextBox {
-                    AccessibleName = "Host setup code",
+                    AccessibleName = L.T("Host setup code"),
                     BorderStyle = BorderStyle.None,
                     BackColor = InputColor, ForeColor = Ink,
                     Dock = DockStyle.Fill, MaxLength = 40
@@ -104,10 +104,10 @@ namespace GroundworkLauncher {
                 details.Controls.Add(codeFrame, 0, 2);
 
                 var actions = Across(-100, 0, 0);
-                actions.Controls.Add(OneLine("Both players need their own Steam account.", Fade, 9), 0, 0);
-                var cancel = Action("Cancel");
+                actions.Controls.Add(OneLine(L.T("Both players need their own Steam account."), Fade, 9), 0, 0);
+                var cancel = Action(L.T("Cancel"));
                 cancel.DialogResult = DialogResult.Cancel;
-                var continueButton = Action("Continue to host", true);
+                var continueButton = Action(L.T("Continue to host"), true);
                 continueButton.DialogResult = DialogResult.OK;
                 actions.Controls.Add(cancel, 1, 0);
                 actions.Controls.Add(continueButton, 2, 0);
@@ -122,13 +122,13 @@ namespace GroundworkLauncher {
                     hostChoice.ForeColor = joining ? Ink : BaseColor;
                     joinChoice.BackColor = joining ? Gold : Line;
                     joinChoice.ForeColor = joining ? BaseColor : Ink;
-                    detailTitle.Text = joining ? "Host setup code" : "Before you host";
+                    detailTitle.Text = joining ? L.T("Host setup code") : L.T("Before you host");
                     explanation.Text = joining
-                        ? "Paste the code from the host's launcher. The next screen compares it with your prepared files."
-                        : "Keep the selected map and mods as shown on Play. Your friend needs the same setup. " +
-                          "The setup code checks files. The lobby code connects players in the game.";
+                        ? L.T("Paste the code from the host's launcher. The next screen compares it with your prepared files.")
+                        : L.T("Keep the selected map and mods as shown on Play. Your friend needs the same setup. ") +
+                          L.T("The setup code checks files. The lobby code connects players in the game.");
                     codeFrame.Visible = joining;
-                    continueButton.Text = joining ? "Continue to join" : "Continue to host";
+                    continueButton.Text = joining ? L.T("Continue to join") : L.T("Continue to host");
                     dialog.ActiveControl = joining ? (Control)code : continueButton;
                 };
                 hostChoice.Click += delegate { joining = false; update(); };

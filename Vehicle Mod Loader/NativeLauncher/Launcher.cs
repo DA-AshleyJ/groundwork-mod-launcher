@@ -84,7 +84,8 @@ namespace GroundworkLauncher {
         };
         public static string ParseWindowSize(string value) {
             string text = (value ?? "").Trim();
-            if (String.Equals(text, UseGameDisplaySetting, StringComparison.OrdinalIgnoreCase))
+            if (String.Equals(text, UseGameDisplaySetting, StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(text, L.T(UseGameDisplaySetting), StringComparison.OrdinalIgnoreCase))
                 return UseGameDisplaySetting;
             var match = Regex.Match(text, @"\A([0-9]{1,5})\s*[xX×]\s*([0-9]{1,5})\z");
             if (!match.Success) return null;
@@ -162,7 +163,7 @@ namespace GroundworkLauncher {
             var runtime = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(receipt));
             string profile = Field(runtime, "save_profile", "");
             if (!Regex.IsMatch(profile, @"\A(?:groundwork-(?:mix-test0|tipper-v1|mods-test)|gws-map-[0-9a-f]{12})\z"))
-                throw new InvalidDataException("The vehicle runtime has an invalid save profile.");
+                throw new InvalidDataException(L.T("The vehicle runtime has an invalid save profile."));
             return profile;
         }
         string VehicleSavePath(int slot, string executable) {
@@ -214,7 +215,7 @@ namespace GroundworkLauncher {
             else {
                 var directory = Path.GetFileName(Path.GetDirectoryName(executable));
                 var match = Regex.Match(directory, @"\A(gws-map-[0-9a-f]{12})(?:-main-map)?\z");
-                if (!match.Success) throw new InvalidDataException("The map runtime has an invalid settings profile.");
+                if (!match.Success) throw new InvalidDataException(L.T("The map runtime has an invalid settings profile."));
                 profile = match.Groups[1].Value;
             }
             string source = Path.Combine(saves, steam, steam, "config", "settings.ron");
@@ -252,16 +253,16 @@ namespace GroundworkLauncher {
             if (!File.Exists(receipt)) return false;
             var previous = Json.Deserialize<Dictionary<string, string>>(File.ReadAllText(receipt));
             if (previous == null || previous.Count == 0)
-                throw new InvalidDataException("The slot's mod list could not be read.");
+                throw new InvalidDataException(L.T("The slot's mod list could not be read."));
             var current = VehicleSelection(packages);
             var missing = previous.Where(entry => !current.ContainsKey(entry.Key)).Select(entry => entry.Value).ToArray();
             if (missing.Length > 0)
-                throw new InvalidOperationException("Slot " + slot + " requires " + String.Join(", ", missing) +
-                    ". Re-enable these mods or choose a different slot.");
+                throw new InvalidOperationException(L.T("Slot ") + slot + L.T(" requires ") + String.Join(", ", missing) +
+                    L.T(". Re-enable these mods or choose a different slot."));
             var added = current.Where(entry => !previous.ContainsKey(entry.Key)).Select(entry => entry.Value).ToArray();
             if (added.Length > 0)
-                throw new InvalidOperationException("Slot " + slot + " was saved without " + String.Join(", ", added) +
-                    ". Restore its mod selection or choose a different slot.");
+                throw new InvalidOperationException(L.T("Slot ") + slot + L.T(" was saved without ") + String.Join(", ", added) +
+                    L.T(". Restore its mod selection or choose a different slot."));
             return true;
         }
         public void RecordVehicleSave(int slot, List<Mod> packages, string executable) {
@@ -281,11 +282,11 @@ namespace GroundworkLauncher {
         }
         public string EnsureModsFolder(Settings settings) {
             if (!File.Exists(Path.Combine(settings.Game, "game.exe")))
-                throw new IOException("Choose the Groundwork game folder in Settings.");
+                throw new IOException(L.T("Choose the Groundwork game folder in Settings."));
             string folder = ModsFolder(settings);
             Directory.CreateDirectory(folder);
             if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("The Mods folder cannot be a link.");
+                throw new IOException(L.T("The Mods folder cannot be a link."));
             return folder;
         }
         static bool GameMod(Mod mod) {
@@ -368,7 +369,7 @@ namespace GroundworkLauncher {
                     known[installed.File] = installed;
                 } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
                     pending.Add(old);
-                    issues.Add("Could not copy " + old.Name + ": " + error.Message);
+                    issues.Add(L.T("Could not copy ") + old.Name + ": " + error.Message);
                 }
             }
             string cachePath = Path.Combine(Home, "package-scan.json");
@@ -386,7 +387,7 @@ namespace GroundworkLauncher {
                 try {
                     var info = new FileInfo(path);
                     if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-                        throw new IOException("A link cannot be loaded as a mod.");
+                        throw new IOException(L.T("A link cannot be loaded as a mod."));
                     Mod mod;
                     if (StillCurrent(old, info)) {
                         mod = old;
@@ -406,7 +407,7 @@ namespace GroundworkLauncher {
                     if (selected.TryGetValue(Key(mod), out active)) {
                         // Import keeps superseded packages available for older saves.
                         if (!known.ContainsKey(active.File) || !IsLibraryRevision(active, mod))
-                            issues.Add(Path.GetFileName(path) + ": duplicate ID " + mod.Id + ".");
+                            issues.Add(Path.GetFileName(path) + L.T(": duplicate ID ") + mod.Id + ".");
                         continue;
                     }
                     selected.Add(Key(mod), mod);
@@ -458,13 +459,13 @@ namespace GroundworkLauncher {
                     : Manifest(source);
                 if (extension == ".groundwork-simulator-map") {
                     if (Field(manifest, "format", "") != "groundwork-simulator-map" || !VersionOne(manifest, "formatVersion"))
-                        throw new InvalidDataException("This map needs the version 1 Groundwork map format.");
+                        throw new InvalidDataException(L.T("This map needs the version 1 Groundwork map format."));
                     category = "Maps"; id = Field(manifest, "slug", "");
                     if (id == "main-map" || id == "main-map-v2")
-                        throw new InvalidDataException("This map uses a stock campaign ID. Export it with a unique map slug.");
+                        throw new InvalidDataException(L.T("This map uses a stock campaign ID. Export it with a unique map slug."));
                 } else {
                     if (Field(manifest, "format", "") != "groundwork-mod" || !VersionOne(manifest, "version"))
-                        throw new InvalidDataException("This archive needs a version 1 Groundwork mod manifest.");
+                        throw new InvalidDataException(L.T("This archive needs a version 1 Groundwork mod manifest."));
                     category = Field(manifest, "category", "");
                     id = Field(manifest, "mod_id", "");
                     role = Field(manifest, "runtime_role", "");
@@ -478,18 +479,18 @@ namespace GroundworkLauncher {
                         required = ((System.Collections.IList)checkedAddon["requires"]).Cast<string>().ToArray();
                     } else {
                         if (!Categories.Contains(category) || category == "Maps" || category == "Vehicles")
-                            throw new InvalidDataException("Choose a valid mod category and package format.");
+                            throw new InvalidDataException(L.T("Choose a valid mod category and package format."));
                         target = MapPlacements.Target(manifest, category);
                     }
                 }
                 name = Field(manifest, "name", "");
             } else {
-                if (category == "All mods") throw new InvalidDataException("Choose a category for this file first.");
+                if (category == "All mods") throw new InvalidDataException(L.T("Choose a category for this file first."));
                 if (category == "Maps" || category == "Vehicles")
-                    throw new InvalidDataException("Choose a Groundwork map or vehicle package.");
+                    throw new InvalidDataException(L.T("Choose a Groundwork map or vehicle package."));
                 if ((extension == ".exe" || extension == ".cmd" || extension == ".bat" ||
                      extension == ".ps1" || extension == ".dll") && category != "Scripts / Tools")
-                    throw new InvalidDataException("Add programs and scripts under Scripts / Tools.");
+                    throw new InvalidDataException(L.T("Add programs and scripts under Scripts / Tools."));
                 if (previous == null) {
                     id = Regex.Replace(name.ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
                     if (id.Length > 48) id = id.Substring(0, 48).TrimEnd('-');
@@ -500,7 +501,7 @@ namespace GroundworkLauncher {
             }
             if (!Regex.IsMatch(id, @"^[a-z0-9][a-z0-9_-]{0,63}$") ||
                 name.Length < 1 || name.Length > 120 || name.Any(Char.IsControl))
-                throw new InvalidDataException("The mod needs a valid ID and display name.");
+                throw new InvalidDataException(L.T("The mod needs a valid ID and display name."));
             return new Mod { Id = id, Name = name, File = source, Category = category, MapTarget = target,
                 RuntimeRole = role, StockTarget = stockTarget, Requires = required, ContentSha256 = contentSha256 };
         }
@@ -534,7 +535,7 @@ namespace GroundworkLauncher {
             source = Path.GetFullPath(source);
             var info = new FileInfo(source);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("A link cannot be imported as a mod.");
+                throw new IOException(L.T("A link cannot be imported as a mod."));
             string hash = Hash(source);
             var mod = Inspect(source, selectedCategory, previous);
             string extension = Path.GetExtension(source).ToLowerInvariant();
@@ -550,11 +551,11 @@ namespace GroundworkLauncher {
                 string temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try {
                     File.Copy(source, temp);
-                    if (Hash(temp) != hash) throw new IOException("The original file changed during import.");
+                    if (Hash(temp) != hash) throw new IOException(L.T("The original file changed during import."));
                     File.Move(temp, destination);
                 } finally { if (File.Exists(temp)) File.Delete(temp); }
             } else if (Hash(destination) != hash) {
-                throw new IOException("The library copy has changed.");
+                throw new IOException(L.T("The library copy has changed."));
             }
             mod.File = destination;
             mod.Enabled = GameMod(mod);
@@ -577,11 +578,11 @@ namespace GroundworkLauncher {
             const long entryLimit = 256L * 1024 * 1024;
             var sourceFile = new FileInfo(source);
             if (!sourceFile.Exists || (sourceFile.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Choose a regular ZIP file, not a link.");
-            if (sourceFile.Length > limit) throw new InvalidDataException("ZIP exceeds the 512 MiB limit.");
+                throw new IOException(L.T("Choose a regular ZIP file, not a link."));
+            if (sourceFile.Length > limit) throw new InvalidDataException(L.T("ZIP exceeds the 512 MiB limit."));
             using (var archive = ZipFile.OpenRead(source)) {
                 if (archive.Entries.Count > 64)
-                    throw new InvalidDataException("ZIP contains too many entries.");
+                    throw new InvalidDataException(L.T("ZIP contains too many entries."));
                 var entries = new List<ZipArchiveEntry>();
                 var filenames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 long total = 0;
@@ -592,21 +593,21 @@ namespace GroundworkLauncher {
                     if (relative.Length == 0 || relative.IndexOf('\\') >= 0 ||
                         relative.IndexOf(':') >= 0 || relative.Any(Char.IsControl) ||
                         relative.Split('/').Any(part => part.Length == 0 || part == "." || part == ".."))
-                        throw new InvalidDataException("ZIP contains an unsafe path: " + name);
+                        throw new InvalidDataException(L.T("ZIP contains an unsafe path: ") + name);
                     if (directory) continue;
                     string filename = relative.Split('/').Last();
                     if (!GroundworkPackage(filename) || filename.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                         filename.EndsWith(" ", StringComparison.Ordinal) || filename.EndsWith(".", StringComparison.Ordinal))
-                        throw new InvalidDataException("ZIP may contain Groundwork package files only: " + name);
+                        throw new InvalidDataException(L.T("ZIP may contain Groundwork package files only: ") + name);
                     if (!filenames.Add(filename))
-                        throw new InvalidDataException("ZIP contains duplicate package filenames: " + filename);
+                        throw new InvalidDataException(L.T("ZIP contains duplicate package filenames: ") + filename);
                     if (entry.Length > entryLimit || total > limit - entry.Length)
-                        throw new InvalidDataException("ZIP package contents exceed the size limit.");
+                        throw new InvalidDataException(L.T("ZIP package contents exceed the size limit."));
                     total += entry.Length;
                     entries.Add(entry);
-                    if (entries.Count > 32) throw new InvalidDataException("ZIP may contain at most 32 packages.");
+                    if (entries.Count > 32) throw new InvalidDataException(L.T("ZIP may contain at most 32 packages."));
                 }
-                if (entries.Count == 0) throw new InvalidDataException("ZIP contains no Groundwork packages.");
+                if (entries.Count == 0) throw new InvalidDataException(L.T("ZIP contains no Groundwork packages."));
                 var files = new List<string>();
                 foreach (var entry in entries) {
                     string destination = Path.Combine(folder, entry.FullName.Split('/').Last());
@@ -618,11 +619,11 @@ namespace GroundworkLauncher {
                         while ((length = input.Read(buffer, 0, buffer.Length)) != 0) {
                             count += length;
                             if (count > entryLimit || count > entry.Length)
-                                throw new InvalidDataException("ZIP entry exceeds its declared size.");
+                                throw new InvalidDataException(L.T("ZIP entry exceeds its declared size."));
                             output.Write(buffer, 0, length);
                         }
                         if (count != entry.Length)
-                            throw new InvalidDataException("ZIP entry length does not match its data.");
+                            throw new InvalidDataException(L.T("ZIP entry length does not match its data."));
                     }
                     files.Add(destination);
                 }
@@ -639,13 +640,13 @@ namespace GroundworkLauncher {
             foreach (string package in packages) {
                 var mod = ValidatePackage(package);
                 if (!identities.Add(Key(mod)))
-                    throw new InvalidDataException("ZIP contains duplicate mod ID: " + mod.Id);
+                    throw new InvalidDataException(L.T("ZIP contains duplicate mod ID: ") + mod.Id);
             }
             return packages;
         }
         static void CheckPackageFile(string path) {
             if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("A link cannot be used as an installed mod.");
+                throw new IOException(L.T("A link cannot be used as an installed mod."));
         }
         static bool VersionOne(Dictionary<string, object> manifest, string key) {
             object v;
@@ -654,11 +655,11 @@ namespace GroundworkLauncher {
         Dictionary<string, object> Manifest(string path) {
             using (var zip = ZipFile.OpenRead(path)) {
                 var entry = zip.GetEntry("manifest.json");
-                if (entry == null || entry.Length > 65536) throw new InvalidDataException("Missing or oversized package manifest.");
+                if (entry == null || entry.Length > 65536) throw new InvalidDataException(L.T("Missing or oversized package manifest."));
                 using (var reader = new StreamReader(entry.Open())) {
                     char[] text = new char[65537];
                     int length = reader.ReadBlock(text, 0, text.Length);
-                    if (length == text.Length) throw new InvalidDataException("Package manifest exceeds the size limit.");
+                    if (length == text.Length) throw new InvalidDataException(L.T("Package manifest exceeds the size limit."));
                     return Json.Deserialize<Dictionary<string, object>>(new string(text, 0, length));
                 }
             }
@@ -688,7 +689,7 @@ namespace GroundworkLauncher {
         }
         string ExtractBuilder() {
             using (var resource = typeof(Store).Assembly.GetManifestResourceStream("VehicleRuntimeBuilder")) {
-                if (resource == null) throw new InvalidDataException("The launcher is missing its embedded vehicle runtime builder.");
+                if (resource == null) throw new InvalidDataException(L.T("The launcher is missing its embedded vehicle runtime builder."));
                 string digest = Hash(resource);
                 string folder = Path.Combine(Home, "Runtime Builder", digest);
                 string path = Path.Combine(folder, "Vehicle Runtime Builder.exe");
@@ -752,7 +753,7 @@ namespace GroundworkLauncher {
                 Task.WaitAll(error, output);
                 if (process.ExitCode != 0) {
                     var failure = new InvalidOperationException(error.Result.Trim().Length > 0
-                        ? error.Result.Trim() : "Vehicle builder exited with an error.");
+                        ? error.Result.Trim() : L.T("Vehicle builder exited with an error."));
                     FaultLog.Record("Runtime builder " + info.FileName + " exit " + process.ExitCode, failure);
                     throw failure;
                 }
@@ -763,7 +764,7 @@ namespace GroundworkLauncher {
             string game = CompatibleGame(settings, allowSteam01410: true);
             if (Installation.CranePreview) {
                 if (Hash(Path.Combine(game, "game.exe")) != Steam01410)
-                    throw new InvalidOperationException("The crane preview requires Steam Groundwork 0.1.4.10.");
+                    throw new InvalidOperationException(L.T("The crane preview requires Steam Groundwork 0.1.4.10."));
                 if (profile == null) profile = SteamFleetProfile(vehicles);
             }
             var args = new List<string> {"--project", Project, "--game", game,
@@ -775,7 +776,7 @@ namespace GroundworkLauncher {
             args.AddRange(vehicles.Select(mod => mod.File));
             string directory = CallBuilder(args.ToArray());
             string executable = Path.Combine(directory, "Groundwork Shared Vehicle Mods.exe");
-            if (!File.Exists(executable)) throw new IOException("The prepared vehicle executable was not produced.");
+            if (!File.Exists(executable)) throw new IOException(L.T("The prepared vehicle executable was not produced."));
             PruneVehicleRuntimes(directory);
             return executable;
         }
@@ -836,20 +837,20 @@ namespace GroundworkLauncher {
         public string PrepareMaps(Settings settings, List<Mod> maps, List<Mod> placements = null) {
             placements = placements ?? new List<Mod>();
             if (String.IsNullOrWhiteSpace(settings.MapRuntime))
-                throw new InvalidOperationException("Select a separate Groundwork 0.1.4.7 folder in Settings to use the legacy map menu.");
+                throw new InvalidOperationException(L.T("Select a separate Groundwork 0.1.4.7 folder in Settings to use the legacy map menu."));
             string source = Path.GetFullPath(settings.MapRuntime);
             if (String.Equals(source.TrimEnd('\\'), Path.GetFullPath(settings.Game).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Choose your separate map-enabled game copy.");
+                throw new InvalidOperationException(L.T("Choose your separate map-enabled game copy."));
             string exe = Path.Combine(source, "game.exe");
             if (!File.Exists(exe) || !File.Exists(Path.Combine(source, "assets", "assets.pak")))
-                throw new IOException("The map game folder needs game.exe and assets\\assets.pak.");
+                throw new IOException(L.T("The map game folder needs game.exe and assets\\assets.pak."));
             var spec = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(
                 Path.Combine(Base, "NativeLauncher", "MapPatch", "menu-patch-data.json")));
             string originalHash = Field(spec, "original_sha256", "");
             string patchedHash = Field(spec, "patched_sha256", "");
             string executableHash = Hash(exe);
             if (executableHash != originalHash && executableHash != patchedHash)
-                throw new InvalidOperationException("Maps require the supported Groundwork 0.1.4.7 copy or its Menu Map Selector build.");
+                throw new InvalidOperationException(L.T("Maps require the supported Groundwork 0.1.4.7 copy or its Menu Map Selector build."));
             string workspace = Path.Combine(Home, "Map Sessions");
             Directory.CreateDirectory(workspace);
             string stage = Path.Combine(workspace, Guid.NewGuid().ToString("N"));
@@ -870,7 +871,7 @@ namespace GroundworkLauncher {
                 foreach (var group in placements.GroupBy(x => x.MapTarget)) {
                     string path;
                     if (!targets.TryGetValue(group.Key, out path))
-                        throw new InvalidDataException("Enable the target map " + group.Key + " for " + group.First().Name + ".");
+                        throw new InvalidDataException(L.T("Enable the target map ") + group.Key + L.T(" for ") + group.First().Name + ".");
                     MapPlacements.Build(stockMap, path, group.ToList(), mapFolder);
                 }
             }
@@ -892,8 +893,8 @@ namespace GroundworkLauncher {
                 if (File.Exists(candidate) && Hash(candidate) == Steam0148) return checkedCopy;
             }
             throw new InvalidOperationException(allowSteam01410
-                ? "This mod session requires the verified Groundwork 0.1.4.8 or 0.1.4.10 build."
-                : "This mod session requires the verified Groundwork 0.1.4.8 build.");
+                ? L.T("This mod session requires the verified Groundwork 0.1.4.8 or 0.1.4.10 build.")
+                : L.T("This mod session requires the verified Groundwork 0.1.4.8 build."));
         }
         public string PrepareCurrentMap(Settings settings, Mod map, List<Mod> placements, List<Mod> vehicles = null,
                 Mod dial = null, bool preserveStockIdentity = false) {
@@ -902,18 +903,18 @@ namespace GroundworkLauncher {
             string exe = Path.Combine(source, "game.exe");
             string stock = Path.Combine(source, "assets", "maps", "main-map.groundwork-simulator-map");
             if (!File.Exists(exe) || !File.Exists(stock))
-                throw new IOException("The Steam game folder needs game.exe and its stock map.");
+                throw new IOException(L.T("The Steam game folder needs game.exe and its stock map."));
             string fingerprint = Hash(exe);
             bool steam01410 = fingerprint == Steam01410;
             if (fingerprint != Steam0148 && !steam01410)
-                throw new InvalidOperationException("The selected map session needs a supported Steam executable.");
+                throw new InvalidOperationException(L.T("The selected map session needs a supported Steam executable."));
             string gameVersion = steam01410 ? "0.1.4.10" : "0.1.4.8";
             string selected = map == null ? stock : map.File;
             string slug = MapPlacements.Slug(selected);
             var overlays = placements.Where(item => item.MapTarget == slug)
                 .OrderBy(item => item.Category, StringComparer.Ordinal).ThenBy(item => item.Id, StringComparer.Ordinal).ToList();
             if (map == null && overlays.Count == 0)
-                throw new InvalidOperationException("Enable a placement package for the stock map.");
+                throw new InvalidOperationException(L.T("Enable a placement package for the stock map."));
             string profile = MapSaveProfile(stock, selected, overlays, vehicles, steam01410);
             string vehicleRuntime = vehicles.Count == 0 ? null : PrepareVehicles(settings, vehicles, profile, dial);
             string workspace = Path.Combine(Home, "Map Sessions", gameVersion);
@@ -939,7 +940,7 @@ namespace GroundworkLauncher {
                     } else {
                         File.Copy(exe, stagedExe);
                         if (Hash(stagedExe) != Steam0148)
-                            throw new InvalidDataException("Steam updated game.exe during staging. Try again when the update finishes.");
+                            throw new InvalidDataException(L.T("Steam updated game.exe during staging. Try again when the update finishes."));
                         IsolateCurrentMapProfile(stagedExe, profile);
                     }
                 }
@@ -1035,7 +1036,7 @@ namespace GroundworkLauncher {
             checkpoint = Path.GetFullPath(checkpoint);
             var name = Regex.Match(Path.GetFileName(checkpoint), @"\Aslot-(0[1-9]|10)\.groundwork-simulator\z");
             if (!name.Success || !File.Exists(checkpoint))
-                throw new InvalidDataException("Choose an existing numbered Groundwork save.");
+                throw new InvalidDataException(L.T("Choose an existing numbered Groundwork save."));
             slot = Int32.Parse(name.Groups[1].Value);
             string source = Path.GetDirectoryName(runtime);
             string map = Path.Combine(source, "assets", "maps", "main-map.groundwork-simulator-map");
@@ -1049,7 +1050,7 @@ namespace GroundworkLauncher {
             string placements = Path.ChangeExtension(targetSave, ".quick-placements.json");
             if (!File.Exists(placements)) placements = Path.ChangeExtension(checkpoint, ".placements.json");
             if (!File.Exists(placements))
-                throw new FileNotFoundException("Add the quarry office JSON beside this save.", placements);
+                throw new FileNotFoundException(L.T("Add the quarry office JSON beside this save."), placements);
             string placementChecksum = Hash(placements);
             string identity = Hash(runtime).Substring(0, 16) + "-" + placementChecksum.Substring(0, 16);
             string library = Path.Combine(Home, "Placement Sessions", profile);
@@ -1064,11 +1065,11 @@ namespace GroundworkLauncher {
                     StageMapFiles(source, stage);
                     string stagedMap = Path.Combine(stage, "assets", "maps", Path.GetFileName(map));
                     if (Hash(stagedMap) != mapChecksum)
-                        throw new InvalidDataException("The original worksite changed during staging.");
+                        throw new InvalidDataException(L.T("The original worksite changed during staging."));
                     CallBuilder("--project", Project, "--quarry-placement-runtime", runtime,
                         Path.Combine(stage, "game.exe"), stagedMap, placements, "--profile", profile);
                     if (Hash(placements) != placementChecksum)
-                        throw new InvalidDataException("Placements changed during staging. Launch the copy again.");
+                        throw new InvalidDataException(L.T("Placements changed during staging. Launch the copy again."));
                     File.WriteAllText(Path.Combine(stage, "save-profile.txt"), profile, new UTF8Encoding(false));
                     Directory.Move(stage, output);
                 } finally {
@@ -1076,7 +1077,7 @@ namespace GroundworkLauncher {
                 }
             }
             if (Hash(Path.Combine(output, "assets", "maps", Path.GetFileName(map))) != mapChecksum)
-                throw new InvalidDataException("The quarry placement session has a different map on disk.");
+                throw new InvalidDataException(L.T("The quarry placement session has a different map on disk."));
             if (!File.Exists(targetSave)) {
                 Directory.CreateDirectory(profileRoot);
                 string payloadPattern = Path.GetFileName(checkpoint) + ".tipper-cargo-*.dat";
@@ -1119,14 +1120,14 @@ namespace GroundworkLauncher {
         static void CheckBytes(Stream stream, long offset, byte[] expected) {
             stream.Position = offset;
             foreach (byte value in expected)
-                if (stream.ReadByte() != value) throw new InvalidDataException("Unexpected bytes in the map save-profile adapter.");
+                if (stream.ReadByte() != value) throw new InvalidDataException(L.T("Unexpected bytes in the map save-profile adapter."));
         }
         static void WriteBytes(Stream stream, long offset, byte[] value) {
             stream.Position = offset;
             stream.Write(value, 0, value.Length);
         }
         static byte[] Hex(string value) {
-            if (value.Length % 2 != 0) throw new InvalidDataException("Invalid map patch data.");
+            if (value.Length % 2 != 0) throw new InvalidDataException(L.T("Invalid map patch data."));
             var bytes = new byte[value.Length / 2];
             for (int i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(value.Substring(i * 2, 2), 16);
             return bytes;
@@ -1135,12 +1136,12 @@ namespace GroundworkLauncher {
             string dataFolder = Path.Combine(Base, "NativeLauncher", "MapPatch");
             string payloadPath = Path.Combine(dataFolder, "menu-payload.bin");
             if (Hash(payloadPath) != Field(spec, "payload_sha256", ""))
-                throw new InvalidDataException("The bundled map selector payload failed verification.");
+                throw new InvalidDataException(L.T("The bundled map selector payload failed verification."));
             byte[] original = File.ReadAllBytes(source), payload = File.ReadAllBytes(payloadPath);
             int split = (int)spec["payload_offset"], finalSize = (int)spec["patched_file_size"];
             if (original.Length != (int)spec["file_size"] || finalSize != original.Length + payload.Length ||
                 split <= 0 || split > original.Length)
-                throw new InvalidDataException("The map selector build does not match the game copy.");
+                throw new InvalidDataException(L.T("The map selector build does not match the game copy."));
             byte[] output = new byte[finalSize];
             Buffer.BlockCopy(original, 0, output, 0, split);
             foreach (var item in (System.Collections.IEnumerable)spec["patches"]) {
@@ -1149,7 +1150,7 @@ namespace GroundworkLauncher {
                 byte[] before = Hex(Field(row, "original", "")), after = Hex(Field(row, "patched", ""));
                 if (before.Length != after.Length || offset < 0 || offset > split - before.Length ||
                     !before.SequenceEqual(output.Skip(offset).Take(before.Length)))
-                    throw new InvalidDataException("The map selector patch did not match the expected game bytes.");
+                    throw new InvalidDataException(L.T("The map selector patch did not match the expected game bytes."));
                 Buffer.BlockCopy(after, 0, output, offset, after.Length);
             }
             Buffer.BlockCopy(payload, 0, output, split, payload.Length);
@@ -1157,7 +1158,7 @@ namespace GroundworkLauncher {
             using (var sha = SHA256.Create()) {
                 string result = BitConverter.ToString(sha.ComputeHash(output)).Replace("-", "").ToLowerInvariant();
                 if (result != Field(spec, "patched_sha256", ""))
-                    throw new InvalidDataException("The staged map selector failed verification.");
+                    throw new InvalidDataException(L.T("The staged map selector failed verification."));
             }
             File.WriteAllBytes(target, output);
         }
@@ -1205,9 +1206,10 @@ namespace GroundworkLauncher {
         }
         public Launcher(Store source = null, string message = null) {
             store = source ?? new Store();
+            if (source != null) L.Load(store.Home);
             string startupMessage = message ?? "";
             try { settings = store.Load(); } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
-                settings = new Settings(); startupMessage = "Could not read saved settings. " + error.Message;
+                settings = new Settings(); startupMessage = L.T("Could not read saved settings. ") + error.Message;
             }
             SuspendLayout();
             Text = Installation.AppName;
@@ -1223,7 +1225,7 @@ namespace GroundworkLauncher {
             EnablePackageDrop(this);
             gameDetected = File.Exists(Path.Combine(settings.Game ?? "", "game.exe"));
             ShowCategory("All mods");
-            footer.Text = startupMessage == "" ? "Mod library ready." : startupMessage;
+            footer.Text = startupMessage == "" ? L.T("Mod library ready.") : startupMessage;
             ResumeLayout(true);
             if (source == null) Shown += async delegate {
                 WindowState = FormWindowState.Maximized;
@@ -1255,7 +1257,7 @@ namespace GroundworkLauncher {
             var dial = DialFor(worksites[selectedWorksiteIndex]);
             if (dial != null) selected.Add(dial);
             bool stock = selected.Count == 0;
-            using (var dialog = new Form { Text = "Selected session", StartPosition = FormStartPosition.CenterParent,
+            using (var dialog = new Form { Text = L.T("Selected session"), StartPosition = FormStartPosition.CenterParent,
                 BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(535, 368), Padding = new Padding(18),
                 MinimumSize = new Size(430, 320), MinimizeBox = false, MaximizeBox = false }) {
                 var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
@@ -1263,32 +1265,32 @@ namespace GroundworkLauncher {
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                layout.Controls.Add(TextLabel(stock ? "Stock game" : "Session packages",
+                layout.Controls.Add(TextLabel(stock ? L.T("Stock game") : L.T("Session packages"),
                     17, Ink, FontStyle.Bold), 0, 0);
-                var status = TextLabel(stock ? "Stock vehicles and saves are available." :
-                    selected.Count + (selected.Count == 1 ? " selected package" : " selected packages"), 10, Fade);
+                var status = TextLabel(stock ? L.T("Stock vehicles and saves are available.") :
+                    selected.Count + (selected.Count == 1 ? L.T(" selected package") : L.T(" selected packages")), 10, Fade);
                 status.Margin = new Padding(0, 6, 0, 12);
                 layout.Controls.Add(status, 0, 1);
                 var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
                     HeaderStyle = ColumnHeaderStyle.Nonclickable, BackColor = PanelColor, ForeColor = Ink,
-                    BorderStyle = BorderStyle.None, AccessibleName = "Selected session packages" };
-                list.Columns.Add("Package", 290);
-                list.Columns.Add("Role", 145);
+                    BorderStyle = BorderStyle.None, AccessibleName = L.T("Selected session packages") };
+                list.Columns.Add(L.T("Package"), 290);
+                list.Columns.Add(L.T("Role"), 145);
                 foreach (var mod in selected.OrderBy(mod => mod.Category == "Vehicles" ? 0 : 1)
                         .ThenBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase))
                     list.Items.Add(new ListViewItem(new[] {mod.Name,
-                        mod.RuntimeRole == Store.ControlDialRole ? "Interface" :
-                        mod.RuntimeRole == "aggregate-tipper-pto" ? "Required tool" :
-                        !String.IsNullOrEmpty(mod.StockTarget) ? "Replaces " + mod.StockTarget : "Vehicle"}));
-                var warning = TextLabel("No mods selected for this launch.", 10, Fade);
+                        mod.RuntimeRole == Store.ControlDialRole ? L.T("Interface") :
+                        mod.RuntimeRole == "aggregate-tipper-pto" ? L.T("Required tool") :
+                        !String.IsNullOrEmpty(mod.StockTarget) ? L.T("Replaces ") + mod.StockTarget : L.T("Vehicle")}));
+                var warning = TextLabel(L.T("No mods selected for this launch."), 10, Fade);
                 warning.Anchor = AnchorStyles.None;
                 if (stock) layout.Controls.Add(warning, 0, 2);
                 else layout.Controls.Add(FramedList(list), 0, 2);
                 if (selected.Any(RequiresPto) && !selected.Contains(Pto())) {
-                    status.Text = "Groundwork PTO must be enabled.";
+                    status.Text = L.T("Groundwork PTO must be enabled.");
                     status.ForeColor = Gold;
                 }
-                var close = Action("Close");
+                var close = Action(L.T("Close"));
                 close.Anchor = AnchorStyles.Right;
                 close.Margin = new Padding(0, 12, 0, 0);
                 close.DialogResult = DialogResult.Cancel;
@@ -1342,7 +1344,7 @@ namespace GroundworkLauncher {
                 .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(map => new Worksite(WorksiteKind.Custom, map.Name, map.Id, map)));
             if (!Installation.CranePreview && store.CanOpenLegacyMapMenu(settings))
-                worksites.Add(new Worksite(WorksiteKind.Legacy, "Legacy map menu (0.1.4.7)"));
+                worksites.Add(new Worksite(WorksiteKind.Legacy, L.T("Legacy map menu (0.1.4.7)")));
             int index = Math.Max(0, worksites.FindIndex(site => site.SameAs(previous)));
             selectedWorksiteIndex = index;
             return worksites[index];
@@ -1352,7 +1354,7 @@ namespace GroundworkLauncher {
         Worksite defaultWorksite;
 
         Worksite DefaultWorksite() {
-            var fallback = new Worksite(WorksiteKind.Stock, "Default map");
+            var fallback = new Worksite(WorksiteKind.Stock, L.T("Default map"));
             try {
                 var file = new FileInfo(Path.Combine(settings.Game, "assets", "maps", "main-map.groundwork-simulator-map"));
                 if (!file.Exists) return fallback;
@@ -1407,20 +1409,20 @@ namespace GroundworkLauncher {
                 .ThenBy(mod => mod.Name)).Select(DescribeMod).ToList();
             var dial = DialFor(worksite);
             if (dial != null) names.Add(DescribeMod(dial));
-            if (names.Count == 0) names.Add("No mods selected");
-            if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto())) names.Add("Groundwork PTO required");
+            if (names.Count == 0) names.Add(L.T("No mods selected"));
+            if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto())) names.Add(L.T("Groundwork PTO required"));
             return names.ToArray();
         }
 
         static string Capability(string category) {
             switch (category) {
-                case "Maps": return "Launch an enabled map in Steam 0.1.4.8 or open the legacy 0.1.4.7 map menu.";
-                case "Vehicles": return "Enabled packages appear in the Machine Dealer on supported Steam builds.";
-                case "Scripts / Tools": return "Run standalone tools and scripts on demand. Keep supporting assets in your collection.";
-                case "Items": return "Enable packages that place stock items on a target map.";
-                case "Production Facilities": return "Enable packages that place native trommels and conveyors on a target map.";
-                case "Prefabs": return "Enable packages that place stock prefab assets on a target map.";
-                default: return "Manage the packages installed in your Mods folder.";
+                case "Maps": return L.T("Launch an enabled map in Steam 0.1.4.8 or open the legacy 0.1.4.7 map menu.");
+                case "Vehicles": return L.T("Enabled packages appear in the Machine Dealer on supported Steam builds.");
+                case "Scripts / Tools": return L.T("Run standalone tools and scripts on demand. Keep supporting assets in your collection.");
+                case "Items": return L.T("Enable packages that place stock items on a target map.");
+                case "Production Facilities": return L.T("Enable packages that place native trommels and conveyors on a target map.");
+                case "Prefabs": return L.T("Enable packages that place stock prefab assets on a target map.");
+                default: return L.T("Manage the packages installed in your Mods folder.");
             }
         }
         void ShowCategory(string value) {
@@ -1431,7 +1433,7 @@ namespace GroundworkLauncher {
                 item.Value.Invalidate();
                 item.Value.ForeColor = item.Key == category ? Ink : Fade;
             }
-            title.Text = "Mod library";
+            title.Text = L.T("Mod library");
             subtitle.Text = Capability(value);
             RefreshRows();
         }
@@ -1444,51 +1446,51 @@ namespace GroundworkLauncher {
             grid.Rows.Clear();
             foreach (var mod in settings.Mods.Where(m => category == "All mods" || m.Category == category)
                     .Where(m => query.Length == 0 || m.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0 ||
-                        m.Category.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                        L.T(m.Category).IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
                     .Where(m => filter == 0 || (filter == 1 && InGame(m) && m.Enabled) ||
                         (filter == 2 && InGame(m) && !m.Enabled) || (filter == 3 && !InGame(m)))
                     .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)) {
                 int index = grid.Rows.Add(InGame(mod) ? (mod.Enabled ? CheckState.Checked : CheckState.Unchecked) :
-                    CheckState.Indeterminate, mod.Name, mod.Category, InGame(mod) ? (mod.Enabled ? "Enabled" : "Disabled") :
-                    RunnableTool(mod) ? "On demand" : "Stored");
+                    CheckState.Indeterminate, mod.Name, L.T(mod.Category), InGame(mod) ? (mod.Enabled ? L.T("Enabled") : L.T("Disabled")) :
+                    RunnableTool(mod) ? L.T("On demand") : L.T("Stored"));
                 var row = grid.Rows[index];
                 row.Tag = mod;
                 row.Cells["name"].ToolTipText = mod.Name;
-                row.Cells["category"].ToolTipText = mod.Category;
+                row.Cells["category"].ToolTipText = L.T(mod.Category);
                 row.Cells["status"].Style.ForeColor = mod.Enabled ? Green : Fade;
                 if (last != null && last.Id == mod.Id && last.Category == mod.Category) grid.CurrentCell = row.Cells["name"];
             }
             if (grid.CurrentCell == null && grid.Rows.Count > 0) grid.CurrentCell = grid.Rows[0].Cells["name"];
             refreshing = false;
-            resultCount.Text = grid.Rows.Count + (grid.Rows.Count == 1 ? " package" : " packages");
-            emptyLibrary.Text = query.Length > 0 || filter != 0 ? "No packages match these filters." :
-                "No packages in this category. Use GitHub mods or install from a file.";
+            resultCount.Text = grid.Rows.Count + (grid.Rows.Count == 1 ? L.T(" package") : L.T(" packages"));
+            emptyLibrary.Text = query.Length > 0 || filter != 0 ? L.T("No packages match these filters.") :
+                L.T("No packages in this category. Use GitHub mods or install from a file.");
             grid.Visible = grid.Rows.Count > 0;
             emptyLibrary.Visible = grid.Rows.Count == 0;
             ShowDetail();
         }
         void ShowDetail() {
             var mod = Selected;
-            detailTitle.Text = mod == null ? "No package selected" : mod.Name;
-            detailKind.Text = mod == null ? "Package details" : mod.Category;
-            detailStatus.Text = mod == null ? "" : InGame(mod) ? (mod.Enabled ? "Enabled for launch" : "Disabled")
-                : mod.Category == "Scripts / Tools" ? "On-demand tools and files" : "Library only";
+            detailTitle.Text = mod == null ? L.T("No package selected") : mod.Name;
+            detailKind.Text = mod == null ? L.T("Package details") : L.T(mod.Category);
+            detailStatus.Text = mod == null ? "" : InGame(mod) ? (mod.Enabled ? L.T("Enabled for launch") : L.T("Disabled"))
+                : mod.Category == "Scripts / Tools" ? L.T("On-demand tools and files") : L.T("Library only");
             detailBody.Text = mod == null ? "" :
-                !String.IsNullOrEmpty(mod.StockTarget) ? "Replaces " + mod.StockTarget +
-                    " for this session. Uses the existing dealer entry and controls." :
-                mod.Id == "johndeere50g" ? "Separate Machine Dealer entry with EX-20C controls. The original EX-20C remains available." :
-                mod.Id == "volvo-l120h" ? "Articulated wheel loader with a 9 m³ bucket." :
-                mod.Id == "uk-aggregate-tipper" ? "15.5 m³ tipper trailer with staged PTO tipping." : Capability(mod.Category);
+                !String.IsNullOrEmpty(mod.StockTarget) ? L.T("Replaces ") + mod.StockTarget +
+                    L.T(" for this session. Uses the existing dealer entry and controls.") :
+                mod.Id == "johndeere50g" ? L.T("Separate Machine Dealer entry with EX-20C controls. The original EX-20C remains available.") :
+                mod.Id == "volvo-l120h" ? L.T("Articulated wheel loader with a 9 m³ bucket.") :
+                mod.Id == "uk-aggregate-tipper" ? L.T("15.5 m³ tipper trailer with staged PTO tipping.") : Capability(mod.Category);
             if (mod != null && !String.IsNullOrEmpty(mod.MapTarget))
-                detailBody.Text += "\r\n\r\nTarget map: " + mod.MapTarget;
+                detailBody.Text += L.T("\r\n\r\nTarget map: ") + mod.MapTarget;
             if (mod != null && mod.RuntimeRole == "aggregate-tipper-pto")
-                detailBody.Text = "PTO controls for the MAN Hooklift and UK Aggregate Tipper.";
+                detailBody.Text = L.T("PTO controls for the MAN Hooklift and UK Aggregate Tipper.");
             if (mod != null && mod.RuntimeRole == Store.ControlDialRole)
-                detailBody.Text = "Refreshed dial icons, smoother highlights and steadier stick selection in Groundwork 0.1.4.8.";
+                detailBody.Text = L.T("Refreshed dial icons, smoother highlights and steadier stick selection in Groundwork 0.1.4.8.");
             if (mod != null && (mod.Requires ?? new string[0]).Contains("groundwork-pto")) {
                 var dependency = Pto();
-                detailBody.Text += "\r\nRequires Groundwork PTO: " +
-                    (dependency == null ? "missing" : dependency.Enabled ? "enabled" : "disabled");
+                detailBody.Text += L.T("\r\nRequires Groundwork PTO: ") +
+                    (dependency == null ? L.T("missing") : dependency.Enabled ? L.T("Enabled") : L.T("disabled"));
             }
             UpdateImage(mod);
             if (savesWorkspace != null) savesWorkspace.Enabled = !busy;
@@ -1496,11 +1498,11 @@ namespace GroundworkLauncher {
             pendingMods.Enabled = pendingLauncher.Enabled = !busy;
             uninstall.Enabled = !busy && mod != null;
             toggle.Visible = mod != null && InGame(mod);
-            toggle.Text = mod != null && mod.Enabled ? "Disable" : "Enable";
+            toggle.Text = mod != null && mod.Enabled ? L.T("Disable") : L.T("Enable");
             bool runnable = mod != null && RunnableTool(mod);
             tool.Visible = mod != null;
-            tool.Text = runnable ? (Path.GetExtension(mod.File).Equals(".exe", StringComparison.OrdinalIgnoreCase) ? "Run tool" : "Run script")
-                : "Show file";
+            tool.Text = runnable ? (Path.GetExtension(mod.File).Equals(".exe", StringComparison.OrdinalIgnoreCase) ? L.T("Run tool") : L.T("Run script"))
+                : L.T("Show file");
             var worksite = UpdateWorksites();
             var vehicles = VehiclesFor(worksite);
             bool legacy = worksite.Kind == WorksiteKind.Legacy;
@@ -1526,13 +1528,13 @@ namespace GroundworkLauncher {
             int installed = settings.Mods.Count;
             int active = settings.Mods.Count(m => InGame(m) && m.Enabled);
             int disabled = settings.Mods.Count(m => InGame(m) && !m.Enabled);
-            librarySummary.Text = installed + " installed  ·  " + active + " enabled  ·  " + disabled +
-                " disabled  ·  " + (installed - active - disabled) + " tools / stored";
+            librarySummary.Text = installed + L.T(" installed  ·  ") + active + L.T(" enabled  ·  ") + disabled +
+                L.T(" disabled  ·  ") + (installed - active - disabled) + L.T(" tools / stored");
             issuesButton.Visible = issues.Count > 0;
             detailStatus.ForeColor = mod != null && mod.Enabled ? Green : Fade;
-            issuesButton.Text = issues.Count + (issues.Count == 1 ? " folder issue" : " folder issues");
+            issuesButton.Text = issues.Count + (issues.Count == 1 ? L.T(" folder issue") : L.T(" folder issues"));
             toggle.Enabled = tool.Enabled = import.Enabled = authorMod.Enabled = configure.Enabled =
-                openMods.Enabled = refreshMods.Enabled = issuesButton.Enabled = !busy;
+                openMods.Enabled = refreshMods.Enabled = issuesButton.Enabled = languagePicker.Enabled = !busy;
         }
         Mod Pto() {
             return settings.Mods.FirstOrDefault(m => m.Id == "groundwork-pto" && m.RuntimeRole == "aggregate-tipper-pto");
@@ -1555,8 +1557,8 @@ namespace GroundworkLauncher {
             return vehicles;
         }
         static string DescribeMod(Mod mod) {
-            string kind = mod.RuntimeRole == Store.ControlDialRole ? "Interface" :
-                mod.RuntimeRole == "aggregate-tipper-pto" ? "Required tool" : mod.Category;
+            string kind = mod.RuntimeRole == Store.ControlDialRole ? L.T("Interface") :
+                mod.RuntimeRole == "aggregate-tipper-pto" ? L.T("Required tool") : L.T(mod.Category);
             return mod.Name + "  ·  " + kind;
         }
         static bool RequiresPto(Mod mod) {
@@ -1568,12 +1570,12 @@ namespace GroundworkLauncher {
             bool enable = !mod.Enabled;
             var dependency = Pto();
             if (enable && RequiresPto(mod) && dependency == null) {
-                footer.Text = "Install Groundwork PTO before enabling the UK Aggregate Tipper.";
+                footer.Text = L.T("Install Groundwork PTO before enabling the UK Aggregate Tipper.");
                 return;
             }
             if (!enable && mod == dependency && settings.Mods.Any(m => m.Enabled &&
                     (RequiresPto(m) || m.RuntimeRole == "man-hooklift"))) {
-                footer.Text = "Disable the MAN Hooklift and UK Aggregate Tipper before disabling PTO.";
+                footer.Text = L.T("Disable the MAN Hooklift and UK Aggregate Tipper before disabling PTO.");
                 return;
             }
             bool previousDependency = dependency != null && dependency.Enabled;
@@ -1590,22 +1592,23 @@ namespace GroundworkLauncher {
         async Task RefreshLibrary(bool migrate) {
             if (busy) return;
             ClearThumbnails();
-            busy = true; footer.Text = "Checking the Mods folder…"; ShowDetail();
+            busy = true; footer.Text = L.T("Checking the Mods folder…"); ShowDetail();
             try {
                 issues = await Task.Run(() => store.RefreshLibrary(settings, migrate));
                 store.Save(settings);
                 var game = Path.Combine(settings.Game ?? "", "game.exe");
                 gameDetected = File.Exists(game);
-                footer.Text = gameDetected ? "●   Groundwork Simulator detected     |     Steam " + FileVersionInfo.GetVersionInfo(game).FileVersion + "     |     Launcher Preview " + GitHubCatalogue.LauncherPreview :
-                    "Choose the Steam game folder in Launcher settings.";
+                footer.Text = gameDetected ? L.T("●   Groundwork Simulator detected     |     Steam ") + FileVersionInfo.GetVersionInfo(game).FileVersion + L.T("     |     Launcher Preview ") + GitHubCatalogue.LauncherPreview :
+                    L.T("Choose the Steam game folder in Launcher settings.");
                 hints.SetToolTip(footer, store.ModsFolder(settings));
             } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
-                footer.Text = "Could not refresh Mods. " + error.Message;
+                footer.Text = L.T("Could not refresh Mods. ") + error.Message;
             } finally { busy = false; RefreshRows(); }
         }
         readonly HashSet<Control> packageDropTargets = new HashSet<Control>();
         void EnablePackageDrop(Control control) {
             if (!packageDropTargets.Add(control)) return;
+            control.Disposed += delegate { packageDropTargets.Remove(control); };
             // Keep native text editing and combo-box behaviour on input controls.
             if (!(control is TextBoxBase) && !(control is ComboBox)) {
                 control.AllowDrop = true;
@@ -1633,7 +1636,7 @@ namespace GroundworkLauncher {
             if (supported && (args.AllowedEffect & DragDropEffects.Copy) != 0)
                 args.Effect = DragDropEffects.Copy;
             else if (!supported)
-                footer.Text = "Drop Groundwork packages or a ZIP containing them.";
+                footer.Text = L.T("Drop Groundwork packages or a ZIP containing them.");
         }
         async void PackageDragDrop(object sender, DragEventArgs args) {
             if (busy) return;
@@ -1646,15 +1649,15 @@ namespace GroundworkLauncher {
         async Task ImportMods() {
             if (busy) return;
             string[] paths;
-            using (var picker = new OpenFileDialog { Title = "Import Groundwork mods", Multiselect = true, CheckFileExists = true,
-                Filter = "Groundwork packages and ZIP bundles|*.gwsvehicle;*.groundwork-simulator-map;*.gwsmod;*.zip|All files|*.*", FilterIndex = 1 }) {
+            using (var picker = new OpenFileDialog { Title = L.T("Import Groundwork mods"), Multiselect = true, CheckFileExists = true,
+                Filter = L.T("Groundwork packages and ZIP bundles|*.gwsvehicle;*.groundwork-simulator-map;*.gwsmod;*.zip|All files|*.*"), FilterIndex = 1 }) {
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
                 paths = picker.FileNames;
             }
             await ImportFiles(paths, category);
         }
         async Task ImportFiles(string[] paths, string target, bool repair = true) {
-            busy = true; footer.Text = "Validating and copying packages…"; ShowDetail();
+            busy = true; footer.Text = L.T("Validating and copying packages…"); ShowDetail();
             var previous = settings.Mods.ToList();
             var pending = settings.PendingImports;
             try {
@@ -1686,7 +1689,7 @@ namespace GroundworkLauncher {
                                     Directory.Delete(staging);
                                 }
                             } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
-                                errors.Add(Path.GetFileName(path) + ": Could not remove temporary files. " + error.Message);
+                                errors.Add(Path.GetFileName(path) + L.T(": Could not remove temporary files. ") + error.Message);
                             }
                         }
                     }
@@ -1707,11 +1710,11 @@ namespace GroundworkLauncher {
                     }
                     store.Save(settings);
                 }
-                footer.Text = entries.Count + " imported" + (errors.Count == 0 ? "." : " · " + errors.Count + " could not be imported.");
+                footer.Text = entries.Count + L.T(" imported") + (errors.Count == 0 ? "." : " · " + errors.Count + L.T(" could not be imported."));
                 if (repair && errors.Count != 0 && paths.Length == 1 && Store.CanRepairVehicle(paths[0])) {
                     footer.Text = errors[0];
                     await VehicleStudio(paths[0]);
-                } else if (errors.Count != 0) ShowMessages("Import results", errors);
+                } else if (errors.Count != 0) ShowMessages(L.T("Import results"), errors);
                 if (entries.Count != 0 && target != "All mods" && entries.All(m => m.Category == entries[0].Category))
                     category = entries[0].Category;
             } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
@@ -1728,7 +1731,7 @@ namespace GroundworkLauncher {
                 MinimizeBox = false, MaximizeBox = false }) {
                 var textbox = new TextBox { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical,
                     ReadOnly = true, BackColor = PanelColor, ForeColor = Ink, Text = String.Join("\r\n\r\n", messages) };
-                var close = Action("Close"); close.Dock = DockStyle.Bottom;
+                var close = Action(L.T("Close")); close.Dock = DockStyle.Bottom;
                 close.Click += delegate { dialog.Close(); };
                 dialog.Controls.Add(FramedList(textbox)); dialog.Controls.Add(close); dialog.ShowDialog(this);
             }
@@ -1737,7 +1740,7 @@ namespace GroundworkLauncher {
             var mod = Selected;
             if (busy || mod == null) return;
             try {
-                if (!File.Exists(mod.File)) throw new IOException("The package file is missing. Import it again.");
+                if (!File.Exists(mod.File)) throw new IOException(L.T("The package file is missing. Import it again."));
                 string directory = Path.GetDirectoryName(mod.File);
                 if (!RunnableTool(mod)) Process.Start("explorer.exe", "/select,\"" + mod.File + "\"");
                 else if (Path.GetExtension(mod.File).Equals(".ps1", StringComparison.OrdinalIgnoreCase)) {
@@ -1760,26 +1763,26 @@ namespace GroundworkLauncher {
             bool mapSession = UsesMapRuntime(worksite);
             var slotSelector = SlotSelector(worksite, vehicles);
             int slot = SelectedSoloSlot(slotSelector);
-            string difficulty = (string)mapDifficulty.SelectedItem;
+            string difficulty = Difficulties[mapDifficulty.SelectedIndex];
             string window = legacy ? Store.UseGameDisplaySetting : Store.ParseWindowSize(sessionWindow.Text);
             bool safe = sessionSafe.Checked;
-            busy = true; footer.Text = "Preparing game files…"; ShowDetail();
+            busy = true; footer.Text = L.T("Preparing game files…"); ShowDetail();
             try {
-                if (window == null) throw new ArgumentException(Store.InvalidWindowSize);
+                if (window == null) throw new ArgumentException(L.T(Store.InvalidWindowSize));
                 if (Installation.CranePreview && !mapSession && vehicles.Count == 0)
-                    throw new InvalidOperationException("Enable the Liebherr LTM 1050 to start a crane preview session.");
+                    throw new InvalidOperationException(L.T("Enable the Liebherr LTM 1050 to start a crane preview session."));
                 string options = DisplayArguments(window, safe);
                 if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto()))
-                    throw new InvalidOperationException("Enable Groundwork PTO for the UK Aggregate Tipper.");
+                    throw new InvalidOperationException(L.T("Enable Groundwork PTO for the UK Aggregate Tipper."));
                 var packages = maps.Concat(vehicles).ToList();
                 if (dial != null) packages.Add(dial);
                 if (packages.Any(mod => !File.Exists(mod.File)))
-                    throw new IOException("A selected package is missing. Refresh the Mods folder before launching.");
+                    throw new IOException(L.T("A selected package is missing. Refresh the Mods folder before launching."));
                 if (Process.GetProcesses().Any(process => process.MainWindowTitle == "Groundwork Simulator"))
-                    throw new InvalidOperationException("Close Groundwork before starting another session.");
+                    throw new InvalidOperationException(L.T("Close Groundwork before starting another session."));
                 bool openManMenu = !mapSession && vehicles.Any(mod => mod.RuntimeRole == "man-hooklift");
                 if (!openManMenu && !online && !legacy && (slot < 0 || (slot == 0 && slotSelector != stockSlot)))
-                    throw new InvalidOperationException("Choose a save slot before starting solo play.");
+                    throw new InvalidOperationException(L.T("Choose a save slot before starting solo play."));
                 bool openSoloSlot = !openManMenu && !online && !legacy && slot > 0;
                 bool vehicleSlot = openSoloSlot && vehicles.Count > 0;
                 var selectedSave = slot > 0 && loadedSlots != null ? loadedSlots[slot - 1] : null;
@@ -1793,15 +1796,15 @@ namespace GroundworkLauncher {
                     store.PrepareControlDial(settings, path, dial, !mapSession && vehicles.Count == 0));
                 if (online && prepared != null) {
                     var code = await Task.Run(() => Store.OnlineSetupCode(path, packages));
-                    if (!IsDisposed) { prepared(code); footer.Text = "Online setup ready."; }
+                    if (!IsDisposed) { prepared(code); footer.Text = L.T("Online setup ready."); }
                     return;
                 }
                 if (online && !await ReviewOnlineSetup(path, packages, joinCode)) {
-                    footer.Text = "Online launch cancelled.";
+                    footer.Text = L.T("Online launch cancelled.");
                     return;
                 }
                 if (vehicleSlot && !store.CheckVehicleSave(slot, vehicles, path) && !ConfirmSavedMods(slot, vehicles)) {
-                    footer.Text = "Launch cancelled.";
+                    footer.Text = L.T("Launch cancelled.");
                     return;
                 }
                 string args = SessionArguments(legacy, openSoloSlot, slot, difficulty.ToLowerInvariant(), options);
@@ -1810,14 +1813,14 @@ namespace GroundworkLauncher {
                         vehicle.Id == "volvo-ec950el"));
                 if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
                 Process.Start(new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false });
-                footer.Text = online ? "Open Multiplayer (Beta) in Groundwork to host or join." :
-                    legacy ? "Game started. Choose your map in New Game." :
-                    openManMenu ? "MAN session started. Select your slot in Load Existing Game." :
-                    slot == 0 ? "Opened the Groundwork menu." :
-                    "Started " + worksite.Name + " in slot " + slot.ToString("00") +
-                        (window == Store.UseGameDisplaySetting ? "." : " at " + window + ".");
+                footer.Text = online ? L.T("Open Multiplayer (Beta) in Groundwork to host or join.") :
+                    legacy ? L.T("Game started. Choose your map in New Game.") :
+                    openManMenu ? L.T("MAN session started. Select your slot in Load Existing Game.") :
+                    slot == 0 ? L.T("Opened the Groundwork menu.") :
+                    L.T("Started ") + worksite.Name + L.T(" in slot ") + slot.ToString("00") +
+                        (window == Store.UseGameDisplaySetting ? "." : L.T(" at ") + window + ".");
             } catch (Exception error) { FaultLog.Record("Launcher.cs", error);
-                footer.Text = error.Message; ShowMessages("Could not start Groundwork", new[] {error.Message});
+                footer.Text = error.Message; ShowMessages(L.T("Could not start Groundwork"), new[] {error.Message});
             } finally { busy = false; ShowDetail(); }
         }
 
@@ -1835,9 +1838,9 @@ namespace GroundworkLauncher {
             var names = mods.OrderBy(Store.Key, StringComparer.Ordinal).ToList();
             var setupCode = await Task.Run(() => Store.OnlineSetupCode(executable, names));
             bool joining = joinCode != null;
-            using (var dialog = new Form { Text = joining ? "Join co-op" : "Host co-op",
+            using (var dialog = new Form { Text = joining ? L.T("Join co-op") : L.T("Host co-op"),
                 StartPosition = FormStartPosition.CenterParent, BackColor = Sidebar, ForeColor = Ink,
-                ClientSize = new Size(620, 470), Padding = new Padding(22),
+                ClientSize = new Size(660, 520), Padding = new Padding(22),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
                 var layout = Stack(SizeType.Absolute, SizeType.Absolute, SizeType.Absolute,
                     SizeType.Percent, SizeType.Absolute, SizeType.Absolute, SizeType.Absolute);
@@ -1845,36 +1848,36 @@ namespace GroundworkLauncher {
                 layout.RowStyles[1].Height = 78;
                 layout.RowStyles[2].Height = 57;
                 layout.RowStyles[4].Height = joining && mods.Count > 0 ? 58 : 0;
-                layout.RowStyles[5].Height = 39;
+                layout.RowStyles[5].Height = 60;
                 layout.RowStyles[6].Height = 48;
-                layout.Controls.Add(TextLabel(joining ? "Check before joining" : "Check before hosting",
+                layout.Controls.Add(TextLabel(joining ? L.T("Check before joining") : L.T("Check before hosting"),
                     17, Ink, FontStyle.Bold), 0, 0);
                 var instruction = TextLabel(joining
-                    ? "Your game will open to Multiplayer (Beta). Choose Join by Code, then enter the lobby code from your host."
-                    : "Your game will open to Multiplayer (Beta). Choose Host Game and a save slot, then share the lobby code with your guests.",
+                    ? L.T("Your game will open to Multiplayer (Beta). Choose Join by Code, then enter the lobby code from your host.")
+                    : L.T("Your game will open to Multiplayer (Beta). Choose Host Game and a save slot, then share the lobby code with your guests."),
                     10, Ink);
                 instruction.MaximumSize = new Size(560, 0);
                 layout.Controls.Add(instruction, 0, 1);
-                var setup = TextLabel("Setup code  " + setupCode +
-                    (mods.Count > 0 ? "    ·    Check this with the other player before opening the game." :
-                    "    ·    Stock game"), 10, Fade);
+                var setup = TextLabel(L.T("Setup code  ") + setupCode +
+                    (mods.Count > 0 ? L.T("    ·    Check this with the other player before opening the game.") :
+                    L.T("    ·    Stock game")), 10, Fade);
                 setup.MaximumSize = new Size(560, 0);
                 layout.Controls.Add(setup, 0, 2);
                 var packages = new ListBox { Dock = DockStyle.Fill, BackColor = PanelColor, ForeColor = Ink,
-                    BorderStyle = BorderStyle.None, AccessibleName = "Online setup packages" };
-                packages.Items.AddRange(names.Count == 0 ? new[] { "Stock game" } :
+                    BorderStyle = BorderStyle.None, AccessibleName = L.T("Online setup packages") };
+                packages.Items.AddRange(names.Count == 0 ? new[] { L.T("Stock game") } :
                     names.Select(DescribeMod).ToArray());
                 layout.Controls.Add(FramedList(packages), 0, 3);
-                var note = TextLabel("Co-op is unverified with two players. A matching setup code checks files, not multiplayer behaviour. Mods are not transferred automatically.", 9, Fade);
+                var note = TextLabel(L.T("Co-op is unverified with two players. A matching setup code checks files, not multiplayer behaviour. Mods are not transferred automatically."), 9, Fade);
                 note.MaximumSize = new Size(560, 0);
                 layout.Controls.Add(note, 0, 5);
-                var open = Action(joining ? "Open game to join" : "Open game to host", true);
+                var open = Action(joining ? L.T("Open game to join") : L.T("Open game to host"), true);
                 open.DialogResult = DialogResult.OK;
                 if (joining && mods.Count > 0) {
-                    var hostCode = new TextBox { AccessibleName = "Host setup code", MaxLength = 40,
+                    var hostCode = new TextBox { AccessibleName = L.T("Host setup code"), MaxLength = 40,
                         BackColor = PanelColor, ForeColor = Ink };
                     var row = Inline();
-                    row.Controls.Add(TextLabel("Host setup code", 9, Ink));
+                    row.Controls.Add(TextLabel(L.T("Host setup code"), 9, Ink));
                     var frame = InputFrame(hostCode);
                     frame.Dock = DockStyle.None; frame.Width = 238;
                     frame.Margin = new Padding(9, 0, 0, 0);
@@ -1884,9 +1887,9 @@ namespace GroundworkLauncher {
                     hostCode.TextChanged += delegate {
                         bool empty = String.IsNullOrWhiteSpace(hostCode.Text);
                         open.Enabled = !empty && Store.OnlineCodesMatch(setupCode, hostCode.Text);
-                        setup.Text = empty ? "Setup code  " + setupCode + "    ·    Enter the host's setup code below." :
-                            open.Enabled ? "Setup matches. You will enter the lobby code inside Groundwork." :
-                            "Setup differs. Match the game build, worksite and packages with the host.";
+                        setup.Text = empty ? L.T("Setup code  ") + setupCode + L.T("    ·    Enter the host's setup code below.") :
+                            open.Enabled ? L.T("Setup matches. You will enter the lobby code inside Groundwork.") :
+                            L.T("Setup differs. Match the game build, worksite and packages with the host.");
                         setup.ForeColor = empty || open.Enabled ? Fade : Gold;
                     };
                     hostCode.Text = joinCode;
@@ -1895,14 +1898,14 @@ namespace GroundworkLauncher {
                 var actions = Inline();
                 actions.Controls.Add(open);
                 if (!joining) {
-                    var copy = Action("Copy setup code");
+                    var copy = Action(L.T("Copy setup code"));
                     copy.Click += delegate {
-                        try { Clipboard.SetText(setupCode); copy.Text = "Copied"; }
+                        try { Clipboard.SetText(setupCode); copy.Text = L.T("Copied"); }
                         catch (System.Runtime.InteropServices.ExternalException error) { setup.Text = error.Message; }
                     };
                     actions.Controls.Add(copy);
                 }
-                var cancel = Action("Back");
+                var cancel = Action(L.T("Back"));
                 cancel.DialogResult = DialogResult.Cancel;
                 actions.Controls.Add(cancel);
                 layout.Controls.Add(actions, 0, 6);
@@ -1913,25 +1916,25 @@ namespace GroundworkLauncher {
             }
         }
         bool ConfirmSavedMods(int slot, List<Mod> vehicles) {
-            using (var dialog = new Form { Text = "Check saved mods", StartPosition = FormStartPosition.CenterParent,
+            using (var dialog = new Form { Text = L.T("Check saved mods"), StartPosition = FormStartPosition.CenterParent,
                 BackColor = Sidebar, ForeColor = Ink, ClientSize = new Size(535, 276), Padding = new Padding(17),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
                 var fields = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
                     WrapContents = false, Margin = Padding.Empty };
-                var warning = TextLabel("Slot " + slot + " predates mod tracking. Launch only if this list matches the save. " +
-                    "A missing vehicle package can prevent a saved vehicle from loading.", 10, Ink);
+                var warning = TextLabel(L.T("Slot ") + slot + L.T(" predates mod tracking. Launch only if this list matches the save. ") +
+                    L.T("A missing vehicle package can prevent a saved vehicle from loading."), 10, Ink);
                 warning.MaximumSize = new Size(488, 0);
                 fields.Controls.Add(warning);
                 var list = new ListBox { Width = 488, Height = 120, BackColor = PanelColor, ForeColor = Ink,
-                    AccessibleName = "Selected mods" };
+                    AccessibleName = L.T("Selected mods") };
                 list.Items.AddRange(vehicles.Select(DescribeMod).ToArray());
                 var selectedMods = FramedList(list);
                 selectedMods.Dock = DockStyle.None;
                 selectedMods.Size = new Size(488, 114);
                 fields.Controls.Add(selectedMods);
                 var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-                var cancel = Action("Cancel"); cancel.DialogResult = DialogResult.Cancel;
-                var launchConfirmed = Action("Launch with these mods", true); launchConfirmed.DialogResult = DialogResult.OK;
+                var cancel = Action(L.T("Cancel")); cancel.DialogResult = DialogResult.Cancel;
+                var launchConfirmed = Action(L.T("Launch with these mods"), true); launchConfirmed.DialogResult = DialogResult.OK;
                 buttons.Controls.Add(cancel);
                 buttons.Controls.Add(launchConfirmed);
                 fields.Controls.Add(buttons); dialog.Controls.Add(fields);
@@ -1941,8 +1944,8 @@ namespace GroundworkLauncher {
         }
         void OpenSettings() {
             if (busy) return;
-            using (var dialog = new Form { Text = "Launcher settings", StartPosition = FormStartPosition.CenterParent,
-                BackColor = BaseColor, ForeColor = Ink, ClientSize = new Size(585, 410), Padding = new Padding(14),
+            using (var dialog = new Form { Text = L.T("Launcher settings"), StartPosition = FormStartPosition.CenterParent,
+                BackColor = BaseColor, ForeColor = Ink, ClientSize = new Size(650, 428), Padding = new Padding(14),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }) {
                 dialog.Controls.Add(BuildSettingsPanel(dialog));
                 dialog.ShowDialog(this);
@@ -1957,18 +1960,25 @@ namespace GroundworkLauncher {
                 table.RowStyles[1].Height = table.RowStyles[2].Height = 75;
                 table.RowStyles[3].Height = 68;
                 table.RowStyles[5].Height = 39;
-                table.Controls.Add(TextLabel("Launcher settings", 13.5f, Ink, FontStyle.Bold), 0, 0);
-                var game = FolderField(table, 1, "Steam game folder", settings.Game, dialog ?? this);
-                var map = FolderField(table, 2, "Legacy map copy (optional)", settings.MapRuntime, dialog ?? this);
+                table.Controls.Add(TextLabel(L.T("Launcher settings"), 13.5f, Ink, FontStyle.Bold), 0, 0);
+                var game = FolderField(table, 1, L.T("Steam game folder"), settings.Game, dialog ?? this);
+                var map = FolderField(table, 2, L.T("Legacy map copy (optional)"), settings.MapRuntime, dialog ?? this);
+                game.Name = "SteamFolder"; map.Name = "LegacyFolder";
                 var size = WindowSizeSelector(settings.Window);
-                var safe = new SafeCheck { Checked = settings.Safe, Text = "Safe mode", Width = 134,
+                size.Name = "DefaultWindow";
+                var safe = new SafeCheck { Checked = settings.Safe, Text = L.T("Safe mode"), Width = 191,
                     Anchor = AnchorStyles.Left, Margin = new Padding(0, 13, 0, 0) };
-                hints.SetToolTip(safe, "Start vehicle sessions in safe mode");
-                var sizing = Across(-100, 135);
-                sizing.Controls.Add(SessionField("Game window size", SizeFrame(size), true), 0, 0);
+                safe.Name = "DefaultSafe";
+                hints.SetToolTip(safe, L.T("Start vehicle sessions in safe mode"));
+                var sizing = Across(-100, 192);
+                sizing.Controls.Add(SessionField(L.T("Game window size"), SizeFrame(size), true), 0, 0);
                 sizing.Controls.Add(safe, 1, 0);
+                sizing.SizeChanged += delegate {
+                    sizing.ColumnStyles[1].Width = Math.Min(192, sizing.Width * .49f);
+                };
                 table.Controls.Add(sizing, 0, 3);
-                var setup = Command("Map setup", "\uE707");
+                hints.SetToolTip(size, size.AccessibleDescription);
+                var setup = Command(L.T("Map setup"), "\uE707");
                 var message = OneLine("", Gold, 9);
                 message.TextChanged += delegate { hints.SetToolTip(message, message.Text); };
                 table.Controls.Add(message, 0, 4);
@@ -1980,16 +1990,23 @@ namespace GroundworkLauncher {
                         });
                     } catch (Exception error) { FaultLog.Record("Launcher.cs", error); message.Text = error.Message; }
                 };
-                var apply = Command("Save settings", "\uE73E");
-                var buttons = Across(0, -100, 0);
+                var apply = Command(L.T("Save settings"), "\uE73E");
+                var buttons = Across(-31, -30, -39);
                 buttons.Controls.Add(setup, 0, 0);
-                var openLogs = Command("Open logs", "\uE8A5");
+                var openLogs = Command(L.T("Open logs"), "\uE8A5");
                 openLogs.Click += delegate {
                     try {
                         Directory.CreateDirectory(FaultLog.Folder);
                         Process.Start(new ProcessStartInfo(FaultLog.Folder) { UseShellExecute = true });
                     } catch (Exception error) { FaultLog.Record("Launcher.cs", error); FaultLog.Record("Open logs", error); message.Text = error.Message; }
                 };
+                foreach (var b in new[] {setup, openLogs, apply}) {
+                    b.AutoSize = false;
+                    b.Dock = DockStyle.Fill;
+                    b.Margin = new Padding(0, 0, 5, 0);
+                    b.Padding = Padding.Empty;
+                    hints.SetToolTip(b, b.Text);
+                }
                 buttons.Controls.Add(openLogs, 1, 0);
                 buttons.Controls.Add(apply, 2, 0);
                 table.Controls.Add(buttons, 0, 5);
@@ -1997,17 +2014,17 @@ namespace GroundworkLauncher {
                     try {
                         if (busy) return;
                         string window = Store.ParseWindowSize(size.Text);
-                        if (window == null) throw new ArgumentException(Store.InvalidWindowSize);
-                        if (!File.Exists(Path.Combine(game.Text, "game.exe"))) throw new IOException("Select the Steam folder containing game.exe.");
+                        if (window == null) throw new ArgumentException(L.T(Store.InvalidWindowSize));
+                        if (!File.Exists(Path.Combine(game.Text, "game.exe"))) throw new IOException(L.T("Select the Steam folder containing game.exe."));
                         string steamFolder = Path.GetFullPath(game.Text);
                         string mapFolder = map.Text.Trim();
                         if (mapFolder.Length > 0) {
                             mapFolder = Path.GetFullPath(mapFolder);
                             if (String.Equals(steamFolder.TrimEnd('\\'), mapFolder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                                throw new IOException("Choose a separate 0.1.4.7 folder for maps, outside your usual Steam game folder.");
+                                throw new IOException(L.T("Choose a separate 0.1.4.7 folder for maps, outside your usual Steam game folder."));
                             if (!File.Exists(Path.Combine(mapFolder, "game.exe")) ||
                                 !File.Exists(Path.Combine(mapFolder, "assets", "assets.pak")))
-                                throw new IOException("Select the separate 0.1.4.7 folder containing game.exe and assets\\assets.pak.");
+                                throw new IOException(L.T("Select the separate 0.1.4.7 folder containing game.exe and assets\\assets.pak."));
                         }
                         var next = new Settings { Game = steamFolder, MapRuntime = mapFolder,
                             Slot = settings.Slot, Window = window, Safe = safe.Checked,
@@ -2018,7 +2035,7 @@ namespace GroundworkLauncher {
                         bool defaultsChanged = next.Window != settings.Window || next.Safe != settings.Safe;
                         store.Save(next); settings = next;
                         if (defaultsChanged) {
-                            sessionWindow.Text = next.Window;
+                            sessionWindow.Text = L.T(next.Window);
                             sessionSafe.Checked = next.Safe;
                         }
                         if (changedGame) sessionSelections.Clear();
@@ -2033,7 +2050,7 @@ namespace GroundworkLauncher {
         static TextBox FolderField(TableLayoutPanel table, int row, string label, string value, Form owner) {
             var text = new TextBox { Text = value, Dock = DockStyle.Top, BackColor = BaseColor, ForeColor = Ink,
                 BorderStyle = BorderStyle.None, AccessibleName = label };
-            var browse = Command("Browse", "\uE8B7");
+            var browse = Command(L.T("Browse"), "\uE8B7");
             var line = Across(-100, 0);
             line.Dock = DockStyle.Top;
             line.Height = 39;
@@ -2067,16 +2084,16 @@ namespace GroundworkLauncher {
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += delegate(object sender, System.Threading.ThreadExceptionEventArgs error) {
                 FaultLog.Record("UI thread fault", error.Exception);
-                using (var dialog = new Form { Text = "Groundwork Launcher fault",
+                using (var dialog = new Form { Text = L.T("Groundwork Launcher fault"),
                     StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(480, 170),
                     BackColor = Color.FromArgb(25, 29, 34), ForeColor = Color.White,
                     FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false }) {
-                    var note = new Label { Text = "The launcher recorded a fault. Open the log for details.",
+                    var note = new Label { Text = L.T("The launcher recorded a fault. Open the log for details."),
                         Dock = DockStyle.Top, Height = 76, Padding = new Padding(18, 20, 18, 0) };
-                    var open = new Button { Text = "Open logs", Left = 18, Top = 105, Width = 125 };
+                    var open = new Button { Text = L.T("Open logs"), Left = 18, Top = 105, Width = 125 };
                     open.Click += delegate { Directory.CreateDirectory(FaultLog.Folder);
                         Process.Start(new ProcessStartInfo(FaultLog.Folder) { UseShellExecute = true }); };
-                    var close = new Button { Text = "Close", Left = 350, Top = 105, Width = 110,
+                    var close = new Button { Text = L.T("Close"), Left = 350, Top = 105, Width = 110,
                         DialogResult = DialogResult.OK };
                     dialog.Controls.Add(note); dialog.Controls.Add(open); dialog.Controls.Add(close);
                     dialog.AcceptButton = close;
@@ -2086,7 +2103,7 @@ namespace GroundworkLauncher {
             if (args.Length != 0 && (args[0] == "--placement-copy" || args[0] == "--prepare-placement-copy")) {
                 try {
                     if (args.Length != 3)
-                        throw new ArgumentException("Supply the fleet runtime executable and the numbered save to copy.");
+                        throw new ArgumentException(L.T("Supply the fleet runtime executable and the numbered save to copy."));
                     int slot;
                     string executable = new Store().PrepareQuarryPlacementCopy(args[1], args[2], out slot);
                     if (args[0] == "--placement-copy") {
@@ -2102,6 +2119,7 @@ namespace GroundworkLauncher {
                 }
                 return;
             }
+            L.Load(Installation.Home);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (!FleetSetup.ApplyLauncherUpdate(args) && !FleetSetup.Start(args)) Application.Run(new Launcher());
