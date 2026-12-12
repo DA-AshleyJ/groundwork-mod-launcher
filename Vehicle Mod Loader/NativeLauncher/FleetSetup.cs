@@ -114,7 +114,7 @@ namespace GroundworkLauncher {
             return true;
         }
 
-        static bool SamePackageBytes(Stream source, string path) {
+        internal static bool SamePackageBytes(Stream source, string path) {
             if (!source.CanSeek) throw new InvalidDataException("Fleet package stream must be seekable.");
             if (new FileInfo(path).Length != source.Length) return false;
             long start = source.Position;

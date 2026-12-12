@@ -193,6 +193,25 @@ namespace GroundworkLauncher {
             return installed != null && File.Exists(installed.File) && ContentHash(installed) == package.Content;
         }
 
+        // During a staged rollout the public catalogue can still describe an
+        // older preview. Only protect an exact match to this fleet installer.
+        // Download verification continues to use MatchesRelease exclusively.
+        internal static bool NewerFleetCopy(Mod installed, GitHubPackage package) {
+            if (installed == null || Key(installed) != package.Key || !File.Exists(installed.File))
+                return false;
+            var match = Regex.Match(package.Tag ?? "", @"\Alauncher-preview-([0-9]{1,6})\z");
+            if (!match.Success || Int32.Parse(match.Groups[1].Value) >= GitHubCatalogue.LauncherPreview)
+                return false;
+            using (var source = typeof(FleetSetup).Assembly.GetManifestResourceStream(
+                    FleetSetup.ResourcePrefix + package.File)) {
+                return source != null && FleetSetup.SamePackageBytes(source, installed.File);
+            }
+        }
+
+        internal static bool NeedsDownload(Mod installed, GitHubPackage package) {
+            return !MatchesRelease(installed, package) && !NewerFleetCopy(installed, package);
+        }
+
         internal string FetchGitHubPackage(GitHubPackage package) {
             string file = GitHubCatalogue.Download(package, Path.Combine(Home, "GitHub Downloads"));
             var inspected = Inspect(file, package.Category);
