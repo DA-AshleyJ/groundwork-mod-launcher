@@ -1,0 +1,195 @@
+"""Build and exercise the complete Steam 0.1.4.10 fleet from a trusted setup EXE.
+
+Windows x64, Python 3.11+, tools/requirements-dev.txt. Use a new output
+directory each time. No setup entry point, live game or user profile is run.
+The resulting JSON is offline evidence only. Never distribute the runtime.
+"""
+import argparse
+from hashlib import file_digest
+import json
+import math
+import os
+from pathlib import Path
+import secrets
+import shutil
+import struct
+import subprocess
+import sys
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+LOADER = ROOT / "Vehicle Mod Loader"
+STEAM = LOADER / "Steam01410"
+TESTS = STEAM / "tests"
+sys.path[:0] = list(map(str, (ROOT, LOADER, STEAM)))
+from package_protection import package_digest
+
+STOCK = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
+MAPS = {"blackridge-quarry", "high-fell-quarries-v7"}
+DIAL = "groundwork-control-dial"
+MODS = MAPS | {DIAL, "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
+               "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g",
+               "volvo-ec530el", "volvo-ec950el", "volvo-l120h"}
+EXTRACT = r"""
+$ErrorActionPreference = 'Stop'
+$a = [Reflection.Assembly]::LoadFile($env:FLEET_SETUP)
+foreach ($key in $a.GetManifestResourceNames()) {
+    if ($key -eq 'VehicleRuntimeBuilder') { $name = 'builder.exe' }
+    elseif ($key -match '^FleetPackage\.([-a-z0-9]+\.(gwsmod|gwsvehicle|groundwork-simulator-map))$') {
+        $name = $Matches[1]
+    } elseif ($key.StartsWith('FleetPackage.')) { throw "Unexpected package $key" }
+    else { continue }
+    $stream = $a.GetManifestResourceStream($key)
+    $file = [IO.File]::Open((Join-Path $env:FLEET_RUN $name), [IO.FileMode]::CreateNew)
+    try { $stream.CopyTo($file) } finally { $stream.Dispose(); $file.Dispose() }
+}
+"""
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return file_digest(f, "sha256").hexdigest()
+
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def check_map(path):
+    with zipfile.ZipFile(path) as z:
+        require(z.testzip() is None, "CRC mismatch")
+        m = json.loads(z.read("manifest.json"))
+        require(m["format"] == "groundwork-simulator-map" and m["slug"] == path.stem, "Wrong map")
+        json.loads(z.read("project.json"))
+        dim = m["dimensions"]
+        count = (dim["cellsX"] + 1) * (dim["cellsZ"] + 1)
+        require(count == dim["pointCount"] and count > 0, "Invalid map size")
+        for layer in ("base", "runtime"):
+            height = z.read(f"terrain/{layer}-height.f32")
+            require(len(height) == 4 * count, "Bad height field size")
+            require(all(math.isfinite(x) for x, in struct.iter_unpack("<f", height)), "Invalid height")
+            for kind in ("surface", "grass"):
+                require(z.getinfo(f"terrain/{layer}-{kind}.u8").file_size == count, "Bad terrain layer")
+        return f"{count} points, base and runtime terrain"
+
+
+def check_dial(exe):
+    import pefile
+    from runtime.control_dial_01410 import CONTROLLER_HOOK, WALK_ANGLE, MANUAL_PIXEL
+    with pefile.PE(str(exe), fast_load=True) as pe:
+        base = pe.OPTIONAL_HEADER.ImageBase
+        for hook in (CONTROLLER_HOOK, WALK_ANGLE, MANUAL_PIXEL):
+            site = hook - base
+            op, distance = struct.unpack("<Bi", pe.get_data(site, 5))
+            target = pe.get_section_by_rva(site + 5 + distance)
+            require(op == 0xe9 and target and target.Characteristics & 0x20000000,
+                    f"Missing dial handler at {hook:#x}")
+        for site, wanted in ((0x492b179, .32), (0x4cd8dce, 173.), (0x4cd8dd7, 268.)):
+            end = site + (8 if site == 0x492b179 else 9)
+            distance, = struct.unpack("<i", pe.get_data(end - 4, 4))
+            require(pe.get_data(end + distance, 4) == struct.pack("<f", wanted), "Wrong dial constants")
+    return "Controller, pedestrian and vehicle hooks, dead zone and ring radii"
+
+
+def prepare(args, report):
+    out, game = args.output, args.game
+    require(shutil.disk_usage(out).free >= 15 * 1024**3, "Less than 15 GiB free")
+    require(digest(game / "game.exe") == STOCK, "Requires stock Steam 0.1.4.10")
+    report["setup_sha256"] = digest(args.setup)
+    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", EXTRACT],
+                   cwd=out, check=True, env=dict(os.environ, FLEET_SETUP=str(args.setup), FLEET_RUN=str(out)))
+    files = [p for p in out.iterdir() if p.suffix in (".gwsvehicle", ".gwsmod", ".groundwork-simulator-map")]
+    packages = {p.stem: p for p in files}
+    require(len(files) == len(MODS) and packages.keys() == MODS, f"Unexpected fleet {packages.keys() ^ MODS}")
+    report["packages"] = {p.name: digest(p) for p in files}
+    if args.packages:
+        for p in files:
+            require(digest(args.packages / p.name) == report["packages"][p.name], f"Wrong bytes for {p.name}")
+    profile = "gws-map-" + secrets.token_hex(6)
+    builder = out / "builder.exe"
+    vehicles = [packages[k] for k in sorted(MODS - MAPS - {DIAL})]
+    command = [builder, "--project", ROOT, "--game", game, "--library", out / "runtime",
+               "--profile", profile, "--dial-package", packages[DIAL], "--", *vehicles]
+    result = subprocess.run(command, cwd=out, text=True, stdout=subprocess.PIPE, check=True)
+    folder = Path(result.stdout.splitlines()[-1]).resolve(strict=True)
+    require(folder.is_relative_to(out / "runtime"), "Unexpected runtime location")
+    receipt = json.loads((folder / "shared.json").read_text())
+    report["receipt"] = receipt
+    require(receipt["stock_exe_sha256"] == STOCK and receipt["save_profile"] == profile, "Wrong game/profile")
+    require(receipt["builder_sha256"] == digest(builder), "Wrong builder")
+    expected = {k: package_digest(p) for k, p in packages.items() if k not in MAPS}
+    require(receipt["package_sha256"] == expected, "Runtime omitted or substituted a package")
+    require(receipt["control_dial_sha256"] == expected[DIAL], "Wrong control dial")
+    exe = folder / "Groundwork Shared Vehicle Mods.exe"
+    report["exe_sha256"] = digest(exe)
+    (out / "runtime.txt").write_text(str(exe), encoding="utf-8")
+    return packages, exe
+
+
+def suite(args, report):
+    out = args.output
+    packages, exe = prepare(args, report)
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, (ROOT, LOADER, STEAM, TESTS))),
+               PYTHONOPTIMIZE="0", PYTHONDONTWRITEBYTECODE="1")
+
+    def check(name, action):
+        try:
+            result = {"pass": True, "detail": action()}
+        except Exception as exc:
+            result = {"pass": False, "detail": str(exc)}
+        report["checks"][name] = result
+        print("PASS" if result["pass"] else "FAIL", name, flush=True)
+
+    def test(name, *params, label=None):
+        def run():
+            command = [sys.executable, TESTS / f"verify_{name}.py", *params]
+            proc = subprocess.run(command, cwd=out, env=env, text=True, errors="replace",
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
+            require(proc.returncode == 0, f"Exit {proc.returncode}\n{proc.stdout[-1800:]}")
+            return proc.stdout.strip()[-600:]
+        check(label or name, run)
+
+    check(DIAL, lambda: check_dial(exe))
+    for slug in sorted(MAPS):
+        check(slug, lambda: check_map(packages[slug]))
+    test("dealer_01410", exe, "--previews")
+    for option in ("--both-excavators", "--trailers-only", "--crane-labels", "--owned-fleet"):
+        test("dealer_01410", exe, option, args.game / "game.exe", label="dealer" + option)
+    for name in ("jd50g", "crane_equipment", "crane_lift_input", "crane_luff", "crane_rigging_runtime",
+                 "crane_operator_cab", "crane_render", "crane_pto", "scania_cab", "scania_solid_tyres",
+                 "scania_wheelbase", "man_pto", "man_equipment_dual", "man_drawbar_pto", "truck_hooklift",
+                 "drawbar_hitch_input", "flatbed_contacts", "pto_runtime", "pto_ui_rpm", "tipper_steering"):
+        is_source_test = name.startswith("crane_") or name in ("scania_cab", "scania_wheelbase")
+        test(name + "_01410", args.game / "game.exe" if is_source_test else exe,
+             label=("source/" if is_source_test else "runtime/") + name)
+    test("uk_cargo_01410", exe)
+    test("l120h_audio_01410", exe, packages["volvo-l120h"])
+    test("excavator_packages", out)
+    for name in ("ec950_ram", "ec950_tooth_route"):
+        test(name, exe, packages["volvo-ec950el"])
+    test("ec950_tooth", exe.parent / "ec530_levelling.dll", packages["volvo-ec950el"])
+    for name in ("ec950_bucket_frame", "ec950_heap"):
+        test(name, exe)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for flag in ("setup", "game", "output", "packages"):
+        parser.add_argument("--" + flag, type=lambda s: Path(s).resolve(), required=flag != "packages")
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=False)
+    report = {"offline_only": True, "passed": False, "checks": {}}
+    try:
+        suite(args, report)
+        report["passed"] = bool(report["checks"]) and all(c["pass"] for c in report["checks"].values())
+    except Exception as exc:
+        report["error"] = str(exc)
+        raise
+    finally:
+        (args.output / "fleet-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

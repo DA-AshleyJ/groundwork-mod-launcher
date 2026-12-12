@@ -111,10 +111,11 @@ def read_payloads(mods, uk_pack, previews=None, *, rigged_man=False, scania=None
 
 def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *, rigged_man,
                    scania=None, ec530el=None, ec950el=None, crane=None, jd50g=None, drawbar_art=None):
+    from uk_tipper_mask import ensure_soil_mask
     payloads = {
         MACHINES[1][2]: loader,
         TRAILERS[0][3]: drawbar,
-        TRAILERS[1][3]: aggregate,
+        TRAILERS[1][3]: ensure_soil_mask(aggregate) if aggregate else None,
     }
     payloads = {key: data for key, data in payloads.items() if data is not None}
     if ec530el:
