@@ -62,9 +62,11 @@ Invoke-BuildBatch (Join-Path $launcher "Steam01410/EC530EL/build.cmd") @($steamB
 if ($LASTEXITCODE -ne 0) { throw "The Volvo EC530EL controller did not compile." }
 Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_crane_panel.cmd") @($steamBuild, $vcvars)
 if ($LASTEXITCODE -ne 0) { throw "The Liebherr crane panel did not compile." }
+Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_ewr.cmd") @($steamBuild, $vcvars)
+if ($LASTEXITCODE -ne 0) { throw "The EWR130E wheel controller did not compile." }
 $steamBinaries = foreach ($name in @("GroundworkPTO.dll", "tipper_bed.dll", "tipper_visual.dll",
         "tipper_walk.dll", "dada.dll", "man_tipper_visual.dll", "man_drag_actuator.dll", "ec530_levelling.dll",
-        "GroundworkCranePanel.dll")) {
+        "GroundworkCranePanel.dll", "EwrWheels.dll")) {
     "--add-binary"
     (Join-Path $steamBuild $name) + ";Steam01410"
 }
@@ -90,6 +92,15 @@ $rsp = Join-Path $build "launcher.rsp"
 $builder = Join-Path $dist "Vehicle Runtime Builder.exe"
 $previews = @{
     "volvo-l120h" = "volvo-l120h.jpg"
+    "man-hooklift" = "man-hooklift-loaded.png"
+    "johndeere50g" = "johndeere50g-digging.png"
+    "liebherr-ltm1050" = "liebherr-ltm1050-boom.png"
+    "volvo-ec530el" = "volvo-ec530el-cab.jpg"
+    "volvo-ec950el" = "volvo-ec950el-loading.png"
+    "volvo-ewr130e" = "volvo-ewr130e-grading.png"
+    "dada-low-loader" = "dada-low-loader-side.png"
+    "scania-xt-6x4" = "scania-xt-6x4-hitch-prompt.png"
+    "groundwork-control-dial" = "groundwork-control-dial.png"
     "uk-aggregate-tipper" = "uk-aggregate-tipper.jpg"
     "groundwork-pto" = "groundwork-pto-full.png"
     "blackridge-quarry" = "blackridge-quarry.jpg"

@@ -720,6 +720,7 @@ namespace GroundworkLauncher {
                     "GroundworkPTO.dll", "GroundworkTipperPTO.dll", "GroundworkHookliftPTO.dll",
                     "man-cargo-runtime.dll", "man_drag_actuator.dll", "man_tipper_visual.dll",
                     "tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll",
+                    "dada.dll", "EwrWheels.dll", "GroundworkCranePanel.dll",
                     "ec530_levelling.dll", "ec530_scenery.bin", "hooklift-hook-positions.bin",
                     "model-textures.packaged.json", "assets/man-carrier.pak", "assets/tipper-preview.pak",
                     "assets/volvo-assets.pak", "assets/rigs/scania-xt-6x4.rig.ron", "assets/rigs/v0950.rig.ron",
@@ -879,12 +880,43 @@ namespace GroundworkLauncher {
         }
         const string Steam0148 = "c16d7b048c2492c731de1aa2f9dfa5c05ec05dbfb58a4da1aab1987f1b050d7c";
         const string Steam01410 = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f";
+        static string SteamBuildId(string selected) {
+            try {
+                var common = Directory.GetParent(selected);
+                if (common == null || common.Parent == null ||
+                    !String.Equals(common.Name, "common", StringComparison.OrdinalIgnoreCase)) return "unavailable";
+                string manifest = Path.Combine(common.Parent.FullName, "appmanifest_5306540.acf");
+                if (!File.Exists(manifest)) return "unavailable";
+                var match = Regex.Match(File.ReadAllText(manifest), @"""buildid""\s*""(?<id>[0-9]+)""");
+                return match.Success ? match.Groups["id"].Value : "unavailable";
+            } catch (IOException) { return "unavailable"; }
+            catch (UnauthorizedAccessException) { return "unavailable"; }
+        }
         public string CompatibleGame(Settings settings, bool allowSteam01410 = false) {
+            if (settings == null || String.IsNullOrWhiteSpace(settings.Game))
+                throw new InvalidOperationException("Choose the Groundwork Steam folder containing game.exe.");
             string selected = Path.GetFullPath(settings.Game);
             string executable = Path.Combine(selected, "game.exe");
-            if (File.Exists(executable)) {
+            string problem;
+            if (!Directory.Exists(selected)) {
+                problem = "The selected Groundwork game folder does not exist:\r\n" + selected;
+            } else if (!File.Exists(executable)) {
+                problem = "The selected Groundwork folder has no game.exe:\r\n" + executable;
+            } else {
                 string fingerprint = Hash(executable);
                 if (fingerprint == Steam0148 || (allowSteam01410 && fingerprint == Steam01410)) return selected;
+                string version = "unknown";
+                try {
+                    var metadata = FileVersionInfo.GetVersionInfo(executable);
+                    version = String.IsNullOrWhiteSpace(metadata.ProductVersion)
+                        ? metadata.FileVersion : metadata.ProductVersion;
+                    if (String.IsNullOrWhiteSpace(version)) version = "unknown";
+                } catch (Exception) { /* A broken version resource must not hide the file hash. */ }
+                problem = "The selected Groundwork game.exe is not a verified build.\r\n"
+                    + "Path: " + executable + "\r\n"
+                    + "File version: " + version + "\r\n"
+                    + "Steam build ID: " + SteamBuildId(selected) + "\r\n"
+                    + "SHA-256: " + fingerprint;
             }
             string compatibility = Path.Combine(Home, "groundwork-0148.path");
             if (File.Exists(compatibility)) {
@@ -892,9 +924,14 @@ namespace GroundworkLauncher {
                 string candidate = Path.Combine(checkedCopy, "game.exe");
                 if (File.Exists(candidate) && Hash(candidate) == Steam0148) return checkedCopy;
             }
-            throw new InvalidOperationException(allowSteam01410
+            string supported = allowSteam01410
                 ? L.T("This mod session requires the verified Groundwork 0.1.4.8 or 0.1.4.10 build.")
-                : L.T("This mod session requires the verified Groundwork 0.1.4.8 build."));
+                : L.T("This mod session requires the verified Groundwork 0.1.4.8 build.");
+            throw new InvalidOperationException(supported + "\r\n\r\n" + problem + "\r\n\r\nSupported Steam builds:\r\n"
+                + "0.1.4.8 SHA-256 " + Steam0148
+                + (allowSteam01410 ? "\r\n0.1.4.10 SHA-256 " + Steam01410 : "")
+                + "\r\n\r\nIn Steam, select the public branch, update Groundwork and verify its installed files."
+                + " If the SHA-256 still differs, send these details to support.");
         }
         public string PrepareCurrentMap(Settings settings, Mod map, List<Mod> placements, List<Mod> vehicles = null,
                 Mod dial = null, bool preserveStockIdentity = false) {
@@ -1478,6 +1515,7 @@ namespace GroundworkLauncher {
             detailBody.Text = mod == null ? "" :
                 !String.IsNullOrEmpty(mod.StockTarget) ? L.T("Replaces ") + mod.StockTarget +
                     L.T(" for this session. Uses the existing dealer entry and controls.") :
+                mod.Id == "volvo-ewr130e" ? L.T("Separate Machine Dealer entry for the wheeled excavator. The original EX-25 remains available.") :
                 mod.Id == "johndeere50g" ? L.T("Separate Machine Dealer entry with EX-20C controls. The original EX-20C remains available.") :
                 mod.Id == "volvo-l120h" ? L.T("Articulated wheel loader with a 9 m³ bucket.") :
                 mod.Id == "uk-aggregate-tipper" ? L.T("15.5 m³ tipper trailer with staged PTO tipping.") : Capability(mod.Category);

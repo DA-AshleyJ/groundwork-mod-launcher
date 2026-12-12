@@ -244,7 +244,7 @@ def install_crane_camera_modes(base, thunk, patch, rel):
 
 
 def install(base, thunk, patch, rel, literal, match_numbered, *,
-            cab_rig=DEFAULT_CAB_RIG, ec530_rig=None, ec950_rig=None, crane_eye=None, jd50g=False):
+            cab_rig=DEFAULT_CAB_RIG, ec530_rig=None, ec950_rig=None, crane_eye=None, jd50g=False, ewr=False):
     # Normal Win64 calls. The original lookup takes the destination in RCX and
     # the native kind in DL. Each selected record comes from that caller's frame.
     sites = (
@@ -268,6 +268,8 @@ def install(base, thunk, patch, rel, literal, match_numbered, *,
         if jd50g:
             placements.append(("jd50g", 13, b"-johndeere50g",
                                JD50G_EYE if camera else JD50G_SEAT_TRIM))
+        if camera and ewr:
+            placements.append(("ewr", 0, b"-volvo-ewr130e", (.733, 1.491, .139)))
         if camera and crane_eye is not None:
             placements.append(("crane", 20, b"-liebherr-ltm1050", crane_eye))
         if camera and ec530_rig is not None and ec530_rig.cabin_camera_m is not None:

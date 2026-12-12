@@ -31,6 +31,7 @@ SCANIA_ID = b"scania-xt-6x4"
 EC530EL_ID = b"volvo-ec530el"
 EC950EL_ID = b"volvo-ec950el"
 JD50G_ID = b"johndeere50g"
+EWR_ID = b"volvo-ewr130e"
 CRANE_ID = b"liebherr-ltm1050"
 VOLVO_PREFIX = b"runtime-spawn-"
 
@@ -46,21 +47,25 @@ class Offer:
     category: bytes | None = None
 
 OFFERS = (
-    Offer(MAN_DEALER_ID, 9, 18, b"MAN TGS Hooklift", b"Hooklift truck", b"gwm00"),
+    Offer(MAN_DEALER_ID, 9, 18, b"MAN TGS Hooklift", b"Swaps five bodies with a hydraulic hook", b"gwm00",
+          category=b"Hooklift Truck"),
     Offer(STEAM_01410_LOADER_IDS["volvo-l120h"], 15, 9, b"Volvo L120H",
-          b"Volvo L120H - Articulated wheel loader", b"gwm01", VOLVO_ID),
+          b"Articulated loader with a front bucket", b"gwm01", VOLVO_ID),
     Offer(STEAM_01410_LOADER_IDS["scania-xt-6x4"], 18, 16, b"Scania G500 XT 6x4",
-          b"Construction semi tractor with fifth wheel", b"gwm03", SCANIA_ID),
+          b"6x4 tractor with fifth wheel, up to 45 mph", b"gwm03", SCANIA_ID),
     Offer(STEAM_01410_LOADER_IDS["volvo-ec530el"], 25, 6, b"Volvo EC530EL",
           b"Tracked excavator with Volvo Dig Assist", b"gwm04", EC530EL_ID),
     Offer(STEAM_01410_LOADER_IDS["volvo-ec950el"], 25, 6, b"Volvo EC950EL",
-          b"Heavy tracked excavator", b"gwm08", EC950EL_ID),
+          b"Bulk digging with Dig Assist and bucket monitor", b"gwm08", EC950EL_ID),
     Offer(STEAM_01410_LOADER_IDS["liebherr-ltm1050"], 20, 39, b"Liebherr LTM 1050",
-          b"Mobile crane - telescopic boom and outriggers", b"gwm09", CRANE_ID,
+          b"Telescopic mobile crane with a lifting hook", b"gwm09", CRANE_ID,
           category=b"Mobile Crane"),
     Offer(STEAM_01410_LOADER_IDS["johndeere50g"], 13, 1, b"John Deere 50G",
-          b"Tracked excavator with EX-20C controls", b"gwm11", JD50G_ID,
+          b"Compact tracked excavator with a front blade", b"gwm11", JD50G_ID,
           category=b"Tracked Excavator"),
+    Offer(STEAM_01410_LOADER_IDS["volvo-ewr130e"], 0, 2, b"Volvo EWR130E",
+          b"Wheeled excavator with front axle steering", b"gwm17", EWR_ID,
+          category=b"Wheeled Excavator"),
 )
 
 def aligned(value, alignment):
@@ -80,7 +85,7 @@ def compare(register, value, miss):
                 code.append(f"cmp byte ptr [{register}+{offset+i}],{byte}; jne {miss}")
     return "\n".join(code)
 
-def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False):
+def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False):
     """EAX receives the catalogue kind for one checked native machine record."""
     man_case = f"""
         cmp eax,9
@@ -96,7 +101,7 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     identity_volvo:
     """ if man else ""
     numbered = []
-    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el, crane, jd50g), strict=True):
+    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el, crane, jd50g, ewr), strict=True):
         if not enabled:
             continue
         slug = offer.numbered_slug
@@ -131,12 +136,12 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
 def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=False, previews=False,
-            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, man_drawbar=False, listings=None):
+            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, man_drawbar=False, listings=None):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
     stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
                  for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
-    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el, crane, jd50g), strict=True) if enabled)
+    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el, crane, jd50g, ewr), strict=True) if enabled)
     if listings:
         from dataclasses import replace
         def customised(offer):
@@ -179,6 +184,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
         row = bytearray(records[STOCK_ROW*ROW_SIZE:(STOCK_ROW+1)*ROW_SIZE])
         if row[52:54] != b"\x02\0":
             raise ValueError("Unexpected stock trailer catalogue template")
+        pack_into("<QQ", row, 0, BASE + append(offer.category, 1), len(offer.category))
         pack_into("<QQ", row, 16, BASE+append(offer.description,1), len(offer.description))
         row[53] = offer.kind
         new_rows.extend(row)
@@ -469,7 +475,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     if offers:
         ownership = machine(f"""
         {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania,
-                          ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g)}
+                          ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr)}
     stock:
         movzx eax,byte ptr [r14+0x616]
     compare_kind:
@@ -497,7 +503,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     return relocations
 
 def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False,uk_tipper=False,
-          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False,man_drawbar=False, listings=None):
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False, ewr=False,man_drawbar=False, listings=None):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
     if sha256(image).hexdigest() != expected_sha:
@@ -586,7 +592,7 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
         write(site,original,code)
 
     relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,dada=dada,previews=previews,
-                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g,man_drawbar=man_drawbar, listings=listings)
+                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g, ewr=ewr,man_drawbar=man_drawbar, listings=listings)
     if pto_runtime is not None and not equipment:
         raise ValueError("The PTO runtime requires the Equipment dial adapter")
     state_size = 1

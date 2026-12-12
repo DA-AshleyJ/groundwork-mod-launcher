@@ -1,7 +1,7 @@
-"""0.1.4.10 private L120H, 50G and Scania paths via the native per-machine mixer.
+"""0.1.4.10 private L120H, EWR130E, 50G and Scania paths via the native per-machine mixer.
 
 The world mixer uses per-machine cues. The local player also has a distinct
-startup bank which needs its own loader voices to keep WL-19 independent.
+startup bank which needs private voices to keep the WL-19 and EX-25 independent.
 """
 
 from struct import pack, unpack
@@ -126,8 +126,8 @@ def validate_stock(read, base, *, jd50g=False, scania=False):
                 raise ValueError("Unexpected 0.1.4.10 stock audio profile")
 
 
-def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=None, scania=None):
-    if not (clips or jd50g or scania):
+def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=None, scania=None, *, ewr=None):
+    if not (clips or jd50g or scania or ewr):
         return None
     validate_stock(read, base, jd50g=bool(jd50g), scania=bool(scania))
     refs, choices, results = {}, [], []
@@ -148,6 +148,16 @@ def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=N
             key = f"{model}_cue_{cue}"
             refs[key] = embed(alias, 1)
             results.append(f"cmp ecx,{cue}\njne next_{key}\nlea rax,[rip+{key}]\nmov edx,{len(alias)}\nret\nnext_{key}:")
+        results.append("jmp stock")
+    if ewr:
+        choices.append("test edx,edx\njz select_ewr")
+        results.append("select_ewr:")
+        results.append(match_numbered("r8", 8, 16, b"runtime-spawn-", b"-volvo-ewr130e",
+                                     "ewr_digits", "stock"))
+        for cue, key in sorted(ewr.items()):
+            name = f"ewr_cue_{cue}"
+            refs[name] = embed(key, 1)
+            results.append(f"cmp ecx,{cue}\njne next_{name}\nlea rax,[rip+{name}]\nmov edx,{len(key)}\nret\nnext_{name}:")
         results.append("jmp stock")
     choose = "\n".join(choices)
     route = "\n".join(results)
@@ -171,22 +181,23 @@ def install(read, base, embed, thunk, patch, rel, match_numbered, clips, jd50g=N
     """, refs=refs)
     patch(WORLD_LOOKUP, rel(b"\xe8", WORLD_LOOKUP, NATIVE_LOOKUP),
           rel(b"\xe8", WORLD_LOOKUP, target))
-    if clips:
-        install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, clips, refs)
+    if clips or ewr:
+        install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, clips, refs, ewr)
     return target
 
 
 # The single-player loop bank is created once before any current machine
-# identity can be used. Steam 0.1.4.10 preloads kind 15 but omits kind 28.
-# Both share the same loader layout. Reserve 28 only inside the local bank.
+# identity can be used. Steam 0.1.4.10 preloads kinds 0 and 15 but omits 2 and 28.
+# Those private identifiers never reach simulation or world audio.
+EWR_BANK = 2
 LOCAL_END = 0x3C0DF47
 LOCAL_REQUEST = 0x3C0DA9A
 LOCAL_POSITION = 0x487B780
 LOCAL_DISPATCH = 0x487B89B
 
 
-def install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, clips, refs):
-    # Fail closed if a later executable starts assigning kind 28 in this bank.
+def install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, clips, refs, ewr=None):
+    # Fail closed if a later executable starts assigning either ID in this bank.
     if (read(0x3C0D94F,42) != bytes.fromhex(
             "48c785e8060000150000000f1005ef3c40060f1185f006000048b8151617191a1b1d1e488985fd060000")
             or read(0xA011650,13) != bytes((0,1,6,9,10,11,13,14,15,16,18,19,20))
@@ -199,86 +210,104 @@ def install_local_loader(read, base, embed, thunk, patch, rel, match_numbered, c
         target = thunk(body, refs=links, hook_inside=site)
         patch(site, original, rel(b"\xe9", site, target).ljust(len(original), b"\x90"))
 
-    cues = [cue for cue in (7,2,3,5) if cue in clips]
-    # Finish all stock rows normally. After the last kind-15 cue append only
-    # supplied clips via the normal allocation, label and voice construction.
+    banks = []
+    if clips:
+        banks.append(("l120h", 15, 28, b"-volvo-l120h",
+                      {cue: clips[cue][0] for cue in (7,2,3,5) if cue in clips}))
+    if ewr:
+        banks.append(("ewr", 0, EWR_BANK, b"-volvo-ewr130e", ewr))
+
+    # Append each private subset immediately after the corresponding stock
+    # kind. The game allocates voices and metadata exactly as for stock.
+    more, next_paths, position, dispatch = [], [], [], []
+    lists, keys = {}, {}
+    for model, kind, bank, suffix, cues in banks:
+        lists[f"{model}_list"] = embed(bytes(cues),1)
+        more.append(f"""
+            cmp byte ptr [rbp+0x797],{kind}
+            jne {model}_next
+            mov byte ptr [rbp+0x797],{bank}
+            lea r15,[rip+{model}_list]
+            lea rsi,[r15+{len(cues)}]
+            jmp {base+0x3C0DA90:#x}
+        {model}_next:
+        """)
+        position.append(f"""
+            cmp eax,{bank}
+            jne {model}_position
+            mov eax,{kind}
+            jmp keep
+        {model}_position:
+        """)
+        next_paths.append(f"cmp edx,{bank}\njne {model}_native")
+        checks = []
+        for cue, path in cues.items():
+            key = f"{model}_cue_{cue}"
+            keys[key] = refs[key]
+            checks.append(f"cmp byte ptr [rcx+r15*8+5],{cue}\nje {model}_identify\n")
+            next_paths.append(f"""
+                cmp ecx,{cue}
+                jne next_{key}
+                lea rax,[rip+{key}]
+                mov edx,{len(path)}
+                jmp {base+PRELOAD_LOOKUP+5:#x}
+            next_{key}:
+            """)
+        next_paths.append(f"{model}_native:")
+        check = match_numbered("rdx", 8, 16, b"runtime-spawn-", suffix,
+                               f"{model}_local_digits", "regular")
+        dispatch.append(f"""
+            cmp eax,{kind}
+            je {model}_check
+            cmp eax,{bank}
+            jne {model}_other
+            mov eax,{kind}
+        {model}_check:
+            cmp byte ptr [rbp+0x8d0],{kind}
+            jne done
+            {" ".join(checks)}
+            jmp done
+        {model}_identify:
+            push r10
+            push r11
+            test rdx,rdx
+            jz regular
+            cmp rdx,[rbp+0x8e0]
+            jne regular
+            cmp byte ptr [rdx+0x616],{kind}
+            jne regular
+            {check}
+            mov eax,{kind}
+            cmp byte ptr [rcx+r15*8+4],{bank}
+            je restore
+            mov eax,{bank}
+            jmp restore
+        {model}_other:
+        """)
     hook(LOCAL_END, "4939f70f8540fbffff", f"""
         cmp r15,rsi
         jne {base+0x3C0DA90:#x}
-        cmp byte ptr [rbp+0x797],15
-        jne {base+0x3C0D980:#x}
-        mov byte ptr [rbp+0x797],28
-        lea r15,[rip+extra_cues]
-        lea rsi,[r15+{len(cues)}]
-        jmp {base+0x3C0DA90:#x}
-    """, {"extra_cues":embed(bytes(cues),1)})
-
-    choices, aliases, supplied = [], {}, []
-    for cue in cues:
-        key = f"l120h_cue_{cue}"
-        aliases[key] = refs[key]
-        supplied.append(f"cmp byte ptr [rcx+r15*8+5],{cue}\nje identify")
-        choices.append(f"""
-            cmp ecx,{cue}
-            jne next_{cue}
-            lea rax,[rip+{key}]
-            mov edx,{len(clips[cue][0])}
-            jmp {base+PRELOAD_LOOKUP+5:#x}
-        next_{cue}:
-        """)
+        {" ".join(more)}
+        jmp {base+0x3C0D980:#x}
+    """, lists)
     hook(LOCAL_REQUEST, "0fb69597070000", f"""
         movzx edx,byte ptr [rbp+0x797]
-        cmp edx,28
-        jne {base+PRELOAD_LOOKUP:#x}
-        {" ".join(choices)}
+        {" ".join(next_paths)}
         jmp {base+PRELOAD_LOOKUP:#x}
-    """, aliases)
-
-    # Use the native WL-19 emitter position for both banks. The original
-    # component keeps its kind byte intact throughout the frame.
+    """, keys)
     hook(LOCAL_POSITION, "430fb644f904", f"""
         movzx eax,byte ptr [r9+r15*8+4]
-        cmp eax,28
-        jne keep_kind
-        mov eax,15
-    keep_kind:
+        {" ".join(position)}
+    keep:
         jmp {base+LOCAL_POSITION+6:#x}
     """)
-
-    # RDX is the current machine on this path. AL is compared against the
-    # active kind by each of the four native gain branches. Returning 28
-    # instead of 15 for the unselected bank lets the game fade that voice out.
-    select = match_numbered("rdx", 8, 16, b"runtime-spawn-", b"-volvo-l120h",
-                            "loader_digits", "regular")
-    comparisons = "\n".join(supplied)
+    # The gain branches compare AL with the actual machine kind. Only the
+    # bank selected by its exact spawn ID should match that comparison.
     hook(LOCAL_DISPATCH, "488b8da0070000", f"""
         mov rcx,[rbp+0x7a0]
         movzx eax,byte ptr [rcx+r15*8+4]
-        cmp eax,15
-        je loader
-        cmp eax,28
-        jne done
-        mov eax,15
-    loader:
-        cmp byte ptr [rbp+0x8d0],15
-        jne done
-        {comparisons}
+        {" ".join(dispatch)}
         jmp done
-    identify:
-        push r10
-        push r11
-        test rdx,rdx
-        jz regular
-        cmp rdx,[rbp+0x8e0]
-        jne regular
-        cmp byte ptr [rdx+0x616],15
-        jne regular
-        {select}
-        mov eax,15
-        cmp byte ptr [rcx+r15*8+4],28
-        je restore
-        mov eax,28
-        jmp restore
     regular:
         movzx eax,byte ptr [rcx+r15*8+4]
     restore:

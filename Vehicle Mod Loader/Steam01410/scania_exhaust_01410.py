@@ -15,26 +15,43 @@ SITES = (
 )
 
 
-def install(base, thunk, patch, rel, match_numbered):
+def install(base, thunk, patch, rel, match_numbered, *, scania=True, ewr=False):
     routes = {}
     for site, register, primary, secondary, opcode, replay in SITES:
-        select = match_numbered(register, 8, 0x10, b"runtime-spawn-", b"-scania-xt-6x4",
-                                "scania_outlet_digits", "stock_outlet")
-        update = "\n".join(float_store(primary + 4*i, value) for i, value in enumerate(OUTLET))
+        choices = []
+        for enabled, kind, slug, outlet in (
+            (scania, 18, b"-scania-xt-6x4", OUTLET),
+            (ewr, 0, b"-volvo-ewr130e", (-.725, 2.707, -.854)),
+        ):
+            if not enabled:
+                continue
+            select = match_numbered(register, 8, 0x10, b"runtime-spawn-", slug,
+                                    f"outlet_digits_{kind}", "stock_outlet")
+            update = "\n".join(float_store(primary + 4*i, value) for i, value in enumerate(outlet))
+            choices.append(f"""
+                cmp byte ptr [{register}+0x616],{kind}
+                jne next_{kind}
+                {select}
+                {update}
+                jmp single
+            next_{kind}:
+            """)
         # The second path has already loaded the first four floats into XMM0.
         # Refresh them after the move, keeping direction, heat and smoke intact.
         refresh = "movups xmm0,[rbp+0x1c0]" if primary == 0x1C0 else ""
-        routes[f"scania-exhaust-{site:x}"] = hook(thunk, patch, rel, site, bytes.fromhex(opcode), f"""
-            cmp byte ptr [{register}+0x616],18
-            jne stock_outlet
-            {select}
-            {update}
+        prefix = "scania" if scania else "ewr"
+        routes[f"{prefix}-exhaust-{site:x}"] = hook(thunk, patch, rel, site, bytes.fromhex(opcode), f"""
+            {"".join(choices)}
+            jmp stock_outlet
+        single:
             mov byte ptr [rbp+{secondary+28:#x}],{ABSENT}
             {refresh}
         stock_outlet:
             {replay}
             jmp {base+site+7:#x}
         """)
+    if not scania:
+        return routes
     # Follow the 50G selector at 0x3F4CDB7. The native level 1 curve retains
     # throttle response (3-14 particles/s, scale .32) instead of the TT-64's
     # level 5 (60-280, scale 1). Keep the original zero-level branch intact.

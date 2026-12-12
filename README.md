@@ -1,10 +1,46 @@
 # Groundwork Mod Launcher
 
-[Published release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) list the current downloads, known issues and verification coverage.
+Run vehicle, equipment and map mods in Groundwork Simulator on Windows x64. The launcher builds a separate session from your Steam 0.1.4.10 installation. No Python setup is needed to play.
 
-A Windows x64 launcher for Groundwork Simulator mods. The current fleet targets the Windows Steam 0.1.4.10 build. It prepares separate game sessions from your own Steam installation; no Python installation is needed to run the launcher.
+[Download fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation](docs/INSTALLING-MODS.md) · [All mod guides](docs/mods/README.md) · [Credits](CREDITS.md)
 
-[Download the latest release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation and controls](docs/INSTALLING-MODS.md) · [Mod authoring](MOD-AUTHORING.md) · [Credits](CREDITS.md)
+![A MAN TGS hooklift truck receiving material from an excavator in Groundwork Simulator](docs/mod-screenshots/man-hooklift-loaded.png)
+
+## Find your mod
+
+The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) lists what you can install today. **Preview 38** adds the Dada Low Loader and Volvo EWR130E. These entries need the matching launcher and packages. Screenshots show the machines in Groundwork, including earlier test builds.
+
+### Excavators and loaders
+
+- [John Deere 50G](docs/mods/johndeere50g.md) — Dig beside a wall or cut a narrow trench.
+- [Volvo EC530EL](docs/mods/volvo-ec530el.md) — Set a target grade and recall a bucket angle.
+- [Volvo EC950EL](docs/mods/volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
+- [Volvo EWR130E](docs/mods/volvo-ewr130e.md) **Preview 38** — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.
+- [Volvo L120H](docs/mods/volvo-l120h.md) — Fill a tipper from a stockpile.
+
+### Haulage and lifting
+
+- [Scania G500 XT 6x4](docs/mods/scania-xt-6x4.md) — Line up the fifth wheel and couple a semi-trailer.
+- [UK Aggregate Tipper](docs/mods/uk-aggregate-tipper.md) — Collect loose soil and discharge it using Groundwork PTO.
+- [Dada Low Loader](docs/mods/dada-low-loader.md) **Preview 38** — Extend the deck, set its width and lock the trailer steering.
+- [MAN TGS Hooklift](docs/mods/man-hooklift.md) — Swap bodies, tip material and operate the drawbar.
+- [Liebherr LTM 1050](docs/mods/liebherr-ltm1050.md) — Move a load using the telescopic boom and winch.
+
+### Controls and hydraulics
+
+- [Groundwork PTO](docs/mods/groundwork-pto.md) — Raise and lower the UK tipper. The MAN includes its own controls.
+- [Groundwork Control Dial](docs/mods/groundwork-control-dial.md) — Change the icons and highlight the selected action.
+
+### Worksites
+
+- [Blackridge Quarry](docs/mods/blackridge-quarry.md) — Run short hauls between stepped quarry benches.
+- [High Fell Quarries v7](docs/mods/high-fell-quarries-v7.md) — Follow the reservoir roads between four quarries.
+
+## What changed in Preview 38
+
+- **Volvo excavators** use recorded idle and working sounds. The EC950EL also has revised lift rams, bucket contact and soil placement. The EWR130E gets its own **Wheeled Excavator** entry alongside the original EX-25.
+- **Loading and haulage** updates cover the L120H engine, Scania 6×4 steering and V8 sound, UK tipper bed, MAN bodies and extendable Dada trailer.
+- **Launcher** changes include Steam build diagnostics. This build also includes the two-setup runtime cache, Mod Studio, language selection, John Deere sound and earlier crane and MAN fixes.
 
 ## Launcher language
 
@@ -12,44 +48,36 @@ Choose a language below the settings button in the left sidebar. The launcher sw
 
 ## Install and play
 
-Run [Groundwork-Mod-Launcher-Fleet-Setup.exe](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe). It installs the launcher as a Windows app, creates a Start menu entry and registers an uninstaller under **Settings → Apps → Installed apps**. The uninstaller leaves Groundwork, saves, backups and launcher settings in place; deleting installed and cached mod packages is a separate option.
+Run [Groundwork-Mod-Launcher-Fleet-Setup.exe](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe). It installs the launcher as a Windows app, creates a Start menu entry and registers an uninstaller under **Settings → Apps → Installed apps**. The uninstaller leaves Groundwork, saves, backups and launcher settings in place. Deleting installed and cached mod packages is a separate option.
 
-If you already have the launcher, run the new fleet setup to install changed package revisions. It keeps each mod's enabled state and retains earlier archive files for rollback. In **Launcher settings**, select the Steam folder containing game.exe if automatic detection misses it.
+If you already have the launcher, run the new fleet setup to install changed package revisions. It keeps each mod's enabled state and saves. In **Launcher settings**, select the Steam folder containing game.exe if automatic detection misses it.
 
-In **Play**, use **Change map** to choose MAIN MAP v2 or an installed map, select the session mods and an empty save slot, then choose **Play solo**. Buy enabled vehicles from **Field Journal → Machine Dealer**. For an existing save, use **Your saves → Use existing save…**; the launcher backs up the source before making a copy. Resume with the same map and mod selection.
+In **Play**, use **Change map** to choose MAIN MAP v2 or an installed map, select the session mods and an empty save slot, then choose **Play solo**. Buy enabled vehicles from **Field Journal → Machine Dealer**. For an existing save, use **Your saves → Use existing save…**. The launcher backs up the source before making a copy. Resume with the same map and mod selection.
 
 [Groundwork-Mod-Launcher-GitHub-Windows-x64.exe](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe) is the standalone launcher without the bundled fleet. **GitHub mods** installs published packages and required dependencies. **Install from file** and drag and drop accept Groundwork packages or a ZIP containing package files. The launcher checks archives before importing them.
 
 For a fault report, use **Launcher settings → Open logs**. Logs are stored under %LOCALAPPDATA%\GroundworkLauncher\Logs and include launcher and runtime-builder errors. The launcher keeps one current and one previous bounded log file.
 
-## Fleet packages
+## Saves and co-op
 
-The fleet setup includes twelve packages.
+**Play → Online co-op** guides the host and joining players through setup. Compare the launcher setup codes, then use Groundwork’s separate lobby code to connect. Install matching packages on each PC. The launcher does not send mods between players.
 
-- **Vehicles:** [John Deere 50G](docs/mods/johndeere50g.md), Volvo L120H, Volvo EC530EL, Volvo EC950EL, Scania G500 XT 6x4 and Liebherr LTM 1050.
-- **Equipment and tools:** MAN TGS Hooklift, UK Aggregate Tipper, Groundwork PTO and Groundwork Control Dial.
-- **Maps:** Blackridge Quarry and High Fell Quarries v7.
-
-The MAN package includes its tipper body, flatbed body and drawbar. Groundwork PTO is required for the UK Aggregate Tipper; Control Dial is optional. [Per-mod controls and dependencies](docs/mods/README.md) cover the packages individually.
-
-## Co-op and current limits
-
-**Play → Online co-op** guides Host and Join. The launcher compares setup codes for the prepared files; Groundwork supplies a separate lobby code to connect players. Packages are not sent between players. A two-player live session with this combined release is still unverified.
-
-Archive checks, native fixtures and launcher UI checks do not establish every live game behaviour. The exact combined release still needs gameplay checks for purchase, controls, work interaction, sale and save/reopen across the fleet. Known open items include EC950EL dig and dump behaviour on slopes, loaded Scania and tipper dynamics, the MAN's full hooklift cycle, excavator audio under game volume controls and the Liebherr's rated-load and physical controller behaviour. See each [mod guide](docs/mods/README.md) for its controls; do not use an earlier preview's result as proof of this build.
+Empty the UK tipper before saving. A loaded trailer can reopen without its soil. Keep a separate save for a new combination of vehicles. See the [release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) for live checks and known issues on the published build.
 
 ## Build a vehicle mod
 
 **Build mod…** accepts a GLB, map export or placement manifest. For a vehicle, choose a stock vehicle type to use its mesh names, rig and controls. **Match nodes → Explore 3D** shows a selectable point-cloud view of the GLB. Review or change the proposed node assignments; the builder renames nodes in the package copy and leaves the source file alone. The 0.1.4.10 stock Motor Grader is available as a vehicle type. Stock-rig GLBs may be up to 160 MiB; the WL-19 limit remains 128 MiB.
 
-A grader GLB with generic node names is not one of the eleven release packages. Its parts still need manual assignment, followed by a live rig and control check. [Authoring reference](MOD-AUTHORING.md) and [modding internals](MODDING_INTERNALS.md) describe the package and runtime contracts.
+A grader GLB with generic node names is not part of the fleet. Its parts still need manual assignment, followed by a live rig and control check. [Authoring reference](MOD-AUTHORING.md) and [modding internals](MODDING_INTERNALS.md) describe the package and runtime contracts.
 
 ## Download starter packages
 
-The [starter examples](examples/starters/) include a loader, a map, three placements and a Windows script. Read the [authoring guide](MOD-AUTHORING.md) before using the examples. The Starter Loader is a Steam 0.1.4.8 rig example. Preview 27's current Steam 0.1.4.10 fleet uses the supported vehicle types and adapters.
+The [starter examples](examples/starters/) include a loader, a map, three placements and a Windows script. Read the [authoring guide](MOD-AUTHORING.md) before using the examples. The Starter Loader is a Steam 0.1.4.8 rig example. Use the current Steam 0.1.4.10 vehicle types when building a new mod.
 
 ## Source build
 
-Use 64-bit Python 3.14, .NET Framework 4.x and Visual Studio C++ x64 build tools with [pinned requirements](requirements-build.txt). The [build script](build.ps1) creates a standalone launcher. Its FleetPackagesDirectory option validates and embeds the selected package archives and builds the uninstaller. The optional ReleaseKeyFile bundles a release key into the runtime builder; anyone with that build can retrieve the key. Source modules are in [Vehicle Mod Loader](Vehicle%20Mod%20Loader/), [runtime](runtime/) and [tools](tools/).
+Use 64-bit Python 3.14, .NET Framework 4.x and Visual Studio C++ x64 build tools with [pinned requirements](requirements-build.txt). The [build script](build.ps1) creates a standalone launcher. Its FleetPackagesDirectory option validates and embeds the selected package archives and builds the uninstaller. The optional ReleaseKeyFile bundles a release key into the runtime builder. Anyone with that build can retrieve the key. Source modules are in [Vehicle Mod Loader](Vehicle%20Mod%20Loader/), [runtime](runtime/) and [tools](tools/).
 
-The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) describes earlier files by exact hash; it is not a scan claim for this release.
+The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) describes earlier files by exact hash. It is not a scan claim for this release.
+
+[Trailer and body adapters](docs/TRAILERS.md)

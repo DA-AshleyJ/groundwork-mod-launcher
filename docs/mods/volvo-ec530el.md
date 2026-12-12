@@ -1,27 +1,24 @@
 # Volvo EC530EL
 
-A tracked excavator for digging, loading and grading. Its Dig Assist panel can hold a cutting grade as you move the stick.
+Use this tracked excavator to cut a level trench or finish a pad. Dig Assist remembers the height of the cutting edge and the bucket angle, so you can concentrate on drawing the stick towards you.
 
-The Preview 31 source build blends recorded idle and working engine sounds as hydraulic demand, travel and slew change. It follows the playback device selected in Groundwork when Windows exposes a matching device. While the Volvo audio output is active, the launcher silences the stock excavator loop for the selected Volvo. Stock machines keep their own sound. The cab uses recorded idle and working sounds. [Optional local recordings](../../Vehicle%20Mod%20Loader/Steam01410/EC530EL/audio_assets/SOURCE.md) add exterior engine sound and track noise linked to tread speed. This update requires the new launcher. The EC530EL package is unchanged.
+![EC530EL cab with the Dig Assist readout at the bottom right of the windscreen](../mod-screenshots/volvo-ec530el-cab.jpg)
 
-The EC530EL model was ported to Groundwork Simulator from the Farming Simulator 25 Volvo EC530EL & EC950EL mod, credited to FS Miner and CYSG. [Original mod on Mod Network](https://mod-network.com/en/fs25-mods/detail/104394/volvo-ec530el-amp-ec950el-v1000)
+## Get in the cab
 
-![View from the Volvo EC530EL cab in the test yard, showing the Dig Assist readout and the rear camera monitor](../mod-screenshots/volvo-ec530el-cab.jpg)
+Enable **Volvo EC530EL** in **Play → Session mods** and choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment**, order the EC530EL and press **Tab** after delivery. Press **C** to change view.
 
-## Install
+**V** switches between travel and digging. In digging mode, **W/S** extend and retract the stick, **A/D** slew left and right, **I/K** lower and raise the boom, and **J/L** curl and empty the bucket. Press **F2** to check your bindings. For twin joysticks, use the game's ISO excavator layout.
 
-In the current launcher, open **GitHub mods**, select **Volvo EC530EL** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-ec530el.gwsvehicle) and choose **Install from file**.
+## Make a level pass
 
-## Get in the seat
+1. Lower the bucket until the edge is at the depth you want. Set the cutting angle with **J/L**.
+2. Press **Ctrl+M**, choose **Set grade**, then close the panel with **Esc** or **Ctrl+M**. This saves both height and angle and switches on the assist.
+3. Draw the stick in with **S**. Watch for **Grade Hold**. If you see **Reach Limit**, bring the stick back into range or reposition the tracks.
+4. After tipping the load, hold **Ctrl+R** to return to the saved angle. To change the angle without losing the grade, open the panel and choose **Save bucket angle**.
 
-1. In **Play → Session mods**, tick **Volvo EC530EL**. Start a Steam 0.1.4.10 session.
-2. Order **Volvo EC530EL** from **Field Journal → Machine Dealer → Machines & Equipment**. After delivery, use **Tab** to cycle to it.
-3. Use Groundwork's excavator controls for the tracks, slew, boom, stick and bucket. Use the game's excavator joystick setup if you have joysticks.
+The EC530EL shares the EC950EL's recorded engine sound, played slightly faster. Listen for the change from idle as you lift, slew or travel. Update the launcher as well as the vehicle to pick up engine sound changes.
 
-## Use Dig Assist
+FS Miner and CYSG made the original Farming Simulator 25 model. [Model credits](../../CREDITS.md)
 
-1. Bring the cutting edge to the height and angle you want. Press **Ctrl+M** and click **Set grade**. This saves the height and bucket pitch and enables the assist.
-2. Use **Save bucket angle** to update just the pitch. Close the panel with **Esc** or **Ctrl+M** before moving. Pull or extend the stick and watch for **Grade Hold**. **Reach Limit** means the current position is outside the available range.
-3. If you curl or dump manually, use **Return to Dig** in the panel or hold **Ctrl+R** from the seat to restore the saved bucket pitch. Close the panel to let the bucket move. **Grade assist on / off** switches the assist.
-
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)

@@ -1,28 +1,27 @@
 # Scania G500 XT 6x4
 
-A three-axle road tractor with a fifth wheel for hauling compatible semi-trailers around a worksite.
+The Scania is a three-axle tractor unit with a fifth wheel behind the cab. Couple it to the [UK Aggregate Tipper](uk-aggregate-tipper.md) for a soil run or use a low loader to move machinery between sites.
 
-![Scania G500 XT 6x4 hitched to a low-loader in the Groundwork yard](../mod-screenshots/scania-xt-6x4-hitched.png)
+![The silver Scania lined up under a UK tipper, with the hitch prompt visible below the cab](../mod-screenshots/scania-xt-6x4-hitch-prompt.png)
 
-## Install
+> Preview 38 pairs the revised 6×4 cab with separate V8 cab and exterior recordings. The forward speed limit is 45 mph.
 
-In the current launcher, open **GitHub mods**, select **Scania G500 XT 6x4** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/scania-xt-6x4.gwsvehicle) and choose **Install from file**.
+## Start a haul
 
-## Drive and tow
+1. In **Play → Session mods**, select **Scania G500 XT 6x4** and any trailer mod you want. Start the session and open **Field Journal → Machine Dealer → Machines & Equipment**. Order the tractor and trailer separately.
+2. Switch to the Scania after delivery. From an outside view, line up the centre of the chassis with the trailer’s coupling pin. Reverse slowly until the hitch prompt appears.
+3. Stop and use **Hitch**. The prompt can say **Hitch the low loader** even for the UK tipper. Check that it changes to **Unhitch trailer** before you pull away.
 
-1. In **Play → Session mods**, tick **Scania G500 XT 6x4** and start a Steam 0.1.4.10 session.
-2. Order **Scania G500 XT 6x4** from **Field Journal → Machine Dealer → Machines & Equipment**. After delivery, use **Tab** to cycle to it.
-3. Use Groundwork's road-tractor controls for driving, steering and braking. Release the parking brake before moving.
-4. To tow, line up with a compatible fifth-wheel trailer and use the game's coupling action when it becomes available. Park before releasing the trailer.
+## Drive and uncouple
 
-The development build limits forward speed to 45 mph and keeps the standard reverse limit. It uses 42° of steering lock at low speed, tapering to the original 10.88° at road speed. The inner and outer wheels steer at different angles. Full live testing with a loaded UK Aggregate Tipper, including save and reload, remains open.
+The steering gives you up to 42° of lock at low speed and less as speed rises. Slow down before turning into a yard to get the tighter turn. The forward speed limit is 45 mph.
 
-The paired roof beacons, grille and bumper follow [Scania’s G500 XT photos](https://www.scania.com/group/en/home/newsroom/news/2017/applications-to-the-scania-xt-range.html). The [XT headlamp guard detail](https://www.scania.com/group/en/home/products-and-services/trucks/transport-operations/mining/in-pit-haulage.html) shows the wire layout. The mod keeps the silver cab and single exhaust of the supplied model. The launcher applies the model changes when it prepares the vehicle.
+The keyboard layout pictured above uses **B** for the parking brake, **G** to hitch or unhitch, **X** for the differential lock and **O** to cycle the lights. Hold **1** for the control dial. Use the bindings in your own **Controls** menu if they differ.
 
-## Engine sound
+For a straight reverse with a steerable trailer, open **Equipment → Lock trailer steering**. Choose **Unlock trailer steering** to let its axles steer again. This acts on the trailer, independently of the Scania’s differential lock.
 
-The G500 XT mod uses a Scania R770 V8 soundtrack. Jase Drives South Australia recorded the [exterior take-off](https://www.youtube.com/watch?v=qWKmaeYFO2E) and the [driver's view on a loaded climb](https://www.youtube.com/watch?v=NFCaVLF-fGw). Each view has its own idle and two driving loops. Groundwork supplies the reversing alarm and hydraulics.
+To uncouple, park on level ground with the trailer straight. Lower any raised body, stop the PTO if it is running and use **Unhitch trailer**. Pull forwards clear of the coupling.
 
-The recordings are trimmed, filtered, levelled, speed-corrected and crossfaded under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). [Full credits](../../CREDITS.md)
+[Cab and recording credits](../../CREDITS.md) · [Dada Low Loader guide](dada-low-loader.md)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)

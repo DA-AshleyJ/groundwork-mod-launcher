@@ -24,7 +24,7 @@ _OLD_RENDER_END = 0x14474B000
 
 
 def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, compare, match,
-            *, volvo=None, ec530el=None, ec950el=None, jd50g=None, scania=None, match_numbered=None):
+            *, volvo=None, ec530el=None, ec950el=None, jd50g=None, scania=None, ewr=None, match_numbered=None):
     fixtures = None
     volvo_fixtures = None
     numbered_lights = []
@@ -80,6 +80,10 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
     if scania is not None:
         key, records, address = scania
         numbered_lights.append(("scania", 18, 0xFA, key, b"-scania-xt-6x4", records, address))
+
+    if ewr is not None:
+        key, records, address = ewr
+        numbered_lights.append(("ewr", 0, 0xF9, key, b"-volvo-ewr130e", records, address))
 
     extra_lookup, extra_cache = [], []
     for name, kind, tag, key, _, records, address in numbered_lights:

@@ -29,7 +29,7 @@ MAPS = {"blackridge-quarry", "high-fell-quarries-v7"}
 DIAL = "groundwork-control-dial"
 MODS = MAPS | {DIAL, "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
                "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g",
-               "volvo-ec530el", "volvo-ec950el", "volvo-l120h"}
+               "volvo-ec530el", "volvo-ec950el", "volvo-l120h", "volvo-ewr130e"}
 EXTRACT = r"""
 $ErrorActionPreference = 'Stop'
 $a = [Reflection.Assembly]::LoadFile($env:FLEET_SETUP)
@@ -165,6 +165,12 @@ def suite(args, report):
         test(name + "_01410", args.game / "game.exe" if is_source_test else exe,
              label=("source/" if is_source_test else "runtime/") + name)
     test("dada_steering_01410", exe, "--man")
+    test("dada_motion_01410", exe)
+    test("ewr_dealer_01410", exe)
+    test("ewr_drive", exe.parent / "EwrWheels.dll")
+    test("ewr_01410", exe, packages["volvo-ewr130e"])
+    test("ewr_audio_01410", exe, packages["volvo-ewr130e"])
+    test("fleet_cards_01410", exe)
     test("dealer_01410", exe, "--trailers-only", args.game / "game.exe", "--dada", label="dealer/dada")
     test("uk_cargo_01410", exe)
     test("uk_hoist_01410", exe)

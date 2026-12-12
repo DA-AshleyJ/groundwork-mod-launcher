@@ -1,23 +1,29 @@
 # UK Aggregate Tipper
 
-A tri-axle trailer for carrying loose material. The hydraulic ram and tailgate move as the bed tips.
+This three-axle semi-trailer carries up to **15.5 m³** of loose soil. An excavator loads the open bed from above. At the delivery point, a telescopic ram lifts the front of the bed and the tailgate opens as the load comes out.
 
-![UK Aggregate Tipper hitched to a tractor, with the hydraulic ram holding the bed raised](../mod-screenshots/uk-aggregate-tipper.jpg)
+![An excavator bucket over the UK tipper, with soil settled inside the bed behind the Scania](../mod-screenshots/uk-aggregate-tipper-loading.png)
 
-## Install
+> Preview 38 changes how the bed keeps its soil during turns. The save warning below still applies.
 
-In the current launcher, open **GitHub mods**, select **UK Aggregate Tipper** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/uk-aggregate-tipper.gwsmod) and choose **Install from file**.
+## Get ready to load
 
-The catalogue installs [Groundwork PTO](groundwork-pto.md) with the trailer. For manual installation, import both packages.
+Install **UK Aggregate Tipper** and [Groundwork PTO](groundwork-pto.md) together. Select the trailer in **Play → Session mods**. Include the [Scania G500 XT](scania-xt-6x4.md) if you plan to tow with it. You can also use a TT-66.
 
-## Load and tip
+1. Order the trailer from **Field Journal → Machine Dealer → Machines & Equipment**. Reverse the tractor under the front of the trailer until the hitch action appears.
+2. Couple up, park on level ground and lower the bed fully. Leave room alongside it for the excavator to swing.
+3. Aim the bucket teeth inside the sidewalls before opening the bucket. Start with one scoop and check that the soil settles in the bed. Move along the trailer as you load to spread the pile.
 
-1. Tick **UK Aggregate Tipper** in **Play → Session mods** on Steam 0.1.4.10. Order it from **Field Journal → Machine Dealer → Machines & Equipment**.
-2. Hitch it to a compatible tractor. Park with the bed down and put loose material inside the sides with an excavator.
-3. Open **Equipment → Engage PTO** from the towing vehicle while parked. Hold the right stick up to raise the bed or down to lower it. Release it to hold. The panel also shows the configured keyboard fallback, measured volume and estimated weight. Lower the bed and use **Equipment → Stop PTO** before driving.
+## Tip the load
 
-While the trailer is hitched, choose **Lock trailer steering** from the **Equipment** radial menu to keep its axles straight through turns. Choose **Unlock trailer steering** to restore self-steering.
+1. Line up the rear of the trailer with the drop point and apply the parking brake. Stay in the towing vehicle and select **Equipment → Engage PTO**.
+2. Hold the **right stick up** to raise the bed. Release it to hold the angle, then push **down** to lower. On a keyboard, follow **Raise bed** and **Lower bed** on the PTO panel.
+3. Lower the bed fully and select **Stop PTO** before driving. The game can still show **Ramps down · up** in its standard trailer hints. Use the PTO panel for the tipper.
 
-See the [PTO guide](groundwork-pto.md) for bindings and panel settings. For existing cargo and older versions, see the [tipper compatibility notes](../INSTALLING-MODS.md#use-the-tipper-and-its-pto-together).
+![A TT-66 with the UK trailer tipped, showing the extended ram and open space under the bed](../mod-screenshots/uk-aggregate-tipper.jpg)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md)
+**Before saving**, finish the delivery and empty the trailer. Soil has disappeared from loaded trailers after reopening a save.
+
+If the bed will not move, check that the tractor offers **Unhitch trailer** and that the panel identifies the UK tipper. The [PTO guide](groundwork-pto.md) explains how to check the active controls.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)

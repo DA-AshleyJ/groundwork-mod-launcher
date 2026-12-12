@@ -1,28 +1,34 @@
 # MAN TGS Hooklift
 
-A MAN TGS truck with a hydraulic hooklift for swapping bodies, plus a matching drawbar trailer.
+One truck can take a tipper to a dig, leave it on the ground and pick up a flatbed for the next job. The orange hook pulls each body onto the same chassis. You can also hitch a drawbar trailer behind the truck.
 
-![In-game sequence showing the MAN hooklift lowering its tipper body to the ground and lifting it back onto the chassis](../mod-screenshots/man-hooklift-body-swap.jpg)
+![A MAN TGS with a full tipper body under a Volvo excavator, showing the truck load at 100%](../mod-screenshots/man-hooklift-loaded.png)
 
-## Install
+## Choose a body
 
-In the current launcher, open **GitHub mods**, select **MAN TGS Hooklift** and click **Install**. To install manually, [download the package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/man-hooklift.gwsmod) and choose **Install from file**.
+Select **MAN TGS Hooklift** in **Play → Session mods**. The package includes its own hydraulic controls. In **Field Journal → Machine Dealer → Machines & Equipment**, order the truck and the equipment you need as separate items.
 
-The catalogue installs [Groundwork PTO](groundwork-pto.md) with the MAN. For manual installation, import both packages.
+- Choose the **tipper** for loose soil.
+- Choose the **flatbed**, **dropside**, **mesh cage** or **bolster bed** for cargo. Use the rear ramp and the game’s cargo restraints.
+- Choose the **drawbar** for a separate trailer with its own flatbed controls.
 
-## Buy and operate the equipment
+## Pick up or leave a body
 
-1. Tick **MAN TGS Hooklift** in **Play â†’ Session mods** on Steam 0.1.4.10. The launcher opens the game menu. Choose **New Game** or **Load Existing Game** for your selected slot.
-2. In **Field Journal â†’ Machine Dealer â†’ Machines & Equipment**, order **MAN TGS Hooklift** and whichever equipment you want. The tipper, flatbed, dropside, mesh cage, bolster bed and drawbar each have a separate listing.
-3. With PTO off, reverse until the hook lines up with the pickup bar. Stop, apply the parking brake and open **Equipment**. **Engage PTO** controls the hook on an empty truck. Select **Hooklift PTO** if a tipper is already seated.
-4. Lower the hook with **K** or the left stick left. Centre the stick and select **Attach Body** or press **F9**. Hold **I** or the stick right to pull the body onto the rails. To unload, lower it fully, centre the stick and select **Release Body** or press **F10**.
-5. For bulk material, drop soil inside the tipper. With the body seated, select **Tipper PTO** or engage PTO with the tipper mounted. Hold **I** or the stick right to tip. The tailgate opens automatically. Hold **K** or the stick left to lower before switching back to the hook.
-6. Use **Stop PTO** and release the parking brake to drive, including with the empty hook down. With PTO off the stick steers. The standard deck prompt can still appear in the game's help. Use the MAN panel and Equipment actions for body changes.
+1. With the PTO off, reverse straight towards the pickup bar on the front of the body. Stop, apply the parking brake and choose **Equipment → Engage PTO**. If a tipper is already on the truck, choose **Hooklift PTO** to move the whole body.
+2. Hold the **left stick left** to lower the hook. Centre it when the hook meets the pickup bar. Choose **Attach Body**, then hold the **left stick right** until the body sits fully on the rails.
+3. Choose **Stop PTO** to return the stick to steering. Release the parking brake before moving.
+4. To leave the body, park on level ground and select the hooklift again. Lower the body to the ground, centre the stick and choose **Release Body**. Stop the PTO and drive clear.
 
-Each cargo deckâ€™s rear loading ramp lowers when the body is released and folds when it is coupled for transport. Load equipment from the ramp end and secure it before picking up the body. Leave the left stick centred when attaching or releasing. Use the hooklift panel to connect the body, then hold the left stick right to load. To position the empty truck with the hook down, disengage PTO and release the parking brake.
+![Sequence showing the hook lowering a body onto the ground and pulling it back onto the MAN chassis](../mod-screenshots/man-hooklift-body-swap.jpg)
 
-When mounted, the truck supplies collision support. Body overhangs can clip through obstacles. The three new bodies use the gameâ€™s existing cargo restraints. They do not add new cargo types. The bolster bed uses a continuous collision rail along each row of stakes where the game allows only six solids. The full loaded cycle and save/reopen are still being checked in game.
+The supplied keyboard controls are **K** to lower, **I** to load, **F9** to attach and **F10** to release. Follow the MAN panel if you have changed them. If the panel asks you to move closer, stop the PTO before adjusting the truck’s position.
 
-Use empty MAN bodies in multiplayer. MAN bulk cargo has not been verified there.
+## Empty a tipper or operate the drawbar
 
-[All mod guides](README.md) Â· [Launcher setup](../INSTALLING-MODS.md)
+For loose material, seat the tipper fully on the truck and load it between the sides. At the drop point, park and choose **Equipment → Tipper PTO**. Push the left stick right to tip and left to lower. The tailgate opens automatically. **Hooklift PTO** moves the entire body off the chassis.
+
+For the drawbar, line up the hitch, park and select **Hitch Drawbar**. Choose **Control Drawbar** and check the panel says **Drawbar PTO**. Use **Connect Trailer Flatbed** or **Release Trailer Flatbed** for the trailer’s deck. Seat the deck fully before driving.
+
+Allow room around overhanging bodies when turning. For multiplayer, use empty bodies. Bulk loads may not carry across sessions.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)

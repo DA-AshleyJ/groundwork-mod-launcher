@@ -16,7 +16,7 @@ from runtime.steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_pro
 from volvo_dash_01410 import ART
 from EC530EL.runtime_live import DLL as EXCAVATOR_DLL
 from vehicle_man import MAN, carrier_hook_motion, drawbar_assets
-from vehicle_package import JD50G_ID, CRANE_ID, EC530EL_ID, EC950EL_ID
+from vehicle_package import JD50G_ID, EWR_ID, CRANE_ID, EC530EL_ID, EC950EL_ID
 from vehicle_tipper import DIAL, PTO, TIPPER, TIPPER_RIG_MEMBER, validate_cargo_pair
 
 UK_TIPPER_FILES = ("tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll")
@@ -55,12 +55,11 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     by_id = {}
     for vehicle, _ in vehicles:
         if vehicle.mod_id == "dada-low-loader":
-            from hashlib import sha256
             if (vehicle.runtime != "stock-platform-trailer" or not vehicle.thumbnail
                 or sha256(vehicle.model).hexdigest() != "6e16f9b8a8bd58c57cc4e518f70dccd3cc1c79bbc7cf689f8c85e35650f3e582"):
                 raise ValueError("This launcher needs the matching Dada telescopic trailer model.")
             dada = vehicle
-        elif vehicle.runtime in STOCK and vehicle.mod_id != JD50G_ID:
+        elif vehicle.runtime in STOCK and vehicle.mod_id not in (JD50G_ID, EWR_ID):
             asset = STOCK[vehicle.runtime][0]
             if asset in replacements:
                 raise ValueError("Select only one replacement for " + vehicle.runtime[6:])
@@ -70,7 +69,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     from runtime.vehicle_dealer_ids import studio_loader
     local = studio_loader(by_id)
     local_ids = {local.mod_id} if local else set()
-    if len(by_id) + len(replacements) + int(dada is not None) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID}:
+    if len(by_id) + len(replacements) + int(dada is not None) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID, EWR_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     volvo = local or by_id.get("volvo-l120h")
     from l120h_audio_01410 import for_model as audio_routes
@@ -83,6 +82,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     ec530el = by_id.get(EC530EL_ID)
     ec950el = by_id.get(EC950EL_ID)
     crane = by_id.get(CRANE_ID)
+    ewr = by_id.get(EWR_ID)
     jd50g = by_id.get(JD50G_ID)
     jd50g_audio = audio_routes(jd50g)
     man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
@@ -109,6 +109,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         + (UK_TIPPER_FILES if tipper else ())
         + ((EXCAVATOR_DLL,) if excavator_display or truck_pcm else ())
         + ((CRANE_PANEL_DLL,) if crane else ())
+        + (("EwrWheels.dll",) if ewr else ())
     )
     if any(not (resources / name).is_file() for name in native_files):
         raise ValueError("The launcher needs its Steam 0.1.4.10 native runtime files.")
@@ -172,6 +173,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         from dealer_catalogue_01410 import MAN_ID
         sidecars["Hooklift PTO.ini"] = sidecars["Hooklift PTO.ini"].replace(
             b"SpawnId=hooklift-probe-truck", b"SpawnId=" + MAN_ID)
+    if ewr:
+        sidecars["EwrWheels.dll"] = (resources / "EwrWheels.dll").read_bytes()
     inputs = {
         "game_version": GAME_VERSION,
         "save_profile": profile,
@@ -216,7 +219,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
-        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g,
+        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr,
         drawbar_art=drawbar.art if drawbar else None, loader_art=volvo.thumbnail if volvo else None,
     )
     # Stock asset keys already exist in the native index. The existing decoder
@@ -236,7 +239,8 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               man_lights=man_lights, volvo_lights=bool(volvo and not local), volvo_dash=live_dash,
               drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
               ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig,
-              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm))
+              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm),
+              ewr_tyre=ewr.audio["Bucket_empty_travel.wav"] if ewr else None)
         executable = stage / SHARED_EXE
         if not (by_id or addons or dada):
             model_exe.rename(executable)
@@ -249,7 +253,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
                      legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                      hook_track=hook_track,
                      custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
-                     ec530el=bool(ec530el), ec950el=bool(ec950el), crane=bool(crane), jd50g=bool(jd50g), uk_tipper=bool(tipper),
+                     ec530el=bool(ec530el), ec950el=bool(ec950el), crane=bool(crane), jd50g=bool(jd50g), ewr=bool(ewr), uk_tipper=bool(tipper),
                      tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
                      consume_source=True)
         stage_stock_files(stock, stage)

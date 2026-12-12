@@ -148,7 +148,7 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "Volvo EC530EL excavator (FS25 donor port by FS Miner/CYSG) with Dig Assist, instrument panel and packaged audio."
+      "notes": "Tracked excavator with Dig Assist, live cab displays and recorded idle and working sounds. The EC530EL plays the engine recording at a higher pitch than the EC950EL."
     },
     {
       "id": "volvo-ec950el",
@@ -292,7 +292,7 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "Volvo EC950EL excavator with revised lift rams, bucket linkage, tooth contact and load geometry."
+      "notes": "Heavy tracked excavator with recorded engine audio, separate lift rams, tooth-aligned digging and a bucket load monitor."
     },
     {
       "id": "volvo-l120h",
@@ -365,7 +365,7 @@
           "subject": "Add previews for the four released mods"
         }
       ],
-      "notes": "Volvo L120H articulated wheel loader built around the stock WL-19 rig."
+      "notes": "Articulated wheel loader with a dedicated engine and hydraulic sound set. Approach the pile with the chassis straight."
     },
     {
       "id": "scania-xt-6x4",
@@ -373,11 +373,16 @@
       "category": "Vehicles",
       "file": "scania-xt-6x4.gwsvehicle",
       "tag": "launcher-preview-38",
-      "sha256": "8aba4b106e076ee431cb2ff884e29f48bd7e11628e4241f8a4e5f00f01e745eb",
-      "content": "8aba4b106e076ee431cb2ff884e29f48bd7e11628e4241f8a4e5f00f01e745eb",
+      "sha256": "b95b213834a7f2c7ef1bb7971da65c8598d5c3202e0347d3a846e6ab46a93723",
+      "content": "b95b213834a7f2c7ef1bb7971da65c8598d5c3202e0347d3a846e6ab46a93723",
       "requires": [],
-      "version": "0.11.0",
+      "version": "0.11.1",
       "history": [
+        {
+          "date": "2026-12-12",
+          "version": "0.11.1",
+          "subject": "Show an in-game view of the machine in the dealer and launcher"
+        },
         {
           "date": "2026-12-12",
           "commit": "cc8bfa2",
@@ -460,7 +465,7 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "Scania G500 XT 6x4 with separate V8 cab and exterior recordings. Preview 36 pairs the audio package with 42° low-speed steering and a 45 mph forward limit."
+      "notes": "6x4 road tractor with fifth wheel, a 45 mph limit and separate V8 cab and exterior recordings."
     },
     {
       "id": "man-hooklift",
@@ -613,7 +618,7 @@
           "subject": "Compose vehicle mods and preserve individual trailer identities"
         }
       ],
-      "notes": "MAN TGS 8x4 hooklift with detachable tipper, flatbed and drawbar bodies."
+      "notes": "MAN TGS 8x4 with hooklift controls. Buy the truck, drawbar and five interchangeable bodies separately at the dealer."
     },
     {
       "id": "uk-aggregate-tipper",
@@ -795,7 +800,7 @@
           "subject": "Add previews for the four released mods"
         }
       ],
-      "notes": "UK aggregate tipper trailer with PTO unloading and retained cargo."
+      "notes": "15.5 m³ semi-trailer with a hydraulic tipping bed and tailgate. Requires Groundwork PTO. Empty the bed before saving."
     },
     {
       "id": "groundwork-pto",
@@ -899,7 +904,7 @@
           "subject": "Document PTO controls and add configurable panel layouts"
         }
       ],
-      "notes": "Groundwork PTO integration for unified tipper and hooklift hydraulic controls."
+      "notes": "Hydraulic controls for the UK Aggregate Tipper. The MAN truck includes its own hooklift controls."
     },
     {
       "id": "groundwork-control-dial",
@@ -1033,7 +1038,7 @@
           "subject": "Add previews for the four released mods"
         }
       ],
-      "notes": "Blackridge Quarry map."
+      "notes": "Stepped quarry benches, haul roads and a settling pond. Select the worksite under Change map."
     },
     {
       "id": "high-fell-quarries-v7",
@@ -1105,7 +1110,7 @@
           "subject": "Add previews for the four released mods"
         }
       ],
-      "notes": "High Fell Quarries map, version 7."
+      "notes": "Four quarries, mountain haul roads and a diesel station near the freight yard. Select the worksite under Change map."
     },
     {
       "id": "liebherr-ltm1050",
@@ -1113,11 +1118,16 @@
       "category": "Vehicles",
       "file": "liebherr-ltm1050.gwsvehicle",
       "tag": "launcher-preview-38",
-      "sha256": "4d676fe5e79911a684ef8483e11af211f49ae477011db4a28e6cb2f961d8f2fe",
-      "content": "4d676fe5e79911a684ef8483e11af211f49ae477011db4a28e6cb2f961d8f2fe",
+      "sha256": "b6f14951ef4603daf82c81311d63d7f37d065627d51b9cd923e99cdf566d0715",
+      "content": "b6f14951ef4603daf82c81311d63d7f37d065627d51b9cd923e99cdf566d0715",
       "requires": [],
-      "version": "0.3.0",
+      "version": "0.3.1",
       "history": [
+        {
+          "date": "2026-12-12",
+          "version": "0.3.1",
+          "subject": "Show an in-game view of the machine in the dealer and launcher"
+        },
         {
           "date": "2026-12-11",
           "commit": "a053410",
@@ -1147,7 +1157,7 @@
           "subject": "Add Liebherr crane runtime and launcher integration"
         }
       ],
-      "notes": "Liebherr LTM 1050 mobile crane on the DR-64 rig with working slew, luff, telescope, hoist and outriggers."
+      "notes": "Telescopic mobile crane with separate driving and operator cabs. Use the boom and winch to lift compatible objects."
     },
     {
       "id": "johndeere50g",
@@ -1155,11 +1165,16 @@
       "category": "Vehicles",
       "file": "johndeere50g.gwsvehicle",
       "tag": "launcher-preview-38",
-      "sha256": "8c16aee74a6822a9639f978b67d62b078abfe0b8804356cf5b3bd0bcdea5c1aa",
-      "content": "8c16aee74a6822a9639f978b67d62b078abfe0b8804356cf5b3bd0bcdea5c1aa",
+      "sha256": "07a2c491b5fd3fc17ed3463218ded460f8c6f9d01ff4859bc34fe68cce15e847",
+      "content": "07a2c491b5fd3fc17ed3463218ded460f8c6f9d01ff4859bc34fe68cce15e847",
       "requires": [],
-      "version": "0.2.1",
+      "version": "0.2.2",
       "history": [
+        {
+          "date": "2026-12-12",
+          "version": "0.2.2",
+          "subject": "Show an in-game view of the machine in the dealer and launcher"
+        },
         {
           "date": "2026-12-12",
           "commit": "430f171",
@@ -1179,7 +1194,7 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "John Deere 50G with its own dealer entry, independent slew and six custom sounds. Version 0.2.1 smooths the transition between idle and load and softens hydraulic and track noise. Requires Launcher Preview 33 or later."
+      "notes": "Compact tracked excavator with a blade, six machine sounds and its own dealer entry alongside the EX-20C."
     },
     {
       "id": "dada-low-loader",
@@ -1197,7 +1212,27 @@
           "subject": "Add telescoping deck, sliding marker lamps and trailer steering lock",
           "version": "0.1.0"
         }
-      ]
+      ],
+      "notes": "Extendable trailer with folding ramps and steering lock. Retract the deck before saving."
+    },
+    {
+      "id": "volvo-ewr130e",
+      "name": "Volvo EWR130E",
+      "category": "Vehicles",
+      "file": "volvo-ewr130e.gwsvehicle",
+      "tag": "launcher-preview-38",
+      "sha256": "bcd4194041cfd080b9717c2f40ee71d72360423c684a72d918a4b0cd3d4b0e85",
+      "content": "bcd4194041cfd080b9717c2f40ee71d72360423c684a72d918a4b0cd3d4b0e85",
+      "requires": [],
+      "version": "0.1.0",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "version": "0.1.0",
+          "subject": "Show an in-game view of the machine in the dealer and launcher"
+        }
+      ],
+      "notes": "Wheeled excavator with front axle steering, its own dealer entry and cab and exterior diesel sounds. The stock EX-25 stays available."
     }
   ]
 }

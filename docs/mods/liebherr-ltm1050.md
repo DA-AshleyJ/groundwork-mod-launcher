@@ -1,20 +1,22 @@
-# Liebherr LTM 1050 crane
+# Liebherr LTM 1050
 
-This vehicle uses the dr64-crane runtime on Groundwork Simulator 0.1.4.10 (Steam build 27121279). Its package ID is liebherr-ltm1050 and its dealer ID is 5.
+Use the lower cab to drive to a job and the upper cab to place a load. The crane panel shows boom angle, length and working radius. A dash means that reading is unavailable.
 
-## Install
+![Liebherr LTM 1050 in Boom mode, with the hook clear of the ground and the crane instruments visible](../mod-screenshots/liebherr-ltm1050-boom.png)
 
-1. Download and run the [Groundwork fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe). It installs the launcher and imports the crane with the other fleet packages. The launcher has a Start menu entry and an uninstaller in Windows Installed apps.
-2. In **Play**, choose a map, enable **Liebherr LTM 1050** under **Session mods**, and select an empty save slot or copy a compatible save through **Your saves**. Select **Play solo**.
-3. In **Field Journal → Machine Dealer → Machines & Equipment**, buy the **Liebherr LTM 1050** under **Mobile Crane**. After delivery, use **Tab** to enter it.
+## Get into position
 
-To install individually, select **Liebherr LTM 1050** in **GitHub mods**, or [download the crane package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/liebherr-ltm1050.gwsvehicle) and choose **Install from file**. The crane does not require the Groundwork PTO package.
+Use **GitHub mods** in the [Windows launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) or [download Liebherr LTM 1050](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/liebherr-ltm1050.gwsvehicle) and choose **Install from file**. Enable the crane in **Play → Session mods**. Buy it from **Field Journal → Machine Dealer → Machines & Equipment → Mobile Crane**. Press **Tab** after delivery. You can use the crane without installing Groundwork PTO.
 
-## Controls
+## Pick up and place a load
 
-- **C** cycles between the driving and upper operator cabs.
-- Use the in-game control dial to select **Drive**, **Boom** or **Hoist**. The Boom mode uses the right stick for boom movement.
-- In Boom mode, **W** raises the boom. **G** deploys the hook and attaches a nearby eligible load; press **G** again to release it.
-- The crane overlay displays live boom angle, length and radius.
+1. Park near a compatible object, such as a junction box. Press **C** to change cab. Hold **1** for the control dial and choose **Boom**.
+2. Use **A/D** to slew and **W/S** to raise or lower the boom. Use **comma / full stop** to retract or extend it. Line up the hook above the object.
+3. **I** pays out the line and **K** winds it in. Press **G** when the attachment prompt appears. Raise the load just clear of the ground before slewing.
+4. Lower the load into place, press **G** to release and wind the hook clear. Switch back to **Drive** to move the crane.
 
-Preview 26 passed automated crane dealer and panel checks. An earlier isolated build passed dealer purchase, delivery, save/reopen and a junction-box attach/lift/slew/extend/payout/release sequence. Physical controller inputs, lifting arbitrary machines, hook-weight sensing and rated-load telemetry remain unverified.
+![Four views of a junction box being lifted, moved, lowered and released in Groundwork](../mod-screenshots/liebherr-ltm1050-lift.png)
+
+Use **F2** to check your current bindings. Hook weight, rated capacity and controller behaviour still need live checks. The hook only works with objects the game recognises as liftable.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
