@@ -218,7 +218,7 @@ def match_numbered(record, pointer_offset, length_offset, prefix, suffix, label,
 
 def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_hitches=False,
           preserve_restraints=False, man_lights=None, volvo_lights=False, drawbar_track=None,
-          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None, l120h_audio=None):
+          volvo_dash=False, ec530_rig=None, ec950_rig=None, scania_cab_rig=None, l120h_audio=None, jd50g_audio=None):
     # This both verifies the original Steam build hash and keeps the game in
     # the caller-selected test profile.
     with TemporaryDirectory(dir=output.parent) as tmp:
@@ -706,20 +706,26 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         ))
 
     aliases = {key: old for _, (_, _, key, old) in machine_routes}
-    if l120h_audio:
+    if l120h_audio or jd50g_audio:
         from l120h_audio_01410 import install as install_l120h_audio
 
-        if MACHINES[1][2] not in payloads:
+        if jd50g_audio and JD50G_MODEL not in payloads:
+            raise ValueError("50G custom cues require the 50G model")
+        if l120h_audio and MACHINES[1][2] not in payloads:
             raise ValueError("L120H custom cues require the L120H model")
         payloads = dict(payloads)
-        for alias, stock_key, clip in l120h_audio.values():
+        for alias, stock_key, clip in (*(l120h_audio or {}).values(), *(jd50g_audio or {}).values()):
             if alias in payloads or alias in aliases:
-                raise ValueError("L120H audio alias collides with existing asset")
+                raise ValueError("Vehicle audio alias collides with existing asset")
             aliases[alias] = stock_key
             payloads[alias] = clip
-        witness["l120h-audio-lookup"] = install_l120h_audio(
-            pe.get_data, base, embed, thunk, patch, rel, match_numbered, l120h_audio,
+        lookup = install_l120h_audio(
+            pe.get_data, base, embed, thunk, patch, rel, match_numbered, l120h_audio, jd50g_audio,
         )
+        if l120h_audio:
+            witness["l120h-audio-lookup"] = lookup
+        if jd50g_audio:
+            witness["jd50g-audio-lookup"] = lookup
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
     aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD, CRANE_CARD, JD50G_CARD)
                     if key in payloads})

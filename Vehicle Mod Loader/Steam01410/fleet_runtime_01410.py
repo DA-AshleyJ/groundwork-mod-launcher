@@ -66,14 +66,15 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     volvo = local or by_id.get("volvo-l120h")
-    from l120h_audio_01410 import for_model as l120h_audio_routes
+    from l120h_audio_01410 import for_model as audio_routes
 
-    l120h_audio = l120h_audio_routes(volvo)
+    l120h_audio = audio_routes(volvo)
     scania = by_id.get("scania-xt-6x4")
     ec530el = by_id.get(EC530EL_ID)
     ec950el = by_id.get(EC950EL_ID)
     crane = by_id.get(CRANE_ID)
     jd50g = by_id.get(JD50G_ID)
+    jd50g_audio = audio_routes(jd50g)
     man, tipper, pto = (addons.get(mod_id) for mod_id in (MAN, TIPPER, PTO))
     if not (man or tipper or vehicles):
         raise ValueError("Choose a vehicle or trailer that uses Groundwork PTO.")
@@ -169,6 +170,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     if l120h_audio:
         inputs["l120h_audio_sha256"] = {key.decode("ascii"): sha256(clip).hexdigest()
                                         for key, _, clip in l120h_audio.values()}
+    if jd50g_audio:
+        inputs["jd50g_audio_sha256"] = {key.decode("ascii"): sha256(clip).hexdigest()
+                                       for key, _, clip in jd50g_audio.values()}
     target = shared_runtime_folder(library, inputs)
 
     def verify():
@@ -207,7 +211,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               man_lights=man_lights, volvo_lights=bool(volvo and not local), volvo_dash=live_dash,
               drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
               ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig,
-              l120h_audio=l120h_audio)
+              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio)
         executable = stage / SHARED_EXE
         if not (by_id or addons):
             model_exe.rename(executable)
