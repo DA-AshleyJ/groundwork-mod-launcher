@@ -5,6 +5,8 @@
 
 static BOOL focused=TRUE;
 static unsigned starts,stops,current_kind;
+static int truck_selected, truck_cab;
+static float truck_x, truck_z;
 static int current_cab;
 static float current_hydraulic,current_slew,current_track,current_bucket;
 static HWND WINAPI fixture_foreground(void) { return focused?(HWND)(UINT_PTR)1:NULL; }
@@ -20,6 +22,10 @@ static SHORT WINAPI fixture_key(int key) { (void)key; return 0; }
 #define EC530_MIRRORS
 #include "../EC530EL/ec530_levelling.c"
 
+void scania_audio_update(int active,int cab,float x,float z,float dt) {
+    (void)dt;
+    truck_selected=active; truck_cab=cab; truck_x=x; truck_z=z;
+}
 void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned kind,int in_cab) {
     current_cab=in_cab;
     ++starts; current_hydraulic=hydraulic; current_slew=slew;
@@ -140,6 +146,24 @@ int main(void) {
         assert(current_kind==530 && current_cab==(mode==2));
         set_id("runtime-spawn-1-volvo-ec950el");
     }
+    assert(!truck_selected && !truck_cab);
+    machine[0x616]=18;
+    set_id("runtime-spawn-8001-scania-xt-6x4");
+    const float z=-2.5f;
+    memcpy(machine+0x59c,&z,sizeof z);
+    for(unsigned mode=0;mode<3;mode++) {
+        context[0x31b3]=(unsigned char)mode;
+        tick(input);
+        assert(truck_selected && truck_cab==(mode==2) && truck_x==x && truck_z==z);
+    }
+    context[0x100c]=1;
+    tick(input);
+    assert(!truck_selected && !truck_cab);
+    context[0x100c]=0;
+    set_id("runtime-spawn-2-man-hooklift");
+    tick(input);
+    assert(!truck_selected && !truck_cab);
+    puts("PASS Scania V8 selection, motion inputs, live camera, menu and truck change.");
     puts("PASS active cab and exterior camera routing on EC950 and EC530.");
     puts("PASS EC530 standalone/fleet and EC950 audio routing, neutral and working controls, menu/seat loss, invalid rig, disabled EC530.");
 }
