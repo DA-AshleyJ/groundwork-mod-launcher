@@ -51,9 +51,16 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     )
 
     replacements = {}
+    dada = None
     by_id = {}
     for vehicle, _ in vehicles:
-        if vehicle.runtime in STOCK and vehicle.mod_id != JD50G_ID:
+        if vehicle.mod_id == "dada-low-loader":
+            from hashlib import sha256
+            if (vehicle.runtime != "stock-platform-trailer" or not vehicle.thumbnail
+                or sha256(vehicle.model).hexdigest() != "6e16f9b8a8bd58c57cc4e518f70dccd3cc1c79bbc7cf689f8c85e35650f3e582"):
+                raise ValueError("This launcher needs the matching Dada telescopic trailer model.")
+            dada = vehicle
+        elif vehicle.runtime in STOCK and vehicle.mod_id != JD50G_ID:
             asset = STOCK[vehicle.runtime][0]
             if asset in replacements:
                 raise ValueError("Select only one replacement for " + vehicle.runtime[6:])
@@ -63,7 +70,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     from runtime.vehicle_dealer_ids import studio_loader
     local = studio_loader(by_id)
     local_ids = {local.mod_id} if local else set()
-    if len(by_id) + len(replacements) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID}:
+    if len(by_id) + len(replacements) + int(dada is not None) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     volvo = local or by_id.get("volvo-l120h")
     from l120h_audio_01410 import for_model as audio_routes
@@ -98,6 +105,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     native_files = (
         (("GroundworkPTO.dll",) if man or tipper else ())
         + (MAN_FILES if man else (("man_tipper_visual.dll",) if tipper else ()))
+        + (("dada.dll",) if dada else ())
         + (UK_TIPPER_FILES if tipper else ())
         + ((EXCAVATOR_DLL,) if excavator_display or truck_pcm else ())
         + ((CRANE_PANEL_DLL,) if crane else ())
@@ -214,6 +222,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     # Stock asset keys already exist in the native index. The existing decoder
     # serves the GLB, retaining the stock constructor, controls, rig and dealer ID.
     payloads.update(replacements)
+    if dada:
+        from build_playthrough_models import DADA_KEY, DADA_CARD
+        payloads.update({DADA_KEY:check_glb(dada.model), DADA_CARD:dada.thumbnail})
     library.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=library) as temporary:
         folder = Path(temporary)
@@ -227,10 +238,10 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig,
               l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm))
         executable = stage / SHARED_EXE
-        if not (by_id or addons):
+        if not (by_id or addons or dada):
             model_exe.rename(executable)
         else:
-            assemble(model_exe, executable, resources,
+            assemble(model_exe, executable, resources, dada=bool(dada),
                  listings={(b"volvo-l120h" if item is local else key.encode()): item.listing
                            for key, item in by_id.items() if item.listing},
                  walk=bool(tipper), visual=bool(tipper),

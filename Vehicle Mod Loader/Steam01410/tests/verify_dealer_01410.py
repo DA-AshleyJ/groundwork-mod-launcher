@@ -212,9 +212,9 @@ def verify_excavator(mod_id, other_installed=False):
 
 
 def verify_trailers():
-    from uk_tipper_dealer_01410 import CARGO_BODIES, MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
+    from uk_tipper_dealer_01410 import DADA, CARGO_BODIES, MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
 
-    trailers = (UK, MAN_TIPPER, MAN_FLATBED, MAN_DRAWBAR, *CARGO_BODIES)
+    trailers = (UK, MAN_TIPPER, MAN_FLATBED, MAN_DRAWBAR, *CARGO_BODIES, *((DADA,) if "--dada" in sys.argv else ()))
     display_ref = 0x4C57880
     display = display_ref + 7 + unpack("<i", image.get_data(display_ref+3,4))[0]
     count = unpack("<i", image.get_data(0x4C579C4,4))[0] // ROW_SIZE
@@ -288,7 +288,7 @@ def verify_trailers():
 
 
 def verify_owned_fleet_labels(stock):
-    from uk_tipper_dealer_01410 import CARGO_BODIES, MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
+    from uk_tipper_dealer_01410 import DADA, CARGO_BODIES, MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
 
     for site, following in ((0x4C8FE00, 0x4C90080), (0x4C90CDE, 0x4C90F20)):
         tables = [at + 7 + unpack("<i", stock.get_data(at + 3, 4))[0]
@@ -304,7 +304,7 @@ def verify_owned_fleet_labels(stock):
             cpu, _ = run(site, [BASE + following], {RAX: kind, RBP: frame})
             assert leaf_cstring(cpu, R8, R9) == expected, (hex(site), kind)
     for site, following in ((0x4C8FF00, 0x4C90080), (0x4C90D96, 0x4C90F20)):
-        for offer in (UK, MAN_TIPPER, MAN_FLATBED, MAN_DRAWBAR, *CARGO_BODIES):
+        for offer in (UK, MAN_TIPPER, MAN_FLATBED, MAN_DRAWBAR, *CARGO_BODIES, *((DADA,) if "--dada" in sys.argv else ())):
             cpu, _ = run(site, [BASE + following], {RAX: offer.kind, RBP: frame})
             assert leaf_cstring(cpu, R8, R9) == offer.title, (hex(site), offer.kind)
         cpu, _ = run(site, [BASE + following], {RAX: 0, RBP: frame})

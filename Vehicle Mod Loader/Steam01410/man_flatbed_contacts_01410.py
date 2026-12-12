@@ -8,7 +8,7 @@ SOLIDS = 0x7918BB0
 SOLIDS_BYTES = bytes.fromhex("55415741564155")
 
 
-def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=False, track=0):
+def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=False, track=0, chain=False):
     exports = {s.name:s.address for s in dll.DIRECTORY_ENTRY_EXPORT.symbols}
     assembler = Ks(KS_ARCH_X86, KS_MODE_64)
     wrappers = []
@@ -50,6 +50,16 @@ def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=Fals
         test eax,eax
         jnz done_solids
     """ for prefix in profiles)
+    if chain:
+        from struct import unpack_from
+        def upstream(site):
+            data=pe.get_data(site,7)
+            target=site+5+unpack_from("<i",data,1)[0]
+            section=pe.get_section_by_rva(target)
+            if data[0]!=233 or not section or section.Name.rstrip(bytes(1))!=b".ukcargo":
+                raise ValueError("Missing fleet contact adapter")
+            return target
+        original_query=upstream(QUERY)
     query = append(f"""
         sub rsp,0x58
         mov [rsp+0x38],rcx
@@ -71,6 +81,8 @@ def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=Fals
         .byte {','.join(map(str,SOLIDS_BYTES))}
         jmp {SOLIDS + len(SOLIDS_BYTES)}
     """, "0107040007d005e003f00150")
+    if chain:
+        original_solids=upstream(SOLIDS)
     solids = append(f"""
         sub rsp,0x38
         mov [rsp+0x20],rcx
@@ -84,7 +96,7 @@ def append_contacts(image, pe, dll, content, origin, *, man=True, uk_tipper=Fals
     """, "0104010004620000")
     for site, expected, target in ((QUERY,QUERY_BYTES,query),(SOLIDS,SOLIDS_BYTES,solids)):
         at = pe.get_offset_from_rva(site)
-        if image[at:at+len(expected)] != expected:
+        if not chain and image[at:at+len(expected)] != expected:
             raise ValueError(f"Unexpected native flatbed contact entry at {site:#x}")
         image[at:at+len(expected)] = (b"\xe9"+pack("<i",target-site-5)).ljust(len(expected),b"\x90")
     return wrappers

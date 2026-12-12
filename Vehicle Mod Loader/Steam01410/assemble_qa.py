@@ -18,7 +18,7 @@ from dealer_catalogue_01410 import build as build_dealer
 from uk_solver_01410 import apply_uk_solver
 
 
-def reserve_pto_data(image):
+def reserve_pto_data(image, dada=False):
     pe = pefile.PE(data=image, fast_load=True)
     optional = pe.OPTIONAL_HEADER
     tail = pe.sections[-1]
@@ -26,14 +26,14 @@ def reserve_pto_data(image):
     if header + 40 > optional.SizeOfHeaders or any(image[header:header + 40]):
         raise ValueError("No room for the tipper state")
     raw = len(image)
-    size = optional.SectionAlignment
+    size = optional.SectionAlignment + (8192 if dada else 0)
     if raw != tail.PointerToRawData + tail.SizeOfRawData or raw % optional.FileAlignment:
         raise ValueError("Unexpected fleet image alignment")
     origin = optional.SizeOfImage
     pack_into("<8sIIIIIIHHI", image, header, b".ptodata", 0x414, origin,
               size, raw, 0, 0, 0, 0, 0xc0000040)
     pack_into("<H", image, pe.FILE_HEADER.get_field_absolute_offset("NumberOfSections"), len(pe.sections) + 1)
-    pack_into("<I", image, optional.get_field_absolute_offset("SizeOfImage"), origin + optional.SectionAlignment)
+    pack_into("<I", image, optional.get_field_absolute_offset("SizeOfImage"), origin + size)
     pack_into("<I", image, optional.get_field_absolute_offset("SizeOfInitializedData"),
               optional.SizeOfInitializedData + size)
     image.extend(bytes(size))
@@ -87,7 +87,7 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
              previews=False, pto=False, pto_imports=False, man_pto=False, drawbar=False,
              legacy_drawbar=False, drawbar_track=None, hook_track=None, custom_dial=True,
              man=True, volvo=True, uk_tipper=True, tipper_rig=None, scania=False,
-             ec530el=False, ec950el=False, crane=False, jd50g=False, consume_source=False, listings=None):
+             ec530el=False, ec950el=False, crane=False, jd50g=False, consume_source=False, listings=None, dada=False):
     from tipper_rig import configure_tipper_component, encode_tipper_rig
     from man_hook_body_motion_01410 import supported_body_exchange
 
@@ -101,14 +101,18 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
         prepared = stage / "models.exe"
         image = bytearray(source.read_bytes())
         dealer_options = {"listings": listings}
-        if pto_imports or pto:
+        if pto_imports or pto or dada:
             from runtime.pto_import_01410 import install_pto_imports
 
-            phase_data = reserve_pto_data(image)
+            phase_data = reserve_pto_data(image,dada)
             imports, gameplay_view = install_pto_imports(
                 image, hooklift=pto_imports or man_pto, tipper=pto_imports or uk_tipper,
-            )
-            if pto:
+            ) if pto or pto_imports else ({},phase_data+0x3e0)
+            if dada:
+                from dada_runtime import reserve
+                reserve(image,phase_data,not (pto or pto_imports))
+                dealer_options["dada"]=True
+            if pto or dada:
                 dealer_options["pto_runtime"] = {
                     "phase_data": phase_data,
                     "gameplay_view": gameplay_view,
@@ -121,7 +125,11 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
                     "uk_tipper": uk_tipper,
                 }
         if uk_tipper:
-            apply_uk_solver(image, tipper_component("tipper_bed.dll"))
+            downstream,_ = apply_uk_solver(image, tipper_component("tipper_bed.dll"))
+        if dada:
+            from uk_solver_01410 import NATIVE_SOLVER
+            dada_component=(base/"dada.dll").read_bytes()
+            apply_uk_solver(image,dada_component,downstream=downstream if uk_tipper else NATIVE_SOLVER,dada=True)
         if walk:
             from uk_walk_01410 import apply_uk_walk
 
@@ -140,6 +148,9 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
 
             apply_man_tipper_visual(image, tipper_component("man_tipper_visual.dll"), hook_track,
                                     man=man_pto,uk_tipper=uk_tipper,volume_refs=volume_refs)
+        if dada:
+            from uk_visual_01410 import apply_uk_visual
+            apply_uk_visual(image,dada_component,dada=True,man=man_pto,tipper=uk_tipper)
         prepared.write_bytes(image)
         expected_sha = sha256(image).hexdigest()
         del image
@@ -148,7 +159,7 @@ def assemble(source, target, base, *, walk=False, visual=False, man_seat=False,
 
         intermediate = stage / "dealer.exe"
         build_dealer(prepared, intermediate, expected_sha=expected_sha,
-                     equipment=crane or pto or pto_imports or (man and uk_tipper),
+                     equipment=dada or crane or pto or pto_imports or (man and uk_tipper),
                      uk_tipper=uk_tipper, previews=previews, man=man, volvo=volvo, scania=scania,
                      ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, man_drawbar=bool(drawbar_track), **dealer_options)
         prepared.unlink()

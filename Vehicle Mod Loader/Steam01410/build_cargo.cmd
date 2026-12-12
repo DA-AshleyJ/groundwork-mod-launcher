@@ -35,6 +35,12 @@ if errorlevel 1 (
     popd
     exit /b 1
 )
+cl.exe /nologo /LD /O2 /GS- /Zl /W4 /WX /std:c11 "%~dp0dada.c" ^
+    /Fe:dada.dll /link /NOENTRY /NODEFAULTLIB /INCREMENTAL:NO
+if errorlevel 1 (
+    popd
+    exit /b 1
+)
 cl.exe /nologo /LD /O2 /GS- /Zl /W4 /WX /std:c11 "%~dp0man_drag_actuator.c" ^
     /Fe:man_drag_actuator.dll /link /NOENTRY /NODEFAULTLIB /INCREMENTAL:NO
 set "build_status=%errorlevel%"

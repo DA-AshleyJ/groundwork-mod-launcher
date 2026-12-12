@@ -85,7 +85,7 @@ RANGE_SELECT = (0x791BD77,"4c8d256adaab03")
 RANGE_USE = (0x791BE25,"4b8b04fcf30f105838")
 
 def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=False,
-                                drawbar=True,uk_tipper=False):
+                                drawbar=True,uk_tipper=False,dada=0):
     original=read(STOCK_ROW,0x94)
     if sha256(original).hexdigest()!=STOCK_ROW_SHA256:
         raise ValueError("Unexpected 0.1.4.10 stock trailer calibration")
@@ -169,10 +169,50 @@ def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=
         check_drawbar:
         """ if uk_tipper else ""
         drawbar_select=f"""
-            {matching(compare,scratch,0x48,0x50,identifier,names,'authored','finish','row_id')}
+            {matching(compare,scratch,0x48,0x50,identifier,names,'authored','check_dada','row_id')}
         authored:
             lea {destination},[rip+drawbar_row]
+            jmp finish
+        check_dada:
         """ if drawbar else ""
+        from uk_tipper_dealer_01410 import DADA
+        prefix=DADA.prefix
+        p=len(prefix)
+        dada_select=f"""
+            mov {identifier},qword ptr [{scratch}+0x48]
+            test {identifier},{identifier}
+            je finish
+            mov {scratch},qword ptr [{scratch}+0x50]
+            sub {scratch},{p+1}
+            cmp {scratch},1
+            ja finish
+            {compare(identifier,prefix,'finish')}
+            test {scratch},{scratch}
+            jnz two
+            movzx {scratch},byte ptr [{identifier}+{p}]
+            sub {scratch},48
+            cmp {scratch},9
+            ja finish
+            jmp chosen
+        two:
+            movzx {scratch},byte ptr [{identifier}+{p}]
+            sub {scratch},49
+            cmp {scratch},1
+            ja finish
+            imul {scratch},{scratch},10
+            movzx {identifier},byte ptr [{identifier}+{p+1}]
+            sub {identifier},48
+            cmp {identifier},9
+            ja finish
+            lea {scratch},[{scratch}+{identifier}+10]
+            cmp {scratch},27
+            ja finish
+        chosen:
+            imul {scratch},{scratch},160
+            lea {destination},[rip+dada_row]
+            add {destination},{scratch}
+        """
+        if dada:refs["dada_row"]=dada+2048
         route=machine(f"""
             pushfq
             push {scratch}
@@ -184,6 +224,7 @@ def install_drawbar_calibration(read,append,machine,jump,compare,*,allow_legacy=
             jne finish
             {uk_select}
             {drawbar_select}
+            {dada_select if dada else ""}
         finish:
             pop {identifier}
             pop {scratch}
