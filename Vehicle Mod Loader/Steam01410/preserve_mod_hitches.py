@@ -63,8 +63,12 @@ def code(site, base, match, man, tub, drawbar):
         maybe_drawbar:
         cmp byte ptr [{body}+0x230], 1
         jne rejected
+        # The native hitch owns a drawbar while aligning (1) and seated (2).
+        # Dropping mode 1 here prevents the solver from ever closing the gap.
+        cmp byte ptr [{body}+0x232], 1
+        jb rejected
         cmp byte ptr [{body}+0x232], 2
-        jne rejected
+        ja rejected
         {matching(compare_bytes,body,0x48,0x50,scratch,(drawbar,b'man-hooklift-drag-0',DRAWBAR_PREFIX),'admitted','rejected','drag_id')}
         admitted:
         mov {site.mask}, 0x50400

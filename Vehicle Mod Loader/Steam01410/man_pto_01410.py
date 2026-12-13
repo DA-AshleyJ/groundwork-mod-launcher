@@ -802,7 +802,13 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
             jmp man_start
         check_tip_request:
         """
+        # Keep the hitch sector when a tipper or the drawbar is fitted.
+        # Hooklift PTO is still available after engaging PTO.
         hook_offer = f"""
+            cmp byte ptr [r11+{OFFER_STEERING}],1
+            je man_panel_stop
+            cmp byte ptr [r11+{OFFER_STEERING}],2
+            je man_panel_stop
             mov rax,qword ptr [r11+{MAN_BODY}]
             or rax,qword ptr [r11+{MAN_DRAG}]
             jz man_panel_stop

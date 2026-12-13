@@ -27,7 +27,9 @@ The supplied keyboard controls are **K** to lower, **I** to load, **F9** to atta
 
 For loose material, seat the tipper fully on the truck and load it between the sides. At the drop point, park and choose **Equipment → Tipper PTO**. Push the left stick right to tip and left to lower. The tailgate opens automatically. **Hooklift PTO** moves the entire body off the chassis.
 
-For the drawbar, line up the hitch, park and select **Hitch Drawbar**. Choose **Control Drawbar** and check the panel says **Drawbar PTO**. Use **Connect Trailer Flatbed** or **Release Trailer Flatbed** for the trailer’s deck. Seat the deck fully before driving.
+For the drawbar, switch the PTO off, reverse straight towards the drawbar and apply the parking brake. Choose **Equipment → Hitch Drawbar**. Wait for the truck to finish lining up before driving. To uncouple, park with the deck seated, stop the PTO and choose **Unhitch Drawbar**.
+
+To operate the hitched trailer, engage the PTO. If the panel shows **Tipper PTO**, choose **Control Drawbar**. Check the panel says **Drawbar PTO**. Use **Connect Trailer Flatbed** or **Release Trailer Flatbed** for the trailer’s deck. Seat the deck fully before driving.
 
 Allow room around overhanging bodies when turning. For multiplayer, use empty bodies. Bulk loads may not carry across sessions.
 

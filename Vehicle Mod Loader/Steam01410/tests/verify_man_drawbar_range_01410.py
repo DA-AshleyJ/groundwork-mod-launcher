@@ -1,4 +1,4 @@
-"""Run MAN Equipment preview, live native attach and ordinary seating in Unicorn.
+"""Emulate MAN Equipment, native hitch ownership checks and seating in Unicorn.
 
 Only platform operations (window focus, memcpy, scalar math) are substituted.
 The loaded executable supplies the stock socket, gates, owner and mode writes.
@@ -9,10 +9,11 @@ from struct import pack, unpack
 import sys
 
 from unicorn.x86_const import (
-    UC_X86_REG_RSI as RSI,
+    UC_X86_REG_RSI as RSI, UC_X86_REG_R13 as R13, UC_X86_REG_RDI as RDI,
     UC_X86_REG_XMM0 as X0, UC_X86_REG_XMM1 as X1,
     UC_X86_REG_XMM8 as X8, UC_X86_REG_XMM9 as X9, UC_X86_REG_XMM11 as X11,
 )
+from preserve_mod_hitches import SITES
 from man_drag_equipment_01410 import (
     OFFER_FRAME, OFFER_PRIMARY, OFFER_STEERING, OFFER_VEHICLE, OFFER_WORLD, REQUEST_WORLD,
 )
@@ -95,8 +96,8 @@ def focus_calls():
 
 def fixture(x=0, z=0, *, height=0, yaw=0, speed=0, trailer_speed=0, owned=0,
             owner=OWNER, mode=0, driver=MAN_ID, trailer=NUMBERED, actor_kind=9,
-            raised=0, parked=True):
-    return [
+            raised=0, parked=True, mounted=False):
+    values = [
         (stack+8, pack("<Q", returned)), (frame+WORLDFRAME, pack("<Q", world)),
         (frame+0xd20, pack("<Q", world)), (world+0x3168,pack("<Q", 113)),
         (world+0x3178, pack("<Q", OWNER)), (world+0x2e50, pack("<QQ", TRUCK_BASE, OWNER+1)),
@@ -111,6 +112,26 @@ def fixture(x=0, z=0, *, height=0, yaw=0, speed=0, trailer_speed=0, owned=0,
         (DRAG+0x1e0,pack("<2f", yaw, raised)),
         (DRAG+0x230,b"\x01"), (DRAG+0x232,bytes([mode])),
     ]
+    if mounted:
+        tipper = DRAG + 0x238
+        name = b"runtime-man-hooklift-tipper-0"
+        values += [(world+0x2a00,pack("<Q",2)), (tipper,pack("<QQ",1,OWNER)),
+                   (tipper+0x48,pack("<QQ",identifier+0x600,len(name))),
+                   (identifier+0x600,name), (tipper+0x232,b"\x02")]
+    return values
+
+
+def retained(**parameters):
+    """Run the three ownership checks skipped by the inner seating loop."""
+    results = []
+    for site in SITES:
+        yes = BASE + (site.admit or site.address + len(site.original))
+        registers = {RAX:OWNER*0x620, RDX:9, RSI:DRAG, R9:TRUCK_BASE, R12:TRUCK_BASE}
+        if site.admit:
+            registers = {RAX:9, RDI:TRUCK_BASE, RSI:OWNER+1, R13:DRAG}
+        _, stop = run(site.address, [yes, BASE+site.reject], registers, fixture(**parameters))
+        results.append(stop == yes)
+    return results
 
 
 def outcome(cpu):
@@ -182,6 +203,18 @@ if __name__ == "__main__":
         print("Baseline: half-metre Equipment rejection despite real native pending hitch")
         raise SystemExit
 
+    for mode in (1,2):
+        assert all(retained(owned=1,mode=mode))
+        assert not any(retained(owned=0,mode=mode))
+        assert not any(retained(owned=1,mode=mode,driver=b"stock-truck"))
+        assert not any(retained(owned=1,mode=mode,trailer=b"runtime-man-hooklift-drawbar-bad"))
+    for mode in (0,3,4,5):
+        assert not any(retained(owned=1,mode=mode))
+    assert equipment(mounted=True, z=-.25) == (1,unowned)
+    assert equipment(mounted=True, z=-.25, request=1) == (0,(1,OWNER,1))
+    assert equipment(mounted=True, owned=1, mode=2) == (2,(1,OWNER,2))
+    assert equipment(mounted=True, owned=1, mode=2, request=2) == (0,unowned)
+
     for dx,dz in ((1,0),(-1,0),(0,.99),(0,-.99),(.99,.99),(-.99,-.99)):
         assert equipment(x=dx,z=dz)==(1,unowned), (dx,dz,equipment(x=dx,z=dz))
         assert equipment(x=dx,z=dz,request=1)==(0,(1,OWNER,1)), (dx,dz)
@@ -207,6 +240,6 @@ if __name__ == "__main__":
     assert native(x=1.2,trailer=LEGACY_ID)==(1,OWNER,1)
     assert equipment(request=2,owned=1,mode=1)==(0,unowned)
     assert equipment(request=2,owned=1,mode=2)==(0,unowned)
-    print("Real Equipment offer, radial/keyboard coupling + detach, modern numbered and fixed IDs, "
+    print("Emulated Equipment offers with and without a tipper, hitch entry points, ownership gates, "
           "limits and stock fallback passed; native mode-1 solver seated 1 m/diagonal approaches in "
           f"{native_seats(1,0)}/{native_seats(-.99,.99)} fixture steps")
