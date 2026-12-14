@@ -4,13 +4,13 @@
 
 Original 3D model by **United Ore (Max)**.
 
-On **Play**, tick **Fellward FW30X**. Other vehicle selections pause for this session. Untick the excavator to restore them. Buy the FW30X from the Machine Dealer and use the standard excavator controls. In the cab, press `Num *` or **Shift + 8** to switch the display. The controls helper shows the shortcuts.
+On **Play**, tick **Fellward FW30X**. In Preview 49 you can select both Fellwards and keep the rest of your fleet enabled. Buy the FW30X from the Machine Dealer and use the standard excavator controls. In the cab, press `Num *` or **Shift + 8** to switch the display. The controls helper shows the shortcuts.
 
 [Player guide](mods/fellward-f30x.md) · [All mod guides](mods/README.md)
 
 ## Building the launcher
 
-Download `fellward-f30x.gwsvehicle` from [Preview 48 or later](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases). Use the version that matches the [catalogue](../downloads/mod-catalogue.json). Place the package in the folder supplied to `-FleetPackagesDirectory` or in `downloads` for a portable build. The build checks its SHA-256 before extracting ten mixer tracks. The model and recordings are supplied with permission for this release. The source code licence does not grant rights to the model or recordings.
+Download `fellward-f30x.gwsvehicle` from [Preview 49 or later](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases). Use the version that matches the [catalogue](../downloads/mod-catalogue.json). Place the package in the folder supplied to `-FleetPackagesDirectory` or in `downloads` for a portable build. The build checks its SHA-256 before extracting ten mixer tracks. The model and recordings are supplied with permission for this release. The source code licence does not grant rights to the model or recordings.
 
 ## Audio credits
 

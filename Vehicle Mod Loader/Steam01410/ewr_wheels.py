@@ -16,7 +16,8 @@ RENDER_SITE = 0x3F749E6
 RENDER_STOCK = "41898424c0060000"
 
 
-def install_render(machine, jump, append, imports, *, cache_bind, cache_render, cache_drive, cache_audio, match_numbered):
+def install_render(machine, jump, append, imports, *, cache_bind, cache_render, cache_drive, cache_audio, match_numbered,
+                   bind_next=None, render_next=None):
     """Register named entities at model setup and apply the pose before propagation."""
     first, second = unpack("<QQ", MARKER.encode("ascii"))
     dll = append(DLL.encode("utf-16le") + b"\0\0", 2)
@@ -117,6 +118,7 @@ def install_render(machine, jump, append, imports, *, cache_bind, cache_render, 
         mov r15,[rbp+0x3c8]
         jmp {BASE+0x3c099c4:#x}
     native:
+        {f"jmp {BASE+bind_next:#x}" if bind_next else ""}
         cmp ecx,20
         je {BASE+0x3c07dab:#x}
         jmp {BASE + BIND_SITE + len(bytes.fromhex(BIND_STOCK)):#x}
@@ -130,14 +132,15 @@ def install_render(machine, jump, append, imports, *, cache_bind, cache_render, 
     # Native stores the world pointers only on its nonempty drill path. Save
     # both into its existing locals on the common path so the render return
     # hook can also run safely on a frame with no native drill poses.
-    frame = machine(f"""
-        mov [rbp+0x168],rdi
-        mov [rbp+8],rbx
-        test r13,r13
-        jz {BASE+0x3f74a60:#x}
-        jmp {BASE + FRAME_SITE + len(bytes.fromhex(FRAME_STOCK)):#x}
-    """, {}, FRAME_SITE)
-    jump(FRAME_SITE, FRAME_STOCK, frame)
+    if not bind_next:
+        frame = machine(f"""
+            mov [rbp+0x168],rdi
+            mov [rbp+8],rbx
+            test r13,r13
+            jz {BASE+0x3f74a60:#x}
+            jmp {BASE + FRAME_SITE + len(bytes.fromhex(FRAME_STOCK)):#x}
+        """, {}, FRAME_SITE)
+        jump(FRAME_SITE, FRAME_STOCK, frame)
 
     # The shared return joins after all the stock Transform writes. Its
     # Transform component ID comes from the stock mast QueryState fetch.
@@ -157,6 +160,7 @@ def install_render(machine, jump, append, imports, *, cache_bind, cache_render, 
         call rax
     resume:
         add rsp,0x30
+        {f"jmp {BASE+render_next:#x}" if render_next else ""}
         mov eax,[rbp+0x18c]
         mov [r12+0x6c0],eax
         jmp {BASE + RENDER_SITE + len(bytes.fromhex(RENDER_STOCK)):#x}

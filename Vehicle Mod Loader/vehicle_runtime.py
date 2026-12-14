@@ -482,7 +482,11 @@ def prepare_shared(packages, game=DEFAULT_GAME, library=SHARED_LIBRARY, *,
 
     profile = dealer.map_profile(profile_name) if profile_name is not None else None
     packages = tuple(packages)
-    if not packages or len(packages) > len(dealer.OFFER_SLOTS) + 3 + len(SCENERY):
+    from runtime.vehicle_dealer_ids import STEAM_01410_LOADER_IDS
+    # Include the Redmere trailer, three equipment packages and scenery.
+    # The dial is passed separately. Older builds still validate their own offer slots.
+    capacity = max(len(dealer.OFFER_SLOTS), len(STEAM_01410_LOADER_IDS) + 1)
+    if not packages or len(packages) > capacity + 3 + len(SCENERY):
         raise ValueError("Choose supported vehicle packages and their dependencies.")
     stock = stock_files(game)
     game_hash = digest(stock / "game.exe")

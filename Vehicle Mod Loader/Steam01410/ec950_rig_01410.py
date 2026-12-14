@@ -35,8 +35,16 @@ STOCK_BUCKET_WIDTH = 0xb264cb0
 EC950_GEOMETRY_PROC = 0x208
 
 
-def tag_excavator(model):
-    return mark_model(model, fw30x.marker() if fw30x.active() else MARKER)
+X96 = "volvo-ec950el"
+MODELS = {
+    X96: ("v0950", MARKER),
+    fw30x.ID: ("fw30x", "!GWS_FELLWARD_30"),
+    fw30x.LARGE: ("fw46x", "!GWS_FELLWARD_46"),
+}
+
+
+def tag_excavator(model, mod_id=X96):
+    return mark_model(model, MODELS[mod_id][1])
 
 
 def ron_number(number):
@@ -51,13 +59,13 @@ def ron_named(values, formatter):
     return "{" + ", ".join(f"{json.dumps(name)}: {formatter(values[name])}" for name in sorted(values)) + "}"
 
 
-def rig_ron(rig):
+def rig_ron(rig, mod_id=None):
     """Encode the authored rig in the native RigManifest asset schema."""
     undercarriage, = rig["collision_proxies"]
     extents = ron_vector(undercarriage["half_extents"])
     centre = ron_vector(undercarriage["center"])
     lines = [
-        "(", f"  id: {json.dumps(rig['id'])},", f'  asset: "models/{fw30x.variant()}.glb",' if fw30x.active() else '  asset: "models/v0950.glb",',
+        "(", f"  id: {json.dumps(rig['id'])},", f'  asset: "models/{MODELS[mod_id or rig["id"]][0]}.glb",',
         "  source_scale_metres: 1.0,", f"  required_nodes: {json.dumps(REQUIRED_NODES)},",
         "  optional_nodes: [],", "  node_aliases: {},",
     ]
@@ -86,10 +94,7 @@ def hook(thunk, patch, rel, site, original, code):
     return branch
 
 
-def select_model(root, height, stock, *, marker=MARKER):
-    if marker == MARKER and fw30x.active():
-        marker = fw30x.marker()
-    first, second = unpack("<QQ", marker.encode("ascii"))
+def model_key(root, height):
     return f"""
         mov r10,{root}
         mov r11,{height}
@@ -111,17 +116,76 @@ def select_model(root, height, stock, *, marker=MARKER):
         mov r10,[r10+0x10]
         test r10,r10
         jz resume
-        mov r11,{first:#x}
-        cmp [r10],r11
-        jne {stock}
-        mov r11,{second:#x}
-        cmp [r10+8],r11
-        jne {stock}
     """
 
 
-def select_machine(match_numbered, record):
-    return match_numbered(record, 8, 0x10, b"runtime-spawn-", fw30x.suffix(), "ec950_digits", "stock")
+def marker_check(marker, miss):
+    first, second = unpack("<QQ", marker.encode("ascii"))
+    return f"""
+        mov r11,{first:#x}
+        cmp [r10],r11
+        jne {miss}
+        mov r11,{second:#x}
+        cmp [r10+8],r11
+        jne {miss}
+    """
+
+
+def select_model(root, height, stock, *, marker=MARKER):
+    return model_key(root, height) + marker_check(marker, stock)
+
+
+def model_routes(root, height, rigs, emit):
+    # The constructor owns a Name tree before the numbered record exists.
+    code = model_key(root, height)
+    for i, (key, rig) in enumerate(rigs.items()):
+        code += marker_check(MODELS[key][1], f"next_model_{i}")
+        code += f"{emit(rig)}\njmp resume\nnext_model_{i}:\n"
+    return code
+
+
+def machine_routes(record, rigs, emit, *, fallback="stock", length="rax"):
+    """Validate runtime-spawn-N once, then select the exact 14-byte suffix."""
+    # All three EX-76 packages have equally long slugs. Validate the entire
+    # identifier including its decimal component, with the usual 20 digit cap.
+    prefix = b"runtime-spawn-"
+    def compare14(pointer, value, miss):
+        a, b, c, d = unpack("<IIIH", value)
+        return f"""
+            cmp dword ptr [{pointer}],{a:#x}
+            jne {miss}
+            cmp dword ptr [{pointer}+4],{b:#x}
+            jne {miss}
+            cmp dword ptr [{pointer}+8],{c:#x}
+            jne {miss}
+            cmp word ptr [{pointer}+12],{d:#x}
+            jne {miss}
+        """
+    code = f"""
+        mov {length},[{record}+0x10]
+        cmp {length},29
+        jb {fallback}
+        cmp {length},48
+        ja {fallback}
+        mov r10,[{record}+8]
+        test r10,r10
+        jz {fallback}
+        {compare14("r10", prefix, fallback)}
+        lea r11,[r10+{length}-14]
+        add r10,14
+    digits:
+        cmp byte ptr [r10],48
+        jb {fallback}
+        cmp byte ptr [r10],57
+        ja {fallback}
+        inc r10
+        cmp r10,r11
+        jb digits
+    """
+    for i,(key,rig) in enumerate(rigs.items()):
+        code += compare14("r11", b"-" + key.encode("ascii"), f"next_rig_{i}")
+        code += f"{emit(key, rig)}\njmp selected_rig\nnext_rig_{i}:\n"
+    return code + f"jmp {fallback}\nselected_rig:\n"
 
 
 def ram_stores(rig):
@@ -137,7 +201,7 @@ def ram_stores(rig):
     for index, (name, offset) in enumerate(RAMS.items()):
         cylinder = cylinders.get(name)
         if cylinder:
-            if fw30x.large():
+            if rig["id"] == fw30x.LARGE:
                 # Direct meshes supply both halves. Keep a positive procedural radius.
                 stores.append(float_store(offset + 28, .00001))
             endpoints = cylinder["base"] + cylinder["rod"]
@@ -154,39 +218,28 @@ def ram_stores(rig):
     return "\n".join(stores)
 
 
-def install_rams(base, thunk, patch, rel, rig, with_ec530el, ec530_half_spacing):
-    ec530 = "stock:"
+def install_rams(base, thunk, patch, rel, rigs, with_ec530el, ec530_half_spacing):
+    code = model_routes('[rbp+0x750]', '[rbp+0x758]', rigs, ram_stores)
     if with_ec530el:
-        prior_first, prior_second = unpack("<QQ", EC530_MARKER.encode("ascii"))
-        prior_mounts = "\n".join(float_store(offset, direction * ec530_half_spacing)
-                                 for direction, start in ((-1, 0x850), (1, 0x880))
-                                 for offset in (start, start + 12))
-        ec530 = f"""
-    stock:
-        mov r11,{prior_first:#x}
-        cmp [r10],r11
-        jne resume
-        mov r11,{prior_second:#x}
-        cmp [r10+8],r11
-        jne resume
-        {prior_mounts}
-        """
+        code += marker_check(EC530_MARKER, "resume")
+        code += "\n".join(float_store(offset, direction * ec530_half_spacing)
+                          for direction, start in ((-1, 0x850), (1, 0x880))
+                          for offset in (start, start + 12))
     return hook(thunk, patch, rel, DESCRIPTORS, STOCK, f"""
-        {select_model('[rbp+0x750]', '[rbp+0x758]', 'stock')}
-        {ram_stores(rig)}
-        jmp resume
-        {ec530}
+        {code}
     resume:
         lea rax,[rbp+0x840]
         jmp {base + DESCRIPTORS + len(STOCK):#x}
     """)
 
 
-def install_render_pivots(base, thunk, patch, rel, pivots, match_numbered):
-    upper, boom, stick, tool = (pivots[name] for name in ("upper", "boom", "stick", "tool"))
-    site = 0x4793e34
-    build = hook(thunk, patch, rel, site, bytes.fromhex("f2440f100d63937005"), f"""
-        {select_model('[rbp+0x210]', '[rbp+0x410]', 'resume')}
+def install_render_pivots(base, thunk, patch, rel, rigs):
+    def pivot_values(rig):
+        return (rig["pivots"][name] for name in ("upper", "boom", "stick", "tool"))
+
+    def constructor(rig):
+        upper, boom, stick, tool = pivot_values(rig)
+        return f"""
         {load_pair('xmm9', *stick[:2])}
         {load_pair('xmm10', *boom[:2])}
         {load_pair('xmm6', *tool[:2])}
@@ -197,16 +250,11 @@ def install_render_pivots(base, thunk, patch, rel, pivots, match_numbered):
         {load_pair('xmm7', tool[2], 0)}
         {load_pair('xmm11', stick[2], 0)}
         jmp {base + 0x47940ed:#x}
-    resume:
-        movsd xmm9,[{base + 0x9e9d1a0:#x}]
-        jmp {base + site + 9:#x}
-    """)
-    result = {"ec950el-render-pivots": build}
-    if match_numbered is None:
-        return result
-    site = 0x4791f6d
-    result["ec950el-machine-pivots"] = hook(thunk, patch, rel, site, bytes.fromhex("f20f10051b377005"), f"""
-        {select_machine(match_numbered, 'rdi')}
+        """
+
+    def live(key, rig):
+        upper, boom, stick, tool = pivot_values(rig)
+        return f"""
         {load_pair('xmm0', *tool[1:])}
         movaps [rsp+0x80],xmm0
         {load_pair('xmm0', *stick[1:])}
@@ -222,44 +270,58 @@ def install_render_pivots(base, thunk, patch, rel, pivots, match_numbered):
         {load_pair('xmm6', tool[2], 0)}
         {load_pair('xmm0', stick[2], 0)}
         jmp {base + 0x47922e9:#x}
+        """
+
+    site = 0x4793e34
+    build = hook(thunk, patch, rel, site, bytes.fromhex("f2440f100d63937005"), f"""
+        {model_routes('[rbp+0x210]', '[rbp+0x410]', rigs, constructor)}
+    resume:
+        movsd xmm9,[{base + 0x9e9d1a0:#x}]
+        jmp {base + site + 9:#x}
+    """)
+    site = 0x4791f6d
+    active = hook(thunk, patch, rel, site, bytes.fromhex("f20f10051b377005"), f"""
+        {machine_routes("rdi", rigs, live)}
     stock:
         movsd xmm0,[{base + 0x9e95690:#x}]
         jmp {base + site + 8:#x}
     """)
-    return result
+    return {"ec950el-render-pivots": build, "ec950el-machine-pivots": active}
 
 
-def install_wheels(base, thunk, patch, rel, wheels, radii):
-    # The constructor copies the 26 name/position/radius records to its active
-    # frame before building each sprocket and idler rotation behaviour.
-    site = 0x47fd405
-    original = bytes.fromhex("4883bd600a000000")
+def wheel_stores(rig):
+    wheels = rig.get("wheel_centres", {})
+    radii = rig.get("wheel_radii_m", {})
     stores = []
     for name, position in wheels.items():
         offset = 0x390 + int(name.removeprefix("ex-76_wheel_")) * 0x20
         stores.extend(float_store(offset + axis * 4, value) for axis, value in enumerate(position))
         if name in radii:
             stores.append(float_store(offset + 12, radii[name]))
-    wheel_stores = "\n".join(stores)
+    return "\n".join(stores)
+
+
+def install_wheels(base, thunk, patch, rel, rigs):
+    site = 0x47fd405
+    original = bytes.fromhex("4883bd600a000000")
     return hook(thunk, patch, rel, site, original, f"""
-        {select_model('[rbp+0xa50]', '[rbp+0x9e0]', 'resume')}
-        {wheel_stores}
+        {model_routes('[rbp+0xa50]', '[rbp+0x9e0]', rigs, wheel_stores)}
     resume:
         cmp qword ptr [rbp+0xa60],0
         jmp {base + site + len(original):#x}
     """)
 
 
-def install_sweeps(base, thunk, patch, rel, pivots, match_numbered):
-    pivots = tuple(pivots[name] for name in ("tool", "stick", "boom", "upper"))
+def install_sweeps(base, thunk, patch, rel, rigs):
     result = {}
     for site, signature, record, stock_register, target, resume in PIVOT_SWEEPS:
         original = bytes.fromhex(signature)
-        stores = "\n".join(float_store(index * 12 + axis * 4, value, target)
-                           for index, pivot in enumerate(pivots) for axis, value in enumerate(pivot))
+        def stores(key, rig):
+            pivots = (rig["pivots"][name] for name in ("tool", "stick", "boom", "upper"))
+            return "\n".join(float_store(index * 12 + axis * 4, value, target)
+                              for index, pivot in enumerate(pivots) for axis, value in enumerate(pivot))
         result[f"ec950el-collision-pivots-{site:x}"] = hook(thunk, patch, rel, site, original, f"""
-            {select_machine(match_numbered, record)}
-            {stores}
+            {machine_routes(record, rigs, stores)}
             jmp {base + resume:#x}
         stock:
             mov {stock_register},0x3f0ca3e800000000
@@ -269,13 +331,12 @@ def install_sweeps(base, thunk, patch, rel, pivots, match_numbered):
     return result
 
 
-def install_bucket_width(base, thunk, patch, rel, width, match_numbered):
+def install_bucket_width(base, thunk, patch, rel, rigs):
     result = {}
     for site, signature, record, register in BUCKET_WIDTH_LOADS:
         original = bytes.fromhex(signature)
         result[f"ec950el-bucket-width-{site:x}"] = hook(thunk, patch, rel, site, original, f"""
-            {select_machine(match_numbered, record)}
-            {load_pair(register, width, 1)}
+            {machine_routes(record, rigs, lambda k,r: load_pair(register, r["linkage_measurements"]["bucket_width_m"], 1))}
             jmp resume
         stock:
             movsd {register},[{base + STOCK_BUCKET_WIDTH:#x}]
@@ -285,24 +346,27 @@ def install_bucket_width(base, thunk, patch, rel, width, match_numbered):
     return result
 
 
-def install_bucket_contour(base, thunk, patch, rel, contour, match_numbered):
-    # All three readers expect world-space bind XYZ points on the bucket's
-    # sagittal plane and extrude the perimeter to the active bucket width.
-    data = b"".join(pack("<3f", *point) for point in contour)
-    encoded = ",".join(map(str, data))
+def install_bucket_contour(base, thunk, patch, rel, rigs):
+    # Native readers expect bind XYZ points and extrude to the active width.
+    data = []
+    def load(key, rig):
+        label = "contour_" + MODELS[key][0]
+        contour = rig["bucket_linkage"]["collision_contour"]
+        packed = b"".join(pack("<3f", *point) for point in contour)
+        data.append(label + ": .byte " + ",".join(map(str, packed)))
+        return f"lea rax,[rip+{label}]"
     result = {}
     for site, signature, record in BUCKET_CONTOUR_LOADS:
         original = bytes.fromhex(signature)
+        data.clear()
         result[f"ec950el-bucket-contour-{site:x}"] = hook(thunk, patch, rel, site, original, f"""
-            {select_machine(match_numbered, record)}
-            lea rax,[rip+ec950_contour]
+            {machine_routes(record, rigs, load)}
             jmp resume
         stock:
             lea rax,[{base + STOCK_BUCKET_CONTOUR:#x}]
         resume:
             jmp {base + site + len(original):#x}
-        ec950_contour:
-            .byte {encoded}
+            {chr(10).join(data)}
         """)
     return result
 
@@ -322,7 +386,7 @@ def contact_rig(linkage, pivots, width):
     return ",".join(map(str, pack(f"<{len(values)}d", *values)))
 
 
-def install_bucket_geometry(base, state, thunk, patch, rel, linkage, match_numbered, pivots, width):
+def install_bucket_geometry(base, state, thunk, patch, rel, rigs):
     """Align each native bucket sample before the game constructs its snapshots."""
     # The Win64 home slot for RDX is free throughout 0x784e570. Save the
     # actual record here because hydraulic prediction uses trial poses and
@@ -342,44 +406,56 @@ def install_bucket_geometry(base, state, thunk, patch, rel, linkage, match_numbe
     # changes both, even when the saved pitch and roll are zero.
     site = 0x784f193
     original = bytes.fromhex("4889f00f28b500020000")
+    data = []
+    def point_to_rig(key, rig):
+        label = "geometry_" + MODELS[key][0]
+        profile = contact_rig(rig["bucket_linkage"], rig["pivots"],
+                              rig["linkage_measurements"].get("bucket_inside_width_m", 0.))
+        data.append(label + ": .byte " + profile)
+        # Above the shadow space and the 28-byte body transform.
+        return f"lea rdx,[rip+{label}]"
+
     code = f"""
         mov r8,[rbp+0x2c8]
         cmp byte ptr [r8+0x616],25
         jne stock
-        {select_machine(match_numbered, "r8")}
+        {machine_routes("r8", rigs, point_to_rig)}
         lea rax,[rip+geometry_proc]
         mov rax,[rax]
         test rax,rax
         jz stock
-        mov [rsp+0x40],rax
+        mov [rsp+0x40],rdx
         lea rcx,[rsp+0x20]
         mov rdx,r8
         call {base + 0x784d450:#x}
         mov rcx,rsi
-        lea rdx,[rip+ec950_geometry_rig]
+        mov rdx,[rsp+0x40]
         mov r8,[rbp+0x2c8]
         lea r9,[rsp+0x20]
-        call qword ptr [rsp+0x40]
+        lea rax,[rip+geometry_proc_call]
+        call qword ptr [rax]
     stock:
         mov rax,rsi
         movaps xmm6,[rbp+0x200]
         jmp {base + site + len(original):#x}
-    ec950_geometry_rig:
-        .byte {contact_rig(linkage, pivots, width)}
+        {chr(10).join(data)}
     """
-    apply = thunk(code, refs={"geometry_proc": state + EC950_GEOMETRY_PROC}, hook_inside=site)
+    apply = thunk(code, refs={"geometry_proc": state + EC950_GEOMETRY_PROC,
+                              "geometry_proc_call": state + EC950_GEOMETRY_PROC}, hook_inside=site)
     patch(site, original, rel(b"\xe9", site, apply).ljust(len(original), b"\x90"))
     return {"ec950el-bucket-pose": save, "ec950el-bucket-geometry": apply}
 
 
-def install_bucket_travel(base, thunk, patch, rel, limits, match_numbered):
+def install_bucket_travel(base, thunk, patch, rel, rigs):
     # The motion tick clamps the interpolated bucket command here, before
     # committing it to world state and copying it to the current machine.
     # RAX still owns the stock limit table, so use RCX for the slug length.
     site = 0x753bbda
     original = bytes.fromhex("f3440f107840f30f107044410f2ef7")
-    select = select_machine(match_numbered, "rdx").replace("rax", "rcx")
-    curl, dump = limits
+    def stops(key, rig):
+        curl, dump = rig["bucket_linkage"]["travel_rad"]
+        return load_pair("xmm15", curl, 0) + "\n" + load_pair("xmm6", dump, 0)
+
     sweep = hook(thunk, patch, rel, site, original, f"""
         mov rcx,[rbp+0x2bd8]
         cmp rcx,[rdi+0x2e58]
@@ -391,9 +467,7 @@ def install_bucket_travel(base, thunk, patch, rel, limits, match_numbered):
         add rdx,rcx
         cmp byte ptr [rdx+0x616],25
         jne stock
-        {select}
-        {load_pair('xmm15', curl, 0)}
-        {load_pair('xmm6', dump, 0)}
+        {machine_routes("rdx", rigs, stops, length="rcx")}
         jmp resume
     stock:
         movss xmm15,[rax+0x40]
@@ -406,7 +480,19 @@ def install_bucket_travel(base, thunk, patch, rel, limits, match_numbered):
     # Apply the authored stop before downstream contact queries read its state.
     site = 0x7465040
     original = bytes.fromhex("904983c60c")
-    select = select_machine(match_numbered, "rdx")
+    def clamp(key, rig):
+        curl, dump = rig["bucket_linkage"]["travel_rad"]
+        return f"""
+            movss xmm0,[r8+0x6830]
+            {load_pair("xmm1", curl, 0)}
+            ucomiss xmm0,xmm1
+            jp stock
+            jb limit
+            {load_pair("xmm1", dump, 0)}
+            ucomiss xmm0,xmm1
+            jbe stock
+        """
+
     active = hook(thunk, patch, rel, site, original, f"""
         cmp r14d,0x6830
         jne stock
@@ -421,15 +507,7 @@ def install_bucket_travel(base, thunk, patch, rel, limits, match_numbered):
         add rdx,rcx
         cmp byte ptr [rdx+0x616],25
         jne stock
-        {select}
-        movss xmm0,[r8+0x6830]
-        {load_pair('xmm1', curl, 0)}
-        ucomiss xmm0,xmm1
-        jp stock
-        jb limit
-        {load_pair('xmm1', dump, 0)}
-        ucomiss xmm0,xmm1
-        jbe stock
+        {machine_routes("rdx", rigs, clamp)}
     limit:
         movss [r8+0x6830],xmm1
         mov dword ptr [r8+0x6834],0
@@ -451,21 +529,23 @@ def install_slew_motor(base, thunk, patch, rel, motor, match_numbered, *, jd50g=
         # braking and contact solver, with a continuous turntable.
         routes.append((13, b"-johndeere50g", 9.0, 0.65, 0.45))
     if motor is not None:
-        routes.append((25, fw30x.suffix(), motor["max_rpm"],
-                       motor["acceleration_seconds"], motor["brake_seconds"]))
+        for key, rig in motor.items():
+            spec = rig.get("slew", EC950_SLEW_DEFAULTS)
+            routes.append((25, b"-" + key.encode("ascii"), spec["max_rpm"],
+                           spec["acceleration_seconds"], spec["brake_seconds"]))
     checks = []
-    for kind, suffix, rpm, ramp, brake in routes:
+    for i, (kind, suffix, rpm, ramp, brake) in enumerate(routes):
         speed = rpm * tau / 60
         checks.append(f"""
             cmp byte ptr [rdx+0x616],{kind}
-            jne next_{kind}
-            {match_numbered('rdx', 8, 0x10, b"runtime-spawn-", suffix, f"digits_{kind}", "stock")}
+            jne next_{i}
+            {match_numbered('rdx', 8, 0x10, b"runtime-spawn-", suffix, f"digits_{i}", f"next_{i}")}
             {float_store(8, speed, "r8")}
             {float_store(12, speed, "r8")}
             {float_store(16, ramp, "r8")}
             {float_store(20, brake, "r8")}
             jmp swing
-        next_{kind}:
+        next_{i}:
         """)
     return hook(thunk, patch, rel, site, original, f"""
         mov rcx,[rbp+0x7d88]
@@ -489,32 +569,43 @@ def install_slew_motor(base, thunk, patch, rel, motor, match_numbered, *, jd50g=
     """)
 
 
-def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spacing=HALF_SPACING, match_numbered=None,
-            excavator_state=None, jd50g=False):
-    """Bind authored geometry to the EC950EL's own model and machine record."""
-    result = {"ec950el-hydraulic-ram-mounts": install_rams(base, thunk, patch, rel, rig, with_ec530el,
-                                                         ec530_half_spacing)}
-    pivots = rig["pivots"]
-    if fw30x.active():
+def install_fleet(base, thunk, patch, rel, *, rigs, with_ec530el=False, ec530_half_spacing=HALF_SPACING,
+                  match_numbered, excavator_state=None, jd50g=False):
+    """Bind a single set of shared EX-76 sites for all installed rig variants."""
+    from ec950_bucket_ram import install as fit_bucket_ram
+    from ec950_bucket_frame import install as fit_bucket_frame
+    from ec950_payload_width import install as fit_payload_width, install_contents
+    from ec950_heap import install as fit_heap
+
+    if not rigs or any(key not in MODELS or key != rig["id"] for key, rig in rigs.items()):
+        raise ValueError("The active excavator packages and rig IDs must match.")
+    # Keep a stable order when multiple package selections are equivalent.
+    rigs = {key: rigs[key] for key in MODELS if key in rigs}
+    args = base, thunk, patch, rel
+    result = {"ec950el-hydraulic-ram-mounts": install_rams(*args, rigs, with_ec530el, ec530_half_spacing)}
+    fellwards = {key: rig for key, rig in rigs.items() if key != X96}
+    if fellwards:
         from fw_lines import install_exhaust
-        result.update(install_exhaust(base, thunk, patch, rel, match_numbered))
-    result.update(install_render_pivots(base, thunk, patch, rel, pivots, match_numbered))
-    if rig.get("wheel_centres"):
-        result["ec950el-track-wheel-centres"] = install_wheels(base, thunk, patch, rel, rig["wheel_centres"],
-                                                               rig.get("wheel_radii_m", {}))
-    if match_numbered is not None:
-        result["ec950el-slew-motor"] = install_slew_motor(base, thunk, patch, rel,
-                                                          rig.get("slew", EC950_SLEW_DEFAULTS), match_numbered, jd50g=jd50g)
-        result.update(install_sweeps(base, thunk, patch, rel, pivots, match_numbered))
-        result.update(install_bucket_width(base, thunk, patch, rel,
-                                           rig["linkage_measurements"]["bucket_width_m"], match_numbered))
-        linkage = rig.get("bucket_linkage", {})
-        if travel := linkage.get("travel_rad"):
-            result.update(install_bucket_travel(base, thunk, patch, rel, travel, match_numbered))
-        if contour := linkage.get("collision_contour"):
-            result.update(install_bucket_contour(base, thunk, patch, rel, contour, match_numbered))
+        result.update(install_exhaust(*args, fellwards, jd50g=jd50g, match_numbered=match_numbered))
+    result.update(install_render_pivots(*args, rigs))
+    if any(r.get("wheel_centres") for r in rigs.values()):
+        result["ec950el-track-wheel-centres"] = install_wheels(*args, rigs)
+    result["ec950el-slew-motor"] = install_slew_motor(*args, rigs, match_numbered, jd50g=jd50g)
+    result.update(install_sweeps(*args, rigs))
+    result.update(install_bucket_width(*args, rigs))
+    linked = {key: rig for key, rig in rigs.items() if rig.get("bucket_linkage")}
+    if linked:
+        result["ec950el-soil-surface"] = fit_heap(*args, linked)
+        result.update(install_contents(*args, linked))
+        result["ec950el-payload-width"] = fit_payload_width(*args, linked)
+        result["ec950el-bucket-frame"] = fit_bucket_frame(*args, linked)
+        result["ec950el-bucket-ram"] = fit_bucket_ram(*args, linked)
+        travel = {key: r for key, r in linked.items() if r["bucket_linkage"].get("travel_rad")}
+        if travel:
+            result.update(install_bucket_travel(*args, travel))
+        contours = {key: r for key, r in linked.items() if r["bucket_linkage"].get("collision_contour")}
+        if contours:
+            result.update(install_bucket_contour(*args, contours))
         if excavator_state is not None:
-            result.update(install_bucket_geometry(
-                base, excavator_state, thunk, patch, rel, linkage, match_numbered, pivots,
-                rig["linkage_measurements"].get("bucket_inside_width_m", 0.)))
+            result.update(install_bucket_geometry(base, excavator_state, thunk, patch, rel, linked))
     return result

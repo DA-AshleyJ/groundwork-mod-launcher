@@ -573,7 +573,7 @@ namespace GroundworkLauncher {
                 throw new IOException(L.T("The library copy has changed."));
             }
             mod.File = destination;
-            mod.Enabled = GameMod(mod) && mod.Id != "fellward-f30x" && mod.Id != "fellward-f46x";
+            mod.Enabled = GameMod(mod);
             Stamp(mod, new FileInfo(destination));
             return mod;
         }
@@ -1447,18 +1447,7 @@ namespace GroundworkLauncher {
                 .OrderBy(mod => mod.Category, StringComparer.Ordinal).ThenBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase);
         }
 
-        static bool SoloExcavator(string id) { return id == "fellward-f30x" || id == "fellward-f46x"; }
-
         bool IsSessionSelected(Mod mod) {
-            // Keep prior choices intact while the dedicated excavator is active.
-            if (mod.Category == "Vehicles") {
-                var solo = settings.Mods.FirstOrDefault(item => SoloExcavator(item.Id) && Requested(item));
-                if (solo != null) return solo.Id == mod.Id;
-            }
-            return Requested(mod);
-        }
-
-        bool Requested(Mod mod) {
             bool selected;
             return sessionSelections.TryGetValue(Store.Key(mod), out selected) ? selected : mod.Enabled;
         }
@@ -1548,8 +1537,9 @@ namespace GroundworkLauncher {
                     L.T(" for this session. Uses the existing dealer entry and controls.") :
                 mod.Id == "volvo-ewr130e" ? L.T("Separate Machine Dealer entry for the wheeled excavator. The original EX-25 remains available.") :
                 mod.Id == "johndeere50g" ? L.T("Separate Machine Dealer entry with EX-20C controls. The original EX-20C remains available.") :
-                SoloExcavator(mod.Id) ? L.T("United Ore (Max) model. Select this excavator to drive it alone. Untick it to restore your fleet. Num * switches the cab display.") :
-                mod.Id == "dunfell-q52" ? L.T("Quarry loader with a separate dealer entry. Press Num * in the cab to switch between load data and the rear camera.") :
+                mod.Id == "fellward-f30x" || mod.Id == "fellward-f46x" ?
+                    L.T("Crawler excavator with its own dealer entry. Num * switches the cab display.") + " " + L.T("Model by United Ore (Max).") :
+                mod.Id == "dunfell-q52" ? L.T("Quarry loader with a separate dealer entry. Press Num * in the cab to switch between load data and the rear camera.") + " " + L.T("Model by United Ore (Max).") :
                 mod.Id == "volvo-l120h" ? L.T("Articulated wheel loader with a 9 m³ bucket.") :
                 mod.Id == "uk-aggregate-tipper" ? L.T("15.5 m³ tipper trailer with staged PTO tipping.") : Capability(mod.Category);
             if (mod != null && !String.IsNullOrEmpty(mod.MapTarget))
@@ -1666,7 +1656,7 @@ namespace GroundworkLauncher {
                 if (dependency != null && dependency != mod) dependency.Enabled = previousDependency;
                 footer.Text = error.Message;
             }
-            if (SoloExcavator(mod.Id) || mod.RuntimeRole == Store.ControlDialRole || Store.Scenery(mod)) sessionSelections.Remove(Store.Key(mod));
+            if (mod.RuntimeRole == Store.ControlDialRole || Store.Scenery(mod)) sessionSelections.Remove(Store.Key(mod));
             RefreshRows();
         }
         async Task RefreshLibrary(bool migrate) {
@@ -1959,7 +1949,7 @@ namespace GroundworkLauncher {
                     localVehicleProfile: Installation.CranePreview ||
                         (!mapSession && vehicles.Count > 0 && vehicles.All(mod => Store.Scenery(mod))) ||
                         vehicles.Any(vehicle => vehicle.Id == "volvo-ec530el" ||
-                        vehicle.Id == "volvo-ec950el" || SoloExcavator(vehicle.Id)));
+                        vehicle.Id == "volvo-ec950el" || vehicle.Id == "fellward-f30x" || vehicle.Id == "fellward-f46x"));
                 if (vehicleSlot) store.RecordVehicleSave(slot, vehicles, path);
                 var start = new ProcessStartInfo(path, args) { WorkingDirectory = Path.GetDirectoryName(path), UseShellExecute = false };
                 if (rake) start.EnvironmentVariables["GWS_RAKE_INI"] = store.RakeSettings;

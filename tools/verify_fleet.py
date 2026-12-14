@@ -28,9 +28,9 @@ from package_protection import package_digest
 STOCK = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
 MAPS = {"beckdale", "blackridge-quarry", "high-fell-quarries-v7"}
 DIAL = "groundwork-control-dial"
-SOLO = "fellward-f30x"
-LARGE = "fellward-f46x"
-MODS = MAPS | {DIAL, LARGE, SOLO, "fell-woodland", "fell-stone", "fell-grass", "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
+FW30 = "fellward-f30x"
+FW46 = "fellward-f46x"
+MODS = MAPS | {DIAL, FW46, FW30, "fell-woodland", "fell-stone", "fell-grass", "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
                "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g", "dunfell-q52",
                "volvo-ec530el", "volvo-ec950el", "volvo-l120h", "volvo-ewr130e"}
 EXTRACT = r"""
@@ -122,7 +122,7 @@ def prepare(args, report):
                 "Insufficient Steam volume space for the private fleet build")
     profile = "gws-map-" + secrets.token_hex(6)
     builder = out / "builder.exe"
-    vehicles = [packages[k] for k in sorted(MODS - MAPS - {DIAL, LARGE, SOLO})]
+    vehicles = [packages[k] for k in sorted(MODS - MAPS - {DIAL})]
     command = [builder, "--project", ROOT, "--game", game, "--library", library,
                "--profile", profile, "--dial-package", packages[DIAL], "--", *vehicles]
     if args.local_runtime:
@@ -141,7 +141,7 @@ def prepare(args, report):
     report["receipt"] = receipt
     require(receipt["stock_exe_sha256"] == STOCK and receipt["save_profile"] == profile, "Wrong game/profile")
     require(receipt["builder_sha256"] == digest(builder), "Wrong builder")
-    expected = {k: package_digest(p) for k, p in packages.items() if k not in MAPS and k not in (SOLO, LARGE)}
+    expected = {k: package_digest(p) for k, p in packages.items() if k not in MAPS}
     require(receipt["package_sha256"] == expected, "Runtime omitted or substituted a package")
     require(receipt["control_dial_sha256"] == expected[DIAL], "Wrong control dial")
     exe = folder / "Groundwork Shared Vehicle Mods.exe"
@@ -153,7 +153,11 @@ def prepare(args, report):
                     "Runtime does not list the exact assets for " + mod_id)
     report["exe_sha256"] = digest(exe)
     (out / "runtime.txt").write_text(str(exe), encoding="utf-8")
-    for mod_id, variant in ((SOLO, "fw30x"), (LARGE, "fw46x")):
+    require(report["exe_sha256"] == receipt["runtime_sha256"], "Mixed runtime digest changed")
+    for name in ("v0950", "fw30x", "fw46x"):
+        path = f"assets/rigs/{name}.rig.ron"
+        require(digest(folder / path) == receipt["sidecar_sha256"][path], "Mixed fleet rig " + name)
+    for mod_id, variant in ((FW30, "fw30x"), (FW46, "fw46x")):
         solo_profile = "gws-map-" + secrets.token_hex(6)
         with TemporaryDirectory(dir=library.parent) as work:
             local = Path(work) / "builder.exe"
@@ -212,7 +216,11 @@ def run_checks(args, report, packages, exe):
     test("cab_camera_01410", exe)
     test("dealer_01410", exe, "--previews")
     test("interaction_names_01410", exe)
+    test("dealer_01410", exe, "--fellward-fleet", label="dealer/fellwards")
     test("fleet_buckets", exe)
+    test("fleet_cards_01410", exe, out)
+    test("mixed_crawlers", exe, out)
+    test("crawler_rigs", exe, out)
     test("dealer_01410", exe, "--q52", label="dealer/q52")
     test("dealer_01410", Path((out / "fw30x.txt").read_text(encoding="utf-8")),
          "--fw30x-only", label="fw30x_dealer")
@@ -235,7 +243,6 @@ def run_checks(args, report, packages, exe):
     test("ewr_drive", exe.parent / "EwrWheels.dll")
     test("ewr_01410", exe, packages["volvo-ewr130e"])
     test("ewr_audio_01410", exe, packages["volvo-ewr130e"])
-    test("fleet_cards_01410", exe)
     test("dealer_01410", exe, "--trailers-only", args.game / "game.exe", "--dada", label="dealer/dada")
     test("uk_cargo_01410", exe)
     test("uk_hoist_01410", exe)

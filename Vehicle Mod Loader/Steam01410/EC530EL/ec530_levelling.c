@@ -6,6 +6,7 @@
 #include <string.h>
 #include "cab_panel.h"
 #include "ec950_audio.h"
+#include "fw_fleet.h"
 
 #ifdef EC530_MIRRORS
 #include "ec950_camera.h"
@@ -335,7 +336,7 @@ static void publish(struct Control *s,const struct DigRig *rig,enum Status statu
     s->previous_status=status;
     InterlockedExchange(&s->screen,(LONG)word);
 #ifdef EC530_MIRRORS
-    if (s->machine_kind==950) ec950_assist_sample((LONG)word);
+    if (s->machine_kind==950 || s->machine_kind==30 || s->machine_kind==46) ec950_assist_sample((LONG)word);
 #endif
 }
 
@@ -593,6 +594,13 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
         const float track=isfinite(speed) && speed>.018f?clamp(speed/1.5f,0,1):0;
         /* The active view is global. Mode 2 is the cab, 0/1 are exterior. */
         const int in_cab=U8(ctx,0x31b3)==2;
+        if (machine_kind==30 || machine_kind==46) {
+            void (*pilot)(uint64_t,float,float,float,float)=machine_kind==30 ? fw30_pilot : fw46_pilot;
+            pilot(U64(ctx,0x3178),action(input,STICK_OUT)-action(input,STICK_IN),
+                  action(input,9)-action(input,10),action(input,BOOM_DOWN)-action(input,BOOM_UP),
+                  action(input,CURL)-action(input,DUMP));
+            fw_valves(fmaxf(action(input,STICK_IN),action(input,STICK_OUT)),action(input,BOOM_DOWN));
+        }
         ec950_audio_update(demand,fmaxf(action(input,9),action(input,10)),track,
                            fmaxf(action(input,CURL),action(input,DUMP)),machine_kind,in_cab);
     }
@@ -634,7 +642,7 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
     int show_screen=!(test&TEST_ENABLED) && (action(input,PANEL_BUTTON)>.12f ||
         ec530_panel_take_hotkey() || (ctrl && (GetAsyncKeyState('M')&0x8000)));
     if (show_screen && !s->was_screen_button && !ec530_panel_visible() && focus)
-        ec530_panel_toggle(GetForegroundWindow(),&s->screen,machine_kind==950);
+        ec530_panel_toggle(GetForegroundWindow(),&s->screen,machine_kind==530?0:machine_kind);
     s->was_screen_button=show_screen;
     LONG panel_keys=ec530_panel_take_command();
     int recall=action(input,RECALL_BUTTON)>.12f || (test&TEST_RECALL_PAD)!=0
@@ -739,16 +747,29 @@ __declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig,
         const struct CameraConfig *cameras) {
     if(!test) input=vehicle_tick(ctx,input,scratch,dt);
-    const unsigned char *ec950=selected_machine(ctx,ec950_suffix);
-    if (ec950 && !(test&TEST_ENABLED)) ec950_camera_sample(ctx,ec950,&cameras->ec950_rear);
-    if (ec950) {
-        const struct DigRig *large=(const struct DigRig *)((const unsigned char *)cameras+sizeof(*cameras));
-        if (large->version==1)
-            return assisted_input(ctx,input,s,scratch,test,dt,large,ec950_suffix,950);
-        ec950_audio_off();
-        return input;
+    /* CameraConfig + DigRig is a packed table in the runtime, in the
+       fixed order X96, FW30X, FW46X. Resolve by numbered spawn, never
+       by the common EX-76 simulator kind. */
+    struct CameraSlot { struct CameraConfig camera; struct DigRig rig; };
+    _Static_assert(sizeof(struct CameraSlot)==104,"Unexpected camera stride");
+    const struct CameraSlot *slots=(const struct CameraSlot *)cameras;
+    const char *suffixes[]={ec950_suffix,"-fellward-f30x","-fellward-f46x"};
+    const unsigned models[]={950,30,46};
+    for(unsigned i=0; i<3; ++i) {
+        const unsigned char *machine=selected_machine(ctx,suffixes[i]);
+        if (!machine) continue;
+        if (slots[i].rig.version!=1) break;
+        if (!(test&TEST_ENABLED)) {
+            fw_select(models[i]);
+            ec950_camera_sample(ctx,machine,&slots[i].camera.ec950_rear);
+        }
+        return assisted_input(ctx,input,s,scratch,test,dt,&slots[i].rig,suffixes[i],models[i]);
     }
+    if (!(test&TEST_ENABLED)) fw_select(0);
     if (!cameras->ec530_enabled) {
+        if (!(test&TEST_ENABLED)) ec530_panel_hide();
+        s->machine_kind=0;
+        s->enabled=s->grade_saved=0;
         ec950_audio_off();
         return input;
     }

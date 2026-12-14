@@ -49,8 +49,6 @@ def scania_cab_placements(stock, cab_rig):
 
 def prepare(stock, library, vehicles, addons, package_hashes, profile, resources, artwork, builder):
     with fw30x.session(vehicles):
-        if fw30x.active():
-            resources = resources / fw30x.variant().upper()
         return _prepare(stock, library, vehicles, addons, package_hashes, profile, resources, artwork, builder)
 
 
@@ -96,7 +94,7 @@ def _prepare(stock, library, vehicles, addons, package_hashes, profile, resource
     truck_pcm = scania_recordings(scania)
     scania_audio = audio_routes(scania)
     ec530el = by_id.get(EC530EL_ID)
-    ec950el = by_id.get(fw30x.selected() if fw30x.active() else EC950EL_ID)
+    ec950el = by_id.get(EC950EL_ID)
     crane = by_id.get(CRANE_ID)
     ewr = by_id.get(EWR_ID)
     jd50g = by_id.get(JD50G_ID)
@@ -112,11 +110,9 @@ def _prepare(stock, library, vehicles, addons, package_hashes, profile, resource
     live_dash = bool((volvo and volvo.runtime == "volvo-full-dash") or scania)
     if man and drawbar is None:
         raise ValueError("The Tarwick package needs the drawbar assets for Steam 0.1.4.10.")
-    ec530_rig = ec950_rig = None
-    if ec950el:
-        from excavator_rig import read_rig
-
-        ec950_rig = read_rig(ec950el.rig, ec950el.mod_id)
+    ec530_rig = None
+    rigs = fw30x.rigs()
+    ec950_rig = next(iter(rigs.values()), None)
     excavator_display = ec530el or (ec950_rig and ec950_rig.get("cabin_display"))
     native_files = (
         (CAB_CAMERA_DLL,)
@@ -145,10 +141,12 @@ def _prepare(stock, library, vehicles, addons, package_hashes, profile, resource
         "steam_appid.txt": b"5306540\r\n",
         "save-profile.txt": profile.encode("ascii"),
     }
-    if ec950el:
+    if rigs:
         from ec950_rig_01410 import rig_ron
 
-        sidecars[f"assets/rigs/{fw30x.variant()}.rig.ron" if fw30x.active() else "assets/rigs/v0950.rig.ron"] = rig_ron(ec950_rig)
+        for key, rig in rigs.items():
+            with fw30x.using(key):
+                sidecars[f"assets/rigs/{fw30x.variant()}.rig.ron"] = rig_ron(rig, key)
     if ec530el and ec530el.rig is not None:
         from ec530_rig import read_ec530_rig
 
@@ -245,7 +243,7 @@ def _prepare(stock, library, vehicles, addons, package_hashes, profile, resource
         unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
-        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52,
+        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, fellwards={key: by_id[key] for key in fw30x.enabled()}, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52,
         drawbar_art=drawbar.art if drawbar else None, loader_art=volvo.thumbnail if volvo else None,
     )
     # Stock asset keys already exist in the native index. The existing decoder
@@ -288,7 +286,8 @@ def _prepare(stock, library, vehicles, addons, package_hashes, profile, resource
                      legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                      hook_track=hook_track,
                      custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
-                     ec530el=bool(ec530el), ec950el=bool(ec950el), crane=bool(crane), jd50g=bool(jd50g), ewr=bool(ewr), q52=bool(q52), uk_tipper=bool(tipper),
+                     ec530el=bool(ec530el), ec950el=bool(ec950el), fw30=fw30x.ID in by_id, fw46=fw30x.LARGE in by_id,
+                     crane=bool(crane), jd50g=bool(jd50g), ewr=bool(ewr), q52=bool(q52), uk_tipper=bool(tipper),
                      tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
                      consume_source=True)
         stage_stock_files(stock, stage)

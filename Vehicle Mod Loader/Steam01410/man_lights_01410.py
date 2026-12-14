@@ -25,7 +25,7 @@ _OLD_RENDER_END = 0x14474B000
 
 
 def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, compare, match,
-            *, volvo=None, ec530el=None, ec950el=None, jd50g=None, scania=None, ewr=None, q52=None,
+            *, volvo=None, ec530el=None, ec950el=None, crawler_lamps=None, jd50g=None, scania=None, ewr=None, q52=None,
             match_numbered=None):
     fixtures = None
     volvo_fixtures = None
@@ -71,7 +71,12 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
     if ec950el is not None:
         key, records = ec950el
         ec950el_fixtures = embed(records)
-        numbered_lights.append(("ec950el", 25, 0xFC, key, fw30x.suffix(), records, ec950el_fixtures))
+        numbered_lights.append(("ec950el", 25, 0xFC, key, b"-volvo-ec950el", records, ec950el_fixtures))
+    for slug, tag in ((fw30x.ID, 0xF7), (fw30x.LARGE, 0xF6)):
+        if slug in (crawler_lamps or {}):
+            key, records = crawler_lamps[slug]
+            numbered_lights.append((fw30x.MODELS[slug], 25, tag, key,
+                                    ("-" + slug).encode("ascii"), records, embed(records)))
 
     jd50g_fixtures = None
     if jd50g is not None:
@@ -124,15 +129,20 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
 
     def select_identity(fallback, assign):
         tail = []
+        # match_numbered advances r10. Each candidate sharing a kind needs the original record.
         for name, kind, tag, _, slug, _, _ in numbered_lights:
             trial = match_numbered("r10", 8, 0x10, b"runtime-spawn-", slug,
-                                   f"{name}_id_digit", f"next_machine_{name}")
+                                   f"{name}_id_digit", f"miss_machine_{name}")
             tail.append(f"""
                 cmp r8b,{kind}
                 jne next_machine_{name}
+                push r10
                 {trial}
+                pop r10
                 {assign(tag)}
                 jmp {fallback}
+            miss_machine_{name}:
+                pop r10
             next_machine_{name}:
             """)
         man_identity = f"""

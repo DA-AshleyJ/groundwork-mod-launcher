@@ -33,6 +33,15 @@ def install_previews(write, append, machine, jump, *, catalogue, count, mask, en
         write(site,opcode+pack("<i",STOCK_TABLE+offset-site-7),
               opcode+pack("<i",catalogue+offset-site-7))
 
+    # Owned Fleet has its own two-row lookup, independent of the dealer grid.
+    # Use the padded catalogue here as well so an added machine keeps its card.
+    site = 0x4C91FCF
+    opcode = b"\x4c\x8d\x0d"
+    write(site, opcode + pack("<i", STOCK_TABLE-site-7),
+          opcode + pack("<i", catalogue-site-7))
+    write(0x4C91FEB, pack("<i", 0x6d+STOCK_COUNT*ROW_SIZE),
+          pack("<i", 0x6d+((count+1)&~1)*ROW_SIZE))
+
     refs={}
     cases=[]
     for category,kind,index,slug in entries:

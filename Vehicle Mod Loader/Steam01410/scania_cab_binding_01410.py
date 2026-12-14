@@ -277,15 +277,16 @@ def install(base, thunk, patch, rel, literal, match_numbered, *,
             x, y, z = ec530_rig.cabin_camera_m
             placements.append(("ec530", 25, b"-volvo-ec530el",
                                (x, y - EX76_CAMERA_PIVOT_Y, z)))
-        if ec950_rig is not None:
+        crawlers = fw30x.rigs() or ({fw30x.X96: ec950_rig} if ec950_rig else {})
+        for key, rig in crawlers.items():
             if camera:
-                x, y, z = ec950_rig["cameras"]["cabin"]
-                # The EX-76 camera caller already adds the native slew origin.
+                x, y, z = rig["cameras"]["cabin"]
                 point = (x, y - EX76_CAMERA_PIVOT_Y, z)
             else:
-                point = ec950_rig.get("driver_seat_trim")
+                point = rig.get("driver_seat_trim")
             if point is not None:
-                placements.append(("ec950", 25, fw30x.suffix(), point))
+                label = "ec950" if key == fw30x.X96 else fw30x.MODELS[key]
+                placements.append((label, 25, ("-" + key).encode("ascii"), point))
         if not placements:
             continue
 

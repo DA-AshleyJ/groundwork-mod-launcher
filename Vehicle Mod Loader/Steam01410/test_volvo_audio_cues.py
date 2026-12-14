@@ -89,18 +89,21 @@ def route(machine_id, kind=25, *, output_ready=True, export_loaded=True, gain=Fa
 
 
 def test_only_spawned_volvos_lose_stock_cues():
-    for machine_id in ("runtime-spawn-0-volvo-ec530el", "runtime-spawn-123-volvo-ec950el"):
+    for machine_id in ("runtime-spawn-0-volvo-ec530el", "runtime-spawn-123-volvo-ec950el",
+                       "runtime-spawn-5-fellward-f30x", "runtime-spawn-17-fellward-f46x"):
         assert route(machine_id) == 0x800100
         assert route(machine_id, gain=True) == 0
         for case in (dict(kind=24), dict(cue_kind=24), dict(output_ready=False), dict(export_loaded=False)):
             assert route(machine_id, gain=True, **case) == 0x3f000003
     for machine_id in ("stock-ex-76", "runtime-spawn-x-volvo-ec530el",
                        "runtime-spawn-1-volvo-ec530ex", "runtime-spawn-1-volvo-ec950el-extra",
+                       "runtime-spawn-x-fellward-f30x", "runtime-spawn-1-fellward-f40x",
                        "runtime-spawn-1-other-machine"):
         assert route(machine_id) == 0x800106
         assert route(machine_id, gain=True) == 0x3f000003
     assert route("runtime-spawn-0-volvo-ec530el", kind=24) == 0x800106
-    for machine_id in ("runtime-spawn-0-volvo-ec530el", "runtime-spawn-123-volvo-ec950el"):
+    for machine_id in ("runtime-spawn-0-volvo-ec530el", "runtime-spawn-123-volvo-ec950el",
+                       "runtime-spawn-5-fellward-f30x", "runtime-spawn-17-fellward-f46x"):
         assert route(machine_id, output_ready=False) == 0x800106
         assert route(machine_id, export_loaded=False) == 0x800106
 

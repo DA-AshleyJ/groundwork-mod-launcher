@@ -11,7 +11,7 @@ import unicorn as uc
 from unicorn import x86_const as x
 
 
-def run(exe, archive):
+def run(exe, archive, slug=b"volvo-ec950el"):
     with ZipFile(archive) as z:
         rig = json.loads(z.read("excavator.rig.json"))
     p = rig["pivots"]
@@ -24,7 +24,7 @@ def run(exe, archive):
     for site in (entry, leave):
         assert pe.get_data(site, 1) == b"\xe9"
         target = site + 5 + unpack("<i", pe.get_data(site + 1, 4))[0]
-        blocks[target] = pe.get_data(target, 1024)
+        blocks[target] = pe.get_data(target, 4096)
     proc = next(i for i in asm.disasm(blocks[target], target)
                 if i.mnemonic == "lea" and i.op_str.startswith("rax, [rip"))
     slot = proc.address + proc.size + proc.operands[1].mem.disp
@@ -52,13 +52,13 @@ def run(exe, archive):
     start, stop = 0x784E570, 0x784F1DF
     blocks[native_body] = b"\xc3"
     blocks[start] = pe.get_data(start, stop-start)
-    for kind, slug, pointer, want in (
-        (25, b"runtime-spawn-8-volvo-ec950el", fn, 1),
-        (25, b"runtime-spawn-18-volvo-ec950el", fn, 1),
+    for kind, name_bytes, pointer, want in (
+        (25, b"runtime-spawn-8-"+slug, fn, 1),
+        (25, b"runtime-spawn-18-"+slug, fn, 1),
         (25, b"runtime-spawn-8-volvo-ec530el", fn, 0),
-        (25, b"runtime-spawn-x-volvo-ec950el", fn, 0),
-        (25, b"runtime-spawn-8-volvo-ec950el", 0, 0),
-        (24, b"runtime-spawn-8-volvo-ec950el", fn, 0),
+        (25, b"runtime-spawn-x-"+slug, fn, 0),
+        (25, b"runtime-spawn-8-"+slug, 0, 0),
+        (24, b"runtime-spawn-8-"+slug, fn, 0),
     ):
         calls.clear()
         u = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_64)
@@ -73,8 +73,8 @@ def run(exe, archive):
         u.mem_write(slot, pack("<Q", pointer))
         u.mem_write(machine+0x616, bytes([kind]))
         u.mem_write(machine+0x60a, b"\x01")
-        u.mem_write(name, slug)
-        u.mem_write(machine+8, pack("<QQ", name, len(slug)))
+        u.mem_write(name, name_bytes)
+        u.mem_write(machine+8, pack("<QQ", name, len(name_bytes)))
         u.mem_write(fn, b"\xc3")
         u.hook_add(uc.UC_HOOK_CODE, body, begin=native_body, end=native_body)
         u.hook_add(uc.UC_HOOK_CODE, enter, begin=fn, end=fn)
@@ -97,7 +97,7 @@ def run(exe, archive):
         assert u.reg_read(x.UC_X86_REG_RAX) == result
         assert u.reg_read(x.UC_X86_REG_RSI) == 72
         assert u.reg_read(x.UC_X86_REG_XMM6) == 123456
-    print("EC950 native geometry verified, 2 selected and 4 fallback cases.")
+    print(slug.decode(), "native geometry verified, 2 selected and 4 fallback cases.")
 
 
 if __name__ == "__main__":

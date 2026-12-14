@@ -3,7 +3,6 @@
 This module installs machine catalogue and delivery routes. Model rendering,
 trailer commerce and Equipment publication have separate native adapters.
 """
-import fw30x
 from bisect import bisect_right
 from dataclasses import dataclass
 from hashlib import sha256
@@ -34,6 +33,8 @@ EC950EL_ID = b"volvo-ec950el"
 JD50G_ID = b"johndeere50g"
 EWR_ID = b"volvo-ewr130e"
 Q52_ID = b"dunfell-q52"
+FW30_ID = b"fellward-f30x"
+FW46_ID = b"fellward-f46x"
 CRANE_ID = b"liebherr-ltm1050"
 VOLVO_PREFIX = b"runtime-spawn-"
 
@@ -69,7 +70,11 @@ OFFERS = (
           b"Wheeled excavator with front axle steering", b"gwm17", EWR_ID,
           category=b"Wheeled Excavator"),
     Offer(STEAM_01410_LOADER_IDS["dunfell-q52"], 29, 8, b"Dunfell Q52",
-          "Four-wheel drive quarry loader with a 6.2 m³ bucket".encode(), b"gwm18", Q52_ID),
+          "Four-wheel drive quarry loader with a 6.2 mÃ‚Â³ bucket".encode(), b"gwm18", Q52_ID),
+    Offer(STEAM_01410_LOADER_IDS["fellward-f30x"], 25, 6, b"Fellward FW30X",
+          b"Crawler with 6.15 m boom and 3.2 m arm", b"gwm19", FW30_ID),
+    Offer(STEAM_01410_LOADER_IDS["fellward-f46x"], 25, 6, b"Fellward FW46X",
+          b"Crawler with 7 m boom and 3.35 m arm", b"gwm20", FW46_ID),
 )
 
 def aligned(value, alignment):
@@ -89,20 +94,7 @@ def compare(register, value, miss):
                 code.append(f"cmp byte ptr [{register}+{offset+i}],{byte}; jne {miss}")
     return "\n".join(code)
 
-def dealer_offers():
-    if not fw30x.active():
-        return OFFERS
-    # The two exclusive sessions share the spare dealer slot. Each save retains
-    # the individual numbered slug, model and product name.
-    title, description = ((b"Fellward FW46X", b"Crawler with 7 m boom and 3.35 m arm")
-                          if fw30x.large() else
-                          (b"Fellward FW30X", b"Crawler with 6.15 m boom and 3.2 m arm"))
-    offer = Offer(STEAM_01410_LOADER_IDS[fw30x.ID], 25, 6, title, description,
-                  b"gwm08", fw30x.selected().encode())
-    return tuple(offer if row.numbered_slug == EC950EL_ID else row for row in OFFERS)
-
-
-def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, q52=False):
+def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, q52=False, fw30=False, fw46=False):
     """EAX receives the catalogue kind for one checked native machine record."""
     man_case = f"""
         cmp eax,9
@@ -118,7 +110,7 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     identity_volvo:
     """ if man else ""
     numbered = []
-    for offer, enabled in zip(dealer_offers()[1:], (volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52), strict=True):
+    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52, fw30, fw46), strict=True):
         if not enabled:
             continue
         slug = offer.numbered_slug
@@ -153,12 +145,12 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
 def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=False, previews=False,
-            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, q52=False, man_drawbar=False, listings=None):
+            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, q52=False, fw30=False, fw46=False, man_drawbar=False, listings=None):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
     stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
                  for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
-    offers = tuple(offer for offer, enabled in zip(dealer_offers(), (man, volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52), strict=True) if enabled)
+    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52, fw30, fw46), strict=True) if enabled)
     if listings:
         from dataclasses import replace
         def customised(offer):
@@ -258,6 +250,8 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     # Reserved IDs have relocation entries in the stock image, so their pointers
     # remain valid when the executable is rebased.
     for offer in offers:
+        if offer.kind > 30:
+            continue  # Routed through dealer-only tables below, never into a stock array.
         offset = offer.kind * 8
         write(OWNED_FLEET_NAMES + offset, pack("<Q", BASE + REMOVED_VEHICLE_NAME),
               pack("<Q", BASE + names[f"name_{offer.kind}"]))
@@ -266,6 +260,11 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
               pack("<Q", BASE + names[f"name_{offer.kind}"]))
         write(OWNED_FLEET_NAME_LENGTHS + offset, pack("<Q", len(b"Removed vehicle")),
               pack("<Q", len(offer.title)))
+
+    extra_relocations = ()
+    if fw30 or fw46:
+        from fellward_dealer_01410 import extend_dealer
+        extra_relocations = extend_dealer(read, write, append, machine, jump, offers, names, compare)
 
     def display_cases(register):
         return "\n".join(f"""
@@ -280,7 +279,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     if offers:
         from Steam01410.interaction_names_01410 import install as install_names
         identity = machine_identity("r8", "stock", "matched", man=man, volvo=volvo, scania=scania,
-                                    ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52)
+                                    ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52, fw30=fw30, fw46=fw46)
         install_names(machine, jump, identity,
                       {o.kind: (names[f"name_{o.kind}"], len(o.title)) for o in offers})
         label = machine(display_cases("cl")+f"""
@@ -532,7 +531,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     if offers:
         ownership = machine(f"""
         {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania,
-                          ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52)}
+                          ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52, fw30=fw30, fw46=fw46)}
     stock:
         movzx eax,byte ptr [r14+0x616]
     compare_kind:
@@ -557,10 +556,10 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
                  for i,offer in enumerate(offers)]
         entries.extend((2,offer.kind,index,offer.preview) for offer,index in trailer_indices.items())
         install_previews(write,append,machine,jump,catalogue=table,count=count,mask=mask,entries=entries)
-    return relocations
+    return relocations + extra_relocations
 
 def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False,uk_tipper=False,
-          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False, ewr=False,q52=False,man_drawbar=False, listings=None, cab_camera=False):
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False, ewr=False,q52=False,fw30=False,fw46=False,man_drawbar=False, listings=None, cab_camera=False):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
     if sha256(image).hexdigest() != expected_sha:
@@ -649,7 +648,7 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
         write(site,original,code)
 
     relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,dada=dada,previews=previews,
-                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g, ewr=ewr,q52=q52,man_drawbar=man_drawbar, listings=listings)
+                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g, ewr=ewr,q52=q52,fw30=fw30,fw46=fw46,man_drawbar=man_drawbar, listings=listings)
     if pto_runtime is not None and not equipment:
         raise ValueError("The PTO runtime requires the Equipment dial adapter")
     state_size = 1
@@ -758,7 +757,7 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
         state_size = cache + 40
         if state_size > optional.SectionAlignment:
             raise ValueError("No room for the Q52 render state")
-        install_q52(machine, jump, append, imports, write, cache=flag + cache, crane=crane, ewr=ewr)
+        install_q52(machine, jump, append, imports, write, cache=flag + cache, crane=crane, ewr=ewr, read=read)
     if cab_camera:
         from cab_camera_runtime_01410 import install_camera
 

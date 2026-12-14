@@ -27,6 +27,11 @@ static INIT_ONCE once=INIT_ONCE_STATIC_INIT;
 static INIT_ONCE recording_once=INIT_ONCE_STATIC_INIT;
 static const int16_t *recording_idle,*recording_work;
 static volatile LONG requested_machine=950;
+struct FellwardTakes {
+    const int16_t *idle,*work,*tracks,*exterior_idle,*exterior_work;
+    const int16_t *pressure,*flow,*release,*middle_in,*middle_out;
+};
+static struct FellwardTakes fw_takes[2];
 static const int16_t *exterior_idle,*exterior_work;
 static float exterior_mix;
 static const int16_t *recording_tracks;
@@ -202,6 +207,17 @@ static BOOL CALLBACK load_recording(PINIT_ONCE marker,void *parameter,void **con
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            (LPCWSTR)(const void *)&requested_volume,&module)) return TRUE;
+    /* Both FW packages have ten 24-second mono takes. Keep the banks
+       immutable and use the existing device, volume and pause handling. */
+    for (unsigned i=0;i<2;++i) {
+        unsigned base=i?300:200;
+        fw_takes[i]=(struct FellwardTakes){
+            resource_pcm(module,base+1,NULL),resource_pcm(module,base+2,NULL),
+            resource_pcm(module,base+3,NULL),resource_pcm(module,base+4,NULL),
+            resource_pcm(module,base+5,NULL),resource_pcm(module,base+6,NULL),
+            resource_pcm(module,base+7,NULL),resource_pcm(module,base+8,NULL),
+            resource_pcm(module,base+9,NULL),resource_pcm(module,base+10,NULL)};
+    }
     recording_idle=resource_pcm(module,101,NULL);
     recording_work=resource_pcm(module,102,NULL);
     /* Older packages may not include tracks or the exterior pair. */
@@ -239,6 +255,8 @@ static float track_sample(float target) {
     return .65f*track_speed*(1.5f-.5f*track_speed)*sample;
 }
 
+#include "fellward_audio.h"
+
 void ec950_audio_render(int16_t *samples,size_t count) {
 #ifndef EC950_AUDIO_TEST
     const ULONGLONG now=GetTickCount64();
@@ -251,6 +269,18 @@ void ec950_audio_render(int16_t *samples,size_t count) {
                      && last!=0 && now-last<500
 #endif
                      ;
+    static LONG previous_model;
+    const LONG model=InterlockedCompareExchange(&requested_machine,0,0);
+    if (model!=previous_model) {
+        /* X54 and X96 share the same clock and recorded takes. */
+        if ((model!=530 && model!=950) || (previous_model!=530 && previous_model!=950))
+            reset_excavator_mix();
+        previous_model=model;
+    }
+    if (model==30 || model==46) {
+        fw_render(samples,count,active,&fw_takes[model==46]);
+        return;
+    }
     if(!recording_idle || !recording_work || (!active && recording_gain<.0001f)) {
         memset(samples,0,count*sizeof(*samples));
         mix_loader(samples,count);
@@ -263,7 +293,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
     const float track=(float)InterlockedCompareExchange(&requested_track,0,0)/1000.0f;
     const float bucket=(float)InterlockedCompareExchange(&requested_bucket,0,0)/1000.0f;
     const float volume=(float)InterlockedCompareExchange(&requested_volume,0,0)/1000.0f;
-    const int small=InterlockedCompareExchange(&requested_machine,0,0)==530;
+    const int small=model==530;
     const float load=fmaxf(fmaxf(demand,.85f*swing),fmaxf(.9f*track,.7f*bucket));
     const float target=fminf(1.0f,load/.85f);
     const double speed=small?1.075:1.0;
@@ -368,6 +398,8 @@ __declspec(dllexport) int ec950_audio_ready(void) {
        !InterlockedCompareExchange(&requested_active,0,0)) return 0;
     const ULONGLONG now=GetTickCount64();
     const ULONGLONG last=(ULONGLONG)InterlockedCompareExchange64(&last_update_ms,0,0);
+    const LONG model=InterlockedCompareExchange(&requested_machine,0,0);
+    if ((model==30 || model==46) && !fw_complete(&fw_takes[model==46])) return 0;
     return last && now-last<500;
 }
 
@@ -460,7 +492,7 @@ void scania_audio_update(int active,int cab,float x,float z,float dt) {
 
 void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsigned machine_kind,int in_cab) {
     InterlockedExchange(&requested_cab,in_cab!=0);
-    InterlockedExchange(&requested_machine,machine_kind==530?530:950);
+    InterlockedExchange(&requested_machine,(LONG)machine_kind);
     const float clamped=fmaxf(0,fminf(1,hydraulic));
     const float clamped_slew=fmaxf(0,fminf(1,slew));
     const float clamped_track=fmaxf(0,fminf(1,track));
@@ -476,6 +508,8 @@ void ec950_audio_update(float hydraulic,float slew,float track,float bucket,unsi
 
 void ec950_audio_off(void) {
     InterlockedExchange(&requested_active,0);
+    InterlockedExchange(&requested_machine,0);
+    fw_valves(0,0);
     InterlockedExchange(&requested_hydraulic,0);
     InterlockedExchange(&requested_slew,0);
     InterlockedExchange(&requested_track,0);
@@ -499,7 +533,7 @@ __declspec(dllexport) unsigned ec950_audio_test_track(float speed) {
     return track_frames;
 }
 __declspec(dllexport) void ec950_audio_test_machine(unsigned kind) {
-    InterlockedExchange(&requested_machine,kind==530?530:950);
+    InterlockedExchange(&requested_machine,(LONG)kind);
 }
 __declspec(dllexport) void ec950_audio_test_levels(float hydraulic,float slew,int active) {
     InterlockedExchange(&requested_hydraulic,(LONG)lrintf(fmaxf(0,fminf(1,hydraulic))*1000));

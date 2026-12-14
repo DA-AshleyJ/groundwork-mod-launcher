@@ -14,6 +14,8 @@ STEAM_01410_LOADER_IDS = {
     "volvo-l120h": RELEASE_LOADER_IDS["volvo-l120h"], "scania-xt-6x4": 24,
     "volvo-ec530el": 3, "volvo-ec950el": 4, "liebherr-ltm1050": 5,
     "johndeere50g": 7, "volvo-ewr130e": 8, "dunfell-q52": 12, "fellward-f30x": 17,
+    # 31 is reserved for "no hire". Dealer-only, both machines spawn as EX-76.
+    "fellward-f46x": 32,
 }
 MAN_TRAILER_DEALER_IDS = MAN_BODY_DEALER_IDS | {
     "man-drawbar": MAN_DRAWBAR_DEALER_ID,
@@ -23,7 +25,7 @@ MAN_TRAILER_DEALER_IDS = MAN_BODY_DEALER_IDS | {
 
 def studio_loader(vehicles):
     """A local WL-19 may occupy the loader slot in its own fleet profile."""
-    candidates = set(vehicles) - STEAM_01410_LOADER_IDS.keys() - {"fellward-f46x"}
+    candidates = set(vehicles) - STEAM_01410_LOADER_IDS.keys()
     if not candidates:
         return None
     if len(candidates) > 1 or "volvo-l120h" in vehicles:

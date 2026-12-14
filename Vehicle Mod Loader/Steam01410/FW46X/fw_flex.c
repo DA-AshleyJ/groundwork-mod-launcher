@@ -1,3 +1,6 @@
+#ifndef FW_EXPORT
+#define FW_EXPORT __declspec(dllexport)
+#endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -123,7 +126,7 @@ static TransformColumn transform_at(const unsigned char *world, uint64_t entity,
                              ptr(column + 0x28) + (uint64_t)row * 4};
 }
 
-__declspec(dllexport) void *FwBind(const void *ecs, uint64_t fleet_index,
+FW_EXPORT void *FwBind(const void *ecs, uint64_t fleet_index,
                                                      const void *tree, uint64_t height)
 {
 
@@ -374,7 +377,7 @@ static void fw_animate(VisualBinding *b,const unsigned char *record,const Native
 }
 
 
-__declspec(dllexport) void FwLines(const void *ecs,const void *sim_world,uint64_t component,uint32_t tick,void *reserved){
+FW_EXPORT void FwLines(const void *ecs,const void *sim_world,uint64_t component,uint32_t tick,void *reserved){
     (void)reserved;
     if(!ecs || !sim_world)return;
     const unsigned char *world=ecs,*sim=sim_world,*fleet=ptr(sim+FLEET);

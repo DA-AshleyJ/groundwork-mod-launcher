@@ -1,6 +1,6 @@
 # Groundwork mod guides
 
-These 22 guides cover the [Preview 48 catalogue](../../downloads/mod-catalogue.json) for Steam 0.1.4.10. Select a picture or name to open the guide, then select its preview for the full-size image. Older filenames are intentional. Keep them intact when updating.
+These 22 guides cover the [Preview 49 catalogue](../../downloads/mod-catalogue.json) for Steam 0.1.4.10. Select a picture or name to open the guide, then select its preview for the full-size image. Older filenames are intentional. Keep them intact when updating.
 
 [Launcher setup](../INSTALLING-MODS.md) · [Fleet Setup download](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Fleet pictures](../mod-screenshots/fictional-fleet.jpg) · [Mod Standard v1 for authors](../MOD-STANDARD.md)
 
@@ -26,7 +26,7 @@ Enable any combination under **Prefabs**. The 4K boulder pack is the largest dow
 | :---: | --- |
 | [<img src="../mod-screenshots/johndeere50g-digging.png" alt="Fellward F06" width="192">](johndeere50g.md) | **[Fellward F06](johndeere50g.md)**<br>Dig beside a wall or cut a narrow trench. |
 | [<img src="../mod-screenshots/fellward-f30x.png" alt="Fellward FW30X" width="192">](fellward-f30x.md) | **[Fellward FW30X](fellward-f30x.md)**<br>Use the articulated bucket and cab display. |
-| [<img src="../mod-screenshots/fellward-f46x.png" alt="Fellward FW46X" width="192">](fellward-f46x.md) | **[Fellward FW46X](fellward-f46x.md)**<br>Operate the larger crawler in its own session. |
+| [<img src="../mod-screenshots/fellward-f46x.png" alt="Fellward FW46X" width="192">](fellward-f46x.md) | **[Fellward FW46X](fellward-f46x.md)**<br>Load trucks alongside the FW30X and Dunfell excavators. |
 | [<img src="../mod-screenshots/volvo-ec530el-cab.jpg" alt="Dunfell X54" width="192">](volvo-ec530el.md) | **[Dunfell X54](volvo-ec530el.md)**<br>Set a target grade and recall a bucket angle. |
 | [<img src="../mod-screenshots/volvo-ec950el-loading.png" alt="Dunfell X96" width="192">](volvo-ec950el.md) | **[Dunfell X96](volvo-ec950el.md)**<br>Cut a wide face and watch the bucket load from the cab. |
 | [<img src="../mod-screenshots/volvo-ewr130e-grading.png" alt="Dunfell W14" width="192">](volvo-ewr130e.md) | **[Dunfell W14](volvo-ewr130e.md)**<br>Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25. |

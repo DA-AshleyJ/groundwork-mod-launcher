@@ -51,7 +51,7 @@ def bucket_profile():
     return b"".join(teeth + body)
 
 
-def install(base, thunk, patch, rel, match_numbered):
+def install(base, thunk, patch, rel, match_numbered, *, shared_exhaust=False):
     original = bytes.fromhex("488b8d380a0000")
     routes = {}
     for site, barrel, rod in MOUNTS:
@@ -110,6 +110,9 @@ def install(base, thunk, patch, rel, match_numbered):
         .byte {",".join(map(str, profile))}
     """)
     routes["jd50g-contents"] = install_contents(base, thunk, patch, rel, match_numbered)
+    if shared_exhaust:
+        # The mixed fleet installs both particle routes together in fw_lines.
+        return routes
     # Both particle paths consume a copy of the primary exhaust descriptor.
     # Retain the upper-body pivot transform, direction and heat.
     for site, record, offset, opcode, replay in (

@@ -71,9 +71,20 @@ def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec
     if ec950:
         saved_rdx=0x68
         from ec530_rig import ec950_dig_assist
-        refs['camera_config']=embed(pack('<I9f',ec530,*ec950["rear_eye"],
-                                        *ec950["rear_forward"],*ec950["rear_up"])
-                                    + ec950_dig_assist(ec950_rig).pack(),4)
+        import fw30x
+
+        def pack_camera(item):
+            camera = item["cabin_display"]
+            return (pack("<I9f", ec530, *camera["rear_eye"], *camera["rear_forward"],
+                         *camera["rear_up"]) + ec950_dig_assist(item).pack())
+
+        # The active machine selects its own camera and Dig Assist geometry in the DLL.
+        rigs = fw30x.rigs() or {fw30x.X96: ec950_rig}
+        configs = b"".join(pack_camera(rigs[key]) if key in rigs else pack("<I100x", ec530)
+                           for key in (fw30x.X96, fw30x.ID, fw30x.LARGE))
+        if len(configs) != 3 * 104:
+            raise ValueError("Unexpected excavator camera layout")
+        refs['camera_config']=embed(configs,4)
         pass_args.extend(('lea rax,[rip+camera_config]','mov [rsp+0x38],rax'))
 
     render_exports=[]

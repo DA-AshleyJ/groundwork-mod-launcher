@@ -629,8 +629,8 @@ static DWORD WINAPI mirror_worker(void *unused) {
                 last_assist_word=snapshot.assist_word;
             }
             memcpy(next->images[0],instrument,sizeof(instrument));
-            draw_ec950_mirror(&snapshot,next->images[1],0);
-            draw_ec950_mirror(&snapshot,next->images[3],1);
+            draw_fw30_mirror(&snapshot,next->images[1],0);
+            draw_fw30_mirror(&snapshot,next->images[3],1);
         } else
 #endif
         {

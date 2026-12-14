@@ -66,7 +66,9 @@ static void paint(HDC target) {
     fill(dc,(RECT){0,0,W,H},bg);
     fill(dc,(RECT){0,0,W,3},cyan);
     text(dc,23,20,L"Grade control",title_font,ink);
-    text(dc,25,54,panel_ec950?L"X96  /  ACTIVE CONTROL":L"X54  /  ACTIVE CONTROL",label_font,dim);
+    text(dc,25,54,panel_ec950==30?L"FW30X  /  ACTIVE CONTROL":
+                  panel_ec950==46?L"FW46X  /  ACTIVE CONTROL":
+                  panel_ec950?L"X96  /  ACTIVE CONTROL":L"X54  /  ACTIVE CONTROL",label_font,dim);
     text(dc,410,29,states[status],button_font,status==5?RGB(247,172,125):cyan);
     fill(dc,(RECT){24,90,263,226},card);
     text(dc,40,103,L"CUTTING EDGE TO GRADE",label_font,dim);
@@ -92,7 +94,7 @@ static void paint(HDC target) {
     line(dc,493,tool-5,515,tool,cyan,4);
     line(dc,515,tool,543,tool,cyan,3);
     text(dc,292,199,L"Target grade",label_font,dim);
-    text(dc,24,348,L"Esc or Ctrl+M returns to the cab",label_font,dim);
+    text(dc,24,348,(panel_ec950==30 || panel_ec950==46)?L"Esc   Back to cab       * / Shift+8   Next screen       +/-   Density":L"Esc or Ctrl+M returns to the cab",label_font,dim);
     BitBlt(target,0,0,W,H,dc,0,0,SRCCOPY);
     SelectObject(dc,saved);
     DeleteObject(bitmap);

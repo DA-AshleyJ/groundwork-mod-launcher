@@ -55,6 +55,8 @@ MACHINES = (
     (b"runtime-spawn-0-johndeere50g", 13, JD50G_MODEL, b"models/ex-76.glb"),
     (b"runtime-spawn-0-volvo-ewr130e", 0, EWR_MODEL, b"models/ex-25.glb"),
     (b"runtime-spawn-0-dunfell-q52", 29, Q52_MODEL, b"models/cat980c.glb"),
+    (b"runtime-spawn-0-fellward-f30x", 25, fw30x.model(fw30x.ID), b"models/ex-76.glb"),
+    (b"runtime-spawn-0-fellward-f46x", 25, fw30x.model(fw30x.LARGE), b"models/ex-76.glb"),
 )
 TRAILERS = (
     (b"runtime-platform-trailer-3", 1, 0xC1, b"models/man-drawbar-drag.glb", b"models/platform-trailer.glb"),
@@ -125,7 +127,7 @@ def read_payloads(mods, uk_pack, previews=None, *, rigged_man=False, scania=None
 
 
 def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *, rigged_man,
-                   scania=None, ec530el=None, ec950el=None, crane=None, jd50g=None, ewr=None, q52=None,
+                   scania=None, ec530el=None, ec950el=None, fellwards=None, crane=None, jd50g=None, ewr=None, q52=None,
                    drawbar_art=None, loader_art=None):
     from uk_tipper_mask import ensure_soil_mask
     payloads = {
@@ -138,8 +140,11 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
         payloads[EC530EL_MODEL] = check_glb(ec530el.model)
         payloads[EC530EL_CARD] = ec530el.thumbnail
     if ec950el:
-        payloads[fw30x.model() if fw30x.active() else EC950EL_MODEL] = check_glb(ec950el.model)
+        payloads[EC950EL_MODEL] = check_glb(ec950el.model)
         payloads[EC950EL_CARD] = ec950el.thumbnail
+    for key, package in (fellwards or {}).items():
+        payloads[fw30x.model(key)] = check_glb(package.model)
+        payloads[fw30x.CARDS[key]] = package.thumbnail
     if jd50g:
         payloads[JD50G_MODEL] = check_glb(jd50g.model)
         payloads[JD50G_CARD] = jd50g.thumbnail
@@ -271,8 +276,11 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     raw_offset = align(raw_end, opt.FileAlignment)
     sec_file = pe.sections[-1].get_file_offset() + 40
     excavator = EC530EL_MODEL in payloads
-    excavator_model = fw30x.model() if fw30x.active() else EC950EL_MODEL
-    ec950el = excavator_model in payloads
+    rigs = fw30x.rigs() or ({fw30x.X96: ec950_rig} if ec950_rig is not None else {})
+    excavator_models = {fw30x.model(key): key for key in rigs}
+    if set(excavator_models) != {fw30x.model(key) for key in fw30x.MODELS if fw30x.model(key) in payloads}:
+        raise ValueError("Each crawler excavator needs its own matching rig and model.")
+    ec950el = bool(rigs)
     crane = CRANE_MODEL in payloads
     q52 = Q52_MODEL in payloads
     ewr = EWR_MODEL in payloads
@@ -369,7 +377,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         add_unwind(start, start + len(assembled), unwind, hook_inside)
         return start
 
-    if ewr:
+    if ewr and not fw30x.active():
         from ewr_wheels import install
         witness.update(install(base, thunk, patch, rel, embed, imports, stock_unwind, pe.get_data, ewr_cache, match_numbered))
 
@@ -385,7 +393,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     if fitted_deere:
         from jd50g_hydraulics import install as fit_deere_rams
 
-        witness.update(fit_deere_rams(base, thunk, patch, rel, match_numbered))
+        witness.update(fit_deere_rams(base, thunk, patch, rel, match_numbered, shared_exhaust=fw30x.active()))
         if not ec950el:
             from ec950_rig_01410 import install_slew_motor
 
@@ -403,24 +411,11 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         if fw30x.active():
             from fw_lines import install as install_lines
             witness.update(install_lines(base, thunk, patch, rel, embed, imports, stock_unwind,
-                                         pe.get_data, flex_cache, match_numbered))
-        from ec950_rig_01410 import install as install_ec950el
-
-        if ec950_rig.get("bucket_linkage"):
-            from ec950_bucket_ram import install as fit_bucket_ram
-            from ec950_bucket_frame import install as fit_bucket_frame
-            from ec950_payload_width import install as fit_payload_width, install_contents
-            from ec950_heap import install as fit_heap
-            witness["ec950el-soil-surface"] = fit_heap(base, thunk, patch, rel)
-            witness.update(install_contents(base, thunk, patch, rel, ec950_rig, match_numbered))
-            witness["ec950el-payload-width"] = fit_payload_width(
-                base, thunk, patch, rel, ec950_rig["linkage_measurements"], match_numbered)
-            witness["ec950el-bucket-frame"] = fit_bucket_frame(
-                base, thunk, patch, rel, ec950_rig["pivots"], match_numbered)
-            witness["ec950el-bucket-ram"] = fit_bucket_ram(
-                base, thunk, patch, rel, ec950_rig["bucket_linkage"], match_numbered)
-        witness.update(install_ec950el(
-            base, thunk, patch, rel, rig=ec950_rig, with_ec530el=excavator,
+                                         pe.get_data, flex_cache, match_numbered,
+                                         ewr=ewr, ewr_cache_real=ewr_cache if ewr else None))
+        from ec950_rig_01410 import install_fleet
+        witness.update(install_fleet(
+            base, thunk, patch, rel, rigs=rigs, with_ec530el=excavator,
             match_numbered=match_numbered,
             excavator_state=excavator_rva if excavator_display else None, jd50g=fitted_deere,
             **({"ec530_half_spacing": lift_spacing} if excavator else {}),
@@ -445,13 +440,10 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         from volvo_audio_cues_01410 import install as install_volvo_audio_cues
 
         witness.update(install_volvo_audio_cues(base, thunk, patch, rel, excavator_rva + 0x210,
-                                               truck_mixer=truck_mixer, match_numbered=match_numbered, q52=q52))
+                                               truck_mixer=truck_mixer, match_numbered=match_numbered, q52=q52,
+                                               excavators=(["volvo-ec530el"] if excavator else []) + list(rigs)))
 
-    routes = list(MACHINES)
-    if fw30x.active():
-        index = next(i for i, route in enumerate(routes) if route[2] == EC950EL_MODEL)
-        routes[index] = (b"runtime-spawn-0" + fw30x.suffix(), 25, fw30x.model(), b"models/ex-76.glb")
-    machine_routes = [(index, route) for index, route in enumerate(routes) if route[2] in payloads]
+    machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
 
     scania_enabled = MACHINES[2][2] in payloads
@@ -713,16 +705,18 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         from jd50g_lights_01410 import fixture_records as jd50g_records
 
         jd50g_lamps = (JD50G_MODEL, jd50g_records())
-    ec950el_beacon = b""
-    if ec950el:
-        from excavator_beacons_01410 import beacon_record
-
-        ec950el_beacon = beacon_record(payloads[excavator_model], ec950_rig["pivots"]["upper"])
-    if man_lights is not None or volvo_lights or excavator or ec950el_beacon or jd50g_lamps or scania_enabled or ewr or q52:
+    crawler_lamps = {}
+    if rigs:
+        from excavator_beacons_01410 import beacon_record, ec950_work_lights
+        for model_key, key in excavator_models.items():
+            with fw30x.using(key):
+                beacon = beacon_record(payloads[model_key], rigs[key]["pivots"]["upper"])
+                crawler_lamps[key] = (model_key, ec950_work_lights() + beacon)
+    if man_lights is not None or volvo_lights or excavator or crawler_lamps or jd50g_lamps or scania_enabled or ewr or q52:
         from man_lights_01410 import install as install_vehicle_lights
 
         volvo = None
-        if volvo_lights or excavator or ec950el_beacon or jd50g_lamps or scania_enabled or ewr or q52:
+        if volvo_lights or excavator or crawler_lamps or jd50g_lamps or scania_enabled or ewr or q52:
             from volvo_lights_01410 import MOUNT_NAME_VECTOR, STOCK_MOUNTS
 
             packed = pe.get_data(MOUNT_NAME_VECTOR, len(STOCK_MOUNTS)*16)
@@ -740,11 +734,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         if excavator:
             from EC530EL.lights import fixture_records
             ec530el_lamps = (EC530EL_MODEL, fixture_records())
-        ec950el_lamps = None
-        if ec950el_beacon:
-            from excavator_beacons_01410 import ec950_work_lights
-
-            ec950el_lamps = (excavator_model, ec950_work_lights() + ec950el_beacon)
+        ec950el_lamps = crawler_lamps.get(fw30x.X96)
         ewr_lamps = None
         if ewr:
             from ewr_wheels import fixture_records as ewr_records
@@ -767,7 +757,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             scania_lamps = (MACHINES[2][2], lamps, witness["scania-light-fixtures"])
         man_fixtures, volvo_fixtures, ec530el_fixtures, ec950el_fixtures, jd50g_fixtures = install_vehicle_lights(
             base, man_lights, MACHINES[0][2], MACHINES[0][0], embed, thunk, patch, rel,
-            compare, match_identity, volvo=volvo, ec530el=ec530el_lamps, ec950el=ec950el_lamps, jd50g=jd50g_lamps,
+            compare, match_identity, volvo=volvo, ec530el=ec530el_lamps, ec950el=ec950el_lamps, crawler_lamps=crawler_lamps, jd50g=jd50g_lamps,
             scania=scania_lamps, ewr=ewr_lamps, q52=q52_lamps, match_numbered=match_numbered,
         )
         if man_fixtures is not None:
@@ -830,7 +820,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         if scania_audio:
             witness["scania-audio-lookup"] = lookup
     aliases.update({key: old for _, (_, _, _, key, old) in trailer_routes})
-    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, DADA_CARD, SCANIA_CARD, EC530EL_CARD, EC950EL_CARD, CRANE_CARD, JD50G_CARD, EWR_CARD, Q52_CARD)
+    aliases.update({key: STOCK_CARD for key in (*DEALER_CARDS, DADA_CARD, SCANIA_CARD, EC530EL_CARD, *fw30x.CARDS.values(), CRANE_CARD, JD50G_CARD, EWR_CARD, Q52_CARD)
                     if key in payloads})
     keys, tests = [], []
     for n, (key, old) in enumerate(aliases.items()):
@@ -861,10 +851,10 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         if key == EC530EL_MODEL:
             from EC530EL.lift_pins import tag_excavator
             payload = tag_excavator(payload)
-        elif key == excavator_model:
+        elif key in excavator_models:
             from ec950_rig_01410 import tag_excavator
-
-            payload = tag_excavator(payload)
+            with fw30x.using(excavator_models[key]):
+                payload = tag_excavator(payload, excavator_models[key])
         elif key == Q52_MODEL:
             from q52_runtime_01410 import tag_q52_mirrors
 

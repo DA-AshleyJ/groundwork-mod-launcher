@@ -1,19 +1,20 @@
 """Fit the width of the contained payload to the EC950EL cutting bucket."""
 import fw30x
-from ec950_rig_01410 import hook, load_pair, select_machine
+from ec950_rig_01410 import hook, load_pair, machine_routes
 
 
-def install(base, thunk, patch, rel, measurements, match_numbered):
+def install(base, thunk, patch, rel, rigs):
     """Use the same wall clearance as the stock digging bucket."""
     site = 0x75debf6
     original = bytes.fromhex("f30f10057297c803")
     # Kind 25 only. RSI is the machine. The native code has calculated the
     # centre and fore/aft bounds from the sample contour, but loads a fixed
     # donor half-width here. Keep its 25 mm inset and downstream min clamp.
-    half_width = measurements["bucket_inside_width_m"] * .5 - .025
+    def fitted(key, rig):
+        half_width = rig["linkage_measurements"]["bucket_inside_width_m"] * .5 - .025
+        return load_pair("xmm0", half_width, 0.)
     return hook(thunk, patch, rel, site, original, f"""
-        {select_machine(match_numbered, "rsi")}
-        {load_pair("xmm0", half_width, 0.)}
+        {machine_routes("rsi", rigs, fitted)}
         jmp resume
     stock:
         {load_pair("xmm0", .775329053401947, 0.)}
@@ -84,13 +85,25 @@ PROFILE_SITES = (
 )
 
 
-def install_contents(base, thunk, patch, rel, rig, match_numbered):
+HALF_WIDTHS = {"volvo-ec950el": 1.113, fw30x.ID: .545, fw30x.LARGE: .785}
+CONTOURS = {"volvo-ec950el": INNER_YZ, fw30x.ID: FW30X_INNER_YZ, fw30x.LARGE: FW46X_INNER_YZ}
+
+
+def install_contents(base, thunk, patch, rel, rigs):
     from struct import pack
-    tool = rig["pivots"]["tool"]
-    profile = b"".join(pack("<2f", y-tool[1], z-tool[2]) for y, z in (FW46X_INNER_YZ if fw30x.large() else FW30X_INNER_YZ if fw30x.active() else INNER_YZ))
+    data = []
+    def contents(key, rig):
+        tool = rig["pivots"]["tool"]
+        profile = b"".join(pack("<2f", y-tool[1], z-tool[2]) for y, z in CONTOURS[key])
+        label = "inside_" + str(len(data))
+        data.append(label + ": .byte " + ",".join(map(str, profile)))
+        width = int.from_bytes(pack("<f", HALF_WIDTHS[key]), "little")
+        return f"lea rax,[rip+{label}]\nmov r11d,{width:#x}"
+
     branches = {}
     for site, signature, replay, machine, geometry in PROFILE_SITES:
         original = bytes.fromhex(signature)
+        data.clear()
         mode = "cmp byte ptr [rbp+0x528],0\njne stock" if machine == "r14" else ""
         # Copy into the native vector. Its pointer and capacity must stay
         # intact because the game later frees it with its own allocator.
@@ -101,19 +114,18 @@ def install_contents(base, thunk, patch, rel, rig, match_numbered):
             {mode}
             cmp byte ptr [{machine}+0x616],25
             jne stock
-            {select_machine(match_numbered, machine)}
+            {machine_routes(machine, rigs, contents)}
             lea r10,[{geometry}]
             cmp qword ptr [r10+0x50],19
             jne stock
-            mov r11,[r10+0x48]
-            test r11,r11
-            jz stock
-            mov dword ptr [r10+0x58],{int.from_bytes(pack('<f', .785 if fw30x.large() else .545 if fw30x.active() else 1.113), 'little'):#x}
+            cmp qword ptr [r10+0x48],0
+            je stock
+            mov dword ptr [r10+0x58],r11d
             push rsi
             push rdi
             push rcx
-            lea rsi,[rip+inside]
-            mov rdi,r11
+            mov rsi,rax
+            mov rdi,[r10+0x48]
             mov ecx,19
             rep movsq
             pop rcx
@@ -125,7 +137,6 @@ def install_contents(base, thunk, patch, rel, rig, match_numbered):
             pop rax
             {replay}
             jmp {base + site + len(original):#x}
-        inside:
-            .byte {','.join(map(str, profile))}
+            {chr(10).join(data)}
         """)
     return branches

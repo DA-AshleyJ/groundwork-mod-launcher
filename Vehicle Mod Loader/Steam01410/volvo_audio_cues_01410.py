@@ -87,32 +87,26 @@ _CALL_READY = """
 """
 
 
-_FW46_GUARD = _READY_GUARD.format(vehicle_check="""        mov r11,0x7261776c6c65662d
+def excavator_guard(slugs):
+    tests = []
+    for index, slug in enumerate(slugs):
+        suffix = ("-" + slug).encode("ascii")
+        if len(suffix) != 14:
+            raise ValueError("The EX-76 cue guard expects a 14-byte suffix")
+        lo = int.from_bytes(suffix[:8], "little")
+        mid = int.from_bytes(suffix[8:12], "little")
+        end = int.from_bytes(suffix[12:], "little")
+        tests.append(f"""
+        mov r11,{lo:#x}
         cmp qword ptr [r10],r11
-        jne keep
-        cmp word ptr [r10+12],0x7836
-        jne keep
-        cmp dword ptr [r10+8],0x34662d64
-        jne keep
-""") + _CALL_READY
-_FW_GUARD = _READY_GUARD.format(vehicle_check="""        mov r11,0x7261776c6c65662d
-        cmp qword ptr [r10],r11
-        jne keep
-        cmp word ptr [r10+12],0x7830
-        jne keep
-        cmp dword ptr [r10+8],0x33662d64
-        jne keep
-""") + _CALL_READY
-_READY_GUARD = _READY_GUARD.format(vehicle_check="""        mov r11,0x652d6f766c6f762d
-        cmp qword ptr [r10],r11
-        jne keep
-        cmp word ptr [r10+12],0x6c65
-        jne keep
-        cmp dword ptr [r10+8],0x30333563
+        jne next_audio_{index}
+        cmp dword ptr [r10+8],{mid:#x}
+        jne next_audio_{index}
+        cmp word ptr [r10+12],{end:#x}
         je digits
-        cmp dword ptr [r10+8],0x30353963
-        jne keep
-""") + _CALL_READY
+    next_audio_{index}:
+""")
+    return _READY_GUARD.format(vehicle_check="".join(tests) + "        jmp keep\n") + _CALL_READY
 
 
 def truck_guard(match_numbered, *, local):
@@ -260,8 +254,9 @@ def loader_guard(match_numbered, *, local, q52=False):
     return code.replace("loader", "q52") if q52 else code
 
 
-def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, match_numbered=None, q52=False):
-    guard = _FW46_GUARD if fw30x.large() else _FW_GUARD if fw30x.active() else _READY_GUARD
+def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, match_numbered=None, q52=False,
+            excavators=("volvo-ec530el", "volvo-ec950el", fw30x.ID, fw30x.LARGE)):
+    guard = excavator_guard(excavators)
     refs = {"audio_ready": audio_ready_proc}
     if truck_mixer:
         refs["truck_ready"] = refs["loader_ready"] = audio_ready_proc + 8

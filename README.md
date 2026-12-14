@@ -1,7 +1,7 @@
 # Groundwork Mod Launcher
 
 Run vehicle, equipment, scenery and map mods in Groundwork Simulator on Windows x64. The launcher builds a separate session from your Steam 0.1.4.10 installation. No Python setup is needed to play.
-Preview 48 adds the [Fellward FW30X](docs/mods/fellward-f30x.md) and [FW46X](docs/mods/fellward-f46x.md) by **United Ore (Max)**. Select one on Play for a separate vehicle session. Untick it to return to your previous fleet.
+Preview 49 lets you hire, buy and operate the [Fellward FW30X](docs/mods/fellward-f30x.md) and [FW46X](docs/mods/fellward-f46x.md) alongside the Dunfell X54, X96 and the rest of your fleet. The two crawlers and the [Dunfell Q52](docs/mods/dunfell-q52.md) feature models by **United Ore (Max)**.
 
 Use **Play normal save…** to continue a MAIN MAP v2 slot with mods and reopen it in Steam. See [save protection and recovery](docs/INSTALLING-MODS.md#continue-the-same-slot-in-steam). Machine Transport now uses dealer names. The X54, X96, W14 and Q19 have individual bucket capacities.
 
@@ -32,7 +32,7 @@ Enable any combination under **Prefabs**. The 4K boulder pack is the largest dow
 
 - [Fellward F06](docs/mods/johndeere50g.md) — Dig beside a wall or cut a narrow trench.
 - [Fellward FW30X](docs/mods/fellward-f30x.md) — Use the articulated bucket and cab display.
-- [Fellward FW46X](docs/mods/fellward-f46x.md) — Operate the larger crawler in its own session.
+- [Fellward FW46X](docs/mods/fellward-f46x.md) — Load trucks alongside the FW30X and Dunfell excavators.
 - [Dunfell X54](docs/mods/volvo-ec530el.md) — Set a target grade and recall a bucket angle.
 - [Dunfell X96](docs/mods/volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
 - [Dunfell W14](docs/mods/volvo-ewr130e.md) — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.

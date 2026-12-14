@@ -192,7 +192,7 @@ Tarwick bulk cargo has not been verified in multiplayer. Use an empty Tarwick bo
 
 - [Fellward F06](mods/johndeere50g.md) for confined spaces and short trenches.
 - [Fellward FW30X](mods/fellward-f30x.md) — Use the articulated bucket and cab display.
-- [Fellward FW46X](mods/fellward-f46x.md) — Operate the larger crawler in its own session.
+- [Fellward FW46X](mods/fellward-f46x.md) — Load trucks alongside the FW30X and Dunfell excavators.
 - [Dunfell X54](mods/volvo-ec530el.md) for setting a grade and recalling the bucket angle.
 - [Dunfell X96](mods/volvo-ec950el.md) for bulk digging and loading.
 - [Dunfell W14](mods/volvo-ewr130e.md) for wheeled travel and tiltrotator work. The stock EX-25 has a separate dealer entry.

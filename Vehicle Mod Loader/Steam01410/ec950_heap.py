@@ -1,5 +1,5 @@
 """Surface relief for the EC950EL fitted bucket contents in Steam 0.1.4.10."""
-import fw30x
+from ec950_payload_width import HALF_WIDTHS
 from math import cos, sin
 from struct import pack
 
@@ -21,15 +21,18 @@ def relief():
     return result
 
 
-def install(base, thunk, patch, rel):
-    # 0x47f1610 has computed a fill-dependent height in XMM0. Only the
-    # EC950 profile has 19 contour points and 1.113 m of usable half-width.
+def install(base, thunk, patch, rel, rigs):
+    # The fitted profiles carry the authored inner half-width. Do not
+    # alter unselected profiles or the stock bucket's relief.
+    widths = [int.from_bytes(pack("<f", HALF_WIDTHS[k]), "little") for k in rigs]
+    checks = "\n".join(f"cmp dword ptr [rdi+0x58],{w:#x}\nje fitted" for w in widths)
     # XMM10 is 2u-1. The fifth ABI argument on the stack is v.
     site = 0x47f1937
     original = bytes.fromhex("f3440f595758")
     return hook(thunk, patch, rel, site, original, f"""
-        cmp dword ptr [rdi+0x58],{0x3f48f5c3 if fw30x.large() else 0x3f0b851f if fw30x.active() else 0x3f8e76c9:#x}
-        jne resume
+        {checks}
+        jmp resume
+    fitted:
         cmp qword ptr [rdi+0x50],19
         jne resume
         movaps xmm1,xmm10

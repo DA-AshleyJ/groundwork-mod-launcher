@@ -5,6 +5,7 @@
 #include <string.h>
 #include <wchar.h>
 #include "ec950_camera.h"
+#include "fw_fleet.h"
 #include "../steam_01410_cargo_layout.h"
 
 #define WIDTH 256
@@ -55,7 +56,58 @@ struct ReflectedFleet {
     struct ReflectedVehicle items[FLEET_LIMIT];
 };
 static void sample_fleet(const unsigned char *,const unsigned char *,Vec,struct ReflectedFleet *);
+struct FwReadings {
+    int model,page,density,litres;
+    long long dropped_l,kg;
+};
+struct FwControl {
+    volatile LONG page,density;
+    const unsigned char *previous;
+    unsigned last_tick;
+    int before;
+    long long total,grams;
+};
+static struct FwControl fw30={0,1876},fw46={0,1876};
+static volatile LONG current_fw;
+
+void fw_select(unsigned model) {
+    LONG previous=InterlockedExchange(&current_fw,(LONG)model);
+    if (previous==30 && model!=30) fw30_pilot(UINT64_MAX,0,0,0,0);
+    if (previous==46 && model!=46) fw46_pilot(UINT64_MAX,0,0,0,0);
+}
+static struct FwControl *fw_controls(LONG selected) {
+    return selected==30 ? &fw30 : selected==46 ? &fw46 : NULL;
+}
+__declspec(dllexport) int FwCurrentPage(void) {
+    struct FwControl *c=fw_controls(current_fw);
+    return c ? (int)c->page : 0;
+}
+__declspec(dllexport) void FwScreenKey(int delta) {
+    struct FwControl *c=fw_controls(current_fw);
+    if(!c) return;
+    if(!delta) InterlockedExchange(&c->page,(c->page+1)%3);
+    else if(c->page==1) {
+        LONG n=c->density;
+        n=n==1876?(delta>0?1900:1850):n+(delta>0?50:-50);
+        if(n>=250 && n<=3500) InterlockedExchange(&c->density,n);
+    }
+}
+static struct FwReadings weigh_fw(const unsigned char *m,float load,unsigned ticks) {
+    LONG model=current_fw;
+    struct FwControl *c=fw_controls(model);
+    if(!c) return (struct FwReadings){0};
+    int density=(int)c->density;
+    int litres=(int)lroundf(1000*fminf(99.9f,fmaxf(0,load)));
+    if(c->previous==m && ticks-c->last_tick<=2 && c->before>litres) {
+        c->total+=c->before-litres;
+        c->grams+=(long long)(c->before-litres)*density;
+    }
+    c->previous=m; c->last_tick=ticks; c->before=litres;
+    return (struct FwReadings){model,(int)c->page,density,litres,c->total,(c->grams+500)/1000};
+}
+
 static struct Scene {
+    struct FwReadings reading;
     Vec root;
     float heading,slew,pitch,roll;
     float arm_pose[3];
@@ -180,6 +232,8 @@ static void sample_machine(const unsigned char *ctx,const unsigned char *m,unsig
     scene.pitch=camera_angle(at(m,0x5a4));
     scene.roll=camera_angle(at(m,0x5a8));
     scene.rear_camera=rear_camera;
+    scene.reading=rear_camera && rear_camera!=&q52_rear ?
+        weigh_fw(m,at(m,0x5e8),ticks) : (struct FwReadings){0};
     scene.payload=payload;
     scene.bucket_angle=bucket_angle;
     memcpy(scene.arm_pose,arm_pose,sizeof(arm_pose));
@@ -534,6 +588,8 @@ static void draw_mirror(const struct Scene *s,uint32_t *canvas,unsigned which) {
 #ifdef EC530_REAR
 #include "rear_draw.h"
 #include "ec950_mirror_draw.h"
+#include "../FW30X/ec950_mirror_draw.h"
+#include "../FW46X/ec950_mirror_draw.h"
 #include "q52_mirror_draw.h"
 #include "ec950_instrument.h"
 #endif
@@ -543,6 +599,7 @@ struct Frame {
     uint32_t images[4][WIDTH*HEIGHT];
     unsigned rear_serial;
     const struct RearCamera *rear_camera;
+    int upper_camera;
 #else
     uint32_t images[2][WIDTH*HEIGHT];
 #endif
@@ -565,6 +622,7 @@ static DWORD WINAPI mirror_worker(void *unused) {
     static uint32_t instrument[WIDTH*HEIGHT];
     int last_payload=-1,last_bucket_angle=999;
     LONG last_assist_word=-1;
+    struct FwReadings last_reading={0};
 #endif
     InitOnceExecuteOnce(&scenery_init,load_scenery,NULL,NULL);
     while(WaitForSingleObject(work_event,INFINITE)==WAIT_OBJECT_0) {
@@ -576,6 +634,7 @@ static DWORD WINAPI mirror_worker(void *unused) {
         snapshot.pitch=scene.pitch;
         snapshot.roll=scene.roll;
         snapshot.rear_camera=scene.rear_camera;
+        snapshot.reading=scene.reading;
         snapshot.payload=scene.payload;
         snapshot.bucket_angle=scene.bucket_angle;
         snapshot.assist_word=scene.assist_word;
@@ -591,21 +650,30 @@ static DWORD WINAPI mirror_worker(void *unused) {
 #ifdef EC530_REAR
         const struct Frame *old=&completed[active_buffer];
         next->rear_camera=snapshot.rear_camera;
+        next->upper_camera=snapshot.reading.page==2;
         if (snapshot.rear_camera==&q52_rear) {
             draw_q52_mirror(&snapshot,next->images[1],0);
             draw_q52_mirror(&snapshot,next->images[3],1);
         } else if (snapshot.rear_camera) {
             if (snapshot.payload!=last_payload || snapshot.bucket_angle!=last_bucket_angle ||
-                snapshot.assist_word!=last_assist_word) {
+                snapshot.assist_word!=last_assist_word ||
+                snapshot.reading.model!=last_reading.model ||
+                snapshot.reading.page!=last_reading.page ||
+                (snapshot.reading.page==1 && (snapshot.reading.density!=last_reading.density ||
+                 snapshot.reading.litres!=last_reading.litres || snapshot.reading.dropped_l!=last_reading.dropped_l))) {
+                last_reading=snapshot.reading;
                 draw_ec950_instrument(instrument,snapshot.payload,snapshot.bucket_angle,
-                                      snapshot.assist_word);
+                                      snapshot.assist_word,snapshot.reading);
                 last_payload=snapshot.payload;
                 last_bucket_angle=snapshot.bucket_angle;
                 last_assist_word=snapshot.assist_word;
             }
             memcpy(next->images[0],instrument,sizeof(instrument));
-            draw_ec950_mirror(&snapshot,next->images[1],0);
-            draw_ec950_mirror(&snapshot,next->images[3],1);
+            void (*draw)(const struct Scene *,uint32_t *,unsigned)=
+                snapshot.reading.model==30 ? draw_fw30_mirror :
+                snapshot.reading.model==46 ? draw_fw46_mirror : draw_ec950_mirror;
+            draw(&snapshot,next->images[1],0);
+            draw(&snapshot,next->images[3],1);
         } else
 #endif
         {
@@ -680,12 +748,12 @@ __declspec(dllexport) void ec950_all_displays(uint32_t *instrument,uint32_t *rea
     if (!TryAcquireSRWLockShared(&completed_lock)) return;
     const struct Frame *latest=&completed[active_buffer];
     if (latest->rear_camera && latest->rear_camera!=&q52_rear && latest->serial!=(unsigned)*frame) {
-        memcpy(instrument,latest->images[0],sizeof(latest->images[0]));
+        memcpy(instrument,latest->images[latest->upper_camera?2:0],sizeof(latest->images[0]));
         if(mirrors) {
             memcpy(mirrors,latest->images[1],sizeof(latest->images[1]));
             memcpy(mirrors+WIDTH*HEIGHT,latest->images[3],sizeof(latest->images[3]));
         }
-        memcpy(rear,latest->images[2],sizeof(latest->images[2]));
+        memcpy(rear,latest->images[latest->upper_camera?0:2],sizeof(latest->images[2]));
         InterlockedExchange(frame+1,latest->render_us);
         InterlockedExchange(frame,(LONG)latest->serial);
     }

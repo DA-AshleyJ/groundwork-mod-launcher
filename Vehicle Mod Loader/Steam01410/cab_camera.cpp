@@ -60,12 +60,16 @@ void save() {
 
 bool live(ULONGLONG now) { return !profile.key.empty() && now-lastFrame<400; }
 
+bool fellward(const std::string &id) {
+    return id=="mod-fellward-f30x" || id=="mod-fellward-f46x";
+}
+
 bool editKey(unsigned k,bool shift,bool repeat) {
-    if(!profile.editing && profile.key=="mod-dunfell-q52" &&
+    if(!profile.editing && (profile.key=="mod-dunfell-q52" || fellward(profile.key)) &&
        (k==VK_MULTIPLY || (shift&&k=='8') || k==VK_ADD || k==VK_SUBTRACT)) {
         auto dll=GetModuleHandleW(L"ec530_levelling.dll");
         if(!dll)return false;
-        auto symbol=GetProcAddress(dll,"Q52Page");
+        auto symbol=GetProcAddress(dll,fellward(profile.key)?"FwScreenKey":"Q52Page");
         void (*page)(int)=nullptr;
         memcpy(&page,&symbol,sizeof(page));
         if(!page)return false;
@@ -148,6 +152,8 @@ std::wstring label(const std::string& id) {
     if(id=="mod-volvo-ec530el") return L"Dunfell X54";
     if(id=="mod-volvo-ec950el") return L"Dunfell X96";
     if(id=="mod-volvo-ewr130e") return L"Dunfell W14";
+    if(id=="mod-fellward-f30x") return L"Fellward FW30X";
+    if(id=="mod-fellward-f46x") return L"Fellward FW46X";
     if(id=="mod-dunfell-q52") return L"Dunfell Q52";
     if(id=="mod-volvo-l120h") return L"Dunfell Q19";
     if(id=="mod-man-hooklift") return L"Tarwick Hooklift";
@@ -291,7 +297,7 @@ DWORD WINAPI hud(void*) {
             auto now=GetTickCount64();
             if(!live(now)) profile.cancel();
             editing=profile.editing;
-            hint=live(now)&&now<hintUntil&&!editing&&profile.key=="mod-dunfell-q52"&&GetForegroundWindow()==game;
+            hint=live(now)&&now<hintUntil&&!editing&&(profile.key=="mod-dunfell-q52"||fellward(profile.key))&&GetForegroundWindow()==game;
             visible=live(now) && (editing||savedUntil>now) && GetForegroundWindow()==game;
             if(visible) state=profile.key+profile.current.encode()+std::to_string(profile.native)
                                +(editing?"open":"saved")+(profile.failed?"error":"");
@@ -344,7 +350,7 @@ extern "C" __declspec(dllexport) void CabCamera(const unsigned char* world,
     auto key=model(record[0x616],id && len && len<=128?std::string_view(id,len):std::string_view());
     if(key=="mod-liebherr-ltm1050" && operatorSeat(world,record)) key+="-operator";
     const auto now=GetTickCount64();
-    if(key=="mod-dunfell-q52"&&(key!=profile.key||selected!=address||!live(now)))
+    if((key=="mod-dunfell-q52"||fellward(key))&&(key!=profile.key||selected!=address||!live(now)))
         hintUntil=now+6500;
     if(key!=profile.key) {
         if(ini.empty()) ini=path();

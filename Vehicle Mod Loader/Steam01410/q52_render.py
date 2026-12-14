@@ -11,13 +11,16 @@ BIND_VISUALS_EXPORT = b"Q52BindVisuals"
 RENDER_VISUALS_EXPORT = b"Q52RenderVisuals"
 
 
-def install_render(machine, jump, append, imports, write, *, cache, crane, ewr=False):
+def install_render(machine, jump, append, imports, write, *, cache, crane, ewr=False, read=None):
     """Use exactly one native jump at each shared site, regardless of fleet."""
     cache_bind, cache_render, cache_lights = cache, cache + 8, cache + 16
-    write(0x3C07D1B, bytes.fromhex("83f914"), bytes.fromhex("83f91d"))
-    # EWR adds bit zero during model assembly. Validate that exact prior state
-    # and preserve it when registering the Q52 on bit 29.
-    mask = 0x121000 | int(ewr)
+    # Model assembly extends the upper bound to EX-76 (25) for the
+    # Fellwards and adds bit zero for the W14. Validate both instructions.
+    limit = read(0x3C07D1B, 3) if read else bytes.fromhex("83f914")
+    if limit not in (bytes.fromhex("83f914"), bytes.fromhex("83f919")):
+        raise ValueError("Unexpected named transform collection limit")
+    mask = 0x121000 | int(bool(ewr)) | ((1 << 25) if limit[-1] == 25 else 0)
+    write(0x3C07D1B, limit, bytes.fromhex("83f91d"))
     write(0x3C07D24, b"\xb8" + mask.to_bytes(4, "little"),
           b"\xb8" + (mask | (1 << 29)).to_bytes(4, "little"))
     exits = {BIND_SITE: BIND_SITE + len(bytes.fromhex(BIND_STOCK)),

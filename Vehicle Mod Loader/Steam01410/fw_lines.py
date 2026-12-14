@@ -18,7 +18,14 @@ RENDER_STOCK = "41898424c0060000"
 
 def install_render(machine, jump, append, imports, *, cache_bind, cache_render, cache_drive, cache_audio, match_numbered):
     """Register named entities at model setup and apply the pose before propagation."""
-    first, second = unpack("<QQ", fw30x.marker().encode("ascii"))
+    from ec950_rig_01410 import MODELS, marker_check
+    # Both markers refer to the same shared controller. FwBind selects the
+    # corresponding hose/piston data from each model's own Name tree.
+    markers = []
+    for i, key in enumerate(fw30x.enabled()):
+        markers.append(marker_check(MODELS[key][1], f"next_{i}"))
+        markers.append(f"jmp bind_fellward\nnext_{i}:")
+    markers.append("jmp resume")
     dll = append(DLL.encode("utf-16le") + b"\0\0", 2)
     bind_export = append(BIND_VISUALS_EXPORT + b"\0", 1)
     render_export = append(RENDER_VISUALS_EXPORT + b"\0", 1)
@@ -50,13 +57,8 @@ def install_render(machine, jump, append, imports, *, cache_bind, cache_render, 
         mov r10,[r10+0x10]
         test r10,r10
         jz resume
-        mov r11,{first:#x}
-        cmp [r10],r11
-        jne resume
-        mov r11,{second:#x}
-        cmp [r10+8],r11
-        jne resume
-
+        {chr(10).join(markers)}
+    bind_fellward:
         lea r10,[rip+bind_slot]
         mov [rsp+0x20],r10
         lea r11,[rip+render_slot]
@@ -164,11 +166,13 @@ def install_render(machine, jump, append, imports, *, cache_bind, cache_render, 
         RENDER_SITE, extra_stack=(4, 0x30))
     jump(RENDER_SITE, RENDER_STOCK, render)
 
-def install(base, thunk, patch, rel, embed, imports, stock_unwind, read, ewr_cache, match_numbered):
+def install(base, thunk, patch, rel, embed, imports, stock_unwind, read, flex_cache, match_numbered, *,
+            ewr=False, ewr_cache_real=None):
     sites = {}
     # Include the EX-76 in the additional named transform collection.
     patch(0x3c07d1b,bytes.fromhex('83f914'),bytes.fromhex('83f919'))
-    patch(0x3c07d24,bytes.fromhex("b800101200"),bytes.fromhex("b800101202"))
+    mask = 0x121000 | (1 << 25) | int(bool(ewr))
+    patch(0x3c07d24, bytes.fromhex("b800101200"), b"\xb8" + pack("<I", mask))
     def machine(code,refs,frame,*,extra_stack=None):
         if not extra_stack:
             return thunk(code,hook_inside=frame,refs=refs)
@@ -180,46 +184,77 @@ def install(base, thunk, patch, rel, embed, imports, stock_unwind, read, ewr_cac
         sites[f"fw-flex-{site:x}"] = dest
         original=bytes.fromhex(expected)
         patch(site,original,rel(b"\xe9",site,dest).ljust(len(original),b"\x90"))
-    install_render(machine,jump,embed,{k:v-base for k,v in imports.items()},
-                   cache_bind=ewr_cache,cache_render=ewr_cache+8,cache_drive=ewr_cache+16,cache_audio=ewr_cache+24,
+    dll_imports = {k:v-base for k,v in imports.items()}
+    # One patch per shared instruction. W14 handles kind 0 then passes
+    # other models to the EX-76 branch. Both animate on every frame.
+    exits = {}
+    def chain(site, expected, dest):
+        if ewr and site in (BIND_SITE, RENDER_SITE):
+            exits[site] = dest
+        else:
+            jump(site, expected, dest)
+    install_render(machine, chain, embed, dll_imports,
+                   cache_bind=flex_cache, cache_render=flex_cache+8,
+                   cache_drive=flex_cache+16, cache_audio=flex_cache+24,
                    match_numbered=match_numbered)
+    if ewr:
+        from ewr_wheels import install_render as install_wheels
+        install_wheels(machine, jump, embed, dll_imports,
+                       cache_bind=ewr_cache_real, cache_render=ewr_cache_real+8,
+                       cache_drive=ewr_cache_real+16, cache_audio=ewr_cache_real+24,
+                       bind_next=exits[BIND_SITE], render_next=exits[RENDER_SITE],
+                       match_numbered=match_numbered)
     return sites
 
 
-def install_exhaust(base,thunk,patch,rel,match_numbered):
-    from ec950_rig_01410 import float_store, hook
-    EXHAUST = (-.848, 3.439, -1.823) if fw30x.large() else (-.67, 3.151823, -1.988653)
+def install_exhaust(base, thunk, patch, rel, rigs, *, jd50g=False, match_numbered=None):
+    from ec950_rig_01410 import float_store, hook, machine_routes
+    exhaust = {fw30x.LARGE: (-.848, 3.439, -1.823), fw30x.ID: (-.67, 3.151823, -1.988653)}
     routes={}
+    def deere(record, name, offset=None):
+        if not jd50g:
+            return ""
+        from Steam01410.jd50g_fit import EXHAUST
+        select = match_numbered(record, 8, 0x10, b"runtime-spawn-", b"-johndeere50g",
+                                name + "_digits", "stock_" + name)
+        update = "mov r12d,2" if offset is None else "\n".join(
+            float_store(offset+4*i, v) for i, v in enumerate(EXHAUST))
+        return f"""
+            cmp byte ptr [{record}+0x616],13
+            jne fellward_{name}
+            {select}
+            {update}
+            jmp stock_{name}
+        fellward_{name}:
+        """
+
     # Both particle paths consume a copy of the primary exhaust descriptor.
     # Retain the upper-body pivot transform, direction and heat.
     for site, record, offset, opcode, replay in (
         (0x3F4B32A, "r13", 0x3B0, "488b85c0030000", "mov rax,[rbp+0x3c0]"),
         (0x3F4CA37, "r15", 0x1C0, "0f1085c0010000", "movups xmm0,[rbp+0x1c0]"),
     ):
-        select = match_numbered(record, 8, 0x10, b"runtime-spawn-", fw30x.suffix(),
-                                "pipe_digits", "stock_pipe")
-        update = "\n".join(float_store(offset+4*i, v) for i, v in enumerate(EXHAUST))
-        routes[f"{fw30x.variant()}-exhaust-{site:x}"] = hook(thunk, patch, rel, site, bytes.fromhex(opcode), f"""
+        def pipe(key, rig):
+            return "\n".join(float_store(offset+4*i, v) for i, v in enumerate(exhaust[key]))
+        routes[f"fellward-exhaust-{site:x}"] = hook(thunk, patch, rel, site, bytes.fromhex(opcode), f"""
+            {deere(record, "pipe", offset)}
             cmp byte ptr [{record}+0x616],25
             jne stock_pipe
-            {select}
-            {update}
+            {machine_routes(record, rigs, pipe, fallback="stock_pipe")}
         stock_pipe:
             {replay}
             jmp {base + site + 7:#x}
         """)
     # Native level 2 emits 12 to 55 particles/s versus the EX-20C's 60 to
     # 280 at level 5. Preserve a disabled or already lower smoke setting.
-    select = match_numbered("r15", 8, 0x10, b"runtime-spawn-", fw30x.suffix(),
-                            "smoke_digits", "stock_smoke")
-    routes[f"{fw30x.variant()}-smoke"] = hook(thunk, patch, rel, 0x3F4CDB7, bytes.fromhex("440fb6a5ee030000"), f"""
+    routes["fellward-smoke"] = hook(thunk, patch, rel, 0x3F4CDB7, bytes.fromhex("440fb6a5ee030000"), f"""
         movzx r12d,byte ptr [rbp+0x3ee]
         cmp r12d,2
         jbe stock_smoke
+        {deere("r15", "smoke")}
         cmp byte ptr [r15+0x616],25
         jne stock_smoke
-        {select}
-        mov r12d,2
+        {machine_routes("r15", rigs, lambda k, r: "mov r12d,2", fallback="stock_smoke")}
     stock_smoke:
         jmp {base + 0x3F4CDBF:#x}
     """)
