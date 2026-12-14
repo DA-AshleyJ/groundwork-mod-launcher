@@ -37,6 +37,7 @@ Enable any combination under **Prefabs** in Preview 42. The 4K boulder pack is t
 
 ### Worksites
 
+- [Beckdale Rail](beckdale-stations.md) — Drive BDR 64018 and move 280 tonnes of stone between four stations. Optional download for Preview 47 and later.
 - [Beckdale](beckdale.md) — Haul paydirt to a lakeside wash plant and work the valley’s quarry, clay pit and sand bank.
 - [Blackridge Quarry](blackridge-quarry.md) — Run short hauls between stepped quarry benches.
 - [High Fell Quarries v7](high-fell-quarries-v7.md) — Follow the reservoir roads between four quarries.

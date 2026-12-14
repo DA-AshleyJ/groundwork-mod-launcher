@@ -1,7 +1,7 @@
 # Groundwork Mod Launcher
 
 Run vehicle, equipment, scenery and map mods in Groundwork Simulator on Windows x64. The launcher builds a separate session from your Steam 0.1.4.10 installation. No Python setup is needed to play.
-Preview 46 adds the Dunfell Q52 quarry loader, [nine revised vehicle packages](downloads/fictional-fleet/README.md) and a new Beckdale Rail livery.
+Preview 47 makes Beckdale Rail an optional download in GitHub Mods. Preview 46 added the Dunfell Q52 quarry loader, [nine revised vehicle packages](downloads/fictional-fleet/README.md) and a new Beckdale Rail livery.
 
 
 [Download fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation](docs/INSTALLING-MODS.md) · [All mod guides](docs/mods/README.md) · [Credits](CREDITS.md)
@@ -49,6 +49,7 @@ Enable any combination under **Prefabs** in Preview 42. The 4K boulder pack is t
 
 ### Worksites
 
+- [Beckdale Rail](docs/mods/beckdale-stations.md) — Drive BDR 64018 and move 280 tonnes of stone between four stations. Optional download for Preview 47 and later.
 - [Beckdale](docs/mods/beckdale.md) — Haul paydirt to a lakeside wash plant and work the valley’s quarry, clay pit and sand bank.
 - [Blackridge Quarry](docs/mods/blackridge-quarry.md) — Run short hauls between stepped quarry benches.
 - [High Fell Quarries v7](docs/mods/high-fell-quarries-v7.md) — Follow the reservoir roads between four quarries.
@@ -116,4 +117,4 @@ The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) describes earlier files by e
 
 ## Beckdale Rail
 
-Open **Beckdale Rail** below Play with Steam running and Groundwork Simulator 0.1.4.10 selected. The launcher builds a local copy using your installed game. The train has its own local Easy slot 3 and separate controls. See the [driving guide](Vehicle%20Mod%20Loader/BeckdaleRail/assets/README.txt) and [route diagram](Vehicle%20Mod%20Loader/BeckdaleRail/assets/Line%20guide.svg).
+Install **Beckdale Rail** in **GitHub Mods**, enable it in **Mod Library** and select it under **Play** with Steam running and Groundwork Simulator 0.1.4.10 selected. The launcher builds a local copy using your installed game. The locomotive, four hoppers, track and stations come in one map download. Choose Easy slot 3 to continue your existing journey. Disabling the map hides it from Play and keeps your saves. The route is solo only. The native driver stays in the launcher. See the [driving guide](Vehicle%20Mod%20Loader/BeckdaleRail/assets/README.txt) and [route diagram](Vehicle%20Mod%20Loader/BeckdaleRail/assets/Line%20guide.svg).

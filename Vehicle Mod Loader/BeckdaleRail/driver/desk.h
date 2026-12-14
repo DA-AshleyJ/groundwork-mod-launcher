@@ -69,7 +69,8 @@ static LRESULT CALLBACK window_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
   HGDIOBJ prev=SelectObject(mem,bitmap);
   paint(mem,snapshot(),more);
   SetStretchBltMode(dc,HALFTONE);SetBrushOrgEx(dc,0,0,NULL);
-  StretchBlt(dc,0,0,r.right,r.bottom,mem,0,0,WIDTH,hgt,SRCCOPY);
+  if(r.right==WIDTH && r.bottom==hgt)BitBlt(dc,0,0,WIDTH,hgt,mem,0,0,SRCCOPY);
+  else StretchBlt(dc,0,0,r.right,r.bottom,mem,0,0,WIDTH,hgt,SRCCOPY);
   SelectObject(mem,prev);DeleteObject(bitmap);DeleteDC(mem);
   if(msg==WM_PAINT)EndPaint(h,&ps);
   return 0;
@@ -94,6 +95,7 @@ static DWORD WINAPI desk_thread(void* unused){
  original=(WNDPROC)GetWindowLongPtrW(game,GWLP_WNDPROC);
  if(!original||!SetWindowLongPtrW(game,GWLP_WNDPROC,(LONG_PTR)control_input))return 0;
 
+ int px=0,py=0,pw=0,ph=0;
  while(IsWindow(game)&&IsWindow(panel)){
   MSG m;while(PeekMessageW(&m,NULL,0,0,PM_REMOVE)){TranslateMessage(&m);DispatchMessageW(&m);}
   int active=driver_active!=0;
@@ -103,7 +105,12 @@ static DWORD WINAPI desk_thread(void* unused){
      && GetClientRect(game,&rc) && ClientToScreen(game,&offset)){
    int ww=(int)clip(rc.right-32,320,WIDTH);
    int hh=MulDiv(HEIGHT+(guide?HELP:0),ww,WIDTH);
-   SetWindowPos(panel,HWND_TOP,offset.x+(rc.right-ww)/2,offset.y+rc.bottom-hh-20,ww,hh,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+   int x=offset.x+(rc.right-ww)/2,y=offset.y+rc.bottom-hh-20;
+   if(!IsWindowVisible(panel)||x!=px||y!=py||ww!=pw||hh!=ph){
+    if(SetWindowPos(panel,HWND_TOP,x,y,ww,hh,SWP_NOACTIVATE|SWP_SHOWWINDOW)){
+     px=x;py=y;pw=ww;ph=hh;
+    }
+   }
    InvalidateRect(panel,NULL,FALSE);
   }else if(IsWindowVisible(panel))ShowWindow(panel,SW_HIDE);
   MsgWaitForMultipleObjects(0,NULL,FALSE,35,QS_ALLINPUT);

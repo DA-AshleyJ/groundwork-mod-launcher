@@ -36,6 +36,7 @@ namespace GroundworkLauncher {
 
         public string PreviewSaveProfile(Settings settings, bool legacy, bool stagedMap, Mod map,
                 List<Mod> placements, List<Mod> vehicles) {
+            if (RailMap(map)) return "gws-map-bd6644000002";
             if (legacy) return "groundwork-map-mods0";
             string source = stagedMap || vehicles.Count > 0
                 ? CompatibleGame(settings, allowSteam01410: true) : null;
@@ -519,7 +520,7 @@ namespace GroundworkLauncher {
             recentSaves.Invalidate(true);
             bool placementVariant = AvailablePlacements(site).Any(IsSessionSelected);
             int savedDifficulty = existing ? Array.IndexOf(Difficulties, row.Difficulty) : -1;
-            int newDifficulty = UsesMapRuntime(site) ? worksiteDifficulty : stockDifficulty;
+            int newDifficulty = Store.RailMap(site.Map) ? railDifficulty : UsesMapRuntime(site) ? worksiteDifficulty : stockDifficulty;
             bool canChooseDifficulty = slot > 0 && !existing && !loadingSaveLabels;
             // A refreshed save can lock Difficulty while it owns the keyboard.
             // Return to the owning slot before WinForms auto-tabs into Window size.

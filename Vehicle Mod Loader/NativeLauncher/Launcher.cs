@@ -72,6 +72,9 @@ namespace GroundworkLauncher {
         }
     }
     internal sealed partial class Store {
+        internal static bool RailMap(Mod map) {
+            return map != null && map.Category == "Maps" && map.Id == "beckdale-stations";
+        }
         internal const string WoodlandRole = "tree-replacement";
         internal static bool Scenery(Mod mod) {
             return mod.RuntimeRole == WoodlandRole || mod.RuntimeRole == "rock-replacement" ||
@@ -1383,7 +1386,7 @@ namespace GroundworkLauncher {
         }
 
         List<Mod> EnabledMaps() {
-            return settings.Mods.Where(mod => mod.Enabled && mod.Category == "Maps")
+            return settings.Mods.Where(mod => mod.Enabled && mod.Category == "Maps" && !Store.RailMap(mod))
                 .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
@@ -1394,7 +1397,7 @@ namespace GroundworkLauncher {
         Worksite UpdateWorksites() {
             var previous = worksites == null ? null : worksites[selectedWorksiteIndex];
             worksites = new List<Worksite> { DefaultWorksite() };
-            worksites.AddRange(settings.Mods.Where(mod => mod.Category == "Maps")
+            worksites.AddRange(settings.Mods.Where(mod => mod.Category == "Maps" && (!Store.RailMap(mod) || mod.Enabled))
                 .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(map => new Worksite(WorksiteKind.Custom, map.Name, map.Id, map)));
             if (!Installation.CranePreview && store.CanOpenLegacyMapMenu(settings))
@@ -1426,7 +1429,7 @@ namespace GroundworkLauncher {
         }
 
         List<Mod> VehiclesFor(Worksite worksite) {
-            return worksite.Kind == WorksiteKind.Legacy ? new List<Mod>() : SessionVehicles();
+            return worksite.Kind == WorksiteKind.Legacy || Store.RailMap(worksite.Map) ? new List<Mod>() : SessionVehicles();
         }
 
         IEnumerable<Mod> AvailableDialMods() {
@@ -1434,12 +1437,12 @@ namespace GroundworkLauncher {
         }
 
         Mod DialFor(Worksite worksite) {
-            return worksite.Kind == WorksiteKind.Legacy ? null :
+            return worksite.Kind == WorksiteKind.Legacy || Store.RailMap(worksite.Map) ? null :
                 AvailableDialMods().FirstOrDefault(IsSessionSelected);
         }
 
         IEnumerable<Mod> AvailablePlacements(Worksite worksite) {
-            if (String.IsNullOrEmpty(worksite.Slug)) return Enumerable.Empty<Mod>();
+            if (Store.RailMap(worksite.Map) || String.IsNullOrEmpty(worksite.Slug)) return Enumerable.Empty<Mod>();
             return settings.Mods.Where(mod => mod.MapTarget == worksite.Slug)
                 .OrderBy(mod => mod.Category, StringComparer.Ordinal).ThenBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase);
         }
@@ -1572,11 +1575,11 @@ namespace GroundworkLauncher {
             bool plainStock = !legacy && !mapSession && vehicles.Count == 0;
             bool hasSoloSlot = !legacy;
             session.Enabled = !busy && (mapSession || legacy || vehicles.Count > 0 || DialFor(worksite) != null);
-            onlinePlay.Enabled = coOpTab.Enabled = !busy && !legacy;
+            onlinePlay.Enabled = coOpTab.Enabled = !busy && !legacy && !Store.RailMap(worksite.Map);
             savesTab.Enabled = recentLink.Enabled = browseTab.Enabled = installTab.Enabled = !busy;
             launch.Enabled = !busy;
-            rakeToggle.Enabled = !busy && !legacy;
-            sessionPackages.Enabled = !busy;
+            rakeToggle.Enabled = !busy && !legacy && !Store.RailMap(worksite.Map);
+            sessionPackages.Enabled = !busy && !Store.RailMap(worksite.Map);
             saveSlot.Visible = !mapSession && !legacy && !plainStock;
             mapSlot.Visible = mapSession;
             stockSlot.Visible = plainStock;
@@ -1814,13 +1817,16 @@ namespace GroundworkLauncher {
                 } else Process.Start(new ProcessStartInfo(mod.File) { WorkingDirectory = directory, UseShellExecute = true });
             } catch (Exception error) { FaultLog.Record("Launcher.cs", error); footer.Text = error.Message; }
         }
-        async Task LaunchBeckdaleRail() {
+        async Task LaunchBeckdaleRail(Mod route, int slot, string difficulty) {
             if (busy) return;
             busy = true;
             footer.Text = "Preparing Beckdale Rail and its separate saveâ€¦";
             ShowDetail();
             try {
+                if (!route.Enabled || !File.Exists(route.File) || slot < 1 || slot > 10)
+                    throw new InvalidOperationException("Enable Beckdale Rail and choose a solo save slot.");
                 if (Process.GetProcesses().Any(p => p.MainWindowTitle == "Groundwork Simulator" ||
+                    p.ProcessName == "Groundwork Shared Vehicle Mods" ||
                     p.ProcessName == "Beckdale Freight"))
                     throw new InvalidOperationException("Close Groundwork before starting Beckdale Rail.");
                 if (Process.GetProcessesByName("steam").Length == 0)
@@ -1831,7 +1837,7 @@ namespace GroundworkLauncher {
                 string path = Path.Combine(folder, "Beckdale Freight.exe");
                 await Task.Run(delegate {
                     var build = new ProcessStartInfo(store.ExtractRuntimeFile("RailBuilder", "RailBuilder.exe"),
-                        "\"" + game.TrimEnd('\\') + "\"") {
+                        "\"" + game.TrimEnd('\\') + "\" \"" + route.File + "\"") {
                         UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
                     };
                     using (var process = Process.Start(build)) {
@@ -1848,10 +1854,10 @@ namespace GroundworkLauncher {
                     }
                     using (var sha = SHA256.Create())
                     using (var input = File.OpenRead(path))
-                        if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "") != "68BA8F1A895584CF2A8C7F34259FD3B09FA605DC782E751571A7EC830FE464A7")
+                        if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "") != "ABABA19659DAD7E5AD6D855F3893F8CCF78A6513CC19199BF9B2B8456636CEC9")
                             throw new InvalidDataException("The Beckdale Rail game files failed verification.");
                 });
-                var start = new ProcessStartInfo(path, "--no-menu --slot 3 --difficulty easy") {
+                var start = new ProcessStartInfo(path, "--no-menu --slot " + slot + " --difficulty " + difficulty.ToLowerInvariant()) {
                     UseShellExecute = false, WorkingDirectory = folder
                 };
                 start.EnvironmentVariables["SteamAppId"] = "5306540";
@@ -1871,6 +1877,10 @@ namespace GroundworkLauncher {
             var worksite = worksites[selectedWorksiteIndex];
             bool legacy = worksite.Kind == WorksiteKind.Legacy;
             if (online && legacy) return;
+            if (Store.RailMap(worksite.Map)) {
+                if (!online) await LaunchBeckdaleRail(worksite.Map, SelectedSoloSlot(mapSlot), Difficulties[mapDifficulty.SelectedIndex]);
+                return;
+            }
             var vehicles = VehiclesFor(worksite);
             var dial = DialFor(worksite);
             var maps = MapPackagesFor(worksite);

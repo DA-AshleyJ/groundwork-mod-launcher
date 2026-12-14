@@ -100,7 +100,7 @@ $rail = Join-Path $launcher 'BeckdaleRail'
 & (Join-Path $rail 'driver/build.cmd')
 if ($LASTEXITCODE) {throw 'Rail DLL build failed'}
 Copy-Item -LiteralPath "$rail/driver/RailDriver.dll" -Destination "$rail/assets/RailDriver.dll" -Force
-& $Python -m PyInstaller --noconfirm --onefile --name RailBuilder --paths $root --paths $launcher --paths "$launcher/Steam01410" --paths "$root/runtime" --paths "$root/tools" --collect-binaries keystone --collect-binaries capstone --exclude-module numpy --exclude-module tkinter --add-data "$rail/assets;assets" --distpath $build --workpath $build --specpath $build "$rail/entry.py"
+& $Python -m PyInstaller --noconfirm --onefile --name RailBuilder --paths $root --paths $launcher --paths "$launcher/Steam01410" --paths "$root/runtime" --paths "$root/tools" --collect-binaries keystone --collect-binaries capstone --exclude-module numpy --exclude-module tkinter --add-data "$rail/assets/RailDriver.dll;assets" --add-data "$rail/assets/Quiet66.wav;assets" --add-data "$rail/assets/Line guide.svg;assets" --add-data "$rail/assets/Class 66 audio.txt;assets" --add-data "$rail/assets/README.txt;assets" --distpath $build --workpath $build --specpath $build "$rail/entry.py"
 if ($LASTEXITCODE) {throw 'Rail builder failed'}
 $rsp = Join-Path $build "launcher.rsp"
 $builder = Join-Path $dist "Vehicle Runtime Builder.exe"
@@ -135,6 +135,7 @@ $resources += '/resource:"' + (Join-Path $root "downloads/mod-catalogue.json") +
 $launcherName = "Groundwork Mod Launcher.exe"
 if ($FleetPackagesDirectory) {
     $fleet = Get-ChildItem -LiteralPath $FleetPackagesDirectory -File |
+        Where-Object { $_.Name -ne 'beckdale-stations.groundwork-simulator-map' } |
         Where-Object { $_.Extension -in ".gwsvehicle", ".gwsmod", ".groundwork-simulator-map" }
     if (!$fleet) { throw "No Groundwork packages were found for the installer." }
     $launcherName = if ($CranePreview) { "Groundwork-Crane-Mod-Launcher-Setup.exe" } else { "Groundwork-Mod-Launcher-Fleet-Setup.exe" }

@@ -1,6 +1,6 @@
 Beckdale Rail    /    BDR 64018    /    Stone freight
 
-Select Beckdale Rail in the launcher with Steam running. This route uses its own Easy slot 3.
+Install Beckdale Rail from GitHub Mods in Preview 47 or later. Enable it in Mod Library and choose it under Play with Steam running. The existing route uses slot 3 on Easy.
 
 Stone Sidings    LOAD    >    Beck Mill    UNLOAD    >    Reed Bank    LOAD    >    East Works    UNLOAD
 

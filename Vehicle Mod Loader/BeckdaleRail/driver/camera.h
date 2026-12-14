@@ -32,7 +32,7 @@ static int seat_view(const unsigned char *world,const unsigned char *r,CabView *
  // Align both seats with the exact rolling body pose used by RailRender.
  AcquireSRWLockShared(&visual_lock);
  if(!initialised){ReleaseSRWLockShared(&visual_lock);return 0;}
- const double front=train.s+6.65;
+ const double front=displayed_s(train,motion_now())+6.65;
  Point a=sample(train.branch,front),b=sample(train.branch,back_by(train.branch,front,13.30));
  ReleaseSRWLockShared(&visual_lock);
  const double yaw=direction(b,a),base=F(r,0x5a0),rel=yaw-base;
@@ -57,4 +57,3 @@ static void connect_seats(volatile LONG *ready){
  InterlockedCompareExchangePointer(callbacks+1,(PVOID)seat_view,NULL);
  InterlockedCompareExchangePointer(callbacks,(PVOID)cycle_seat,NULL);
 }
-

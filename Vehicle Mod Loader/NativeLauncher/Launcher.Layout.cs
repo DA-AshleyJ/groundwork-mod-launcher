@@ -30,7 +30,7 @@ namespace GroundworkLauncher {
         TextBox search;
         LauncherSelector libraryFilter, mapDifficulty;
         Button launchTarget;
-        int selectedWorksiteIndex;
+        int selectedWorksiteIndex, previousMapSlot, railDifficulty = 1;
         static readonly string[] Difficulties = {"Normal", "Easy", "Realistic", "Creative"};
         int stockDifficulty = 3, worksiteDifficulty;
         List<Worksite> worksites;
@@ -788,7 +788,7 @@ namespace GroundworkLauncher {
             mainNav.AutoSize = true;
             mainNav.Dock = DockStyle.Top;
             mainNav.MaximumSize = new Size(199, 0);
-            mainNav.Controls.AddRange(new Control[] {playTab, RailButton("Beckdale Rail", "\uE7C0", async delegate { await LaunchBeckdaleRail(); }), modsTab, savesTab, coOpTab,
+            mainNav.Controls.AddRange(new Control[] {playTab, modsTab, savesTab, coOpTab,
                 new Panel {Height = 1, Dock = DockStyle.Top, BackColor = Line, Margin = new Padding(9, 19, 9, 0)},
                 tools, browseTab, installTab, authorMod, openMods});
             rail.Controls.Add(mainNav, 0, 1);
@@ -1363,7 +1363,8 @@ namespace GroundworkLauncher {
             mapDifficulty.ShowLock = true;
             mapDifficulty.AccessibleDescription = L.T("Choose a difficulty for an empty slot. Existing saves keep their own difficulty.");
             mapDifficulty.SelectedIndexChanged += delegate {
-                if (UsesMapRuntime(worksites[selectedWorksiteIndex])) worksiteDifficulty = mapDifficulty.SelectedIndex;
+                if (Store.RailMap(worksites[selectedWorksiteIndex].Map)) railDifficulty = mapDifficulty.SelectedIndex;
+                else if (UsesMapRuntime(worksites[selectedWorksiteIndex])) worksiteDifficulty = mapDifficulty.SelectedIndex;
                 else stockDifficulty = mapDifficulty.SelectedIndex;
             };
             difficultyField = SessionField(L.T("Difficulty"), mapDifficulty, false);
@@ -1529,7 +1530,7 @@ namespace GroundworkLauncher {
             sessionPackages.BeginUpdate();
             try {
                 sessionPackages.Items.Clear();
-                if (site.Kind == WorksiteKind.Legacy) {
+                if (site.Kind == WorksiteKind.Legacy || Store.RailMap(site.Map)) {
                     foreach (var package in MapPackagesFor(site))
                         sessionPackages.Items.Add(new SessionRow(DescribeMod(package), null, package), true);
                 } else {
@@ -1588,6 +1589,11 @@ namespace GroundworkLauncher {
                 };
                 item.Click += delegate {
                     if (busy) return;
+                    if (Store.RailMap(worksites[choice].Map) != Store.RailMap(worksites[selectedWorksiteIndex].Map)) {
+                        bool rail = Store.RailMap(worksites[choice].Map);
+                        if (rail) previousMapSlot = mapSlot.SelectedIndex;
+                        mapSlot.SelectedIndex = rail ? 2 : Math.Max(0, previousMapSlot);
+                    }
                     selectedWorksiteIndex = choice;
                     ShowDetail();
                 };

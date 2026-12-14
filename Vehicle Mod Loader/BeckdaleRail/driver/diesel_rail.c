@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #define F(p,o) (*(float *)((p)+(o)))
 static Train train;
+#include "motion.h"
 #include "controls.h"
 #include "desk.h"
 static int initialised;
@@ -55,7 +56,9 @@ static void drive(unsigned char *r,float speed,float diff,float dt,float raw){
  if(!(dt>0&&dt<1)||!isfinite(speed+diff+raw))return;
  AcquireSRWLockExclusive(&visual_lock);
  ensure(r);
+ Train prior=train;
  update_driver(&train,dt);
+ motion_step(prior,train,dt,motion_now());
  r[0x607]=(unsigned char)desk.park;
  persist();
  rail_sound((float)(desk.direction*desk.notch*.125),(float)train.v,desk.brake>.01||auto_brake,horn);
@@ -87,10 +90,10 @@ __declspec(dllexport) void RailRender(const void *ecs,const void *sim_world,uint
   if(r[0x616]!=0)continue;
   ensure(r);
   int driving=!ctx[0x100c] && u64(ctx+0x3178)==b->fleet_index;
-  if(!driving){InterlockedExchange(&rear_selected,0);train.v=0;rail_sound_off();}
+  if(!driving){InterlockedExchange(&rear_selected,0);train.v=0;motion=(Motion){0};rail_sound_off();}
   publish(driving,ctx[0x31b3]==2?(rear_selected?3:2):0);
   Point poses[45];double stations[45]={0};
-  formation(train.branch,train.s,poses,stations);
+  formation(train.branch,displayed_s(train,motion_now()),poses,stations);
   double yaw=F(r,0x5a0),sn=sin(yaw),cs=cos(yaw);
   int n=0;
   for(int k=0;k<45;k++){
@@ -114,4 +117,3 @@ __declspec(dllexport) void RailRender(const void *ecs,const void *sim_world,uint
  }
  ReleaseSRWLockExclusive(&visual_lock);
 }
-

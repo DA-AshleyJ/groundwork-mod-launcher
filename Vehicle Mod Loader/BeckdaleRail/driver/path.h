@@ -18,8 +18,16 @@ static Point sample(int b,double s){
  int l=0,h=690;
  while(l+1<h){int mid=(l+h)/2;if(chain[b][mid]>s)h=mid;else l=mid;}
  double u=clip((s-chain[b][l])/(chain[b][h]-chain[b][l]),0,1);
- double dz=railZ[b][h]-railZ[b][l];
- return (Point){l-340+u,railZ[b][l]+u*dz,atan2(1.,dz)};
+ // Cubic interpolation through the original 1 m survey points. Shared
+ // gradients at each join prevent a yaw snap when a wheel crosses it.
+ const double *line=railZ[b];
+ double dz=line[h]-line[l];
+ double prior=l?line[l]-line[l-1]:dz;
+ double next=h<690?line[h+1]-line[h]:dz;
+ double m0=prior*dz>0 ? 2*prior*dz/(prior+dz):0;
+ double m1=next*dz>0 ? 2*next*dz/(next+dz):0;
+ double b2=3*dz-2*m0-m1,b3=m0+m1-2*dz;
+ return (Point){l-340+u,line[l]+u*(m0+u*(b2+u*b3)),atan2(1.,m0+u*(2*b2+3*u*b3))};
 }
 static double separation(Point a,Point b){return hypot(a.x-b.x,a.z-b.z);}
 static Point extend(Point p,double ds){return (Point){p.x+ds*sin(p.a),p.z+ds*cos(p.a),p.a};}
