@@ -21,7 +21,7 @@ from verify_dealer_01410 import (
 
 
 JD, EX = 7, 13
-TITLE = b"John Deere 50G"
+TITLE = b"Fellward F06"
 STOCK_TITLE = b"Rusty excavator EX-20C"
 SLUG = b"johndeere50g"
 ALIAS = b"models/jd50g.glb"

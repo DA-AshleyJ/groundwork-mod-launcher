@@ -15,18 +15,18 @@ mirrored in `runtime/vehicle_dealer_ids.py`.
 - UK Aggregate Tipper — dealer `0xFE` (254), token `0x81`, stock_kind `1`
   (platform trailer), slug `aggregate-tipper`, preview `gwm02`.
   Runtime identity: `runtime-aggregate-tipper-<n>`.
-- MAN Hooklift Tipper Body — dealer `0xFD` (253), token `0x90`, stock_kind `0`
+- Tarwick Hooklift Tipper Body — dealer `0xFD` (253), token `0x90`, stock_kind `0`
   (low-loader), slug `man-hooklift-tipper`, preview `gwm05`,
   legacy alias `runtime-low-loader-0`. Singleton checkout.
-- MAN Hooklift Flatbed Body — dealer `0xFC` (252), token `0x91`, stock_kind `0`,
+- Tarwick Hooklift Flatbed Body — dealer `0xFC` (252), token `0x91`, stock_kind `0`,
   slug `man-hooklift-flatbed`, preview `gwm06`, legacy alias
   `runtime-low-loader-1`.
-- MAN Hooklift Drawbar — dealer `0xFB` (251), token `0x92`, stock_kind `1`,
+- Tarwick Hooklift Drawbar — dealer `0xFB` (251), token `0x92`, stock_kind `1`,
   slug `man-hooklift-drawbar`, preview `gwm07`, legacy aliases
   `man-hooklift-drag-0`, `runtime-platform-trailer-3`. Singleton checkout.
-- MAN Dropside, Mesh Cage and Bolster Bed use dealer IDs 0xFA, 0xF9
+- Tarwick Dropside, Mesh Cage and Bolster Bed use dealer IDs 0xFA, 0xF9
   and 0xF8, tokens 0x93, 0x94 and 0x95 and previews gwm12 through gwm14.
-- Dada Low Loader uses dealer ID 0xF6, token 0x97, stock kind 1,
+- Redmere Low Loader uses dealer ID 0xF6, token 0x97, stock kind 1,
   slug dada-low-loader and preview gwm16.
 
 ## Save compatibility
@@ -66,7 +66,7 @@ UK Aggregate Tipper (`.gwsmod`, in `downloads/`):
   GitHub catalogue installs Groundwork PTO alongside it; both vehicles in one
   Steam 0.1.4.10 session share one staged PTO library.
 
-MAN drawbar/bodies:
+Tarwick drawbar/bodies:
 
 - `python 'Vehicle Mod Loader/vehicle_man.py' pack-hook-rig man-with-drawbar.gwsmod hook-motion.bin man-hooklift.gwsmod`
   embeds `carrier/hook-motion.bin`.
@@ -117,7 +117,7 @@ rendered runtime, not from a state trace.
 
 - UK trailer: `Vehicle Mod Loader/NativePTO/Tipper PTO.ini` — `[Keys]` =
   supported actions on the hitched TT-66, `[Panel]` = placement/layout.
-- MAN bodies: `Vehicle Mod Loader/NativePTO/Hooklift PTO.ini` —
+- Tarwick bodies: `Vehicle Mod Loader/NativePTO/Hooklift PTO.ini` —
   `[Platforms]`/`[BodyCapabilities]` keyed by native spawn ID; capability
   bits `1` tipping, `2` tailgate, `4` cargo securement (tipper body `3`,
   flatbed `4`).

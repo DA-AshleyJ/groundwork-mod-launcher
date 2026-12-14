@@ -79,13 +79,13 @@ def steering_mesh(data, *, cab_rig=DEFAULT_CAB_RIG):
     hub = cab_rig.steering_hub
     if extras.get(STEERING_SPACE) == "local":
         if tuple(extras.get(STEERING_CENTRE, STEERING_HUB)) != hub:
-            raise ValueError("The Scania steering mesh was already baked for a different hub.")
+            raise ValueError("The Rookden steering mesh was already baked for a different hub.")
         return data
     mesh = scene["meshes"][node["mesh"]]
     binary = bytearray(data[28+size:])
     node_translation = node.get("translation", (0, 0, 0))
     if any(k in node for k in ("rotation", "scale", "matrix", "children")):
-        raise ValueError("Unsupported Scania steering wheel bind transform")
+        raise ValueError("Unsupported Rookden steering wheel bind transform")
     # Retain the native steering parent's fixed rotation. The rig sets its centre.
     qx, qw = -.8432440757751465, .5375308990478516
     cosine, sine = 1-2*qx*qx, 2*qx*qw

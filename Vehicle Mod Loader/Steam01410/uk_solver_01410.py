@@ -117,7 +117,7 @@ def apply_uk_solver(image, compiled, *, downstream=NATIVE_SOLVER, dada=False):
     if downstream != NATIVE_SOLVER:
         section = pe.get_section_by_rva(downstream)
         if section is None or section.Name.rstrip(b"\0") != (b".ukcargo" if dada else b".manlife"):
-            raise ValueError("Expected the checked MAN cargo solver wrapper")
+            raise ValueError("Expected the checked Tarwick cargo solver wrapper")
     state = phase.VirtualAddress + BED_STATE_OFFSET + (4096 if dada else 0)
     if any(pe.get_data(state, BED_STATE_SIZE)):
         raise ValueError("Cargo state already contains data")

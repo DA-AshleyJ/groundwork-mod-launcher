@@ -66,8 +66,25 @@ namespace GroundworkLauncher {
         }
 
         internal static GitHubCatalogue Read() {
-            using (var client = new GitHubClient(true))
-                return Parse(client.DownloadString(CatalogueUrl + "?refresh=" + Guid.NewGuid().ToString("N")));
+            using (var client = new GitHubClient(true)) {
+                var live = Parse(client.DownloadString(CatalogueUrl + "?refresh=" + Guid.NewGuid().ToString("N")));
+                var assembly = typeof(GitHubCatalogue).Assembly;
+                using (var stream = assembly.GetManifestResourceStream("FleetCatalogue")) {
+                    if (stream == null) return live;
+                    using (var reader = new StreamReader(stream)) {
+                        var local = Parse(reader.ReadToEnd()).Packages.ToDictionary(entry => entry.Id);
+                        for (int i = 0; i < live.Packages.Length; i++) {
+                            var entry = live.Packages[i];
+                            GitHubPackage candidate;
+                            if (entry.Tag == "launcher-preview-45" && local.TryGetValue(entry.Id, out candidate)
+                                && candidate.Tag == "local-fleet-1412"
+                                && assembly.GetManifestResourceInfo(FleetSetup.ResourcePrefix + candidate.File) != null)
+                                live.Packages[i] = candidate;
+                        }
+                    }
+                }
+                return live;
+            }
         }
 
         internal static GitHubLauncherUpdate ReadLauncherUpdate() {
@@ -158,6 +175,17 @@ namespace GroundworkLauncher {
         }
 
         internal static string Download(GitHubPackage package, string cache) {
+            if (package.Tag == "local-fleet-1412") {
+                var folder = Path.Combine(cache, package.Sha256);
+                Directory.CreateDirectory(folder);
+                var path = Path.Combine(folder, package.File);
+                using (var source = typeof(GitHubCatalogue).Assembly.GetManifestResourceStream(FleetSetup.ResourcePrefix + package.File)) {
+                    if (source == null) throw new InvalidDataException("Missing local package.");
+                    if (!File.Exists(path)) using (var output = File.Open(path, FileMode.CreateNew)) source.CopyTo(output);
+                }
+                if (Store.Hash(path) != package.Sha256) throw new InvalidDataException("Incorrect local package checksum.");
+                return path;
+            }
             return DownloadVerified(package.Tag, package.File, package.Sha256, package.Name, cache);
         }
 

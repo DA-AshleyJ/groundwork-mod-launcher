@@ -1,12 +1,12 @@
-# Liebherr LTM 1050
+# Cragmere C54
 
 Use the lower cab to drive to a job and the upper cab to place a load. The crane panel shows boom angle, length and working radius. A dash means that reading is unavailable.
 
-![Liebherr LTM 1050 in Boom mode, with the hook clear of the ground and the crane instruments visible](../mod-screenshots/liebherr-ltm1050-boom.png)
+![Cragmere C54](../mod-screenshots/liebherr-ltm1050-boom.png)
 
 ## Get into position
 
-Use **GitHub mods** in the [Windows launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) or [download Liebherr LTM 1050](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/liebherr-ltm1050.gwsvehicle) and choose **Install from file**. Enable the crane in **Play → Session mods**. Buy it from **Field Journal → Machine Dealer → Machines & Equipment → Mobile Crane**. Press **Tab** after delivery. You can use the crane without installing Groundwork PTO.
+Use the matching fleet build or [download Cragmere C54](../../downloads/fictional-fleet/liebherr-ltm1050.gwsvehicle) and choose **Install from file**. Enable the crane in **Play → Session mods**. Buy it from **Field Journal → Machine Dealer → Machines & Equipment → Mobile Crane**. Press **Tab** after delivery. You can use the crane without installing Groundwork PTO.
 
 ## Pick up and place a load
 
@@ -15,7 +15,6 @@ Use **GitHub mods** in the [Windows launcher](https://github.com/DA-AshleyJ/grou
 3. **I** pays out the line and **K** winds it in. Press **G** when the attachment prompt appears. Raise the load just clear of the ground before slewing.
 4. Lower the load into place, press **G** to release and wind the hook clear. Switch back to **Drive** to move the crane.
 
-![Four views of a junction box being lifted, moved, lowered and released in Groundwork](../mod-screenshots/liebherr-ltm1050-lift.png)
 
 Use **F2** to check your current bindings. Hook weight, rated capacity and controller behaviour still need live checks. The hook only works with objects the game recognises as liftable.
 

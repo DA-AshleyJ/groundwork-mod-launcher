@@ -43,7 +43,7 @@ def panel_bytes(art, enabled):
 def _parts(data):
     magic, version, total, n, kind = struct.unpack_from("<4sIIII", data)
     if (magic, version, total, kind) != (b"glTF", 2, len(data), 0x4e4f534a):
-        raise ValueError("Invalid Scania GLB header")
+        raise ValueError("Invalid Rookden GLB header")
     doc = json.loads(data[20:20+n])
     length, kind = struct.unpack_from("<II", data, 20+n)
     if kind != 0x004e4942 or length+28+n != len(data):
@@ -56,7 +56,7 @@ def set_live_speed(data, enabled, art=None):
     doc, start = _parts(data)
     image = next((i for i in doc.get("images",[]) if i.get("name")==IMAGE), None)
     if image is None:
-        raise ValueError("This GLB has no prepared Scania speed display")
+        raise ValueError("This GLB has no prepared Rookden speed display")
     view=doc["bufferViews"][image["bufferView"]]
     png=panel_bytes(art,enabled)
     if len(png)!=view["byteLength"]:
@@ -78,7 +78,7 @@ def prepare_model(data, art):
         index=len(doc["bufferViews"]);doc["bufferViews"].append(view);raw.extend(payload)
         return index
     nodes=[n for n in doc["nodes"] if n.get("name")==LCD]
-    if len(nodes)!=1:raise ValueError("Expected a single Scania centre instrument display")
+    if len(nodes)!=1:raise ValueError("Expected a single Rookden centre instrument display")
     mesh=doc["meshes"][nodes[0]["mesh"]]
     if len(mesh["primitives"])!=1:raise ValueError("Unexpected instrument primitive count")
     primitive=mesh["primitives"][0]

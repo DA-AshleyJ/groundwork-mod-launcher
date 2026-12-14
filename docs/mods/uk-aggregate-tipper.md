@@ -8,7 +8,7 @@ This three-axle semi-trailer carries up to **15.5 m³** of loose soil. An excava
 
 ## Get ready to load
 
-Install **UK Aggregate Tipper** and [Groundwork PTO](groundwork-pto.md) together. Select the trailer in **Play → Session mods**. Include the [Scania G500 XT](scania-xt-6x4.md) if you plan to tow with it. You can also use a TT-66.
+Install **UK Aggregate Tipper** and [Groundwork PTO](groundwork-pto.md) together. Select the trailer in **Play → Session mods**. Include the [Rookden R48](scania-xt-6x4.md) if you plan to tow with it. You can also use a TT-66.
 
 1. Order the trailer from **Field Journal → Machine Dealer → Machines & Equipment**. Reverse the tractor under the front of the trailer until the hitch action appears.
 2. Couple up, park on level ground and lower the bed fully. Leave room alongside it for the excavator to swing.

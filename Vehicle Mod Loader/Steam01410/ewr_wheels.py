@@ -211,9 +211,9 @@ def validate(vehicle):
     names = {node.get("name") for node in json.loads(vehicle.model[20:20 + size])["nodes"]}
     required = {MARKER, "EWR_FL", "EWR_FR", "EWR_RL", "EWR_RR", "EWR_SteerL", "EWR_SteerR"}
     if vehicle.runtime != "stock-ex-25" or not vehicle.thumbnail or not required <= names:
-        raise ValueError("The EWR130E requires its fitted EX-25 wheel model")
+        raise ValueError("The W14 requires its fitted EX-25 wheel model")
     if not vehicle.audio.get("Bucket_empty_travel.wav"):
-        raise ValueError("The EWR130E requires its tyre recording")
+        raise ValueError("The W14 requires its tyre recording")
 
 
 def fixture_records():

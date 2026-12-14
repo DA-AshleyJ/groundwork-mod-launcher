@@ -89,7 +89,7 @@ static DWORD WINAPI desk_thread(void* unused){
  WNDCLASSW cls={0};cls.lpfnWndProc=window_proc;cls.hInstance=inst;cls.lpszClassName=L"Beckdale66792Desk";
  if(!RegisterClassW(&cls))return 0;
  setup_type();
- HWND panel=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_TRANSPARENT,cls.lpszClassName,L"GBRf driver display",WS_POPUP|WS_DISABLED,0,0,WIDTH,HEIGHT,game,NULL,inst,NULL);
+ HWND panel=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_TRANSPARENT,cls.lpszClassName,L"BDR driver display",WS_POPUP|WS_DISABLED,0,0,WIDTH,HEIGHT,game,NULL,inst,NULL);
  if(!panel)return 0;
  original=(WNDPROC)GetWindowLongPtrW(game,GWLP_WNDPROC);
  if(!original||!SetWindowLongPtrW(game,GWLP_WNDPROC,(LONG_PTR)control_input))return 0;

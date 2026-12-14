@@ -411,7 +411,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
                                                 site if frame else None))
 
         body_names = {f"body_title_{i}": append(name) for i, (_, _, name, _, _) in enumerate(bodies)}
-        truck_name = b"MAN TGS Hooklift"
+        truck_name = b"Tarwick Hooklift"
         title_refs = body_names | {"truck_title": append(truck_name)}
         title_cases = "\n".join(f"""
             cmp dl, {kind}
@@ -651,7 +651,7 @@ def build(source, target, enabled, *, tipper=False, profile_name=None, man_seed=
     """, {"delivery_tag": flag}, deliver))
 
     if man_seed:
-        duplicate = b"YOU ALREADY OWN A MAN TGS HOOKLIFT"
+        duplicate = b"YOU ALREADY OWN A TARWICK HOOKLIFT"
         failure = append(bytes([len(duplicate)]) + duplicate + b"\0")
         duplicate_notice = 0x14750847d
         jump(duplicate_notice, bytes.fromhex("488d15d225d703"), stub_with_refs("""

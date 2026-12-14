@@ -29,20 +29,20 @@ class TrailerOffer:
 
 from runtime.vehicle_dealer_ids import DADA_DEALER_ID
 
-DADA = TrailerOffer(DADA_DEALER_ID,0x97,1,b"dada-low-loader",b"Dada Low Loader",
+DADA = TrailerOffer(DADA_DEALER_ID,0x97,1,b"dada-low-loader",b"Redmere Low Loader",
                        b"Extendable deck, steering axles and rear ramps",b"gwm16", category=b"Low Loader")
 UK = TrailerOffer(TIPPER_DEALER_ID, 0x81, 1, b"aggregate-tipper", b"UK Aggregate Tipper",
                   b"15.5 m3 tipping semi-trailer with PTO", b"gwm02", category=b"Aggregate Tipper")
-MAN_TIPPER = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-tipper-body"], 0x90, 0, b"man-hooklift-tipper", b"MAN Hooklift Tipper Body",
+MAN_TIPPER = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-tipper-body"], 0x90, 0, b"man-hooklift-tipper", b"Tarwick Hooklift Tipper Body",
                           b"Detachable hooklift tipper body", b"gwm05", (b"runtime-low-loader-0",))
-MAN_FLATBED = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-flatbed-body"], 0x91, 0, b"man-hooklift-flatbed", b"MAN Hooklift Flatbed Body",
+MAN_FLATBED = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-flatbed-body"], 0x91, 0, b"man-hooklift-flatbed", b"Tarwick Hooklift Flatbed Body",
                            b"Detachable hooklift flatbed body", b"gwm06", (b"runtime-low-loader-1",))
-MAN_DRAWBAR = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-drawbar"], 0x92, 1, b"man-hooklift-drawbar", b"MAN Hooklift Drawbar",
+MAN_DRAWBAR = TrailerOffer(MAN_TRAILER_DEALER_IDS["man-drawbar"], 0x92, 1, b"man-hooklift-drawbar", b"Tarwick Hooklift Drawbar",
                            b"Drawbar trailer for hooklift bodies", b"gwm07",
                            (b"man-hooklift-drag-0", b"runtime-platform-trailer-3"), category=b"Hooklift Drawbar")
 CARGO_BODIES = tuple(
     TrailerOffer(MAN_TRAILER_DEALER_IDS[f"man-{slug}-body"], token, 0,
-                 b"man-hooklift-"+slug.encode(), b"MAN Hooklift "+title, description, preview)
+                 b"man-hooklift-"+slug.encode(), b"Tarwick Hooklift "+title, description, preview)
     for slug,token,title,description,preview in (
         ("dropside",0x93,b"Dropside",b"Low steel sides and folding ramp",b"gwm12"),
         ("cage",0x94,b"Mesh Cage",b"High mesh sides and folding ramp",b"gwm13"),

@@ -13,10 +13,10 @@ def beacon_record(model, upper_pivot):
     if not anchors:
         return b""
     if len(anchors) != 1 or not isinstance(anchors[0].get("translation"), list):
-        raise ValueError("Expected one authored Volvo beacon anchor")
+        raise ValueError("Expected one authored Dunfell beacon anchor")
     position = tuple(float(value) for value in anchors[0]["translation"])
     if len(position) != 3 or any(not isfinite(value) or abs(value) > 20 for value in position):
-        raise ValueError("Invalid Volvo beacon anchor")
+        raise ValueError("Invalid Dunfell beacon anchor")
     position = tuple(value - pivot for value, pivot in zip(position, upper_pivot, strict=True))
     return LAMP_RECORD.pack(6, *position, 0., 0., 0., 650., 12., 120.,
                             STOCK_MOUNTS.index(b"Upper"), LAMP_KINDS["Beacon"], 0, False)

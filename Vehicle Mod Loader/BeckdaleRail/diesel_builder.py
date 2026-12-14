@@ -146,7 +146,7 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
         payloads[EWR_CARD] = ewr.thumbnail
     if crane:
         if crane.runtime != "dr64-crane" or not crane.thumbnail:
-            raise ValueError("The Liebherr LTM 1050 package requires a DR-64 crane model and a dealer thumbnail.")
+            raise ValueError("The Cragmere C54 package requires a DR-64 crane model and a dealer thumbnail.")
         payloads[CRANE_MODEL] = check_glb(crane.model)
         payloads[CRANE_CARD] = crane.thumbnail
     if scania:
@@ -154,7 +154,7 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
         from scania_model_fit import fit_model
 
         if scania.runtime != "tt64-tractor" or not scania.thumbnail:
-            raise ValueError("The Scania XT package requires a TT-64 tractor model and a dealer thumbnail.")
+            raise ValueError("The Rookden R48 package requires a TT-64 tractor model and a dealer thumbnail.")
         payloads[MACHINES[2][2]] = set_live_speed(fit_model(check_glb(scania.model)), enabled=True)
         payloads[SCANIA_CARD] = scania.thumbnail
     if carrier is not None:
@@ -267,11 +267,11 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     rail = b"models/bd066.glb" in payloads
     ewr = EWR_MODEL in payloads
     if ewr != (ewr_tyre is not None):
-        raise ValueError("EWR130E wheel model and tyre recording must be staged together")
+        raise ValueError("W14 wheel model and tyre recording must be staged together")
     if ec950el != (ec950_rig is not None):
-        raise ValueError("The EC950EL model and authored rig must be staged together")
+        raise ValueError("The X96 model and authored rig must be staged together")
     if ec530_rig is not None and not excavator:
-        raise ValueError("The EC530EL rig requires its model")
+        raise ValueError("The X54 rig requires its model")
     scania_cab = {"cab_rig": scania_cab_rig} if scania_cab_rig is not None else {}
     ec950_display = ec950_rig.get("cabin_display") if ec950_rig else None
     excavator_display = excavator or ec950_display is not None
@@ -776,11 +776,11 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         from diesel_dispatch import install as install_l120h_audio
 
         if scania_audio and MACHINES[2][2] not in payloads:
-            raise ValueError("Scania custom cues require the Scania model")
+            raise ValueError("Rookden custom cues require the Rookden model")
         if jd50g_audio and JD50G_MODEL not in payloads:
-            raise ValueError("50G custom cues require the 50G model")
+            raise ValueError("F06 custom cues require the F06 model")
         if l120h_audio and MACHINES[1][2] not in payloads:
-            raise ValueError("L120H custom cues require the L120H model")
+            raise ValueError("Q19 custom cues require the Q19 model")
         payloads = dict(payloads)
         for alias, stock_key, clip in (*(l120h_audio or {}).values(), *(jd50g_audio or {}).values(),
                                       *(scania_audio or {}).values()):

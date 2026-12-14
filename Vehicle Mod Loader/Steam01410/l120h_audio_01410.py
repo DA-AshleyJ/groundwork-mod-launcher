@@ -128,9 +128,9 @@ def validate_stock(read, base, *, jd50g=False, scania=False):
         if read(site, 5) != b"\xe8" + pack("<i", NATIVE_LOOKUP - site - 5):
             raise ValueError("Unexpected 0.1.4.10 audio selector call")
     if read(CUE_LIST, 4) != bytes((7, 2, 3, 5)):
-        raise ValueError("Unexpected 0.1.4.10 L120H cue list")
+        raise ValueError("Unexpected 0.1.4.10 Q19 cue list")
     if jd50g and read(CUE_LIST - 11, 6) != bytes(JD_SLOTS):
-        raise ValueError("Unexpected 0.1.4.10 50G cue list")
+        raise ValueError("Unexpected 0.1.4.10 F06 cue list")
     if scania and read(CUE_LIST - 18, 5) != bytes((2, 7, 8, 9, 10)):
         raise ValueError("Unexpected 0.1.4.10 TT-64 cue list")
     profiles = {kind: SLOTS for kind in KINDS}

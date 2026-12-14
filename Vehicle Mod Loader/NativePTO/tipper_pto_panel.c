@@ -211,7 +211,7 @@ static void paint_controls(HDC dc, HFONT title, HFONT small, HFONT value_font) {
     const BOOL hitched = aggregate || reading->control_target != PTO_TRUCK;
     const COLORREF selected = trailer ? yellow : green;
     const wchar_t *heading = aggregate ? L"UK Aggregate Tipper PTO" : reading->drawbar_pto
-        ? L"Drawbar PTO" : reading->tipper_pto ? L"MAN Tipper PTO" : hooklift_title;
+        ? L"Drawbar PTO" : reading->tipper_pto ? L"Tipper PTO" : hooklift_title;
     label(dc, heading,
           (RECT){14, 8, 231, 32}, title, ink, DT_LEFT | DT_END_ELLIPSIS);
     rounded(dc, 242, 16, 7, 7, 7, pto_status, pto_status);

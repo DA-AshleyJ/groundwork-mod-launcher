@@ -16,7 +16,7 @@ from verify_dealer_01410 import (
 
 
 EWR, EX = 8, 0
-TITLE = b"Volvo EWR130E"
+TITLE = b"Dunfell W14"
 STOCK_TITLE = b"EX-25"
 SLUG = b"volvo-ewr130e"
 

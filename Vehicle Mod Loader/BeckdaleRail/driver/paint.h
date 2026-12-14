@@ -26,8 +26,8 @@ static void paint(HDC dc,Display d,int more){
  SetBkMode(dc,TRANSPARENT);box(dc,0,0,WIDTH,HEIGHT+more*HELP,coal);
  box(dc,0,0,WIDTH,2,emergency?red:amber);
  // Class number and current viewpoint.
- textAt(dc,16,10,"GBRf",small,amber);
- textAt(dc,16,25,"66 792",large,white);
+ textAt(dc,16,10,"BDR",small,amber);
+ textAt(dc,16,25,"64 018",large,white);
  textAt(dc,16,54,d.camera==2?"CAB A":d.camera==3?"CAB B":"EXTERIOR",small,muted);
  for(int x=95;x<=675;x+=(x==95?166:x==261?183:x==444?168:63))box(dc,x,14,1,52,line);
  snprintf(msg,sizeof(msg),"%.1f",mph);textAt(dc,110,18,msg,digits,white);

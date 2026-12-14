@@ -1,12 +1,12 @@
-# MAN TGS Hooklift
+# Tarwick Hooklift
 
 One truck can take a tipper to a dig, leave it on the ground and pick up a flatbed for the next job. The orange hook pulls each body onto the same chassis. You can also hitch a drawbar trailer behind the truck.
 
-![A MAN TGS with a full tipper body under a Volvo excavator, showing the truck load at 100%](../mod-screenshots/man-hooklift-loaded.png)
+![Tarwick Hooklift](../mod-screenshots/man-hooklift-loaded.png)
 
 ## Choose a body
 
-Select **MAN TGS Hooklift** in **Play → Session mods**. The package includes its own hydraulic controls. In **Field Journal → Machine Dealer → Machines & Equipment**, order the truck and the equipment you need as separate items.
+Select **Tarwick Hooklift** in **Play → Session mods**. The package includes its own hydraulic controls. In **Field Journal → Machine Dealer → Machines & Equipment**, order the truck and the equipment you need as separate items.
 
 - Choose the **tipper** for loose soil.
 - Choose the **flatbed**, **dropside**, **mesh cage** or **bolster bed** for cargo. Use the rear ramp and the game’s cargo restraints.
@@ -19,9 +19,8 @@ Select **MAN TGS Hooklift** in **Play → Session mods**. The package includes i
 3. Choose **Stop PTO** to return the stick to steering. Release the parking brake before moving.
 4. To leave the body, park on level ground and select the hooklift again. Lower the body to the ground, centre the stick and choose **Release Body**. Stop the PTO and drive clear.
 
-![Sequence showing the hook lowering a body onto the ground and pulling it back onto the MAN chassis](../mod-screenshots/man-hooklift-body-swap.jpg)
 
-The supplied keyboard controls are **K** to lower, **I** to load, **F9** to attach and **F10** to release. Follow the MAN panel if you have changed them. If the panel asks you to move closer, stop the PTO before adjusting the truck’s position.
+The supplied keyboard controls are **K** to lower, **I** to load, **F9** to attach and **F10** to release. Follow the Tarwick panel if you have changed them. If the panel asks you to move closer, stop the PTO before adjusting the truck’s position.
 
 ## Empty a tipper or operate the drawbar
 

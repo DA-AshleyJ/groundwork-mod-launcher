@@ -85,8 +85,8 @@ static void draw_ec950_instrument(uint32_t *canvas,int payload,int angle,LONG as
     RECT surface={0,0,WIDTH,HEIGHT};
     SetDCBrushColor(dc,RGB(16,30,40));
     FillRect(dc,&surface,(HBRUSH)GetStockObject(DC_BRUSH));
-    monitor_text(dc,heading,10,4,text,L"DIG ASSIST");
-    monitor_text(dc,small,198,7,label,L"EC950EL");
+    monitor_text(dc,heading,10,4,text,L"GRADE");
+    monitor_text(dc,small,198,7,label,L"X96");
     monitor_line(dc,9,26,247,26,rule);
     monitor_line(dc,128,31,128,130,rule);
     monitor_line(dc,9,81,247,81,rule);

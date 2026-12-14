@@ -14,7 +14,7 @@ def reserve(image,phase,standalone):
     area=pe.get_section_by_rva(phase)
     if (area.SizeOfRawData<12288 or area.Misc_VirtualSize>4096 or sha256(stock).hexdigest()!=STOCK_ROW_SHA256
             or any(imports.get(key)!=v for key,v in required.items())):
-        raise ValueError("Unexpected Dada trailer calibration or runtime")
+        raise ValueError("Unexpected Redmere trailer calibration or runtime")
     raw=area.PointerToRawData
     if standalone:
         image[raw+0x3e0:raw+0x3e8]=b"PTOGAME2"

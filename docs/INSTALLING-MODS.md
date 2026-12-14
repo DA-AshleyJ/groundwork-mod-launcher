@@ -131,9 +131,9 @@ For a new game, choose an empty slot and click **Play solo**. To use a personal 
 
 To back up a save without starting a session, open **Your saves**, select the slot and choose **Back up slot**. Backups are stored under `%LOCALAPPDATA%\GroundworkLauncher\Save Backups`. A backup includes the slot, its index and any companion files.
 
-**Play solo** opens a selected custom map and slot directly, including when the MAN Hooklift is enabled. For a MAIN MAP v2 session with the MAN Hooklift and no placement mods, choose your slot from the Groundwork menu.
+**Play solo** opens a selected custom map and slot directly, including when the Tarwick Hooklift is enabled. For a MAIN MAP v2 session with the Tarwick Hooklift and no placement mods, choose your slot from the Groundwork menu.
 
-- **Vehicle** → select the package under **Session mods**, then open **Field Journal → Machine Dealer → Machines & Equipment**. Order the named model. The Volvo L120H and EC530EL have their own entries. Use **Tab** after delivery to cycle to vehicles you own. The Starter Loader example uses the supported Steam 0.1.4.8 build.
+- **Vehicle** → select the package under **Session mods**, then open **Field Journal → Machine Dealer → Machines & Equipment**. Order the named model. The Dunfell Q19 and X54 have their own entries. Use **Tab** after delivery to cycle to vehicles you own. The Starter Loader example uses the supported Steam 0.1.4.8 build.
 - **Custom map** → choose its name using **Change map**, such as **Starter Worksite**. The game opens on that worksite.
 - **Item, facility or prefab** → choose its target map first. The starter placements target **MAIN MAP v2**. Tick the package in **Session mods**, then look for the placed asset in the world.
 - **Stock game** → choose **MAIN MAP v2** and clear the session mods. Select a save slot or leave **Game menu** selected.
@@ -144,13 +144,13 @@ Shared vehicle slots remember their package IDs after launch. The launcher block
 
 ### Copy a save without a vehicle mod
 
-With the save's current packages selected, open **Your saves**, select the save and click **Copy without mod…**. Choose the Scania G500 XT 6x4, Volvo EC530EL or Volvo L120H. The launcher puts the copy in a free slot for the reduced mod selection and keeps the original save and its mod list.
+With the save's current packages selected, open **Your saves**, select the save and click **Copy without mod…**. Choose the Rookden R48 6x4, Dunfell X54 or Dunfell Q19. The launcher puts the copy in a free slot for the reduced mod selection and keeps the original save and its mod list.
 
 This option uses Steam 0.1.4.10 saves tracked by the launcher. Park the selected vehicles, empty their buckets and switch to another vehicle before saving. The launcher only removes vehicles at the end of the saved fleet list, where removal keeps all other saved vehicle slot numbers unchanged. It also checks for saved links such as hitches, winches and occupants before creating the copy.
 
 ### Play a copied save with stock vehicles
 
-A copy of a **MAIN MAP v2** save loaded and saved successfully in Groundwork 0.1.4.8 using stock vehicle logic. Both vehicles stayed in the fleet. The Volvo L120H used the stock **WL-19**, and the UK Aggregate Tipper used the stock **Platform Trailer**. The stock models, capacities and controls apply, so the tipper uses the platform's controls and the PTO is unavailable.
+A copy of a **MAIN MAP v2** save loaded and saved successfully in Groundwork 0.1.4.8 using stock vehicle logic. Both vehicles stayed in the fleet. The Dunfell Q19 used the stock **WL-19**, and the UK Aggregate Tipper used the stock **Platform Trailer**. The stock models, capacities and controls apply, so the tipper uses the platform's controls and the PTO is unavailable.
 
 Keep the original modded save and use a separate stock slot for the copy. The copied slot's map entry must point to the stock map on that PC. **Launch stock** opens the existing stock save library and does not copy modded saves into it.
 
@@ -174,7 +174,7 @@ The launcher creates a private copy on the first run and reuses the copied save 
 
 The slot picker in the launcher is for solo sessions. Guests join the hosted worksite through the lobby. All the Steam 0.1.4.10 dealer entries have [fixed shop IDs](../MOD-AUTHORING.md#reserve-and-check-shop-ids), and matching setup codes confirm that the compared runtime files agree. Vehicle and equipment synchronisation still needs a live test with two Steam accounts. An earlier 0.1.4.8 host test saved and reopened the same slot, but Steam rejected the second client on the host's account.
 
-MAN bulk cargo has not been verified in multiplayer. Use an empty MAN body for a co-op hooklift test.
+Tarwick bulk cargo has not been verified in multiplayer. Use an empty Tarwick body for a co-op hooklift test.
 
 ## Using the mods
 
@@ -182,21 +182,21 @@ MAN bulk cargo has not been verified in multiplayer. Use an empty MAN body for a
 
 ### Excavators and loaders
 
-- [John Deere 50G](mods/johndeere50g.md) for confined spaces and short trenches.
-- [Volvo EC530EL](mods/volvo-ec530el.md) for setting a grade and recalling the bucket angle.
-- [Volvo EC950EL](mods/volvo-ec950el.md) for bulk digging and loading.
-- [Volvo EWR130E](mods/volvo-ewr130e.md) for wheeled travel and tiltrotator work. Preview 38 adds this dealer entry alongside the stock EX-25.
-- [Volvo L120H](mods/volvo-l120h.md) for moving material from a stockpile.
+- [Fellward F06](mods/johndeere50g.md) for confined spaces and short trenches.
+- [Dunfell X54](mods/volvo-ec530el.md) for setting a grade and recalling the bucket angle.
+- [Dunfell X96](mods/volvo-ec950el.md) for bulk digging and loading.
+- [Dunfell W14](mods/volvo-ewr130e.md) for wheeled travel and tiltrotator work. Preview 38 adds this dealer entry alongside the stock EX-25.
+- [Dunfell Q19](mods/volvo-l120h.md) for moving material from a stockpile.
 
 ### Crane and haulage
 
-- [Liebherr LTM 1050](mods/liebherr-ltm1050.md) for cab selection, lifting and winching.
-- [Scania G500 XT 6x4](mods/scania-xt-6x4.md) for coupling, reversing and towing.
-- [Dada Low Loader](mods/dada-low-loader.md) for deck adjustment and steering lock in Preview 38.
+- [Cragmere C54](mods/liebherr-ltm1050.md) for cab selection, lifting and winching.
+- [Rookden R48 6x4](mods/scania-xt-6x4.md) for coupling, reversing and towing.
+- [Redmere Low Loader](mods/dada-low-loader.md) for deck adjustment and steering lock in Preview 38.
 
-### MAN Hooklift bodies and drawbar
+### Tarwick Hooklift bodies and drawbar
 
-The [MAN TGS Hooklift](mods/man-hooklift.md) includes its own hydraulic controls. The dealer sells the truck, drawbar and five bodies separately. Buy the body you need for the job. A tipper handles soil, a bolster bed carries long loads and the flatbed, dropside and mesh cage provide different sides for loads on the deck.
+The [Tarwick Hooklift](mods/man-hooklift.md) includes its own hydraulic controls. The dealer sells the truck, drawbar and five bodies separately. Buy the body you need for the job. A tipper handles soil, a bolster bed carries long loads and the flatbed, dropside and mesh cage provide different sides for loads on the deck.
 
 ### Quarry maps and Control Dial
 
@@ -223,9 +223,9 @@ The Compact example shows the Numpad bindings. Your panel lists its configured k
 
 Launch your tipper session once. Close the game and edit `Tipper PTO.ini` beside `Groundwork Shared Vehicle Mods.exe` in that session's folder under `%LOCALAPPDATA%\GroundworkLauncher\Vehicle Runtimes`. Each prepared session stores its own settings.
 
-The MAN TGS Hooklift, UK Aggregate Tipper and Volvo L120H can share a session on the checked 0.1.4.8 build. Groundwork PTO follows the active vehicle and supported attachment. In the MAN, choose **Equipment → PTO ON** to open the panel and move the arm with the left stick. Choose **PTO OFF** through the Control Dial to close the panel and return the stick to steering. The UK trailer uses the configured keyboard controls when hitched to a TT-66. The Volvo keeps its loader controls.
+The Tarwick Hooklift, UK Aggregate Tipper and Dunfell Q19 can share a session on the checked 0.1.4.8 build. Groundwork PTO follows the active vehicle and supported attachment. In the Tarwick, choose **Equipment → PTO ON** to open the panel and move the arm with the left stick. Choose **PTO OFF** through the Control Dial to close the panel and return the stick to steering. The UK trailer uses the configured keyboard controls when hitched to a TT-66. The Dunfell keeps its loader controls.
 
-For MAN body names, captions and capabilities, edit `Hooklift PTO.ini` in that session's folder. See the [PTO profile reference](../MOD-AUTHORING.md#pto-profiles).
+For Tarwick body names, captions and capabilities, edit `Hooklift PTO.ini` in that session's folder. See the [PTO profile reference](../MOD-AUTHORING.md#pto-profiles).
 
 ```ini
 [Panel]

@@ -22,6 +22,7 @@ PORTABLE_RELEASE_SHA256 = "c87ee8187c25f68a463e41f281cf6b49992fee38d925a6bc7ff25
 PORTABLE_LED_SHA256 = "07eb0f06273c93a31b4ee7cadf01924f1f91eaf727548f9c004bc17b4b84d359"
 DRAWBAR_RELEASE_SHA256 = "0b8335a76b48715a619e380d04369ecc0e5ab46dd0fa0bbdfbec524dcbc4e606"
 HOOK_RIG_RELEASE_SHA256 = "1fcfdb5785fc4a88c32a8b4adaf7b5cb83409f45b1c4cc7d420b7b3bcbe36ecb"
+TARWICK_RELEASE_SHA256 = "a0302e7d77fc60e0b8ffbe5294e5e2221cc0f3de17835c9a6c0af104bfb84099"
 MATCHED_RIG_RELEASE_SHA256 = "61d3c21632a77a9c922004246547c4642e73501006f5f5c51b8adb882cb0d6ce"
 MAX_ARCHIVE = 140 * 1024**2
 STARTER_MAP = "assets/maps/main-map.groundwork-simulator-map"
@@ -61,12 +62,12 @@ HOOK_MOTION_BYTES = (HOOK_PART_COUNT + 1) * HOOK_TRACK_BYTES
 
 def validate_hook_motion(track):
     if len(track) != HOOK_MOTION_BYTES:
-        raise ValueError("Expected ten calibrated MAN hooklift tracks and the body track")
+        raise ValueError("Expected ten calibrated Tarwick hooklift tracks and the body track")
     for row in iter_unpack("<8f", track):
         if (not all(isfinite(value) for value in row)
                 or abs(sum(value * value for value in row[:4]) - 1) > .0001
                 or any(abs(value) > 30 for value in row[4:7])):
-            raise ValueError("MAN hooklift pose exceeds its calibrated range")
+            raise ValueError("Tarwick hooklift pose exceeds its calibrated range")
 
 
 def carrier_hook_motion(payloads):
@@ -89,15 +90,15 @@ def drawbar_assets(payloads):
     if not any(name in payloads for name in DRAWBAR_MEMBERS):
         return None
     if not all(name in payloads for name in DRAWBAR_MEMBERS):
-        raise ValueError("The MAN drawbar package is incomplete.")
+        raise ValueError("The Tarwick drawbar package is incomplete.")
     model, track, art, pto = (payloads[name] for name in DRAWBAR_MEMBERS)
     if len(model) < 28 or unpack_from("<4sII", model) != (b"glTF", 2, len(model)):
-        raise ValueError("Invalid MAN drawbar model.")
+        raise ValueError("Invalid Tarwick drawbar model.")
     if not art.startswith(b"\x89PNG\r\n\x1a\n") or not pto.startswith(b"MZ"):
-        raise ValueError("Invalid MAN drawbar dealer image or PTO library.")
+        raise ValueError("Invalid Tarwick drawbar dealer image or PTO library.")
     motion = json.loads(track)
     if not isinstance(motion, dict):
-        raise ValueError("Invalid MAN drawbar motion.")
+        raise ValueError("Invalid Tarwick drawbar motion.")
     return DrawbarAssets(model, motion, art, pto)
 
 
@@ -135,7 +136,7 @@ def seed_starter(root, addon, profile, runtime):
                            json.dumps(str(launch_map)) + ",",
                            addon.payloads["starter/slots.ron"].decode("utf-8"))
     if count != 1:
-        raise ValueError("Unexpected MAN starter map entry.")
+        raise ValueError("Unexpected Tarwick starter map entry.")
     with TemporaryDirectory(dir=folder, prefix=".man-starter-") as temporary:
         pending = Path(temporary) / "write"
         for dest, contents in ((cargo, addon.payloads["starter/cargo.dat"]),
@@ -175,7 +176,7 @@ def seed_controls(root, profile):
         text, count = re.subn(r"(?m)^(?P<indent>[ \t]*)" + block + r": \{(?P<rows>[^{}]*)\},$",
                               replace, text)
         if count != 1:
-            raise ValueError("The MAN controls could not be copied from Groundwork settings.")
+            raise ValueError("The Tarwick controls could not be copied from Groundwork settings.")
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
         with target.open("x", encoding="utf-8") as output:
@@ -191,7 +192,7 @@ def read_man(path):
 
 def read_man_archive(stream):
     if stream.seek(0, 2) > MAX_ARCHIVE:
-        raise ValueError("The MAN archive exceeds its size limit.")
+        raise ValueError("The Tarwick archive exceeds its size limit.")
     stream.seek(0)
     checksum = file_digest(stream, "sha256").hexdigest()
     stream.seek(0)
@@ -201,29 +202,32 @@ def read_man_archive(stream):
         members = PORTABLE_MEMBERS
     elif checksum == DRAWBAR_RELEASE_SHA256:
         members = (*PORTABLE_MEMBERS, *DRAWBAR_MEMBERS)
-    elif checksum in (HOOK_RIG_RELEASE_SHA256, MATCHED_RIG_RELEASE_SHA256):
+    elif checksum in (HOOK_RIG_RELEASE_SHA256, MATCHED_RIG_RELEASE_SHA256, TARWICK_RELEASE_SHA256):
         members = (*PORTABLE_MEMBERS, *DRAWBAR_MEMBERS, CARRIER_HOOK_MOTION)
     else:
-        raise ValueError("The MAN archive does not match a verified release.")
+        raise ValueError("The Tarwick archive does not match a verified release.")
     try:
         with ZipFile(stream) as archive:
             if sorted(archive.namelist()) != sorted(("manifest.json", *members)):
-                raise ValueError("Unexpected files in the MAN package.")
-            if archive.getinfo("manifest.json").file_size > 4096 or json.loads(archive.read("manifest.json")) != manifest():
-                raise ValueError("Invalid MAN manifest.")
+                raise ValueError("Unexpected files in the Tarwick package.")
+            expected = manifest()
+            if checksum == TARWICK_RELEASE_SHA256:
+                expected["name"] = "Tarwick Hooklift"
+            if archive.getinfo("manifest.json").file_size > 4096 or json.loads(archive.read("manifest.json")) != expected:
+                raise ValueError("Invalid Tarwick manifest.")
             if any(not 0 < archive.getinfo(member).file_size <= 64 * 1024**2 for member in members):
-                raise ValueError("Invalid MAN package member size.")
+                raise ValueError("Invalid Tarwick package member size.")
             payloads = {member: archive.read(member) for member in members}
             carrier_hook_motion(payloads)
-            return ManAddon(manifest(), payloads)
+            return ManAddon(expected, payloads)
     except (BadZipFile, KeyError, RuntimeError) as error:
-        raise ValueError("Invalid MAN archive.") from error
+        raise ValueError("Invalid Tarwick archive.") from error
 
 
 def package_drawbar(source, output, *, model, motion, art, pto, carrier):
     base = read_man(source)
     if set(base.payloads) != set(PORTABLE_MEMBERS):
-        raise ValueError("Build the drawbar package from the checked portable MAN release.")
+        raise ValueError("Build the drawbar package from the checked portable Tarwick release.")
     replacements = {
         "assets/man-carrier.pak": carrier,
         DRAWBAR_MODEL: model,
@@ -239,7 +243,7 @@ def package_drawbar(source, output, *, model, motion, art, pto, carrier):
 def package_hooklift_rig(source, output, *, motion):
     base = read_man(source)
     if set(base.payloads) != set((*PORTABLE_MEMBERS, *DRAWBAR_MEMBERS)):
-        raise ValueError("Build the carrier rig package from the checked MAN drawbar release.")
+        raise ValueError("Build the carrier rig package from the checked Tarwick drawbar release.")
     validate_hook_motion(motion)
     return write_portable_archive(output, base.metadata, base.payloads | {CARRIER_HOOK_MOTION: motion})
 
@@ -255,9 +259,9 @@ def write_portable_archive(output, metadata, payloads):
 
 def make_patch(stock, modified, source_profile):
     if len(modified) <= len(stock):
-        raise ValueError("The MAN build must extend its checked base.")
+        raise ValueError("The Tarwick build must extend its checked base.")
     if len(source_profile) != 20 or modified.count(source_profile) != 2:
-        raise ValueError("Expected the two isolated MAN save profile references.")
+        raise ValueError("Expected the two isolated Tarwick save profile references.")
     records = []
     patch = bytearray()
     for start in range(0, len(stock), 4096):
@@ -294,7 +298,7 @@ def runtime_assets(addon, stock):
     recipe = json.loads(addon.payloads["patch.json"])
     for name, patch in recipe.get("assets", {}).items():
         if name not in PATCHED_ASSETS:
-            raise ValueError("Unexpected MAN asset patch.")
+            raise ValueError("Unexpected Tarwick asset patch.")
         base = (stock / name).read_bytes()
         if sha256(base).hexdigest() != patch["stock_sha256"]:
             raise ValueError(f"The local {name} has changed. Verify the compatible Groundwork folder.")
@@ -310,7 +314,7 @@ def build_man(stock, addon, target, profile, *, unified_pto=False):
     data = addon.payloads["patch-data.bin"]
     original = stock.read_bytes()
     if recipe["stock_sha256"] != STOCK_SHA256 or sha256(original).hexdigest() != STOCK_SHA256:
-        raise ValueError("MAN Hooklift requires the verified Groundwork 0.1.4.8 executable.")
+        raise ValueError("Tarwick Hooklift requires the verified Groundwork 0.1.4.8 executable.")
     image = bytearray(original)
     for start, index, size in recipe["replace"]:
         image[start:start + size] = data[index:index + size]
@@ -319,14 +323,14 @@ def build_man(stock, addon, target, profile, *, unified_pto=False):
     else:
         image.extend(data[recipe["append_at"]:])
     if sha256(image).hexdigest() != recipe["target_sha256"]:
-        raise ValueError("The reconstructed MAN runtime failed verification.")
+        raise ValueError("The reconstructed Tarwick runtime failed verification.")
     previous = recipe["profile"].encode("ascii")
     if len(profile) != len(previous) or image.count(previous) != 2:
-        raise ValueError("Unexpected MAN save profile.")
+        raise ValueError("Unexpected Tarwick save profile.")
     if unified_pto:
         old_name = b"GroundworkHookliftPTO.dll\0"
         if image.count(old_name) != 1:
-            raise ValueError("Unexpected MAN PTO import.")
+            raise ValueError("Unexpected Tarwick PTO import.")
         image = image.replace(old_name, b"GroundworkPTO.dll".ljust(len(old_name), b"\0"))
     with target.open("xb") as output:
         output.write(image.replace(previous, profile))
@@ -344,7 +348,7 @@ def package(stock, runtime, slots, output):
             or receipt["fill_pack_sha256"] != digest(runtime / "assets/volvo-assets.pak")
             or receipt["carrier_pack_sha256"] != digest(runtime / "assets/man-carrier.pak")
             or receipt["cargo_fill_texture"] != "Aggregate Dirt.png"):
-        raise ValueError("Expected the checked textured-fill MAN runtime.")
+        raise ValueError("Expected the checked textured-fill Tarwick runtime.")
     recipe, patch = make_patch(original, executable, profile)
     checkpoint = (slots / CHECKPOINT).read_bytes()
     sidecar = slots / (CHECKPOINT + ".tipper-cargo-" + sha256(checkpoint).hexdigest() + ".dat")

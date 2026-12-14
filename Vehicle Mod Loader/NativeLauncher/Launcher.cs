@@ -152,7 +152,7 @@ namespace GroundworkLauncher {
             }
             string bundled = Path.Combine(Base, "Packages", "Volvo L120H.gwsvehicle");
             if (settings.Mods.Count == 0 && File.Exists(bundled)) settings.Mods.Add(new Mod {
-                Id = "volvo-l120h", Name = "Volvo L120H", Category = "Vehicles", File = bundled, Enabled = true
+                Id = "volvo-l120h", Name = "Dunfell Q19", Category = "Vehicles", File = bundled, Enabled = true
             });
             return settings;
         }
@@ -1539,7 +1539,7 @@ namespace GroundworkLauncher {
             if (mod != null && !String.IsNullOrEmpty(mod.MapTarget))
                 detailBody.Text += L.T("\r\n\r\nTarget map: ") + mod.MapTarget;
             if (mod != null && mod.RuntimeRole == "aggregate-tipper-pto")
-                detailBody.Text = L.T("PTO controls for the MAN Hooklift and UK Aggregate Tipper.");
+                detailBody.Text = L.T("PTO controls for the Tarwick Hooklift and UK Aggregate Tipper.");
             if (mod != null && Store.Scenery(mod))
                 detailBody.Text = mod.RuntimeRole == "rock-replacement"
                     ? L.T("Four 4K scans for boulders, quarry outcrops and loose stones. Keeps native rock physics.")
@@ -1637,7 +1637,7 @@ namespace GroundworkLauncher {
             }
             if (!enable && mod == dependency && settings.Mods.Any(m => m.Enabled &&
                     (RequiresPto(m) || m.RuntimeRole == "man-hooklift"))) {
-                footer.Text = L.T("Disable the MAN Hooklift and UK Aggregate Tipper before disabling PTO.");
+                footer.Text = L.T("Disable the Tarwick Hooklift and UK Aggregate Tipper before disabling PTO.");
                 return;
             }
             bool previousDependency = dependency != null && dependency.Enabled;
@@ -1820,14 +1820,14 @@ namespace GroundworkLauncher {
             ShowDetail();
             try {
                 if (Process.GetProcesses().Any(p => p.MainWindowTitle == "Groundwork Simulator" ||
-                    p.ProcessName == "Class 66 Stations"))
+                    p.ProcessName == "Beckdale Freight"))
                     throw new InvalidOperationException("Close Groundwork before starting Beckdale Rail.");
                 if (Process.GetProcessesByName("steam").Length == 0)
                     throw new InvalidOperationException("Start Steam before opening Beckdale Rail.");
                 string game = store.CompatibleGame(settings, allowSteam01410: true);
                 string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "GroundworkLauncher", "Beckdale Rail 44");
-                string path = Path.Combine(folder, "Class 66 Stations.exe");
+                    "GroundworkLauncher", "Beckdale Rail BDR 64018");
+                string path = Path.Combine(folder, "Beckdale Freight.exe");
                 await Task.Run(delegate {
                     var build = new ProcessStartInfo(store.ExtractRuntimeFile("RailBuilder", "RailBuilder.exe"),
                         "\"" + game.TrimEnd('\\') + "\"") {
@@ -1847,7 +1847,7 @@ namespace GroundworkLauncher {
                     }
                     using (var sha = SHA256.Create())
                     using (var input = File.OpenRead(path))
-                        if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "") != "993BEA4FB98DEF7EE0A28D679F4FC1F67B10037DC2473A3FCA85B17BA2DE9FF5")
+                        if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "") != "68BA8F1A895584CF2A8C7F34259FD3B09FA605DC782E751571A7EC830FE464A7")
                             throw new InvalidDataException("The Beckdale Rail game files failed verification.");
                 });
                 var start = new ProcessStartInfo(path, "--no-menu --slot 3 --difficulty easy") {
@@ -1885,7 +1885,7 @@ namespace GroundworkLauncher {
             try {
                 if (window == null) throw new ArgumentException(L.T(Store.InvalidWindowSize));
                 if (Installation.CranePreview && !mapSession && vehicles.Count == 0)
-                    throw new InvalidOperationException(L.T("Enable the Liebherr LTM 1050 to start a crane preview session."));
+                    throw new InvalidOperationException(L.T("Enable the Cragmere C54 to start a crane preview session."));
                 string options = DisplayArguments(window, safe);
                 if (vehicles.Any(RequiresPto) && !vehicles.Contains(Pto()))
                     throw new InvalidOperationException(L.T("Enable Groundwork PTO for the UK Aggregate Tipper."));
@@ -1935,7 +1935,7 @@ namespace GroundworkLauncher {
                 Process.Start(start);
                 footer.Text = online ? L.T("Open Multiplayer (Beta) in Groundwork to host or join.") :
                     legacy ? L.T("Game started. Choose your map in New Game.") :
-                    openManMenu ? L.T("MAN session started. Select your slot in Load Existing Game.") :
+                    openManMenu ? L.T("Tarwick session started. Select your slot in Load Existing Game.") :
                     slot == 0 ? L.T("Opened the Groundwork menu.") :
                     L.T("Started ") + worksite.Name + L.T(" in slot ") + slot.ToString("00") +
                         (window == Store.UseGameDisplaySetting ? "." : L.T(" at ") + window + ".");

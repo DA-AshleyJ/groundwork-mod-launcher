@@ -121,7 +121,7 @@ def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=
     if hook_track:
         from man_truck_hooklift_01410 import PART_COUNT, TRACK_BYTES
         if len(hook_track) != (PART_COUNT+1)*TRACK_BYTES:
-            raise ValueError("Unexpected MAN body-transfer pose table")
+            raise ValueError("Unexpected Tarwick body-transfer pose table")
         content.extend(bytes(-len(content)%16))
         track_rva = origin + len(content)
         content.extend(hook_track[-TRACK_BYTES:])
@@ -165,7 +165,7 @@ def apply_man_tipper_visual(image,compiled,hook_track=None,*,man=True,uk_tipper=
         ret
     """, bridge)[0])
     if stub[:7]!=bytes.fromhex("4881ecf8000000"):
-        raise ValueError("Unexpected MAN tipper visual assembler output")
+        raise ValueError("Unexpected Tarwick tipper visual assembler output")
     if track_rva:
         operand = stub.index(pack("<I",0x11223344))
         pack_into("<i",stub,operand,track_rva-(bridge+operand+4))

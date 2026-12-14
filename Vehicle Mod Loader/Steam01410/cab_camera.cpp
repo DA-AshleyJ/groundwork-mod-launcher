@@ -127,11 +127,18 @@ bool operatorSeat(const void* world, const void* record) {
 }
 
 std::wstring label(const std::string& id) {
-    if(id=="mod-liebherr-ltm1050") return L"LTM 1050 driver";
-    if(id=="mod-liebherr-ltm1050-operator") return L"LTM 1050 operator";
+    if(id=="mod-liebherr-ltm1050") return L"C54 driver";
+    if(id=="mod-liebherr-ltm1050-operator") return L"C54 operator";
     if(id.rfind("stock-",0)==0) return L"Stock vehicle "+wide(id.substr(6));
-    if(id=="mod-man8") return L"MAN TGS Hooklift";
-    if(id=="mod-johndeere50g") return L"John Deere 50G";
+    if(id=="mod-man8") return L"Tarwick Hooklift";
+    if(id=="mod-johndeere50g") return L"Fellward F06";
+    if(id=="mod-volvo-ec530el") return L"Dunfell X54";
+    if(id=="mod-volvo-ec950el") return L"Dunfell X96";
+    if(id=="mod-volvo-ewr130e") return L"Dunfell W14";
+    if(id=="mod-volvo-l120h") return L"Dunfell Q19";
+    if(id=="mod-man-hooklift") return L"Tarwick Hooklift";
+    if(id=="mod-scania-xt-6x4") return L"Rookden R48 6x4";
+    if(id=="mod-dada-low-loader") return L"Redmere Low Loader";
     auto name=wide(id.substr(4));
     for(auto& c:name) c=c==L'-'?L' ':towupper(c);
     return name;

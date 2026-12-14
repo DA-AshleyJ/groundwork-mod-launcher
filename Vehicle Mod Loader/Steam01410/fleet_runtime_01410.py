@@ -59,8 +59,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     for vehicle, _ in vehicles:
         if vehicle.mod_id == "dada-low-loader":
             if (vehicle.runtime != "stock-platform-trailer" or not vehicle.thumbnail
-                or sha256(vehicle.model).hexdigest() != "6e16f9b8a8bd58c57cc4e518f70dccd3cc1c79bbc7cf689f8c85e35650f3e582"):
-                raise ValueError("This launcher needs the matching Dada telescopic trailer model.")
+                or sha256(vehicle.model).hexdigest() not in ("6e16f9b8a8bd58c57cc4e518f70dccd3cc1c79bbc7cf689f8c85e35650f3e582",
+                    "da7bd733fc41cb49461dbb0dc9e09c0f466d2f5eeef4ce4888fdcc14b8f98c59")):
+                raise ValueError("This launcher needs the matching Redmere telescopic trailer model.")
             dada = vehicle
         elif vehicle.runtime in STOCK and vehicle.mod_id not in (JD50G_ID, EWR_ID):
             asset = STOCK[vehicle.runtime][0]
@@ -99,7 +100,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     drawbar = drawbar_assets(man.payloads) if man else None
     live_dash = bool((volvo and volvo.runtime == "volvo-full-dash") or scania)
     if man and drawbar is None:
-        raise ValueError("The MAN package needs the drawbar assets for Steam 0.1.4.10.")
+        raise ValueError("The Tarwick package needs the drawbar assets for Steam 0.1.4.10.")
     ec530_rig = ec950_rig = None
     if ec950el:
         from excavator_rig import read_rig
@@ -157,13 +158,13 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         from scania_cab_binding_01410 import read_cab_rig
 
         if not scania.rig:
-            raise ValueError("The Scania XT package requires its articulated tractor rig.")
+            raise ValueError("The Rookden R48 package requires its articulated tractor rig.")
         sidecars["assets/rigs/scania-xt-6x4.rig.ron"] = scania.rig
         scania_cab_rig = read_cab_rig(scania.rig)
         sidecars.update(scania_cab_placements(stock, scania_cab_rig))
     if crane:
         if not crane.rig:
-            raise ValueError("The Liebherr LTM 1050 package requires its crane rig.")
+            raise ValueError("The Cragmere C54 package requires its crane rig.")
         from crane_rig_01410 import RIG_ASSET, rig_ron
 
         crane_rig = rig_ron(json.loads(crane.rig))

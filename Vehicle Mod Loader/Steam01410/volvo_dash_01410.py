@@ -49,7 +49,7 @@ def install(base, state, embed, patch, add_unwind, art=ART, *, shared_display=Fa
         address = embed(b"")
         result = embed(factory(base + address))
         if result != address:
-            raise ValueError("Volvo display code alignment changed")
+            raise ValueError("Dunfell display code alignment changed")
         return address
 
     def call(site, original, target):
@@ -59,7 +59,7 @@ def install(base, state, embed, patch, add_unwind, art=ART, *, shared_display=Fa
         def pixels(name, count):
             data = archive.read(name + ".rgba")
             if len(data) != count:
-                raise ValueError("Unexpected Volvo readout artwork size")
+                raise ValueError("Unexpected Dunfell readout artwork size")
             return data
 
         dash = DASH_TAG + pixels("dashboard-background", BYTE_COUNT)[len(DASH_TAG):]

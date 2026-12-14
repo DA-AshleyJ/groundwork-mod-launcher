@@ -90,7 +90,7 @@ def body_model(source, slots):
     primitives = []
     for node in parts:
         if any(k in node for k in ("matrix", "children", "scale", "skin")):
-            raise ValueError("Unexpected authored MAN body transform")
+            raise ValueError("Unexpected authored Tarwick body transform")
         for source_primitive in doc["meshes"][node["mesh"]]["primitives"]:
             primitive = dict(source_primitive)
             attributes = dict(primitive["attributes"])

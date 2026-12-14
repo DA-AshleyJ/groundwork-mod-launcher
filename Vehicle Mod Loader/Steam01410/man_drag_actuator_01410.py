@@ -91,7 +91,7 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None, volume_r
                      if symbol.name == b"ManEquipmentTick"]
         tub, = [s.address for s in dll.DIRECTORY_ENTRY_EXPORT.symbols if s.name == b"ManTubStep"]
         if equipment.Misc_VirtualSize < STATE_OFFSET+0x1c8:
-            raise ValueError("Missing MAN body exchange state")
+            raise ValueError("Missing Tarwick body exchange state")
         content.extend(bytes(-len(content) % 16))
         symbols[0x33333333] = origin + len(content)
         content.extend(hook_track)
@@ -195,7 +195,7 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None, volume_r
             ref, = volume_refs
             offset = pe.get_offset_from_rva(ref)
             if image[offset-2:offset+4] != bytes.fromhex("8b0559586b4a"):
-                raise ValueError("Unexpected MAN surface volume reference")
+                raise ValueError("Unexpected Tarwick surface volume reference")
             pack_into("<i",image,offset,state+0x1c4-(ref+4))
         # Publish the volume after the native and optional UK soil solvers.
         # Earlier writes are reset by the stock bucket and bed totals.

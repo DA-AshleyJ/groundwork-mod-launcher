@@ -22,19 +22,19 @@
     },
     {
       "id": "volvo-ec530el",
-      "name": "Volvo EC530EL",
+      "name": "Dunfell X54",
       "category": "Vehicles",
       "file": "volvo-ec530el.gwsvehicle",
-      "tag": "launcher-preview-45",
-      "sha256": "9e41ad0a03a6d24a9a3f5fe14246bb0095d4e3f9d5556f1243d5f658b0bf7341",
-      "content": "9e41ad0a03a6d24a9a3f5fe14246bb0095d4e3f9d5556f1243d5f658b0bf7341",
+      "tag": "local-fleet-1412",
+      "sha256": "6da436d1aa2f6a24509b1d593e73c41e6431a2d48f609196dddcd2ac699f6ea9",
+      "content": "6da436d1aa2f6a24509b1d593e73c41e6431a2d48f609196dddcd2ac699f6ea9",
       "requires": [],
       "version": "0.10.0",
       "history": [
         {
           "date": "2026-12-11",
           "commit": "49f2611",
-          "subject": "Keep native Volvo cues until custom audio stream is ready",
+          "subject": "Keep native Dunfell cues until custom audio stream is ready",
           "version": "0.10.0"
         },
         {
@@ -51,7 +51,7 @@
         {
           "date": "2026-12-11",
           "commit": "e426df1",
-          "subject": "Record confirmed rights for supplied Volvo audio"
+          "subject": "Record confirmed rights for supplied Dunfell audio"
         },
         {
           "date": "2026-12-11",
@@ -61,7 +61,7 @@
         {
           "date": "2026-12-11",
           "commit": "a3c357c",
-          "subject": "Route Volvo excavators to custom audio without stock cue loops"
+          "subject": "Route Dunfell excavators to custom audio without stock cue loops"
         },
         {
           "date": "2026-12-10",
@@ -86,7 +86,7 @@
         {
           "date": "2026-12-10",
           "commit": "d124bbb",
-          "subject": "Stage EC530EL continuous sound and Volvo audio routing tests"
+          "subject": "Stage X54 continuous sound and Dunfell audio routing tests"
         },
         {
           "date": "2026-12-08",
@@ -97,7 +97,7 @@
         {
           "date": "2026-12-08",
           "commit": "5275dae",
-          "subject": "Keep EC950 Dig Assist state within native control slot"
+          "subject": "Keep EC950 Grade control state within native control slot"
         },
         {
           "date": "2026-12-08",
@@ -107,17 +107,17 @@
         {
           "date": "2026-12-08",
           "commit": "7c3dec8",
-          "subject": "Add continuous EC950EL engine and hydraulic audio layer"
+          "subject": "Add continuous X96 engine and hydraulic audio layer"
         },
         {
           "date": "2026-12-08",
           "commit": "2b978b7",
-          "subject": "Enable EC950EL Dig Assist with packaged rig geometry"
+          "subject": "Enable X96 Grade control with packaged rig geometry"
         },
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.7.0"
         },
         {
@@ -135,7 +135,7 @@
         {
           "date": "2026-12-07",
           "commit": "34b4a0d",
-          "subject": "Add Volvo EC950EL and package the Preview 13 fleet",
+          "subject": "Add Dunfell X96 and package the Preview 13 fleet",
           "version": "0.4.0"
         },
         {
@@ -167,23 +167,23 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "Tracked excavator with Dig Assist, live cab displays and recorded idle and working sounds. The EC530EL plays the engine recording at a higher pitch than the EC950EL."
+      "notes": "Tracked excavator with Grade control, live cab displays and recorded idle and working sounds. The X54 plays the engine recording at a higher pitch than the X96."
     },
     {
       "id": "volvo-ec950el",
-      "name": "Volvo EC950EL",
+      "name": "Dunfell X96",
       "category": "Vehicles",
       "file": "volvo-ec950el.gwsvehicle",
-      "tag": "launcher-preview-45",
-      "sha256": "db61580b0dd5cbc3f10c3b77e6b693f4582df4d2236e1b9f6bad604a088c49ca",
-      "content": "db61580b0dd5cbc3f10c3b77e6b693f4582df4d2236e1b9f6bad604a088c49ca",
+      "tag": "local-fleet-1412",
+      "sha256": "11dfee506b5c235a2a7af23afe3b4b2aeeff80c0c68145989c9418b11c9c13c8",
+      "content": "11dfee506b5c235a2a7af23afe3b4b2aeeff80c0c68145989c9418b11c9c13c8",
       "requires": [],
       "version": "0.11.0",
       "history": [
         {
           "date": "2026-12-12",
           "version": "0.11.0",
-          "subject": "Add independent left and right door mirrors, vehicle reflections and the full Dig Assist monitor"
+          "subject": "Add independent left and right door mirrors, vehicle reflections and the full Grade control monitor"
         },
         {
           "date": "2026-12-12",
@@ -194,7 +194,7 @@
         {
           "date": "2026-12-11",
           "commit": "49f2611",
-          "subject": "Keep native Volvo cues until custom audio stream is ready",
+          "subject": "Keep native Dunfell cues until custom audio stream is ready",
           "version": "0.9.0"
         },
         {
@@ -211,7 +211,7 @@
         {
           "date": "2026-12-11",
           "commit": "e426df1",
-          "subject": "Record confirmed rights for supplied Volvo audio"
+          "subject": "Record confirmed rights for supplied Dunfell audio"
         },
         {
           "date": "2026-12-11",
@@ -221,7 +221,7 @@
         {
           "date": "2026-12-11",
           "commit": "a3c357c",
-          "subject": "Route Volvo excavators to custom audio without stock cue loops"
+          "subject": "Route Dunfell excavators to custom audio without stock cue loops"
         },
         {
           "date": "2026-12-10",
@@ -241,7 +241,7 @@
         {
           "date": "2026-12-10",
           "commit": "d124bbb",
-          "subject": "Stage EC530EL continuous sound and Volvo audio routing tests"
+          "subject": "Stage X54 continuous sound and Dunfell audio routing tests"
         },
         {
           "date": "2026-12-08",
@@ -252,7 +252,7 @@
         {
           "date": "2026-12-08",
           "commit": "5275dae",
-          "subject": "Keep EC950 Dig Assist state within native control slot"
+          "subject": "Keep EC950 Grade control state within native control slot"
         },
         {
           "date": "2026-12-08",
@@ -262,17 +262,17 @@
         {
           "date": "2026-12-08",
           "commit": "7c3dec8",
-          "subject": "Add continuous EC950EL engine and hydraulic audio layer"
+          "subject": "Add continuous X96 engine and hydraulic audio layer"
         },
         {
           "date": "2026-12-08",
           "commit": "2b978b7",
-          "subject": "Enable EC950EL Dig Assist with packaged rig geometry"
+          "subject": "Enable X96 Grade control with packaged rig geometry"
         },
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.6.0"
         },
         {
@@ -295,7 +295,7 @@
         {
           "date": "2026-12-07",
           "commit": "34b4a0d",
-          "subject": "Add Volvo EC950EL and package the Preview 13 fleet",
+          "subject": "Add Dunfell X96 and package the Preview 13 fleet",
           "version": "0.3.0"
         },
         {
@@ -316,16 +316,16 @@
           "version": "0.1.0"
         }
       ],
-      "notes": "Tracked excavator with two live mirrors, rear camera, Dig Assist with bucket load, revised lift rams and recorded engine audio."
+      "notes": "Tracked excavator with two live mirrors, rear camera, Grade control with bucket load, revised lift rams and recorded engine audio."
     },
     {
       "id": "volvo-l120h",
-      "name": "Volvo L120H",
+      "name": "Dunfell Q19",
       "category": "Vehicles",
       "file": "volvo-l120h.gwsvehicle",
-      "tag": "launcher-preview-45",
-      "sha256": "fa09462adf085257ecdff509b6130492c549b5aa463503d14bf9a9bda1195d82",
-      "content": "9aceb78f3eb31a5801df1c903829cd76885624e97ccf460b2e08b53169ad1503",
+      "tag": "local-fleet-1412",
+      "sha256": "cb07c52608e7f9cc28b3b01830b856ec0908176742b0060ee236f099076260ab",
+      "content": "44fb431d1c1ee4c1f79f7a529089b861f25a5b914f9fc95b7439ff22d08ce00d",
       "requires": [],
       "version": "0.9.0",
       "history": [
@@ -338,7 +338,7 @@
         {
           "date": "2026-12-11",
           "commit": "d0e4c89",
-          "subject": "Route L120H cues through model-specific native mixer",
+          "subject": "Route Q19 cues through model-specific native mixer",
           "version": "0.8.0"
         },
         {
@@ -350,7 +350,7 @@
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.6.0"
         },
         {
@@ -393,12 +393,12 @@
     },
     {
       "id": "scania-xt-6x4",
-      "name": "Scania G500 XT 6x4",
+      "name": "Rookden R48 6x4",
       "category": "Vehicles",
       "file": "scania-xt-6x4.gwsvehicle",
-      "tag": "launcher-preview-45",
-      "sha256": "b95b213834a7f2c7ef1bb7971da65c8598d5c3202e0347d3a846e6ab46a93723",
-      "content": "b95b213834a7f2c7ef1bb7971da65c8598d5c3202e0347d3a846e6ab46a93723",
+      "tag": "local-fleet-1412",
+      "sha256": "164ab63c91dac8b95efd28108c859c76e63747c40307ccaa8b5a7a74417223cb",
+      "content": "164ab63c91dac8b95efd28108c859c76e63747c40307ccaa8b5a7a74417223cb",
       "requires": [],
       "version": "0.11.1",
       "history": [
@@ -422,7 +422,7 @@
         {
           "date": "2026-12-11",
           "commit": "c64aae9",
-          "subject": "Add Liebherr crane runtime and launcher integration",
+          "subject": "Add Cragmere crane runtime and launcher integration",
           "version": "0.9.0"
         },
         {
@@ -444,7 +444,7 @@
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.7.0"
         },
         {
@@ -462,7 +462,7 @@
         {
           "date": "2026-12-07",
           "commit": "34b4a0d",
-          "subject": "Add Volvo EC950EL and package the Preview 13 fleet",
+          "subject": "Add Dunfell X96 and package the Preview 13 fleet",
           "version": "0.4.0"
         },
         {
@@ -493,12 +493,12 @@
     },
     {
       "id": "man-hooklift",
-      "name": "MAN TGS Hooklift",
+      "name": "Tarwick Hooklift",
       "category": "Vehicles",
       "file": "man-hooklift.gwsmod",
-      "tag": "launcher-preview-45",
-      "sha256": "2d8a2c046d64c612312147e3a9da471194fe99189d7150ca15f85afa0324866c",
-      "content": "61d3c21632a77a9c922004246547c4642e73501006f5f5c51b8adb882cb0d6ce",
+      "tag": "local-fleet-1412",
+      "sha256": "2ff96bf58bddb19ebc23747166b09ead839ba4dda3f777fa1f13bbd975e83544",
+      "content": "a0302e7d77fc60e0b8ffbe5294e5e2221cc0f3de17835c9a6c0af104bfb84099",
       "requires": [],
       "version": "0.14.0",
       "history": [
@@ -517,12 +517,12 @@
         {
           "date": "2026-12-11",
           "commit": "c64aae9",
-          "subject": "Add Liebherr crane runtime and launcher integration"
+          "subject": "Add Cragmere crane runtime and launcher integration"
         },
         {
           "date": "2026-12-11",
           "commit": "0e3a396",
-          "subject": "Accept matched MAN carrier and hook motion package"
+          "subject": "Accept matched Tarwick carrier and hook motion package"
         },
         {
           "date": "2026-12-11",
@@ -544,7 +544,7 @@
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.10.0"
         },
         {
@@ -568,7 +568,7 @@
         {
           "date": "2026-12-07",
           "commit": "34b4a0d",
-          "subject": "Add Volvo EC950EL and package the Preview 13 fleet",
+          "subject": "Add Dunfell X96 and package the Preview 13 fleet",
           "version": "0.6.0"
         },
         {
@@ -609,7 +609,7 @@
         {
           "date": "2026-12-05",
           "commit": "03b8f00",
-          "subject": "Centre MAN grille flashes on the LED reflectors"
+          "subject": "Centre Tarwick grille flashes on the LED reflectors"
         },
         {
           "date": "2026-12-05",
@@ -619,22 +619,22 @@
         {
           "date": "2026-12-05",
           "commit": "d4b18df",
-          "subject": "Flash the MAN roof and grille LEDs in alternating pairs"
+          "subject": "Flash the Tarwick roof and grille LEDs in alternating pairs"
         },
         {
           "date": "2026-12-05",
           "commit": "4893a00",
-          "subject": "Fix MAN beacons, angled pickup and UK tipper delivery"
+          "subject": "Fix Tarwick beacons, angled pickup and UK tipper delivery"
         },
         {
           "date": "2026-12-05",
           "commit": "12d0182",
-          "subject": "Separate MAN and K440 ownership and resale rows"
+          "subject": "Separate Tarwick and K440 ownership and resale rows"
         },
         {
           "date": "2026-12-05",
           "commit": "0215760",
-          "subject": "Keep purchased MAN chassis separate from the stock K440"
+          "subject": "Keep purchased Tarwick chassis separate from the stock K440"
         },
         {
           "date": "2026-12-05",
@@ -642,7 +642,7 @@
           "subject": "Compose vehicle mods and preserve individual trailer identities"
         }
       ],
-      "notes": "MAN TGS 8x4 with hooklift controls. Buy the truck, drawbar and five interchangeable bodies separately at the dealer."
+      "notes": "Tarwick 8x4 with hooklift controls. Buy the truck, drawbar and five interchangeable bodies separately at the dealer."
     },
     {
       "id": "uk-aggregate-tipper",
@@ -700,7 +700,7 @@
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.11.0"
         },
         {
@@ -734,7 +734,7 @@
         {
           "date": "2026-12-07",
           "commit": "34b4a0d",
-          "subject": "Add Volvo EC950EL and package the Preview 13 fleet",
+          "subject": "Add Dunfell X96 and package the Preview 13 fleet",
           "version": "0.7.0"
         },
         {
@@ -846,7 +846,7 @@
         {
           "date": "2026-12-11",
           "commit": "c64aae9",
-          "subject": "Add Liebherr crane runtime and launcher integration",
+          "subject": "Add Cragmere crane runtime and launcher integration",
           "version": "0.9.0"
         },
         {
@@ -928,7 +928,7 @@
           "subject": "Document PTO controls and add configurable panel layouts"
         }
       ],
-      "notes": "Hydraulic controls for the UK Aggregate Tipper. The MAN truck includes its own hooklift controls."
+      "notes": "Hydraulic controls for the UK Aggregate Tipper. The Tarwick truck includes its own hooklift controls."
     },
     {
       "id": "groundwork-control-dial",
@@ -956,7 +956,7 @@
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.6.0"
         },
         {
@@ -1029,7 +1029,7 @@
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.5.0"
         },
         {
@@ -1090,7 +1090,7 @@
         {
           "date": "2026-12-08",
           "commit": "8f3c014",
-          "subject": "Restore the MAN flatbed ramp and align vehicle collisions",
+          "subject": "Restore the Tarwick flatbed ramp and align vehicle collisions",
           "version": "0.6.0"
         },
         {
@@ -1138,12 +1138,12 @@
     },
     {
       "id": "liebherr-ltm1050",
-      "name": "Liebherr LTM 1050",
+      "name": "Cragmere C54",
       "category": "Vehicles",
       "file": "liebherr-ltm1050.gwsvehicle",
-      "tag": "launcher-preview-45",
-      "sha256": "b6f14951ef4603daf82c81311d63d7f37d065627d51b9cd923e99cdf566d0715",
-      "content": "b6f14951ef4603daf82c81311d63d7f37d065627d51b9cd923e99cdf566d0715",
+      "tag": "local-fleet-1412",
+      "sha256": "b8a6555b423bb2189d1a37af7969df656f5c45edef29edc56c833c98b594765b",
+      "content": "b8a6555b423bb2189d1a37af7969df656f5c45edef29edc56c833c98b594765b",
       "requires": [],
       "version": "0.3.1",
       "history": [
@@ -1167,30 +1167,30 @@
         {
           "date": "2026-12-11",
           "commit": "ec9bda7",
-          "subject": "Remove source and credits section from Liebherr guide"
+          "subject": "Remove source and credits section from Cragmere guide"
         },
         {
           "date": "2026-12-11",
           "commit": "764a78a",
-          "subject": "Document Liebherr crane install and controls",
+          "subject": "Document Cragmere crane install and controls",
           "version": "0.1.0"
         },
         {
           "date": "2026-12-11",
           "commit": "c64aae9",
-          "subject": "Add Liebherr crane runtime and launcher integration"
+          "subject": "Add Cragmere crane runtime and launcher integration"
         }
       ],
       "notes": "Telescopic mobile crane with separate driving and operator cabs. Use the boom and winch to lift compatible objects."
     },
     {
       "id": "johndeere50g",
-      "name": "John Deere 50G",
+      "name": "Fellward F06",
       "category": "Vehicles",
       "file": "johndeere50g.gwsvehicle",
-      "tag": "launcher-preview-45",
-      "sha256": "07a2c491b5fd3fc17ed3463218ded460f8c6f9d01ff4859bc34fe68cce15e847",
-      "content": "07a2c491b5fd3fc17ed3463218ded460f8c6f9d01ff4859bc34fe68cce15e847",
+      "tag": "local-fleet-1412",
+      "sha256": "05c5eb26cfb83eca0205e12859c211416dd2068df8966848b1765da2f73e33fc",
+      "content": "05c5eb26cfb83eca0205e12859c211416dd2068df8966848b1765da2f73e33fc",
       "requires": [],
       "version": "0.2.2",
       "history": [
@@ -1202,19 +1202,19 @@
         {
           "date": "2026-12-12",
           "commit": "430f171",
-          "subject": "Smooth the 50G engine blend and soften hydraulics and rubber tracks",
+          "subject": "Smooth the F06 engine blend and soften hydraulics and rubber tracks",
           "version": "0.2.1"
         },
         {
           "date": "2026-12-12",
           "commit": "dc785f9",
-          "subject": "Route six John Deere 50G loops through the native vehicle mixer in Preview 33",
+          "subject": "Route six Fellward F06 loops through the native vehicle mixer in Preview 33",
           "version": "0.2.0"
         },
         {
           "date": "2026-12-12",
           "commit": "efd762a",
-          "subject": "Add the John Deere 50G as a separate dealer purchase",
+          "subject": "Add the Fellward F06 as a separate dealer purchase",
           "version": "0.1.0"
         }
       ],
@@ -1222,12 +1222,12 @@
     },
     {
       "id": "dada-low-loader",
-      "name": "Dada Low Loader",
+      "name": "Redmere Low Loader",
       "category": "Vehicles",
       "file": "dada-low-loader.gwsvehicle",
-      "tag": "launcher-preview-45",
-      "sha256": "13e60c5b1f4be63e3d825a2a2e82c0e2e59a24a7ddc09eb12f3815659e6d6f56",
-      "content": "13e60c5b1f4be63e3d825a2a2e82c0e2e59a24a7ddc09eb12f3815659e6d6f56",
+      "tag": "local-fleet-1412",
+      "sha256": "4739b9332d17f7dd51d15d15e6abfc212b23f62a6efeecc31fe17c0302ec1c54",
+      "content": "4739b9332d17f7dd51d15d15e6abfc212b23f62a6efeecc31fe17c0302ec1c54",
       "requires": [],
       "version": "0.1.0",
       "history": [
@@ -1241,12 +1241,12 @@
     },
     {
       "id": "volvo-ewr130e",
-      "name": "Volvo EWR130E",
+      "name": "Dunfell W14",
       "category": "Vehicles",
       "file": "volvo-ewr130e.gwsvehicle",
-      "tag": "launcher-preview-45",
-      "sha256": "bcd4194041cfd080b9717c2f40ee71d72360423c684a72d918a4b0cd3d4b0e85",
-      "content": "bcd4194041cfd080b9717c2f40ee71d72360423c684a72d918a4b0cd3d4b0e85",
+      "tag": "local-fleet-1412",
+      "sha256": "b000f9d772c6a729286c5b3939f42c9a86f3631ed8627459444d8a100d966858",
+      "content": "b000f9d772c6a729286c5b3939f42c9a86f3631ed8627459444d8a100d966858",
       "requires": [],
       "version": "0.1.0",
       "history": [

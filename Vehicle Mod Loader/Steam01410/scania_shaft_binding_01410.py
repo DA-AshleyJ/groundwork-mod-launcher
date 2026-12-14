@@ -23,7 +23,7 @@ def mount_rows(model):
             raise ValueError("Expected a longitudinal shaft with a pitch-only mount")
         pitch=2*math.atan2(quat[0],quat[3])
         if abs(xyz[0])>.2 or not 0<xyz[1]<1.5 or abs(xyz[2])>4 or abs(pitch)>.7:
-            raise ValueError("Prop-shaft placement outside the Scania chassis")
+            raise ValueError("Prop-shaft placement outside the Rookden chassis")
         rows.append((*xyz,pitch))
     return rows
 

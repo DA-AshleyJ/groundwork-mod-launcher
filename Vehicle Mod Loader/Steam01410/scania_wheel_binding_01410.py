@@ -39,7 +39,7 @@ def half_track(model):
     extras = doc.get("extras")
     distance = extras.get(HUB_WIDTH_KEY, HUBS[0][0]) if isinstance(extras, dict) else HUBS[0][0]
     if type(distance) not in (float, int) or not 0.8 <= distance <= 1.4:
-        raise ValueError("The Scania half-track must be between 0.8 and 1.4 metres.")
+        raise ValueError("The Rookden half-track must be between 0.8 and 1.4 metres.")
     return distance
 
 

@@ -1,14 +1,14 @@
-# Volvo EC530EL
+# Dunfell X54
 
-Use this tracked excavator to cut a level trench or finish a pad. Dig Assist remembers the height of the cutting edge and the bucket angle, so you can concentrate on drawing the stick towards you.
+Use this tracked excavator to cut a level trench or finish a pad. Grade control remembers the height of the cutting edge and the bucket angle, so you can concentrate on drawing the stick towards you.
 
-![EC530EL cab with the Dig Assist readout at the bottom right of the windscreen](../mod-screenshots/volvo-ec530el-cab.jpg)
+![Dunfell X54](../mod-screenshots/volvo-ec530el-cab.jpg)
 
 Press **Shift+C** in the cab to adjust your seat or field of view with [Cab Camera](../CAB-CAMERA.md). **Enter** saves the view for this model.
 
 ## Get in the cab
 
-Enable **Volvo EC530EL** in **Play → Session mods** and choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment**, order the EC530EL and press **Tab** after delivery. Press **C** to change view.
+Enable **Dunfell X54** in **Play → Session mods** and choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment**, order the X54 and press **Tab** after delivery. Press **C** to change view.
 
 **V** switches between travel and digging. In digging mode, **W/S** extend and retract the stick, **A/D** slew left and right, **I/K** lower and raise the boom, and **J/L** curl and empty the bucket. Press **F2** to check your bindings. For twin joysticks, use the game's ISO excavator layout.
 
@@ -23,7 +23,7 @@ In Preview 38 both side mirrors and the rear monitor show nearby vehicles and tr
 3. Draw the stick in with **S**. Watch for **Grade Hold**. If you see **Reach Limit**, bring the stick back into range or reposition the tracks.
 4. After tipping the load, hold **Ctrl+R** to return to the saved angle. To change the angle without losing the grade, open the panel and choose **Save bucket angle**.
 
-The EC530EL shares the EC950EL's recorded engine sound, played slightly faster. Listen for the change from idle as you lift, slew or travel. Update the launcher as well as the vehicle to pick up engine sound changes.
+The X54 shares the X96's recorded engine sound, played slightly faster. Listen for the change from idle as you lift, slew or travel. Update the launcher as well as the vehicle to pick up engine sound changes.
 
 FS Miner and CYSG made the original Farming Simulator 25 model. [Model credits](../../CREDITS.md)
 

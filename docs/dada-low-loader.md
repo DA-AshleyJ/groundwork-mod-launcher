@@ -1,3 +1,3 @@
-# Dada Low Loader
+# Redmere Low Loader
 
-[See the illustrated Dada Low Loader guide](mods/dada-low-loader.md) for deck extension, trailer steering and save behaviour.
+[See the illustrated Redmere Low Loader guide](mods/dada-low-loader.md) for deck extension, trailer steering and save behaviour.

@@ -168,7 +168,7 @@ def apply_man_seat(image):
         patches.append((site,relative_call(site.rva,start)))
     records=list(iter_unpack("<III",table))
     if records!=sorted(records):
-        raise ValueError("Native MAN seat would disorder the PE unwind table")
+        raise ValueError("Native Tarwick seat would disorder the PE unwind table")
     pack_into("<II",image,exceptions.get_file_offset(),origin+len(content),len(table))
     content.extend(table)
     for site,branch in patches:

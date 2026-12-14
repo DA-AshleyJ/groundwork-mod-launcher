@@ -9,9 +9,13 @@ from man_tipper_asset_01410 import read, write_model
 SOURCE = "622b60a0d2155a316bb002dfd28a2d344b37d3d72ae0dd97ca547b9d386ea604"
 
 
+ROOKDEN = "c7fdc1abaf5fc3a8ee471e05667715fd2eb6499fb66d3c4cab3cdbaf263a0d7b"
+
+
 def fit_model(model):
     """Run before the speed display, steering wheel and axle marker transforms."""
-    if sha256(model).hexdigest() != SOURCE:
+    digest = sha256(model).hexdigest()
+    if digest not in (SOURCE, ROOKDEN):
         return model
     doc, original = read(model)
     raw = bytearray(original)
@@ -138,7 +142,7 @@ def fit_model(model):
         for index in range(0, faces["count"], 3):
             a, b, c = unpack_from("<3H", raw, at+2*index)
             if not chosen[a] == chosen[b] == chosen[c]:
-                raise ValueError("A Scania finish would cut across a panel")
+                raise ValueError("A Rookden finish would cut across a panel")
             (new_faces if chosen[a] else original_faces).extend(((a,), (b,), (c,)))
         part["indices"] = stream(original_faces, "H", "SCALAR")
         mesh.append(dict(part, indices=stream(new_faces, "H", "SCALAR"), material=materials[finish]))
@@ -172,8 +176,12 @@ def fit_model(model):
     surface(body, "Plain silver metallic front")["material"] = materials["Black painted steel"]
     paint(chassis, "Plain silver metallic cab", "XT powder-coated steel",
           lambda i, x, y, z: z > 1.235)
-    paint(body, "Front identification enamel", "Black painted steel",
-          lambda i, x, y, z: abs(x) < .53 and y > 1.70)
+    if digest == ROOKDEN:
+        # Only the grille backing remains after the original trim was removed.
+        surface(body, "Front identification enamel")["material"] = materials["Black painted steel"]
+    else:
+        paint(body, "Front identification enamel", "Black painted steel",
+              lambda i, x, y, z: abs(x) < .53 and y > 1.70)
     surface(body, "Ruby identification enamel")["material"] = materials["Front identification enamel"]
     for mesh in (body, chassis):
         surface(mesh, "Satin silver radiator weave")["material"] = materials["Grille and rubber trim"]

@@ -8,10 +8,10 @@ from authored_bodies import _FRAME_SHIFT,body_model
 def read(data):
     magic,version,size,count,kind=unpack_from("<4sIII4s",data)
     if (magic,version,size,kind)!=(b"glTF",2,len(data),b"JSON"):
-        raise ValueError("Expected the authored MAN body GLB")
+        raise ValueError("Expected the authored Tarwick body GLB")
     binary_size,kind=unpack_from("<I4s",data,20+count)
     if kind!=b"BIN\0" or 28+count+binary_size!=len(data):
-        raise ValueError("Expected one MAN body buffer")
+        raise ValueError("Expected one Tarwick body buffer")
     return json.loads(data[20:20+count]),data[28+count:]
 
 def write_model(model, binary, json_length=0):
@@ -50,13 +50,13 @@ def parked_hook_asset(source):
     nodes={node["name"]:node for node in model["nodes"]}
     chassis,tipper=nodes["body"],nodes["tipper"]
     if not all(set(node)=={"name","mesh"} for node in (chassis,tipper)):
-        raise ValueError("Expected the MAN chassis and tipper meshes in matching space")
+        raise ValueError("Expected the Tarwick chassis and tipper meshes in matching space")
     meshes=model["meshes"]
     hook_index=tipper["mesh"]
     hook=meshes[hook_index]
     if not hook["primitives"] or not all(model["materials"][prim["material"]]["name"].startswith("MAN_Stowed_Hook/")
                for prim in hook["primitives"]):
-        raise ValueError("The MAN tipper slot contains geometry other than the parked hook")
+        raise ValueError("The Tarwick tipper slot contains geometry other than the parked hook")
     meshes[chassis["mesh"]]["primitives"].extend(hook["primitives"])
     meshes[hook_index], binary = _tipper_anchor(model, binary)
     return write_model(model,binary,unpack_from("<I",source,12)[0])
@@ -71,7 +71,7 @@ def rigged_body_model(source):
         name=f"Lowboy_Trailer_ArmAnim{slot:02d}"
         node=dict(authored[name])
         if name in existing or any(key in node for key in ("matrix","children","scale","skin")):
-            raise ValueError("Unexpected authored MAN tipper animation part")
+            raise ValueError("Unexpected authored Tarwick tipper animation part")
         x,y,z=node["translation"]
         node["translation"]=[x,y+_FRAME_SHIFT,z]
         fixed["scenes"][0]["nodes"].append(len(fixed["nodes"]))

@@ -21,10 +21,10 @@ def model_plate(glb):
     pair = extras[PLATE_KEY]
     if (not isinstance(pair, list) or len(pair) != 2
             or any(type(value) not in (float, int) or not isfinite(value) for value in pair)):
-        raise ValueError("The Scania fifth wheel needs finite height and longitudinal coordinates.")
+        raise ValueError("The Rookden fifth wheel needs finite height and longitudinal coordinates.")
     y, z = pair
     if not 0.8 <= y <= 1.7 or not -2.4 <= z <= -1.05:
-        raise ValueError("The Scania fifth wheel must be above the rear tandem.")
+        raise ValueError("The Rookden fifth wheel must be above the rear tandem.")
     return y, z
 
 

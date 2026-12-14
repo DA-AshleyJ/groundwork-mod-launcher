@@ -28,7 +28,7 @@ def roof_anchors(source):
         10: ([p for p in roof if p[0] > .78 and -1.02 < p[2] < -.90], 1),
     }
     if any(len(group) != count for group, count in groups.values()):
-        raise ValueError("Unexpected Volvo authored roof lens geometry")
+        raise ValueError("Unexpected Dunfell authored roof lens geometry")
     return {index: tuple(mean(values) for values in zip(*group))
             for index, (group, _) in groups.items()}
 

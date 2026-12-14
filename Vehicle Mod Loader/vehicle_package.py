@@ -138,16 +138,16 @@ def _metadata(name, mod_id, runtime):
         raise ValueError("Unsupported vehicle runtime")
     # This Studio export uses the EX-20C skeleton but has a reserved additive offer.
     if mod_id == EWR_ID and runtime != "stock-ex-25":
-        raise ValueError("The Volvo EWR130E requires the EX-25 rig")
+        raise ValueError("The Dunfell W14 requires the EX-25 rig")
     if mod_id == JD50G_ID and runtime != "stock-ex-20c":
-        raise ValueError("The John Deere 50G requires the EX-20C rig")
+        raise ValueError("The Fellward F06 requires the EX-20C rig")
     if runtime in STOCK and mod_id in {"volvo-l120h", "scania-xt-6x4", "man-hooklift", "uk-aggregate-tipper",
                                       "groundwork-pto", "groundwork-control-dial"}:
         raise ValueError("Use a new mod ID for a stock vehicle replacement.")
     if (runtime == EC530EL_RUNTIME) != (mod_id in EX76_IDS):
-        raise ValueError("The excavator runtime requires a supported Volvo excavator package ID")
+        raise ValueError("The excavator runtime requires a supported Dunfell excavator package ID")
     if (runtime == CRANE_RUNTIME) != (mod_id == CRANE_ID):
-        raise ValueError("The DR-64 crane runtime requires the Liebherr LTM 1050 package ID")
+        raise ValueError("The DR-64 crane runtime requires the Cragmere C54 package ID")
 
 
 def _rig_member(mod_id, runtime):
@@ -174,7 +174,7 @@ def _validate_rig(mod_id, member, data):
         required = {"version", "id", "asset", "pivots", "linkage_measurements", "attachment_points", "cameras", "collision_proxies"}
         if (not isinstance(rig, dict) or set(rig) != required or rig["version"] != 1
                 or rig["id"] != CRANE_ID or rig["asset"] != "models/lcran.glb"):
-            raise ValueError("Invalid Liebherr crane rig")
+            raise ValueError("Invalid Cragmere crane rig")
 
 
 def _unique_object(pairs):

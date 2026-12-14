@@ -17,7 +17,7 @@ Press **Enter** or **Shift+C** to save and close. Wait for **Profile saved**. **
 
 To restore the original seat position and follow the game's field of view again, press **Home** while editing, then **Enter**. To keep your previous view instead, press **Backspace** after previewing the reset.
 
-All copies of a model share one profile across saves. The EC530EL and EC950EL have separate profiles. The Liebherr crane also remembers the driving cab and operator cab separately.
+All copies of a model share one profile across saves. The X54 and X96 have separate profiles. The Cragmere crane also remembers the driving cab and operator cab separately.
 
 Settings are stored in `%LOCALAPPDATA%\Groundwork Cab Camera\Profiles.ini`. If the panel says **Save failed**, check that you can write to that folder, then press **Enter** to retry.
 

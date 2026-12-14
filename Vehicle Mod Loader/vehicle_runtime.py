@@ -149,7 +149,7 @@ def choose_runtime(stock, profile):
             return stock, None, "0.1.4.8"
         seed = REFERENCE_RUN / VOLVO_STEAM_0148
         if not seed.is_file() or digest(seed) != VOLVO_STEAM_0148_SHA:
-            raise ValueError("The verified Volvo runtime for Groundwork 0.1.4.8 is missing or has changed.")
+            raise ValueError("The verified Dunfell runtime for Groundwork 0.1.4.8 is missing or has changed.")
         return stock, seed, "0.1.4.8"
     if profile == "wl19" and stock_sha == backend.EXPECTED:
         return stock, None, "0.1.4.7"
@@ -465,7 +465,7 @@ def prepare_man_session(addon, stock, library, vehicles, *, tipper=None, pto=Non
             or receipt["runtime_sha256"] != digest(target / SHARED_EXE)
             or any(digest(target / name) != sha256(data).hexdigest()
                    for name, data in files.items() if name not in ("Hooklift PTO.ini", "Tipper PTO.ini"))):
-        raise ValueError("The prepared MAN runtime changed on disk.")
+        raise ValueError("The prepared Tarwick runtime changed on disk.")
     saves = Path(os.environ["APPDATA"])
     seed_controls(saves, profile)
     if starter_map:

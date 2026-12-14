@@ -52,7 +52,7 @@ def primitive_clusters(document, binary, primitive):
 def glb_parts(source):
     json_size, kind = unpack_from("<I4s", source, 12)
     if kind != b"JSON":
-        raise ValueError("Expected the authored Volvo GLB JSON chunk")
+        raise ValueError("Expected the authored Dunfell GLB JSON chunk")
     return json.loads(source[20:20+json_size]), memoryview(source)[28+json_size:]
 
 

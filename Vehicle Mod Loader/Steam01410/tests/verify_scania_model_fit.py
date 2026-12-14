@@ -10,7 +10,7 @@ STEAM = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(STEAM), str(STEAM.parent), str(STEAM.parents[1])]
 from man_tipper_asset_01410 import read
 from scania_cab_binding_01410 import read_cab_rig, steering_mesh
-from scania_model_fit import SOURCE, fit_model
+from scania_model_fit import ROOKDEN, fit_model
 from scania_speed_display import set_live_speed
 from scania_wheel_binding_01410 import mark_model
 from vehicle_package import read_package
@@ -19,7 +19,7 @@ from volvo_light_meshes import _INDEX, _XYZ, _rows
 
 def check(package, exe=None):
     source = package.model
-    assert sha256(source).hexdigest() == SOURCE
+    assert sha256(source).hexdigest() == ROOKDEN
     fitted = fit_model(source)
     assert source != fitted and fit_model(fitted) is fitted
     assert fit_model(source) == fitted

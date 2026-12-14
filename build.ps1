@@ -130,6 +130,7 @@ $resources = @(foreach ($entry in $previews.GetEnumerator()) {
 $resources += foreach ($id in $dealer) {
     '/resource:"' + (Join-Path $artwork ($id + "-dealer.png")) + '",DealerPreview.' + $id
 }
+$resources += '/resource:"' + (Join-Path $root "downloads/mod-catalogue.json") + '",FleetCatalogue'
 $launcherName = "Groundwork Mod Launcher.exe"
 if ($FleetPackagesDirectory) {
     $fleet = Get-ChildItem -LiteralPath $FleetPackagesDirectory -File |

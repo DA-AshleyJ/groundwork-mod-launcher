@@ -47,23 +47,23 @@ class Offer:
     category: bytes | None = None
 
 OFFERS = (
-    Offer(MAN_DEALER_ID, 9, 18, b"MAN TGS Hooklift", b"Swaps five bodies with a hydraulic hook", b"gwm00",
+    Offer(MAN_DEALER_ID, 9, 18, b"Tarwick Hooklift", b"Swaps five bodies with a hydraulic hook", b"gwm00",
           category=b"Hooklift Truck"),
-    Offer(STEAM_01410_LOADER_IDS["volvo-l120h"], 15, 9, b"Volvo L120H",
+    Offer(STEAM_01410_LOADER_IDS["volvo-l120h"], 15, 9, b"Dunfell Q19",
           b"Articulated loader with a front bucket", b"gwm01", VOLVO_ID),
-    Offer(STEAM_01410_LOADER_IDS["scania-xt-6x4"], 18, 16, b"Scania G500 XT 6x4",
+    Offer(STEAM_01410_LOADER_IDS["scania-xt-6x4"], 18, 16, b"Rookden R48 6x4",
           b"6x4 tractor with fifth wheel, up to 45 mph", b"gwm03", SCANIA_ID),
-    Offer(STEAM_01410_LOADER_IDS["volvo-ec530el"], 25, 6, b"Volvo EC530EL",
-          b"Tracked excavator with Volvo Dig Assist", b"gwm04", EC530EL_ID),
-    Offer(STEAM_01410_LOADER_IDS["volvo-ec950el"], 25, 6, b"Volvo EC950EL",
-          b"Bulk digging with Dig Assist and bucket monitor", b"gwm08", EC950EL_ID),
-    Offer(STEAM_01410_LOADER_IDS["liebherr-ltm1050"], 20, 39, b"Liebherr LTM 1050",
+    Offer(STEAM_01410_LOADER_IDS["volvo-ec530el"], 25, 6, b"Dunfell X54",
+          b"Tracked excavator with Grade control", b"gwm04", EC530EL_ID),
+    Offer(STEAM_01410_LOADER_IDS["volvo-ec950el"], 25, 6, b"Dunfell X96",
+          b"Bulk digging with Grade control and bucket monitor", b"gwm08", EC950EL_ID),
+    Offer(STEAM_01410_LOADER_IDS["liebherr-ltm1050"], 20, 39, b"Cragmere C54",
           b"Telescopic mobile crane with a lifting hook", b"gwm09", CRANE_ID,
           category=b"Mobile Crane"),
-    Offer(STEAM_01410_LOADER_IDS["johndeere50g"], 13, 1, b"John Deere 50G",
+    Offer(STEAM_01410_LOADER_IDS["johndeere50g"], 13, 1, b"Fellward F06",
           b"Compact tracked excavator with a front blade", b"gwm11", JD50G_ID,
           category=b"Tracked Excavator"),
-    Offer(STEAM_01410_LOADER_IDS["volvo-ewr130e"], 0, 2, b"Volvo EWR130E",
+    Offer(STEAM_01410_LOADER_IDS["volvo-ewr130e"], 0, 2, b"Dunfell W14",
           b"Wheeled excavator with front axle steering", b"gwm17", EWR_ID,
           category=b"Wheeled Excavator"),
 )
@@ -160,7 +160,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     if dada:
         from uk_tipper_dealer_01410 import DADA
         if any(records[i+52:i+54] == bytes((2,DADA.kind)) for i in range(0,len(records),ROW_SIZE)):
-            raise ValueError("Dada ID already assigned")
+            raise ValueError("Redmere ID already assigned")
         trailers += (DADA,)
     if not offers and not trailers:
         return ()
@@ -426,7 +426,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
         jump(0x757A4F8,"8a98c8110000",delivery)
 
     if man:
-        message=b"YOU ALREADY OWN A MAN TGS HOOKLIFT"
+        message=b"YOU ALREADY OWN A TARWICK HOOKLIFT"
         failure=append(bytes((len(message),))+message+b"\0",1)
         notice = machine(f"""
         lea r11,[rip+delivery_tag]

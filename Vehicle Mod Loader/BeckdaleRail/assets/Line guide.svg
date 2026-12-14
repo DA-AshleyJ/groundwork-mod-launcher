@@ -4,7 +4,7 @@
 <path fill="#183237" d="M0 0H1320V119H0Z"/>
 <path fill="#ffb235" d="M55 34h14v55H55zm21 0h14v55H76z"/>
 <text class="h paper" x="115" y="76">Beckdale Rail</text>
-<text x="1260" y="54" text-anchor="end" class="label paper">GBRf 66 792</text><text x="1260" y="86" text-anchor="end" class="body paper">Stone freight    /    Four 70-tonne hoppers</text>
+<text x="1260" y="54" text-anchor="end" class="label paper">BDR 64 018</text><text x="1260" y="86" text-anchor="end" class="body paper">Stone freight    /    Four 70-tonne hoppers</text>
 <path d="M64 335H351Q371 335 386 320L429 277Q443 263 465 263H1260" fill="none" stroke="#80928e" stroke-width="10"/>
 <path d="M64 335L117 282Q136 263 161 263H1260" stroke="#183237" stroke-width="13" fill="none"/>
 <path d="M62 312V357M1260 237V289" stroke="#183237" stroke-width="8"/>

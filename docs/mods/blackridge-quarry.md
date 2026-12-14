@@ -14,7 +14,7 @@ Use **GitHub mods** in the [Windows launcher](https://github.com/DA-AshleyJ/grou
 
 ## First job
 
-Start on a level bench with the [John Deere 50G](johndeere50g.md) or [Volvo EC530EL](volvo-ec530el.md). Park a tipper beside the cut and leave enough room to swing over the side.
+Start on a level bench with the [Fellward F06](johndeere50g.md) or [Dunfell X54](volvo-ec530el.md). Park a tipper beside the cut and leave enough room to swing over the side.
 
 To resume, choose the same map and mods before opening the save slot. The map uses Groundwork’s normal driving and machine controls.
 

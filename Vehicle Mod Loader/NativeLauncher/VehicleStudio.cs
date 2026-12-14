@@ -144,7 +144,7 @@ namespace GroundworkLauncher {
                         ReviewLine(L.T("Ready for package checks"),Green,12,true);
                         ReviewLine(L.T("All required node names are present. Run checks to verify the model, rig and files together."),Ink,10,false,4);
                     }
-                    if(local)ReviewLine(L.T("Enable only one loader. Disable the Volvo before starting this fleet."),Fade);
+                    if(local)ReviewLine(L.T("Enable only one loader. Disable the Dunfell before starting this fleet."),Fade);
                     if(!install.Enabled && !local)ReviewLine(L.T("Export only. This ID and vehicle type have no matching shop slot."),Gold);
                 }
                 var repairs=project.notes.Where(line=>line.StartsWith("Remove ")||line.StartsWith("Rename ")||
@@ -461,7 +461,7 @@ namespace GroundworkLauncher {
                     if(!supported)dealer.Text=L.T("You can save these details in a draft. The game cannot sell this vehicle yet.");
                     if(runtime.Text=="wl19" && !project.reserved.Contains(id.Text.Trim())) {
                         eligible=art.Image!=null && title.Text.Trim()!="" && description.Text.Trim()!="";
-                        dealer.Text=eligible ? L.T("Local WL-19 slot. Enable only this loader, with the Volvo disabled.") :
+                        dealer.Text=eligible ? L.T("Local WL-19 slot. Enable only this loader, with the Dunfell disabled.") :
                             L.T("Add a title, description and PNG to use the local WL-19 slot. One loader per fleet.");
                     }
                     if(runtime.Text.StartsWith("stock-") && !eligible) {

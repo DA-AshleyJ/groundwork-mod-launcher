@@ -12,7 +12,7 @@ def prepare(game):
   raise ValueError('Beckdale Rail requires Groundwork Simulator Steam 0.1.4.10.')
  parent=Path(os.environ['LOCALAPPDATA'])/'GroundworkLauncher'
  parent.mkdir(exist_ok=True,parents=True)
- out=parent/'Beckdale Rail 44'
+ out=parent/'Beckdale Rail BDR 64018'
  path=ctypes.create_unicode_buffer(32768)
  if ctypes.windll.shell32.SHGetFolderPathW(None,26,None,0,path)!=0:raise ValueError('Cannot locate your save folder.')
  cfg=Path(path.value)/profile/profile/'config'
@@ -27,7 +27,7 @@ def prepare(game):
  if 'steam_cloud: false' not in setting.read_text():raise ValueError('Beckdale Rail needs Steam Cloud off in its separate profile.')
  if out.exists():
   for k in ['RailDriver.dll','assets/maps/main-map.groundwork-simulator-map']:
-   if digest(out/k)!=digest(assets/('stations.bdmap' if '/' in k else k)):raise ValueError('Rail files differ from Preview 44. Please check the installation.')
+   if digest(out/k)!=digest(assets/('stations.bdmap' if '/' in k else k)):raise ValueError('Rail files differ from the installed fleet. Please check the installation.')
   return
  with tempfile.TemporaryDirectory(dir=parent) as tmp:
   dest=Path(tmp)/'Rail';dest.mkdir()
@@ -35,7 +35,7 @@ def prepare(game):
   for key,f in zip(('01','02','03','part-01'),('load','unload','board','stop')):
    payload[('models/map/megacity/megacity-vehicles-train-'+key+'.glb').encode()]=lb.check_glb((assets/(f+'-map.glb')).read_bytes())
   for tex in ['T_MegaCity_01','T_MegaCity_02','T_JC_LowPolyCars_01']:payload[('textures/map/megacity/'+tex+'.png').encode()]=(assets/'freight.png').read_bytes()
-  lb.build(stock,dest/'Class 66 Stations.exe',profile,payload)
+  lb.build(stock,dest/'Beckdale Freight.exe',profile,payload)
   for f in ('dxcompiler.dll','dxil.dll','steam_api64.dll','default.ron','model-textures.packaged.json'):
    shutil.copyfile(game/f,dest/f)
   for folder in ['assets','shaders']:

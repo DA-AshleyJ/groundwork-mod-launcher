@@ -64,9 +64,9 @@ namespace GroundworkLauncher {
                             VehicleTypes[vehicleType.SelectedIndex][1] == "wl19"
                                 ? L.T("Legacy WL-19 packer. Use 14 separate mesh roots, up to 128 MiB.")
                                 : id.Text.Trim() == "volvo-ewr130e" && VehicleTypes[vehicleType.SelectedIndex][1] == "stock-ex-25"
-                                    ? L.T("Volvo EWR130E has a separate dealer entry. Use the modkit with a dealer thumbnail.")
+                                    ? L.T("Dunfell W14 has a separate dealer entry. Use the modkit with a dealer thumbnail.")
                                 : id.Text.Trim() == "johndeere50g" && VehicleTypes[vehicleType.SelectedIndex][1] == "stock-ex-20c"
-                                    ? L.T("John Deere 50G has a separate dealer entry. Use the modkit with a dealer thumbnail.")
+                                    ? L.T("Fellward F06 has a separate dealer entry. Use the modkit with a dealer thumbnail.")
                                     : L.T("Replaces the selected stock model. No new dealer entry. ") +
                                       L.T("Match nodes checks names and texture UVs before building."),
                             L.T("Choose the extracted map folder with manifest.json, project.json and its terrain files."),

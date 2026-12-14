@@ -140,9 +140,9 @@ def install_pto_equipment_tick(machine,jump,compare,*,state,phase_data,gameplay_
     man_refs = {}
     request_reset = f"mov byte ptr [r11+{REQUEST_ACTION}],0"
     if man_drawbar_pto and not (man_pto and drawbar):
-        raise ValueError("Drawbar PTO requires MAN PTO and native drawbar support")
+        raise ValueError("Drawbar PTO requires Tarwick PTO and native drawbar support")
     if truck_hook_track and not man_drawbar_pto:
-        raise ValueError("The truck hooklift uses the shared MAN hydraulic update")
+        raise ValueError("The truck hooklift uses the shared Tarwick hydraulic update")
     if man_pto or uk_tipper:
         from man_pto_01410 import install_man_inputs
 

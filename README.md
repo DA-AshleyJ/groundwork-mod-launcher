@@ -1,10 +1,12 @@
 # Groundwork Mod Launcher
 
 Run vehicle, equipment, scenery and map mods in Groundwork Simulator on Windows x64. The launcher builds a separate session from your Steam 0.1.4.10 installation. No Python setup is needed to play.
+This branch contains [nine revised vehicle packages](downloads/fictional-fleet/README.md) and a new Beckdale Rail livery. Use the matching launcher source to build this fleet. The release links below point to the published version.
+
 
 [Download fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) · [Installation](docs/INSTALLING-MODS.md) · [All mod guides](docs/mods/README.md) · [Credits](CREDITS.md)
 
-![A MAN TGS hooklift truck receiving material from an excavator in Groundwork Simulator](docs/mod-screenshots/man-hooklift-loaded.png)
+![The nine revised fleet models and Beckdale Rail 64018](docs/mod-screenshots/fictional-fleet.jpg)
 
 ## Hand rake
 
@@ -24,24 +26,24 @@ Enable any combination under **Prefabs** in Preview 42. The 4K boulder pack is t
 
 ### Excavators and loaders
 
-- [John Deere 50G](docs/mods/johndeere50g.md) — Dig beside a wall or cut a narrow trench.
-- [Volvo EC530EL](docs/mods/volvo-ec530el.md) — Set a target grade and recall a bucket angle.
-- [Volvo EC950EL](docs/mods/volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
-- [Volvo EWR130E](docs/mods/volvo-ewr130e.md) **Preview 38** — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.
-- [Volvo L120H](docs/mods/volvo-l120h.md) — Fill a tipper from a stockpile.
+- [Fellward F06](docs/mods/johndeere50g.md) — Dig beside a wall or cut a narrow trench.
+- [Dunfell X54](docs/mods/volvo-ec530el.md) — Set a target grade and recall a bucket angle.
+- [Dunfell X96](docs/mods/volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
+- [Dunfell W14](docs/mods/volvo-ewr130e.md) **Preview 38** — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.
+- [Dunfell Q19](docs/mods/volvo-l120h.md) — Fill a tipper from a stockpile.
 
 ### Haulage and lifting
 
-- [Scania G500 XT 6x4](docs/mods/scania-xt-6x4.md) — Line up the fifth wheel and couple a semi-trailer.
+- [Rookden R48 6x4](docs/mods/scania-xt-6x4.md) — Line up the fifth wheel and couple a semi-trailer.
 - [UK Aggregate Tipper](docs/mods/uk-aggregate-tipper.md) — Collect loose soil and discharge it using Groundwork PTO.
-- [Dada Low Loader](docs/mods/dada-low-loader.md) **Preview 38** — Extend the deck, set its width and lock the trailer steering.
-- [MAN TGS Hooklift](docs/mods/man-hooklift.md) — Swap bodies, tip material and operate the drawbar.
-- [Liebherr LTM 1050](docs/mods/liebherr-ltm1050.md) — Move a load using the telescopic boom and winch.
+- [Redmere Low Loader](docs/mods/dada-low-loader.md) **Preview 38** — Extend the deck, set its width and lock the trailer steering.
+- [Tarwick Hooklift](docs/mods/man-hooklift.md) — Swap bodies, tip material and operate the drawbar.
+- [Cragmere C54](docs/mods/liebherr-ltm1050.md) — Move a load using the telescopic boom and winch.
 
 ### Controls and hydraulics
 
 - [Cab Camera](docs/CAB-CAMERA.md) — From Preview 38, press **Shift+C** in cab view to adjust your seat position and field of view. Press **Enter** to save a profile for that model.
-- [Groundwork PTO](docs/mods/groundwork-pto.md) — Raise and lower the UK tipper. The MAN includes its own controls.
+- [Groundwork PTO](docs/mods/groundwork-pto.md) — Raise and lower the UK tipper. The Tarwick includes its own controls.
 - [Groundwork Control Dial](docs/mods/groundwork-control-dial.md) — Change the icons and highlight the selected action.
 
 ### Worksites
@@ -58,16 +60,16 @@ If you already installed Beckdale from **GitHub mods**, the same map and saves c
 
 ## What changed in Preview 39
 
-- **Dada Low Loader** wheel contact now follows the ramps and sliding deck. Park the Liebherr with all six tyres on the flat section, apply its parking brake, then select **Secure · release cargo** from the tractor. The deck stays locked while cargo is secured.
+- **Redmere Low Loader** wheel contact now follows the ramps and sliding deck. Park the Cragmere with all six tyres on the flat section, apply its parking brake, then select **Secure · release cargo** from the tractor. The deck stays locked while cargo is secured.
 - **Manage space** in the launcher shows storage use and lets you review old builds and backups before removing them.
 
 [Preview 39 testing and known limitations](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-39)
 
 ## What changed in Preview 38
 
-- **Volvo excavators** use recorded idle and working sounds. Both cabs show nearby vehicles in the mirrors and rear camera. The EC950EL also has a full Dig Assist monitor, revised lift rams, bucket contact and soil placement. The EWR130E gets its own **Wheeled Excavator** entry alongside the original EX-25.
-- **Loading and haulage** updates cover the L120H engine, Scania 6×4 steering and V8 sound, UK tipper bed, MAN bodies and extendable Dada trailer.
-- **Launcher** changes include Steam build diagnostics. This build also includes the two-setup runtime cache, Mod Studio, language selection, John Deere sound and earlier crane and MAN fixes.
+- **Dunfell excavators** use recorded idle and working sounds. Both cabs show nearby vehicles in the mirrors and rear camera. The X96 also has a full Grade control monitor, revised lift rams, bucket contact and soil placement. The W14 gets its own **Wheeled Excavator** entry alongside the original EX-25.
+- **Loading and haulage** updates cover the Q19 engine, Rookden 6×4 steering and V8 sound, UK tipper bed, Tarwick bodies and extendable Redmere trailer.
+- **Launcher** changes include Steam build diagnostics. This build also includes the two-setup runtime cache, Mod Studio, language selection, Fellward sound and earlier crane and Tarwick fixes.
 
 [See the live checks still outstanding and known save issues](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-38).
 

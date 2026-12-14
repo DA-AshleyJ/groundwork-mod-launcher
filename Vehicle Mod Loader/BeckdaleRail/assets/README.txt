@@ -1,4 +1,4 @@
-Beckdale Rail    /    GBRf 66792    /    Stone freight
+Beckdale Rail    /    BDR 64018    /    Stone freight
 
 Select Beckdale Rail in the launcher with Steam running. This route uses its own Easy slot 3.
 
