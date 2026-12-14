@@ -17,7 +17,7 @@ from runtime.steam_01410_layout import GAME_SHA256, GAME_VERSION, fleet_save_pro
 from volvo_dash_01410 import ART
 from EC530EL.runtime_live import DLL as EXCAVATOR_DLL
 from vehicle_man import MAN, carrier_hook_motion, drawbar_assets
-from vehicle_package import JD50G_ID, EWR_ID, CRANE_ID, EC530EL_ID, EC950EL_ID
+from vehicle_package import JD50G_ID, EWR_ID, Q52_ID, CRANE_ID, EC530EL_ID, EC950EL_ID
 from vehicle_tipper import DIAL, PTO, TIPPER, TIPPER_RIG_MEMBER, validate_cargo_pair
 
 UK_TIPPER_FILES = ("tipper_bed.dll", "tipper_visual.dll", "tipper_walk.dll")
@@ -63,7 +63,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
                     "da7bd733fc41cb49461dbb0dc9e09c0f466d2f5eeef4ce4888fdcc14b8f98c59")):
                 raise ValueError("This launcher needs the matching Redmere telescopic trailer model.")
             dada = vehicle
-        elif vehicle.runtime in STOCK and vehicle.mod_id not in (JD50G_ID, EWR_ID):
+        elif vehicle.runtime in STOCK and vehicle.mod_id not in (JD50G_ID, EWR_ID, Q52_ID):
             asset = STOCK[vehicle.runtime][0]
             if asset in replacements:
                 raise ValueError("Select only one replacement for " + vehicle.runtime[6:])
@@ -73,8 +73,11 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     from runtime.vehicle_dealer_ids import studio_loader
     local = studio_loader(by_id)
     local_ids = {local.mod_id} if local else set()
-    if len(by_id) + len(replacements) + int(dada is not None) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID, EWR_ID}:
+    if len(by_id) + len(replacements) + int(dada is not None) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, CRANE_ID, JD50G_ID, EWR_ID, Q52_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
+    from q52_runtime_01410 import q52_recordings
+    q52 = by_id.get(Q52_ID)
+    q52_pcm = q52_recordings(q52)
     volvo = local or by_id.get("volvo-l120h")
     from l120h_audio_01410 import for_model as audio_routes
 
@@ -113,7 +116,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         + (MAN_FILES if man else (("man_tipper_visual.dll",) if tipper else ()))
         + (("dada.dll",) if dada else ())
         + (UK_TIPPER_FILES if tipper else ())
-        + ((EXCAVATOR_DLL,) if excavator_display or truck_pcm or loader_pcm else ())
+        + ((EXCAVATOR_DLL,) if excavator_display or truck_pcm or loader_pcm or q52_pcm else ())
         + ((CRANE_PANEL_DLL,) if crane else ())
         + (("EwrWheels.dll",) if ewr else ())
     )
@@ -148,7 +151,9 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
     if truck_pcm:
         sidecars["scania-v8.pcm"] = truck_pcm
         sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
-    if excavator_display:
+    if q52_pcm:
+        sidecars["q52.pcm"] = q52_pcm
+    if excavator_display or q52:
         from camera_scenery_01410 import SCENERY_FILE, bake
 
         sidecars[EXCAVATOR_DLL] = (resources / EXCAVATOR_DLL).read_bytes()
@@ -232,7 +237,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
         unpack_model(man.payloads["assets/volvo-assets.pak"]) if man else None,
         check_glb(volvo.model) if volvo else None,
         unpack_model(tipper.payloads["tipper-preview.pak"]) if tipper else None,
-        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr,
+        artwork, rigged_man=True, scania=scania, ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52,
         drawbar_art=drawbar.art if drawbar else None, loader_art=volvo.thumbnail if volvo else None,
     )
     # Stock asset keys already exist in the native index. The existing decoder
@@ -258,7 +263,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
               man_lights=man_lights, volvo_lights=bool(volvo and not local), volvo_dash=live_dash,
               drawbar_track=checked_track(drawbar.track, drawbar.model) if drawbar else None,
               ec530_rig=ec530_rig, ec950_rig=ec950_rig, scania_cab_rig=scania_cab_rig,
-              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm or loader_pcm),
+              l120h_audio=l120h_audio, jd50g_audio=jd50g_audio, scania_audio=scania_audio, truck_mixer=bool(truck_pcm or loader_pcm or q52_pcm),
               ewr_tyre=ewr.audio["Bucket_empty_travel.wav"] if ewr else None)
         executable = stage / SHARED_EXE
         if not (by_id or (addons.keys() - scenery.keys()) or dada):
@@ -275,7 +280,7 @@ def prepare(stock, library, vehicles, addons, package_hashes, profile, resources
                      legacy_drawbar=bool(drawbar), drawbar_track=drawbar.track if drawbar else None,
                      hook_track=hook_track,
                      custom_dial=DIAL in addons, man=bool(man), volvo=bool(volvo), scania=bool(scania),
-                     ec530el=bool(ec530el), ec950el=bool(ec950el), crane=bool(crane), jd50g=bool(jd50g), ewr=bool(ewr), uk_tipper=bool(tipper),
+                     ec530el=bool(ec530el), ec950el=bool(ec950el), crane=bool(crane), jd50g=bool(jd50g), ewr=bool(ewr), q52=bool(q52), uk_tipper=bool(tipper),
                      tipper_rig=tipper.payloads.get(TIPPER_RIG_MEMBER) if tipper else None,
                      consume_source=True)
         stage_stock_files(stock, stage)

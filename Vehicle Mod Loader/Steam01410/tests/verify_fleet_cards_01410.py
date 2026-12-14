@@ -25,4 +25,4 @@ for category, offers in ((0, OFFERS), (2, trailers)):
         assert offer.preview not in keys
         keys.add(offer.preview)
         print(offer.kind, offer.preview.decode(), offer.title.decode(), offer.description.decode())
-assert len(keys) == 16
+assert len(keys) == len(OFFERS) + len(trailers) == 17

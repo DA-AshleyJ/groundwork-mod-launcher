@@ -23,6 +23,7 @@ LIMIT = 40
 
 PATTERNS = {
     "beckdale": ["*beckdale*"],
+    "dunfell-q52": ["*q52*"],
     "johndeere50g": ["*jd50g*", "*johndeere50g*"],
     "volvo-ec530el": ["Vehicle Mod Loader/Steam01410/EC530EL/*", "*ec530*"],
     "volvo-ec950el": ["Vehicle Mod Loader/Steam01410/EC530EL/*", "*ec950*"],
@@ -39,6 +40,7 @@ PATTERNS = {
 
 NOTES = {
     "beckdale": "Haul paydirt to a lakeside wash plant, then work a terraced quarry, clay pit and sand bank. Includes ten vehicles and six diesel points across three stations.",
+    "dunfell-q52": "Quarry loader with working mirrors, load data and a rear camera. Requires Launcher Preview 46 or later.",
     "johndeere50g": "John Deere 50G excavator with its own Machine Dealer entry, independent slew, single boom ram and fitted bucket. Requires Launcher Preview 31 or later.",
     "volvo-ec530el": "Volvo EC530EL excavator (FS25 donor port by FS Miner/CYSG) with Dig Assist, instrument panel and packaged audio.",
     "volvo-ec950el": "Volvo EC950EL excavator (FS25 donor port) with continuous engine and hydraulic audio and Dig Assist.",

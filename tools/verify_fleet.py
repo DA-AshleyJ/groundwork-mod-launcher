@@ -28,7 +28,7 @@ STOCK = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
 MAPS = {"beckdale", "blackridge-quarry", "high-fell-quarries-v7"}
 DIAL = "groundwork-control-dial"
 MODS = MAPS | {DIAL, "fell-woodland", "fell-stone", "fell-grass", "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
-               "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g",
+               "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g", "dunfell-q52",
                "volvo-ec530el", "volvo-ec950el", "volvo-l120h", "volvo-ewr130e"}
 EXTRACT = r"""
 $ErrorActionPreference = 'Stop'
@@ -106,14 +106,35 @@ def prepare(args, report):
     if args.packages:
         for p in files:
             require(digest(args.packages / p.name) == report["packages"][p.name], f"Wrong bytes for {p.name}")
+    library = out / "runtime"
+    if args.local_runtime:
+        # Network output is useful for installer evidence. Keep the private game
+        # next to Steam so its large asset pack can be hardlinked, never uploaded.
+        library = args.local_runtime
+        require(not library.exists() and library.parent.is_dir(), "Choose a new local runtime directory")
+        require(library.parent.stat().st_dev == game.stat().st_dev, "Use the Steam volume for --local-runtime")
+        # Two temporary fleet images and the unpacked builder need about 2 GiB.
+        # Leave another 5 GB for Windows. The 15 GiB output check still applies.
+        require(shutil.disk_usage(library.parent).free >= 5_000_000_000 + 2 * 1024**3,
+                "Insufficient Steam volume space for the private fleet build")
     profile = "gws-map-" + secrets.token_hex(6)
     builder = out / "builder.exe"
     vehicles = [packages[k] for k in sorted(MODS - MAPS - {DIAL})]
-    command = [builder, "--project", ROOT, "--game", game, "--library", out / "runtime",
+    command = [builder, "--project", ROOT, "--game", game, "--library", library,
                "--profile", profile, "--dial-package", packages[DIAL], "--", *vehicles]
-    result = subprocess.run(command, cwd=out, text=True, stdout=subprocess.PIPE, check=True)
+    if args.local_runtime:
+        # Some file shares disallow running programs directly. Only execute a
+        # byte-identical private copy of the trusted setup's embedded builder.
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory(dir=library.parent) as temp:
+            local = Path(temp) / "builder.exe"
+            shutil.copyfile(builder, local)
+            require(digest(local) == digest(builder), "Builder transfer failed")
+            result = subprocess.run([local, *command[1:]], cwd=temp, text=True, stdout=subprocess.PIPE, check=True)
+    else:
+        result = subprocess.run(command, cwd=out, text=True, stdout=subprocess.PIPE, check=True)
     folder = Path(result.stdout.splitlines()[-1]).resolve(strict=True)
-    require(folder.is_relative_to(out / "runtime"), "Unexpected runtime location")
+    require(folder.is_relative_to(library), "Unexpected runtime location")
     receipt = json.loads((folder / "shared.json").read_text())
     report["receipt"] = receipt
     require(receipt["stock_exe_sha256"] == STOCK and receipt["save_profile"] == profile, "Wrong game/profile")
@@ -134,8 +155,12 @@ def prepare(args, report):
 
 
 def suite(args, report):
-    out = args.output
     packages, exe = prepare(args, report)
+    run_checks(args, report, packages, exe)
+
+
+def run_checks(args, report, packages, exe):
+    out = args.output
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, (ROOT, LOADER, STEAM, TESTS))),
                PYTHONOPTIMIZE="0", PYTHONDONTWRITEBYTECODE="1")
 
@@ -163,6 +188,7 @@ def suite(args, report):
     test("cab_camera_01410", exe)
     test("dealer_01410", exe, "--previews")
     test("interaction_names_01410", exe)
+    test("dealer_01410", exe, "--q52", label="dealer/q52")
     for option in ("--both-excavators", "--trailers-only", "--crane-labels", "--owned-fleet"):
         test("dealer_01410", exe, option, args.game / "game.exe", label="dealer" + option)
     for name in ("jd50g", "crane_equipment", "crane_lift_input", "crane_luff", "crane_rigging_runtime",
@@ -195,6 +221,7 @@ def suite(args, report):
     test("scania_lighting_display", packages["scania-xt-6x4"], exe)
     test("uk_load_geometry", exe, "candidate")
     test("l120h_audio_01410", exe, packages["volvo-l120h"])
+    test("q52_01410", exe, packages["dunfell-q52"])
     test("l120h_local", exe, packages["volvo-l120h"])
     test("jd50g_audio_01410", exe, packages["johndeere50g"])
     test("excavator_packages", out)
@@ -211,6 +238,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("setup", "game", "output", "packages"):
         parser.add_argument("--" + flag, type=lambda s: Path(s).resolve(), required=flag != "packages")
+    parser.add_argument("--local-runtime", type=lambda s: Path(s).resolve(),
+                        help="Fresh private runtime directory on the Steam volume for network QA output")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     report = {"offline_only": True, "passed": False, "checks": {}}

@@ -42,7 +42,7 @@ A rig supplies the local frames, model parts and pivots needed by its supported 
 
 ## Dealer and save lifecycle
 
-`runtime/vehicle_dealer_ids.py` reserves Q19 ID 28, Rookden 24, X54 3, X96 4 and UK tipper 0xfe. `loader_offers` reserves published IDs before allocating local loader slots. A dealer ID is separate from a package ID and the machine's native type. `Steam01410/dealer_catalogue_01410.py` prepares game-side offers. Purchase, spawn and delivery are separate checkpoints after a valid offer appears.
+`runtime/vehicle_dealer_ids.py` reserves Q19 ID 28, Rookden 24, X54 3, X96 4, Dunfell Q52 12 and UK tipper 0xfe. The Q52 uses the `dunfell-q52` package ID and WL-98C native kind 29. It can be enabled alongside the Q19. `loader_offers` reserves published IDs before allocating local loader slots. A dealer ID is separate from a package ID and the machine's native type. `Steam01410/dealer_catalogue_01410.py` prepares game-side offers. Purchase, spawn and delivery are separate checkpoints after a valid offer appears.
 
 ```text
 enabled package IDs -> fleet_save_profile -> shared.json save_profile

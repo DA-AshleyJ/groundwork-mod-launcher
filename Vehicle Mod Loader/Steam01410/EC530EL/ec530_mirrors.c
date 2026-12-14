@@ -26,6 +26,8 @@
 
 typedef float (*TerrainHeight)(const void *,float,float);
 
+static volatile LONG q52_page;
+static const struct RearCamera q52_rear={{0,2.92f,-4.32f},{0,-.545f,-.8384f},{0,.8384f,-.545f}};
 static SRWLOCK mutex=SRWLOCK_INIT;
 static void request_mirror_frame(void);
 struct YardTerrain {
@@ -174,7 +176,7 @@ static void sample_machine(const unsigned char *ctx,const unsigned char *m,unsig
     AcquireSRWLockExclusive(&mutex);
     scene.root=root;
     scene.heading=heading;
-    scene.slew=slew;
+    scene.slew=rear_camera==&q52_rear ? 0.f : slew;
     scene.pitch=camera_angle(at(m,0x5a4));
     scene.roll=camera_angle(at(m,0x5a8));
     scene.rear_camera=rear_camera;
@@ -209,7 +211,7 @@ void ec950_assist_sample(LONG word) {
 
 static float ground(const struct YardTerrain *s,float x,float z) {
     float px=(x-s->x0)*2,pz=(z-s->z0)*2;
-    if (px<0 || pz<0 || px>=GRID-1 || pz>=GRID-1) return 0;
+    if (px<0 || pz<0 || px>=GRID-1 || pz>=GRID-1) return s->datum;
     unsigned ix=(unsigned)px,iz=(unsigned)pz;
     float u=px-ix,v=pz-iz;
     float a=s->h[iz][ix]+u*(s->h[iz][ix+1]-s->h[iz][ix]);
@@ -326,6 +328,14 @@ static uint32_t draw_ground(const struct YardTerrain *s,Vec origin,Vec direction
         float height=ground(s,p.x,p.z),above=p.y-height;
         if(above<=.055f) return soil_color(s,p,height);
         d+=fminf(1.1f,fmaxf(.22f,above*.46f));
+    }
+    /* Continue the terrain palette beyond the nearby detailed heightfield. */
+    if(limit>=RANGE*1.64f && direction.y<-.015f) {
+        float d=(origin.y-s->datum)/-direction.y;
+        if(d>=limit && d<140.f) {
+            Vec p=add(origin,scale(direction,d));
+            return soil_color(s,p,s->datum);
+        }
     }
     return color;
 }
@@ -524,6 +534,7 @@ static void draw_mirror(const struct Scene *s,uint32_t *canvas,unsigned which) {
 #ifdef EC530_REAR
 #include "rear_draw.h"
 #include "ec950_mirror_draw.h"
+#include "q52_mirror_draw.h"
 #include "ec950_instrument.h"
 #endif
 
@@ -580,7 +591,10 @@ static DWORD WINAPI mirror_worker(void *unused) {
 #ifdef EC530_REAR
         const struct Frame *old=&completed[active_buffer];
         next->rear_camera=snapshot.rear_camera;
-        if (snapshot.rear_camera) {
+        if (snapshot.rear_camera==&q52_rear) {
+            draw_q52_mirror(&snapshot,next->images[1],0);
+            draw_q52_mirror(&snapshot,next->images[3],1);
+        } else if (snapshot.rear_camera) {
             if (snapshot.payload!=last_payload || snapshot.bucket_angle!=last_bucket_angle ||
                 snapshot.assist_word!=last_assist_word) {
                 draw_ec950_instrument(instrument,snapshot.payload,snapshot.bucket_angle,
@@ -599,7 +613,12 @@ static DWORD WINAPI mirror_worker(void *unused) {
             draw_mirror(&snapshot,next->images[1],1);
         }
 #ifdef EC530_REAR
-        if(next->rear_camera!=old->rear_camera || !old->rear_serial || snapshot.serial-old->rear_serial>=2) {
+        if(next->rear_camera==&q52_rear) {
+            if(q52_page==2) {
+                draw_rear(&snapshot,next->images[2]);
+                next->rear_serial=snapshot.serial;
+            } else next->rear_serial=0;
+        } else if(next->rear_camera!=old->rear_camera || !old->rear_serial || snapshot.serial-old->rear_serial>=2) {
             draw_rear(&snapshot,next->images[2]);
             next->rear_serial=snapshot.serial;
         } else {
@@ -660,7 +679,7 @@ __declspec(dllexport) void ec950_all_displays(uint32_t *instrument,uint32_t *rea
                                              volatile LONG *frame,uint32_t *mirrors) {
     if (!TryAcquireSRWLockShared(&completed_lock)) return;
     const struct Frame *latest=&completed[active_buffer];
-    if (latest->rear_camera && latest->serial!=(unsigned)*frame) {
+    if (latest->rear_camera && latest->rear_camera!=&q52_rear && latest->serial!=(unsigned)*frame) {
         memcpy(instrument,latest->images[0],sizeof(latest->images[0]));
         if(mirrors) {
             memcpy(mirrors,latest->images[1],sizeof(latest->images[1]));
@@ -682,3 +701,7 @@ __declspec(dllexport) void ec950_displays(uint32_t *instrument,uint32_t *rear,vo
 static void request_mirror_frame(void) {
     if(InitOnceExecuteOnce(&worker_init,start_worker,NULL,NULL)) SetEvent(work_event);
 }
+
+#ifdef EC530_REAR
+#include "q52_screen.h"
+#endif

@@ -15,13 +15,14 @@ SITES = (
 )
 
 
-def install(base, thunk, patch, rel, match_numbered, *, scania=True, ewr=False):
+def install(base, thunk, patch, rel, match_numbered, *, scania=True, ewr=False, q52=False):
     routes = {}
     for site, register, primary, secondary, opcode, replay in SITES:
         choices = []
         for enabled, kind, slug, outlet in (
             (scania, 18, b"-scania-xt-6x4", OUTLET),
             (ewr, 0, b"-volvo-ewr130e", (-.725, 2.707, -.854)),
+            (q52, 29, b"-dunfell-q52", (.599760, 3.803490, -2.225286)),
         ):
             if not enabled:
                 continue
@@ -39,7 +40,7 @@ def install(base, thunk, patch, rel, match_numbered, *, scania=True, ewr=False):
         # The second path has already loaded the first four floats into XMM0.
         # Refresh them after the move, keeping direction, heat and smoke intact.
         refresh = "movups xmm0,[rbp+0x1c0]" if primary == 0x1C0 else ""
-        prefix = "scania" if scania else "ewr"
+        prefix = "scania" if scania else "ewr" if ewr else "q52"
         routes[f"{prefix}-exhaust-{site:x}"] = hook(thunk, patch, rel, site, bytes.fromhex(opcode), f"""
             {"".join(choices)}
             jmp stock_outlet

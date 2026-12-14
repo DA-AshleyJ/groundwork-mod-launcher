@@ -2,9 +2,7 @@
 
 The nine packages in this directory replace the corresponding Preview 45 files. Keep their filenames and IDs so existing saves can identify them. The rail model, route artwork and driver display are built from the BeckdaleRail source.
 
-To build the fleet, start with a separate folder containing the 18 [Preview 45 packages](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-45). Use these nine files in place of the previous versions. Check the SHA-256 of each file against [the catalogue](../mod-catalogue.json), then pass the folder to the [launcher build](../../build.ps1) as FleetPackagesDirectory. Sealed packages use the existing release key.
-
-The catalogue uses local-fleet-1412 for the embedded packages in this branch. Stage a new release catalogue before publishing. Keep the original [model and recording credits](../../CREDITS.md).
+To build the fleet, download all 19 packages from [Preview 46](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-46) into a separate folder. Check each SHA-256 against [the catalogue](../mod-catalogue.json) and pass the folder to the [launcher build](../../build.ps1) as FleetPackagesDirectory.
 
 - [Dunfell X54](volvo-ec530el.gwsvehicle)
 - [Dunfell X96](volvo-ec950el.gwsvehicle)

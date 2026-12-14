@@ -16,39 +16,42 @@ from vehicle_package import read_package
 
 
 def ready_pointer(site):
-    # Both vehicle checks reference the same shared callback slot via
+    # The truck and both loader checks reference the same shared callback slot via
     # lea r11,[rip+disp32] / mov rax,[r11] in the generated guard.
     addr=site+5+unpack("<i",image.get_data(site+1,4))[0]
-    code=image.get_data(addr,2048)
+    code=image.get_data(addr,4096)  # The third mixer guard extends past 2 KiB.
     slots=[]
     for i in range(len(code)-10):
         if code[i:i+3]==b"\x4c\x8d\x1d" and code[i+7:i+10]==b"\x49\x8b\x03":
             slots.append(BASE+addr+i+7+unpack("<i",code[i+3:i+7])[0])
-    assert len(slots)>=3 and slots[0]==slots[1] and slots[2]+8==slots[0], slots
+    count = 3 if (Path(sys.argv[1]).parent / "q52.pcm").exists() else 2
+    assert len(slots)>count and len(set(slots[:count]))==1 and slots[count]+8==slots[0], slots
     return slots[0]
 
 
-def verify():
+def verify(kind, suffix, stream):
     callback=identifier+0x100
     ready=ready_pointer(GAIN_SITE)
     assert ready_pointer(SITE)==ready
-    for name in (b"runtime-spawn-74-volvo-l120h", b"runtime-spawn-74-wl-19",
-                 b"runtime-spawn-q-volvo-l120h", b"runtime-spawn-74-volvo-l120h-extra"):
-        for live in (0,1,2):
-            selected=name==b"runtime-spawn-74-volvo-l120h" and live==2
+    valid = b"runtime-spawn-74-" + suffix
+    other = b"dunfell-q52" if kind == 15 else b"volvo-l120h"
+    for name in (valid, b"runtime-spawn-74-wl-19", b"runtime-spawn-q-" + suffix,
+                 valid + b"-extra", b"runtime-spawn-74-" + other):
+        for live in (0,1,2,3):
+            selected=name==valid and live==stream
             calls={callback:lambda cpu:cpu.reg_write(RAX,live)}
-            state=[(ready,pack("<Q",callback)),(frame+0x8d0,b"\x0f"),
+            state=[(ready,pack("<Q",callback)),(frame+0x8d0,bytes([kind])),
                    (frame+0x7a0,pack("<Q",order)),(frame+0x8e0,pack("<Q",fleet)),
                    (frame+0x5f8,pack("<Q",world)),(world+0x2e50,pack("<QQ",fleet,1)),
-                   (fleet+8,pack("<QQ",identifier,len(name))),(fleet+0x616,b"\x0f"),
+                   (fleet+8,pack("<QQ",identifier,len(name))),(fleet+0x616,bytes([kind])),
                    (identifier,name)]
             for cue in (7,5,2,3,4):
                 regs={RBP:frame,R15:0,XMM3:0x3f800000}
                 cpu,_=run(GAIN_SITE,[BASE+GAIN_RESUME],regs,
-                          state+[(order,pack("<fBBxx",.7,15,cue))],calls)
+                          state+[(order,pack("<fBBxx",.7,kind,cue))],calls)
                 assert (cpu.reg_read(XMM3)==0)==(selected and cue!=4), (name,live,cue)
             for active in (0,1):
-                regs={RBP:frame,R13:0,R14:15,RCX:4,RAX:order}
+                regs={RBP:frame,R13:0,R14:kind,RCX:4,RAX:order}
                 cpu,_=run(SITE,[BASE+RESUME],regs,
                           state+[(world+0x3178,pack("<Q",active))],calls)
                 assert cpu.reg_read(RAX)==order
@@ -61,5 +64,8 @@ if __name__=="__main__":
     assert loader and loader==(Path(sys.argv[1]).parent/"l120h.pcm").read_bytes()
     for cue,(_,stock,_) in for_model(package).items():
         assert key_result(PRELOAD_LOOKUP,15,cue)==stock
-    verify()
+    verify(15, b"volvo-l120h", 2)
+    if (Path(sys.argv[1]).parent / "q52.pcm").exists():
+        verify(29, b"dunfell-q52", 3)
+        print("PASS Q52 cab and exterior routing, wrong seat and unavailable mixer fallback.")
     print("PASS L120H four recording streams, WL-19 bank, active/world routing, output loss and fallback.")

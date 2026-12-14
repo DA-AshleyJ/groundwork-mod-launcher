@@ -32,6 +32,7 @@ EC530EL_ID = b"volvo-ec530el"
 EC950EL_ID = b"volvo-ec950el"
 JD50G_ID = b"johndeere50g"
 EWR_ID = b"volvo-ewr130e"
+Q52_ID = b"dunfell-q52"
 CRANE_ID = b"liebherr-ltm1050"
 VOLVO_PREFIX = b"runtime-spawn-"
 
@@ -66,6 +67,8 @@ OFFERS = (
     Offer(STEAM_01410_LOADER_IDS["volvo-ewr130e"], 0, 2, b"Dunfell W14",
           b"Wheeled excavator with front axle steering", b"gwm17", EWR_ID,
           category=b"Wheeled Excavator"),
+    Offer(STEAM_01410_LOADER_IDS["dunfell-q52"], 29, 8, b"Dunfell Q52",
+          "Four-wheel drive quarry loader with a 6.2 m³ bucket".encode(), b"gwm18", Q52_ID),
 )
 
 def aligned(value, alignment):
@@ -85,7 +88,7 @@ def compare(register, value, miss):
                 code.append(f"cmp byte ptr [{register}+{offset+i}],{byte}; jne {miss}")
     return "\n".join(code)
 
-def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False):
+def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, q52=False):
     """EAX receives the catalogue kind for one checked native machine record."""
     man_case = f"""
         cmp eax,9
@@ -101,7 +104,7 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     identity_volvo:
     """ if man else ""
     numbered = []
-    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el, crane, jd50g, ewr), strict=True):
+    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52), strict=True):
         if not enabled:
             continue
         slug = offer.numbered_slug
@@ -136,12 +139,12 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
 def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=False, previews=False,
-            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, man_drawbar=False, listings=None):
+            man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, q52=False, man_drawbar=False, listings=None):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
     stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
                  for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
-    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el, crane, jd50g, ewr), strict=True) if enabled)
+    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52), strict=True) if enabled)
     if listings:
         from dataclasses import replace
         def customised(offer):
@@ -509,7 +512,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     if offers:
         ownership = machine(f"""
         {machine_identity("r14", "stock", "compare_kind", man=man, volvo=volvo, scania=scania,
-                          ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr)}
+                          ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52)}
     stock:
         movzx eax,byte ptr [r14+0x616]
     compare_kind:
@@ -537,7 +540,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     return relocations
 
 def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False,uk_tipper=False,
-          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False, ewr=False,man_drawbar=False, listings=None, cab_camera=False):
+          pto_runtime=None,previews=False,man=True,volvo=True,scania=False,ec530el=False,ec950el=False,crane=False,jd50g=False, ewr=False,q52=False,man_drawbar=False, listings=None, cab_camera=False):
     """Build one candidate from a verified stock or explicitly pinned staged image."""
     image = bytearray(Path(source).read_bytes())
     if sha256(image).hexdigest() != expected_sha:
@@ -626,7 +629,7 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
         write(site,original,code)
 
     relocate=install(read,write,append,machine,jump,flag,uk_tipper=uk_tipper,dada=dada,previews=previews,
-                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g, ewr=ewr,man_drawbar=man_drawbar, listings=listings)
+                     man=man,volvo=volvo,scania=scania,ec530el=ec530el,ec950el=ec950el,crane=crane,jd50g=jd50g, ewr=ewr,q52=q52,man_drawbar=man_drawbar, listings=listings)
     if pto_runtime is not None and not equipment:
         raise ValueError("The PTO runtime requires the Equipment dial adapter")
     state_size = 1
@@ -667,7 +670,7 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
             if pto_runtime.get("man_pto"):
                 from man_pto_01410 import STATE_SIZE as MAN_STATE_SIZE
                 state_size=max(state_size,0x20+MAN_STATE_SIZE)
-    if crane or cab_camera:
+    if crane or cab_camera or q52:
         pe.parse_data_directories(directories=[1])
         names = {b"LoadLibraryExW", b"GetProcAddress"}
         imports = {item.name: item.address - BASE for entry in pe.DIRECTORY_ENTRY_IMPORT
@@ -708,9 +711,10 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
                             phase_data=pto_runtime["phase_data"] if pto_runtime is not None else None,
                             crane_state=crane_equipment_state)
             install_luff(machine, jump, cache_luff=panel_state + LUFF_OFFSET)
-            install_render(machine, jump, append, imports,
-                           cache_bind=panel_state + BIND_VISUALS_OFFSET,
-                           cache_render=panel_state + RENDER_VISUALS_OFFSET)
+            if not q52:
+                install_render(machine, jump, append, imports,
+                               cache_bind=panel_state + BIND_VISUALS_OFFSET,
+                               cache_render=panel_state + RENDER_VISUALS_OFFSET)
             install_operator_cab(machine, jump, cache_cycle=panel_state + OPERATOR_CYCLE_OFFSET,
                                  cache_view=panel_state + OPERATOR_VIEW_OFFSET)
             install_crane_orbit(machine, jump, cache_orbit=panel_state + ORBIT_OFFSET)
@@ -726,6 +730,15 @@ def build(source, target, *, expected_sha=STEAM_01410,dada=False,equipment=False
         install_crane_hud(machine, write)
     if equipment:
         install_equipment(machine, jump, equipment_state, crane_state=crane_equipment_state)
+    if q52:
+        # The two machines share the stock binding and render sites.
+        from q52_render import install_render as install_q52
+
+        cache = aligned(state_size, 8)
+        state_size = cache + 40
+        if state_size > optional.SectionAlignment:
+            raise ValueError("No room for the Q52 render state")
+        install_q52(machine, jump, append, imports, write, cache=flag + cache, crane=crane, ewr=ewr)
     if cab_camera:
         from cab_camera_runtime_01410 import install_camera
 

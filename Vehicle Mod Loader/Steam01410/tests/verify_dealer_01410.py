@@ -10,7 +10,7 @@ from unicorn.x86_const import (
     UC_X86_REG_R8 as R8, UC_X86_REG_R9 as R9, UC_X86_REG_R12 as R12, UC_X86_REG_R14 as R14,
     UC_X86_REG_RSP as RSP,
 )
-from dealer_catalogue_01410 import BASE, EWR_ID, JD50G_ID, CRANE_ID, EC530EL_ID, EC950EL_ID, MAN_ID, OFFERS, ROW_COUNT, ROW_SIZE
+from dealer_catalogue_01410 import BASE, EWR_ID, JD50G_ID, CRANE_ID, EC530EL_ID, EC950EL_ID, MAN_ID, OFFERS, Q52_ID, ROW_COUNT, ROW_SIZE
 
 EXCAVATORS = (EC530EL_ID, EC950EL_ID)
 
@@ -83,7 +83,7 @@ def verify_catalogue(*, previews=False):
     assert displayed[14:17] == [bytes((0, kind)) for kind in (16, 18, 24)]
     assert displayed.count(bytes((0, 24))) == 1 and displayed[35][0] == 17
     for offer in OFFERS:
-        if offer.numbered_slug in EXCAVATORS or offer.numbered_slug in (JD50G_ID, EWR_ID):
+        if offer.numbered_slug in EXCAVATORS or offer.numbered_slug in (JD50G_ID, EWR_ID, Q52_ID):
             continue
         cpu, following = run(0x4C80DF8, [returned], {RDX:offer.kind})
         record = image.get_data(cpu.reg_read(RAX)-BASE, ROW_SIZE)
@@ -211,6 +211,66 @@ def verify_excavator(mod_id, other_installed=False):
     print(f"{mod_id.decode()} dealer delivery and separate numbered ownership pass")
 
 
+def verify_q52():
+    """Exercise the same routes in a single-loader runtime and a combined fleet."""
+    offer, = [entry for entry in OFFERS if entry.numbered_slug == Q52_ID]
+    assert (offer.kind, offer.stock_kind, offer.row, offer.preview) == (12, 29, 8, b"gwm18")
+    assert offer.title == b"Dunfell Q52" and Q52_ID == b"dunfell-q52"
+    display = 0x4C57887 + unpack("<i", image.get_data(0x4C57883, 4))[0]
+    count = unpack("<i", image.get_data(0x4C579C4, 4))[0] // ROW_SIZE
+    rows = [image.get_data(display + i*ROW_SIZE + 52, 2) for i in range(count)]
+    key = bytes((0, offer.kind))
+    stock = bytes((0, offer.stock_kind))
+    assert rows[offer.row] == stock and rows.count(stock) == rows.count(key) == 1
+    assert rows.index(key) >= ROW_COUNT
+    cpu, _ = run(0x4C80DF8, [returned], {RDX: offer.kind})
+    assert image.get_data(cpu.reg_read(RAX) - BASE + 52, 2) == key
+    run(0x4C80DF8, [BASE + 0x4C80DFD], {RDX: offer.stock_kind})
+    for site in (0x4C80890, 0x4C809E0, 0x4C80B40):
+        cpu, _ = run(site, [returned], {RCX: 0, RDX: offer.kind})
+        assert leaf_cstring(cpu, RAX, RDX) == (offer.preview if site == 0x4C80B40 else offer.title)
+        run(site, [BASE + site + 7], {RCX: 0, RDX: offer.stock_kind})
+    cpu, _ = run(0x4C57A38, [BASE + 0x4C57B1C], {RDI: 0, RBX: offer.kind})
+    assert cpu.reg_read(RAX) == rows.index(key)
+    cpu, _ = run(0x78EE9A0, [returned], {RCX: offer.kind})
+    assert leaf_cstring(cpu, RAX, RDX) == offer.title
+    for site, following in ((0x4C8FE00, 0x4C90080), (0x4C90CDE, 0x4C90F20)):
+        cpu, _ = run(site, [BASE + following], {RAX: offer.kind, RBP: frame})
+        assert leaf_cstring(cpu, R8, R9) == offer.title
+    for kind, expected in ((offer.kind, offer.kind), (offer.stock_kind, 0)):
+        cpu, _ = run(0x757A4F8, [BASE + 0x757A4FE], {RAX: order, RBP: frame},
+                     [(order + 0x11C8, bytes((kind,))), (delivery_flag, b"\xff")])
+        assert cpu.reg_read(RBX) & 255 == offer.stock_kind
+        assert cpu.mem_read(delivery_flag, 1) == bytes((expected,))
+        cpu, _ = run(0x739DAF0, [BASE + 0x739DAFE], {RBP: frame, RCX: identifier, RAX: 6},
+                     [(delivery_flag, bytes((expected,)))])
+        assert cpu.mem_read(delivery_flag, 1) == b"\0"
+        delivered = unpack("<QQ", cpu.mem_read(frame + 0x808, 16))
+        cpu, _ = run(0x4BC4C4B, [BASE + 0x4BC4C55], {R9: kind, RAX: identifier, RDX: 6})
+        pending = unpack("<QQ", cpu.mem_read(stack + 0x28, 16))
+        for address, size in (delivered, pending):
+            if expected:
+                assert image.get_data(address - BASE, size) == Q52_ID
+            else:
+                assert (address, size) == (identifier, 6)
+    for kind, slug, expected in (
+        (29, b"runtime-spawn-1-dunfell-q52", 12),
+        (29, b"runtime-spawn-150-dunfell-q52", 12),
+        (29, b"runtime-spawn-15-wl-98c", 29),
+        (29, b"runtime-spawn-x-dunfell-q52", 29),
+        (29, b"runtime-spawn-1-dunfell-q52x", 29),
+        (29, b"runtime-spawn-1-volvo-l120h", 29),
+        (15, b"runtime-spawn-1-dunfell-q52", 15),
+    ):
+        for view in (12, 29, 28, 15):
+            end = 0x4C8EF7A if expected == view else 0x4C8EF50
+            cpu, _ = run(0x4C8EF63, [BASE + end], {R14: fleet, RBP: frame}, [
+                (frame + 0x798, bytes((view,))), (fleet + 0x616, bytes((kind,))),
+                (fleet + 8, pack("<QQ", identifier, len(slug))), (identifier, slug)])
+            assert cpu.reg_read(R14) == fleet + 0x620
+    print("Dunfell Q52 dealer card, purchase, delivery and separate ownership pass")
+
+
 def verify_trailers():
     from uk_tipper_dealer_01410 import DADA, CARGO_BODIES, MAN_DRAWBAR, MAN_FLATBED, MAN_TIPPER, UK
 
@@ -293,7 +353,7 @@ def verify_owned_fleet_labels(stock):
     for site, following in ((0x4C8FE00, 0x4C90080), (0x4C90CDE, 0x4C90F20)):
         tables = [at + 7 + unpack("<i", stock.get_data(at + 3, 4))[0]
                   for at in (site, site + 11)]
-        for kind in (offer.kind for offer in OFFERS if offer.numbered_slug not in (JD50G_ID, EWR_ID)):
+        for kind in (offer.kind for offer in OFFERS if offer.numbered_slug not in (JD50G_ID, EWR_ID, Q52_ID)):
             offer = next(item for item in OFFERS if item.kind == kind)
             cpu, _ = run(site, [BASE + following], {RAX: kind, RBP: frame})
             assert leaf_cstring(cpu, R8, R9) == offer.title, (hex(site), kind)
@@ -329,6 +389,8 @@ if __name__ == '__main__' and sys.argv[2:3] == ['--crane-labels']:
 elif __name__ == '__main__' and sys.argv[2:3] == ['--owned-fleet']:
     with pefile.PE(sys.argv[3], fast_load=True) as stock:
         verify_owned_fleet_labels(stock)
+elif __name__ == '__main__' and '--q52' in sys.argv[2:]:
+    verify_q52()
 elif __name__ == '__main__' and '--ec530el-only' in sys.argv[2:]:
     verify_excavator(EC530EL_ID)
 elif __name__ == '__main__' and '--ec950el-only' in sys.argv[2:]:

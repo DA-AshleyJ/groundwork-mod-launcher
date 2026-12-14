@@ -1534,6 +1534,7 @@ namespace GroundworkLauncher {
                     L.T(" for this session. Uses the existing dealer entry and controls.") :
                 mod.Id == "volvo-ewr130e" ? L.T("Separate Machine Dealer entry for the wheeled excavator. The original EX-25 remains available.") :
                 mod.Id == "johndeere50g" ? L.T("Separate Machine Dealer entry with EX-20C controls. The original EX-20C remains available.") :
+                mod.Id == "dunfell-q52" ? L.T("Quarry loader with a separate dealer entry. Press Num * in the cab to switch between load data and the rear camera.") :
                 mod.Id == "volvo-l120h" ? L.T("Articulated wheel loader with a 9 m³ bucket.") :
                 mod.Id == "uk-aggregate-tipper" ? L.T("15.5 m³ tipper trailer with staged PTO tipping.") : Capability(mod.Category);
             if (mod != null && !String.IsNullOrEmpty(mod.MapTarget))
