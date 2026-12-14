@@ -18,11 +18,13 @@ def verify(executable, package):
                      b"Q52BindVisuals", b"Q52RenderVisuals"):
             assert image.find(data) >= 0, (len(data), data[:28])
     folder = executable.parent
-    # All native kinds and the optional EWR must remain enabled when Q52 joins.
+    # Keep the native kinds, W14 and the EX-76 transform pass used by either Fellward.
     with pefile.PE(str(executable), fast_load=True) as pe:
         ewr = (folder / "EwrWheels.dll").exists()
         assert pe.get_data(0x3C07D1B, 3) == bytes.fromhex("83f91d")
-        assert pe.get_data(0x3C07D24, 5) == b"\xb8" + (0x20121000 | int(ewr)).to_bytes(4, "little")
+        fellward = any((folder / "assets/rigs" / f"{name}.rig.ron").is_file() for name in ("fw30x", "fw46x"))
+        expected = 0x20121000 | int(ewr) | (int(fellward) << 25)
+        assert pe.get_data(0x3C07D24, 5) == b"\xb8" + expected.to_bytes(4, "little")
     assert (folder / "q52.pcm").read_bytes() == q52_recordings(package)
     assert (folder / "ec530_scenery.bin").stat().st_size > 0
     with pefile.PE(str(folder / "ec530_levelling.dll")) as dll:
