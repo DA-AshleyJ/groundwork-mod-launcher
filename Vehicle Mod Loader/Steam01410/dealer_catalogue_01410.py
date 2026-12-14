@@ -286,6 +286,12 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
         jump(0x78EE9A0,"0fb6c1c1e003",label)
 
     trailer_names = {f"trailer_name_{offer.kind}": append(offer.title, 1) for offer in trailers}
+    from Steam01410.transport_names_01410 import install as install_transport
+    from uk_tipper_dealer_01410 import identity as trailer_identity
+    install_transport(machine, jump, identity if offers else "jmp stock",
+                      {o.kind: (names[f"name_{o.kind}"], len(o.title)) for o in offers},
+                      trailer_identity("r8", compare, trailers),
+                      {o.kind: (trailer_names[f"trailer_name_{o.kind}"], len(o.title)) for o in trailers})
     # The Owned Fleet detail renderer uses a separate category-2 switch which
     # otherwise prints the generic stock trailer name for every mod trailer.
     for site in (0x4C8FF00, 0x4C90D96):

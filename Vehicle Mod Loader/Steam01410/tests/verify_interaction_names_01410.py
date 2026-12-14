@@ -98,6 +98,64 @@ def pending(offer, site, number):
     return b"runtime-spawn-%d-" % number + offer.numbered_slug
 
 
+def transport(kind, key, expected, *, trailer=False, index=1, count=2):
+    # Slot zero is deliberately unrelated. The active subject and pending
+    # order may differ, so give each route a different selection.
+    tag = 3 if trailer else 2
+    stride, kind_offset, text, array = ((0x238, 0x230, 0x48, 0x29f8) if trailer
+                                         else (0x620, 0x616, 8, 0x2e50))
+    record = v.fleet + stride
+    packed = bytes((tag, kind, 0x89))
+    subject = pack("<QQ", tag-2, index)
+    world = v.world
+    writes = [(world+array, pack("<QQ", v.fleet, count)),
+              (record+text, pack("<QQ", v.identifier, len(key))),
+              (record+kind_offset, bytes([kind])), (v.identifier, key),
+              (world+0x10b7, packed)]
+    for start, end, regs, extra in (
+        (0x4B7B2D5, 0x4B7B2EF, {R13: world}, [(world+0x1078, subject)]),
+        (0x756E5D6, 0x756E5EA, {DI: world, BP: v.frame},
+         [(world+0x1078, subject), (v.frame-0x1c, packed)]),
+        (0x756E906, 0x756E932, {CX: world}, [(world+0x1088, subject)]),
+        (0x4C8A05E, 0x4C8A06F, {BP: v.frame},
+         [(v.frame+0x18, pack("<QQ", index, world)), (v.frame+0x47, packed[:1]),
+          (v.frame+0x2c, packed[1:]+bytes(2))]),
+        (0x743B7AA, 0x743B7EA, {DX: world, R8: tag-2, R9: index}, []),
+    ):
+        if start == 0x743B7AA and index >= count:
+            # A missing order row must retain the native equipment fallback.
+            end = 0x743B7C7
+            wanted = b"EQUIPMENT"
+        else:
+            wanted = expected
+        cpu, _ = v.run(start, [BASE+end], regs, writes+extra)
+        title = v.leaf_cstring(cpu, AX, DX)
+        assert title == wanted, (hex(start), key, title, wanted)
+        assert cpu.reg_read(v.RSP) == v.stack
+        assert cpu.mem_read(world+0x10b7, 3) == packed
+        assert cpu.mem_read(record+kind_offset, 1) == bytes([kind])
+        assert cpu.mem_read(v.identifier, len(key)) == key
+        if start == 0x756E5D6:
+            assert cpu.reg_read(DI) == int.from_bytes(packed, "little")
+
+
+def transport_fleet(trailers):
+    for item in OFFERS:
+        key = b"runtime-spawn-42-"+item.numbered_slug if item.numbered_slug else MAN_ID
+        transport(item.stock_kind, key, item.title)
+        transport(item.stock_kind, b"runtime-spawn-42-stock", stock(item.stock_kind))
+    for item in trailers:
+        transport(item.stock_kind, item.prefix+b"17", item.title, trailer=True)
+        for alias in item.legacy:
+            transport(item.stock_kind, alias, item.title, trailer=True)
+        transport(item.stock_kind, item.prefix+b"x",
+                  (b"LOW LOADER", b"PLATFORM TRAILER")[item.stock_kind], trailer=True)
+    transport(25, b"runtime-spawn-NaN-volvo-ec530el", b"EX-76")
+    transport(25, b"runtime-spawn-7-volvo-ec950el", b"EX-76", count=1)
+    transport(0, b"runtime-spawn-66-class66", b"EX-25")
+    print("Machine Transport HUD, cycle, confirmation, cost and row names pass")
+
+
 def check_fleet():
     for offer in OFFERS:
         check_register(offer, False)
@@ -109,6 +167,7 @@ def check_fleet():
             prompts(offer.stock_kind, b"runtime-spawn-NaN-"+offer.numbered_slug, stock(offer.stock_kind))
             prompts(9, key, stock(9))
     trailers = (UK, DADA, MAN_TIPPER, MAN_FLATBED, MAN_DRAWBAR, *CARGO_BODIES)
+    transport_fleet(trailers)
     for offer in trailers:
         check_register(offer, True)
     print(f"Rental and owned names for {len(OFFERS)} machines, {len(trailers)} trailer titles, "
@@ -123,4 +182,6 @@ if __name__ == "__main__":
         v.image_end = BASE + v.image.OPTIONAL_HEADER.SizeOfImage
         prompts(0, b"runtime-spawn-66-class66", b"Beckdale Rail BDR 64018")
         prompts(0, b"runtime-spawn-66-volvo-ewr130e", b"EX-25")
+        transport(0, b"runtime-spawn-66-class66", b"Beckdale Rail BDR 64018")
+        transport(0, b"runtime-spawn-66-volvo-ewr130e", b"EX-25")
         print("Beckdale rail interaction and stock fallback pass")

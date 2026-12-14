@@ -261,7 +261,10 @@ def install(base, thunk, patch, rel, embed, imports, stock_unwind, read, ewr_cac
     identity = "cmp byte ptr [r8+0x616],0\njne stock\n"
     identity += match_numbered("r8", 8, 0x10, b"runtime-spawn-", b"-class66", "rail_digit", "stock")
     identity += "\nxor eax,eax\njmp matched\n"
-    install_names(machine, jump, identity, {0: (embed(title, 1), len(title))})
+    from Steam01410.transport_names_01410 import install as install_transport
+    titles = {0: (embed(title, 1), len(title))}
+    install_names(machine, jump, identity, titles)
+    install_transport(machine, jump, identity, titles, "jmp stock", {})
     from dual_cab import install_operator_cab
     install_operator_cab(machine,jump,cache_cycle=ewr_cache+24,cache_view=ewr_cache+32)
     return sites

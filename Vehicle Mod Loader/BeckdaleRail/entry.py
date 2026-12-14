@@ -4,6 +4,8 @@ from pathlib import Path
 import diesel_builder as lb, ctypes
 assets=Path(__file__).parent/'assets'
 profile='gws-map-bd6644000002'
+TRANSPORT_BUILD='6f170d1e2b78366c61ac8e1f3281eea881c9a934a0e0ef6dd75c38f300172fe6'
+PREVIEW_47_DRIVER='286f33b79655dcdc776ae76542931e4f01f6152922a41a91920e3e64125aa9d2'
 def digest(f):
  with f.open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
 import zipfile
@@ -56,14 +58,15 @@ def prepare(game, package):
   if upgrading:
    exe=out/'Beckdale Freight.exe'
    old_hash=digest(exe)
-   if old_hash not in ('68ba8f1a895584cf2a8c7f34259fd3b09fa605dc782e751571a7ec830fe464a7','ababa19659dad7e5ad6d855f3893f8ccf78a6513cc19199bf9b2b8456636cec9'):
+   if old_hash not in (TRANSPORT_BUILD,'68ba8f1a895584cf2a8c7f34259fd3b09fa605dc782e751571a7ec830fe464a7','ababa19659dad7e5ad6d855f3893f8ccf78a6513cc19199bf9b2b8456636cec9'):
     raise ValueError('Unrecognised rail runtime. Existing files have been preserved.')
    previous=digest(out/target)
    stamp=out/'rail-map.sha256'
    if previous not in (package_hash,'50e3c32fcedee5e2e2356de4debdd0af7b486c4677110deb287e456975fc72cb') and (not stamp.exists() or stamp.read_text()!=previous):
     raise ValueError('Locally modified route preserved. Check your rail map.')
    dll=out/'RailDriver.dll'
-   if digest(dll)!=digest(assets/dll.name):
+   # Preview 47 already has the motion update. Keep its original build.
+   if digest(dll) not in (PREVIEW_47_DRIVER,digest(assets/dll.name)):
     if digest(dll)!='b805329ee582aef3ef7229e85bd68e6284f8f3e4c62bc47a661d700306caab1f':
      raise ValueError('Unrecognised rail driver. Existing files have been preserved.')
     shutil.copyfile(assets/dll.name,dest/dll.name)
@@ -74,7 +77,7 @@ def prepare(game, package):
     if not backup.exists():os.link(out/target,backup)
     os.replace(dest/target,out/target)
    stamp.write_text(package_hash)
-   if old_hash.startswith('ababa196'):return
+   if old_hash==TRANSPORT_BUILD:return
   else:
    (dest/'rail-map.sha256').write_text(package_hash)
   payload={b'models/bd066.glb':lb.check_glb(files['consist.glb'])}
@@ -82,6 +85,7 @@ def prepare(game, package):
    payload[('models/map/megacity/megacity-vehicles-train-'+key+'.glb').encode()]=lb.check_glb(files[f+'-map.glb'])
   for tex in ['T_MegaCity_01','T_MegaCity_02','T_JC_LowPolyCars_01']:payload[('textures/map/megacity/'+tex+'.png').encode()]=files['freight.png']
   lb.build(stock,dest/'Beckdale Freight.exe',profile,payload)
+  if digest(dest/'Beckdale Freight.exe')!=TRANSPORT_BUILD:raise ValueError('Unexpected transport build. Original rail runtime preserved.')
   receipt=dest/'Beckdale Freight.json'
   data=json.loads(receipt.read_text())
   data['named_runtime_sha256']=digest(dest/'Beckdale Freight.exe')
@@ -90,7 +94,7 @@ def prepare(game, package):
    if digest(exe)!=old_hash:raise ValueError('Rail runtime changed during the update.')
    for name in ('Beckdale Freight.exe','Beckdale Freight.json','README.txt'):
     old=out/name
-    backup=old.with_suffix(old.suffix+'.before-names')
+    backup=old.with_suffix(old.suffix+'.before-transport-'+old_hash[:12])
     if not backup.exists():os.link(old,backup)
    shutil.copyfile(assets/'README.txt',dest/'README.txt')
    for name in ('Beckdale Freight.json','README.txt','Beckdale Freight.exe'):

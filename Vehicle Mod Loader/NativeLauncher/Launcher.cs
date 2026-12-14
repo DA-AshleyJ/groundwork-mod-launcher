@@ -1866,7 +1866,7 @@ namespace GroundworkLauncher {
                     }
                     using (var sha = SHA256.Create())
                     using (var input = File.OpenRead(path))
-                        if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "") != "ABABA19659DAD7E5AD6D855F3893F8CCF78A6513CC19199BF9B2B8456636CEC9")
+                        if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "") != "6F170D1E2B78366C61AC8E1F3281EEA881C9A934A0E0EF6DD75C38F300172FE6")
                             throw new InvalidDataException("The Beckdale Rail game files failed verification.");
                 });
                 var start = new ProcessStartInfo(path, "--no-menu --slot " + slot + " --difficulty " + difficulty.ToLowerInvariant()) {
