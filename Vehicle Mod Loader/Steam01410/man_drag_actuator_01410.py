@@ -11,6 +11,9 @@ import pefile
 from runtime.man_drag_hooklift import native_track_tables
 from uk_solver_01410 import append_uk_section, append_unwind_table, relative_call
 
+BIND_TRAILER = 0x790BBF0
+REMOVE_EQUIPMENT = 0x7D56310
+TERRAIN_HEIGHT = 0x7A40C40
 NESTED_PLACE = 0x7906370
 MACHINE_PLACE = 0x791CF40
 DT_NATIVE = 0x6B50
@@ -76,15 +79,35 @@ def apply_man_drag_actuator(image, compiled, track, *, hook_track=None, volume_r
     if hook_track is not None:
         from vehicle_man import validate_hook_motion
         validate_hook_motion(hook_track)
+        for site, signature in (
+                (BIND_TRAILER, "4157415641554154565755534881ecc8000000"),
+                (BIND_TRAILER+0x26, "4c8b79784c8ba180000000"),
+                (REMOVE_EQUIPMENT, "5541574156415541545657534883ec58"),
+                (REMOVE_EQUIPMENT+0xd9, "4638242f75f14a395c2f18"),
+                (TERRAIN_HEIGHT, "4156565755534883ec60440f")):
+            if pe.get_data(site,len(signature)//2).hex()!=signature:
+                raise ValueError(f"Unexpected MAN drawbar exchange routine at {site:#x}")
         exchange, = [symbol.address for symbol in dll.DIRECTORY_ENTRY_EXPORT.symbols
-                     if symbol.name == b"ManHookBodyTick"]
+                     if symbol.name == b"ManEquipmentTick"]
         tub, = [s.address for s in dll.DIRECTORY_ENTRY_EXPORT.symbols if s.name == b"ManTubStep"]
         if equipment.Misc_VirtualSize < STATE_OFFSET+0x1c8:
             raise ValueError("Missing MAN body exchange state")
         content.extend(bytes(-len(content) % 16))
         symbols[0x33333333] = origin + len(content)
         content.extend(hook_track)
+        # Reuse the cargo pose scratch space before ManCargoBegin.
+        symbols.update({0x11112222: table_rva, 0x11113333: BIND_TRAILER,
+                        0x11114444: REMOVE_EQUIPMENT, 0x11115555: TERRAIN_HEIGHT})
         hook_exchange = f"""
+        lea rax, [rip+0x11112222]
+        mov [rsp+0x60],rax
+        lea rax, [rip+0x11113333]
+        mov [rsp+0x68],rax
+        lea rax, [rip+0x11114444]
+        mov [rsp+0x70],rax
+        lea rax, [rip+0x11115555]
+        mov [rsp+0x78],rax
+        lea r9, [rsp+0x60]
         mov rcx, [rbp+{WORLD_NATIVE}]
         lea rdx, [rip+0x44444444]
         lea r8, [rip+0x33333333]

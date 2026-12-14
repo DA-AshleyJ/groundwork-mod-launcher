@@ -29,7 +29,7 @@ For loose material, seat the tipper fully on the truck and load it between the s
 
 For the drawbar, switch the PTO off, reverse straight towards the drawbar and apply the parking brake. Choose **Equipment → Hitch Drawbar**. Wait for the truck to finish lining up before driving. To uncouple, park with the deck seated, stop the PTO and choose **Unhitch Drawbar**.
 
-To operate the hitched trailer, engage the PTO. If the panel shows **Tipper PTO**, choose **Control Drawbar**. Check the panel says **Drawbar PTO**. Use **Connect Trailer Flatbed** or **Release Trailer Flatbed** for the trailer’s deck. Seat the deck fully before driving.
+To operate the hitched trailer, engage the PTO. If the panel shows **Tipper PTO**, choose **Control Drawbar**. Check the panel says **Drawbar PTO**. With the parking brake on, hold **K** to lower the arm fully, then let go. Hold **1** and choose **Connect Trailer Flatbed** in the lower left when the hook lines up with the pickup bar. Hold **I** to seat the deck fully before driving. To set it down, lower it all the way, release **K** and choose **Release Trailer Flatbed** from the same slot. **F1** toggles the HUD.
 
 Allow room around overhanging bodies when turning. For multiplayer, use empty bodies. Bulk loads may not carry across sessions.
 

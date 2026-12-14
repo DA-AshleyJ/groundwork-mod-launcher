@@ -626,8 +626,15 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         body_fresh = f"""
             cmp byte ptr [r11+{MAN_POWER}],1
             jne man_offer
+            cmp al,4
+            ja require_truck_target
+            cmp byte ptr [r11+{MAN_TARGET}],{TARGET_DRAWBAR}
+            jne man_offer
+            jmp check_body_world
+        require_truck_target:
             cmp byte ptr [r11+{MAN_TARGET}],{TARGET_HOOKLIFT}
             jne man_offer
+        check_body_world:
             cmp rcx,qword ptr [r11+{HOOK_BODY_WORLD}]
             jne man_offer
             mov r10,qword ptr [rcx+{SIMULATION_FRAME}]
@@ -654,6 +661,10 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         """
         hook_body_request = f"""
             mov al,byte ptr [r11+{REQUEST_ACTION}]
+            cmp al,3
+            je menu_hook_body
+            cmp al,4
+            je menu_hook_body
             cmp al,7
             je menu_hook_body
             cmp al,8
@@ -674,6 +685,8 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
         check_non_hook_body_request:
         """
         hook_body_offer = f"""
+            cmp byte ptr [r11+{MAN_TARGET}],{TARGET_DRAWBAR}
+            je check_body_offer
             cmp byte ptr [r11+{MAN_TARGET}],{TARGET_HOOKLIFT}
             jne keep_regular_hook_offer
             mov rcx,qword ptr [r11+{MAN_WORLD}]
@@ -689,6 +702,7 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
             lea r10,[rip+man_body_blocker]
             mov dword ptr [r10+{HOOK_BLOCKER_HINT}],eax
         skip_hook_blocker:
+        check_body_offer:
             mov rcx,qword ptr [r11+{MAN_WORLD}]
             cmp rcx,qword ptr [r11+{HOOK_BODY_WORLD}]
             jne keep_regular_hook_offer
@@ -699,6 +713,16 @@ def man_tick(compare,*,state,phase,gameplay,imports,drawbar_pto=False,allow_lega
             cmp qword ptr [r11+{HOOK_BODY_KEY}],0
             je keep_regular_hook_offer
             movzx eax,byte ptr [r11+{HOOK_BODY_OFFER}]
+            cmp byte ptr [r11+{MAN_TARGET}],{TARGET_DRAWBAR}
+            jne truck_body_offer
+            cmp al,3
+            je publish_drawbar_offer
+            cmp al,4
+            jne keep_regular_hook_offer
+        publish_drawbar_offer:
+            mov byte ptr [r11+{OFFER_STEERING}],al
+            jmp keep_regular_hook_offer
+        truck_body_offer:
             cmp al,7
             je publish_hook_offer
             cmp al,8

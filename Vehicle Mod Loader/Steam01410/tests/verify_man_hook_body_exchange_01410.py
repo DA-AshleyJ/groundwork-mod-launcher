@@ -281,3 +281,82 @@ for level in (.1,4.45,11.):
         assert abs(mask[5]-tub_pose[5]-h*(1-2*tub_pose[0]**2))<.0001
         assert abs(mask[6]-tub_pose[6]-h*2*tub_pose[0]*tub_pose[3])<.0001
 print("Soil surface follows the tub hinge, volume and pitch, hidden when empty.")
+
+# Drawbar belongs to the truck. Its flatbed is nested equipment, never
+# another truck hitch. Exercise the production C tick with native API doubles.
+from ctypes import CFUNCTYPE, c_ubyte, c_uint, c_uint64, cast, memmove
+Bind=CFUNCTYPE(c_ubyte,c_void_p,c_uint,c_void_p,c_uint64,c_void_p,c_void_p,c_float,c_float,c_ubyte)
+Remove=CFUNCTYPE(None,c_void_p,c_void_p,c_uint64)
+Ground=CFUNCTYPE(c_float,c_void_p,c_float,c_float)
+exchange=api.ManEquipmentTick
+exchange.argtypes=[c_void_p]*4
+exchange.restype=None
+f=Scene()
+draw_id=create_string_buffer(b'runtime-man-hooklift-drawbar-2')
+record=0x238
+track=create_string_buffer(258*32)
+for row in range(258):
+    pack_into('<8f',track,row*32,0,0,0,1,0,.09075,-8.752*row/256,0)
+restraint=create_string_buffer(0x48)
+draw=addressof(f.b)+record
+link(f.b,record+0x48,draw_id)
+word(f.b,record+0x50,len(draw_id.value))
+word(f.w,0x2a00,2)
+word(f.b,record,1)
+f.b[record+0x230:record+0x233]=bytes([1,0,2])
+for base in (0,record):
+    pack_into('<I',f.b,base+0x90,2)
+    flt(f.b,base+0x184,1.)
+flt(f.b,record+0x1e4,1.)
+flt(f.b,0x190,-8.752)
+word(f.st,0x70,draw)
+f.st[0x81]=bytes([1])
+calls=[]
+@Bind
+def bind(tr,kind,name,n,xyz,rot,mass,zero,flag):
+    calls.append((tr,kind,name,n,mass,zero,flag))
+    link(f.b,record+0x78,restraint)
+    word(f.b,record+0x80,1)
+    word(restraint,8,name)
+    word(restraint,16,n)
+    restraint[0x40]=bytes([kind])
+    memmove(addressof(restraint)+0x1c,rot,16)
+    memmove(addressof(restraint)+0x30,xyz,12)
+    return 14
+@Remove
+def remove(vec,key,n):
+    calls.append((vec,tuple((c_uint64*4).from_address(key)),n))
+    word(f.b,record+0x80,0)
+height=Ground(lambda ctx,x,z:0.)
+callbacks=(c_void_p*4)(addressof(track),*[cast(v,c_void_p) for v in (bind,remove,height)])
+def draw_step(action=0,axis=0.,age=0):
+    f.tick+=1
+    word(f.w,0x3168,f.tick)
+    word(f.st,0xc0,f.tick)
+    flt(f.st,0x84,axis)
+    f.st[0x131]=bytes([action])
+    word(f.st,0x150,rd(f.st,0x138))
+    word(f.st,0x158,f.tick-age)
+    link(f.st,0x160,f.w)
+    cur(f.w,f.st,track,.1)
+    exchange(f.w,f.st,table,callbacks)
+    return f.st[0x130][0]
+assert draw_step()==3
+assert draw_step(3,age=2)==3 and not calls
+flt(f.b,0x188,.8)
+assert draw_step(3)==0 and not calls
+flt(f.b,0x188,0.)
+assert draw_step()==3
+f.a[0x607]=bytes([0])
+assert draw_step(3)==0 and not calls
+f.a[0x607]=bytes([1])
+assert draw_step()==3 and draw_step(3)==0
+assert calls==[(draw,2,addressof(f.tip_id),len(f.tip_id.value),1800.,0.,1)]
+assert draw_step()==4 and not rd(f.b,0)
+assert draw_step(4,axis=1.)==0 and len(calls)==1
+assert rf(f.b,record+0x1e4)<1 and rf(restraint,0x38)>-8.75
+assert draw_step(axis=-1.)==0
+assert draw_step()==4 and draw_step(4)==0
+assert calls[-1]==(draw+0x70,(2,0,addressof(f.tip_id),len(f.tip_id.value)),1)
+assert draw_step()==3 and not rd(f.b,record+0x80)
+print('Drawbar pickup, nested travel, grounded release, relock and stale/alignment/brake guards passed.')

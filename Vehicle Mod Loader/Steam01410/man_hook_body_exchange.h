@@ -62,6 +62,23 @@ static uint64_t body_key(const Byte *body) {
     for (uint64_t i=0;i<length;++i) hash=(hash^name[i])*1099511628211ULL;
     return hash;
 }
+/* Nested equipment has no truck hitch owner. Count the restraint as
+ * ownership too, including when another carrier is parked nearby. */
+static int available_body(const Byte *records,uint64_t count,const Byte *body,const Byte *allowed) {
+    const char *id=(const char *)pointer(body+0x48);
+    const uint64_t length=qword(body+0x50);
+    if (!id || !length || length>64) return 0;
+    for (uint64_t i=0;i<count;++i) {
+        const Byte *other=records+i*GW_TRAILER_STRIDE;
+        if (other!=body && is_id(other,0x48,id,(unsigned)length)) return 0;
+        const uint64_t n=qword(other+TRAILER_RESTRAINT_COUNT);
+        const Byte *entry=pointer(other+TRAILER_RESTRAINTS);
+        if (n>512 || (n && !entry)) return 0;
+        for (uint64_t j=0;j<n;++j,entry+=RESTRAINT_STRIDE)
+            if (entry[0x40]==2 && is_id(entry,8,id,(unsigned)length) && other!=allowed) return 0;
+    }
+    return 1;
+}
 static int grounded_body_pose(const Byte *body,float sn,float cs,HookVector throat,int *near,int approach_lock) {
     const float x=scalar(body+0x178),y=scalar(body+0x17c),z=scalar(body+0x180),w=scalar(body+0x184);
     const float norm=x*x+y*y+z*z+w*w;
@@ -180,6 +197,7 @@ __declspec(dllexport) void ManHookBodyTick(Byte *world,Byte *state,const TrackRo
         }
         if (!body) { state[HOOK_BODY_HINT]=near ? HINT_ALIGN : HINT_FIND_BODY; return; }
     }
+    if (!available_body(records,bodies,body,0)) { state[HOOK_BODY_HINT]=HINT_AMBIGUOUS; return; }
     const uint64_t identity=body_key(body);
     if (!identity) return;
     if (request==action && key==identity && request_world==world && now-tick<=1) {

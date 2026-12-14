@@ -167,7 +167,7 @@ def suite(args, report):
     for name in ("jd50g", "crane_equipment", "crane_lift_input", "crane_luff", "crane_rigging_runtime",
                  "crane_operator_cab", "crane_render", "crane_pto", "scania_cab", "scania_solid_tyres",
                  "scania_wheelbase", "man_pto", "man_equipment_dual", "man_drawbar_pto",
-                 "man_drawbar_range", "truck_hooklift",
+                 "man_drawbar_range", "man_hook_radial", "truck_hooklift",
                  "drawbar_hitch_input", "flatbed_contacts", "pto_runtime", "pto_ui_rpm", "tipper_steering"):
         is_source_test = name.startswith("crane_") or name in ("scania_cab", "scania_wheelbase")
         test(name + "_01410", args.game / "game.exe" if is_source_test else exe,

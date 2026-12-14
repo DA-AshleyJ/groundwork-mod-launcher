@@ -11,7 +11,9 @@ from man_drawbar_01410 import (
     DRAWBAR_ID, DRAWBAR_PHASE, DRAWBAR_READY, DRAWBAR_READY_FRAME,
     DRAWBAR_READY_RECORD, DRAWBAR_READY_WORLD, LEGACY_ID,
 )
+from man_drag_equipment_01410 import REQUEST_MENU_HOOK_BODY_KEY
 from man_pto_01410 import (
+    HOOK_BODY_OFFER, HOOK_BODY_KEY, HOOK_BODY_REQUEST, HOOK_BODY_REQUEST_KEY,
     MAN_AXIS, MAN_AUTO_PARK_RELEASE, MAN_BODY, MAN_DRAG, MAN_PANEL, MAN_POWER, MAN_SWITCH_KEY,
     MAN_TARGET, MAN_TIP_INPUT, PROFILE_DRAWBAR, PROFILE_TIP_ONLY, SIMULATION_FRAME,
     TARGET_DRAWBAR, TARGET_TRUCK,
@@ -41,7 +43,7 @@ def trailer(*, own=True, mode=2, ready=True, name=DRAWBAR_ID, progress=0.375, ag
     ]
 
 
-def simulate(*, mounted=True, powered=False, target=TARGET_TRUCK, assigned=True,
+def simulate(*, latch=0, menu_key=123, latch_age=0, mounted=True, powered=False, target=TARGET_TRUCK, assigned=True,
              request=0, f7=False, held=False, focused=True, parked=True,
              own=True, ready=True, mode=2, name=DRAWBAR_ID, near=0.375, foreign=False, age=0):
     posts=[]
@@ -91,7 +93,16 @@ def simulate(*, mounted=True, powered=False, target=TARGET_TRUCK, assigned=True,
         if not mounted:
             values.append((state+MAN_BODY,bytes(8)))
     values.append((state+REQUEST_WORLD,pack("<QQB",world,3+foreign,request)))
+    if latch:
+        values.extend([(state+HOOK_BODY_OFFER,bytes([latch])),
+                       (state+HOOK_BODY_KEY,pack("<QQQ",123,113-latch_age,world)),
+                       (state+REQUEST_MENU_HOOK_BODY_KEY,pack("<Q",menu_key))])
     cpu,_=run(TICK_SITE,[BASE+TICK_SITE+7],{RBP:frame},values,callbacks,limit=50000)
+    if latch:
+        accepted=cpu.mem_read(state+HOOK_BODY_REQUEST,1)[0]
+        if accepted:
+            assert bytes(cpu.mem_read(state+HOOK_BODY_REQUEST_KEY,8))==pack("<Q",123)
+        return tuple(cpu.mem_read(state+OFFER_PRIMARY,2)),accepted
     return (
         tuple(cpu.mem_read(state+OFFER_PRIMARY,2)),
         tuple(cpu.mem_read(state+MAN_POWER,3)),
@@ -186,3 +197,12 @@ for action,text in ((SELECT_DRAWBAR_PTO,b"CONTROL DRAWBAR"),(SELECT_TRUCK_PTO,b"
               snapshot+[(menu+0x16,b"\x01\x00\x01\x01")])
     assert cpu.mem_read(state+REQUEST_ACTION,1)==bytes([action])
 print("Both target captions and outcomes use the native keyboard and controller Equipment dial")
+
+for action in (3,4):
+    opts=dict(powered=True,target=TARGET_DRAWBAR,latch=action,near=1.)
+    assert simulate(**opts)==((6,action),0)
+    assert simulate(**opts,request=action)==((6,action),action)
+    for invalid in (dict(menu_key=111),dict(foreign=True),dict(focused=False),dict(parked=False),
+                    dict(latch_age=2),dict(target=TARGET_TRUCK),dict(powered=False)):
+        assert simulate(**(opts|invalid),request=action)[1]==0
+print("Drawbar dial requires the exact body, circuit, frame, owner, focus and brake.")

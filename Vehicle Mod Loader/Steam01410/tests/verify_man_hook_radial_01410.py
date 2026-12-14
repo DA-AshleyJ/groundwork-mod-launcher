@@ -65,7 +65,7 @@ def select(mode,menu_key,offer_key,request=0,wheel=0):
             {RBP:frame,RCX:item},writes,limit=12000)
     return read8(c,state,REQUEST_ACTION),read64(c,state,REQUEST_MENU_HOOK_BODY_KEY)
 
-for action in (7,8):
+for action in (3,4,7,8):
     assert select(action,123,123)==(action,123)
     assert select(action,111,123)==(0,0)
     assert select(action,0,0)==(0,0)

@@ -307,6 +307,7 @@ __declspec(dllexport) Byte *ManDragStep(Byte *world, Byte *state, const TrackRow
 }
 
 #include "man_cargo_pose.h"
+#include "man_drawbar_exchange.h"
 
 /* Native restraints are stored relative to the parked deck. During placement
  * alone, present the calibrated moving deck instead of the low-loader hitch.

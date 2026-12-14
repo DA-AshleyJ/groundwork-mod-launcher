@@ -84,7 +84,7 @@ PTO_TARGETS = (
     Action(SELECT_TRUCK_PTO, b"TIPPER PTO", b"RIGHT TO TIP, LEFT TO LOWER"),
     Action(ENGAGE_TRUCK_HOOKLIFT, b"HOOKLIFT PTO", b"LEFT TO LOWER, RIGHT TO LOAD"),
 )
-SECONDARY = PRIMARY[:2] + PRIMARY[-2:] + STEERING + PTO_TARGETS
+SECONDARY = PRIMARY[:4] + PRIMARY[-2:] + STEERING + PTO_TARGETS
 CRANE_MODES = (
     Action(16, b"DRIVING", b"CARRIER DRIVE AND STEERING"),
     Action(17, b"OUTRIGGERS", b"EXTEND THE BEAMS AND LOWER THE FEET"),
@@ -281,7 +281,7 @@ def install_equipment(machine, jump, state, *, crane_state=None):
             mov al,byte ptr [r11+{OFFER_STEERING}]
             test al,al
             jz finish
-            cmp al,2
+            cmp al,4
             jbe show_secondary
             cmp al,7
             je show_secondary
@@ -401,6 +401,10 @@ def install_equipment(machine, jump, state, *, crane_state=None):
     publish_primary:
         mov al,byte ptr [r11+{MENU_PRIMARY}]
     publish:
+        cmp al,3
+        je check_hook_body
+        cmp al,4
+        je check_hook_body
         cmp al,7
         je check_hook_body
         cmp al,8
