@@ -27,6 +27,7 @@ def main():
     parser.add_argument("--key-file", type=Path)
     parser.add_argument("--control-dial", type=Path, nargs=3, metavar=("PACKAGE", "SOURCE", "OUTPUT"))
     parser.add_argument("--isolate-map", type=Path, nargs=2, metavar=("SOURCE", "OUTPUT"))
+    parser.add_argument("--check-normal-save", nargs=2, metavar=("SAVE", "DIFFICULTY"))
     parser.add_argument("--copy-without-vehicle-mod", nargs=3, metavar=("SOURCE", "COPY", "MOD_ID"))
     parser.add_argument("--copy-high-fell-update", nargs=3, metavar=("SOURCE", "COPY", "MAP"))
     parser.add_argument("--prepare-worksite-resources", type=Path, metavar="RUNTIME")
@@ -56,6 +57,16 @@ def main():
         if args.profile is None:
             parser.error("--isolate-map requires --profile")
         isolate_profile(*args.isolate_map, args.profile)
+        return
+    if args.check_normal_save:
+        from normal_save import verify
+
+        try:
+            print(json.dumps(verify(*args.check_normal_save)))
+        except (ValueError, OSError):
+            raise
+        except Exception as error:
+            raise ValueError("The Groundwork checkpoint could not be verified.") from error
         return
     if args.copy_without_vehicle_mod:
         from remove_save_vehicle import copy_without_vehicle

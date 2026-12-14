@@ -17,6 +17,212 @@ namespace GroundworkLauncher {
     }
 
     internal sealed partial class Store {
+        internal const string NormalProfile = "groundwork-simulator";
+        const string MainMapDigest = "7b6952967f08c51c56c0557e05d6a7e257ba46c9bb01a7f9f6953dc638660b1d";
+
+        internal sealed class Checkpoint {
+            public string hash { get; set; }
+            public string seed { get; set; }
+            public long sequence { get; set; }
+            public long saved { get; set; }
+        }
+
+        internal sealed class NormalSession {
+            internal string Profile, Backup, Folder, FileName, Map, OriginalIndex, Difficulty;
+            internal int Slot;
+            internal Checkpoint Start;
+        }
+
+        internal string VerifyNormalGame(Settings config) {
+            string game = CompatibleGame(config, allowSteam01410:true);
+            string map = Path.Combine(game, "assets", "maps", "main-map.groundwork-simulator-map");
+            if (Hash(Path.Combine(game,"game.exe")) != Steam01410 || Hash(map) != MainMapDigest)
+                throw new InvalidDataException("This session needs the original Steam 0.1.4.10 game and MAIN MAP v2.");
+            return map;
+        }
+
+        internal Checkpoint CheckNormalSave(string path, string difficulty) {
+            return Json.Deserialize<Checkpoint>(CallBuilder("--project",Project,"--check-normal-save",path,difficulty));
+        }
+
+        string SlotFolder(string profile) {
+            return Path.Combine(saves,profile,profile,"data","saves","slots");
+        }
+
+        static Match OneEntry(string index, int slot) {
+            var entries = SaveEntry.Matches(index).Cast<Match>().Where(
+                m => m.Groups["slot"].Value == slot.ToString(CultureInfo.InvariantCulture)).ToList();
+            if (entries.Count != 1) throw new InvalidDataException("The slot index is missing or ambiguous.");
+            return entries[0];
+        }
+
+        static string WithMap(string entry, string map) {
+            var path = Regex.Match(entry, @"(?m)^\s*map_package:\s*""(?<path>(?:[^""\\]|\\.)*)""").Groups["path"];
+            if (!path.Success) throw new InvalidDataException("The save has no map path.");
+            return entry.Remove(path.Index,path.Length).Insert(path.Index,map.Replace("\\","\\\\").Replace("\"","\\\""));
+        }
+
+        // Reuse the private runtime across clean sessions. An interrupted session
+        // keeps its own directory and can never be mistaken for a new game.
+        internal string AvailableSessionProfile() {
+            string key = Path.Combine(Home,"normal-session.txt");
+            if (File.Exists(key)) {
+                string previous = File.ReadAllText(key);
+                if (Regex.IsMatch(previous,@"\Agws-map-[0-9a-f]{12}\z") &&
+                        PlainDirectory(new DirectoryInfo(Path.GetDirectoryName(SlotFolder(previous)))) &&
+                        !Directory.Exists(SlotFolder(previous))) return previous;
+            }
+            string profile = "gws-map-" + Guid.NewGuid().ToString("N").Substring(0,12);
+            if (Directory.Exists(Path.Combine(saves,profile))) throw new IOException("Save profile already exists.");
+            File.WriteAllText(key,profile);
+            return profile;
+        }
+
+        internal NormalSession StageNormalSave(SaveSummary selected, string profile, string map,
+                Func<string,string,Checkpoint> verify) {
+            if (!Regex.IsMatch(profile,@"\Agws-map-[0-9a-f]{12}\z") || selected.Slot < 1 || selected.Slot > 10)
+                throw new InvalidDataException("Invalid play session.");
+            string normal = SlotFolder(NormalProfile);
+            string file = "slot-" + selected.Slot.ToString("00") + ".groundwork-simulator";
+            string source = Path.Combine(normal,file);
+            string index = Path.Combine(normal,"slots.ron");
+            string folder = SlotFolder(profile);
+            if (!PlainDirectory(new DirectoryInfo(normal)) || ExclusiveBytes(new FileInfo(source)) == 0 ||
+                    ExclusiveBytes(new FileInfo(index)) == 0 || Directory.Exists(folder))
+                throw new IOException("The selected save is unavailable.");
+            using (var saveLock = File.OpenRead(source))
+            using (var indexLock = File.OpenRead(index)) {
+                var current = ReadSaveSlots(NormalProfile)[selected.Slot-1];
+                if (!current.Exists || current.Map != "MAIN MAP v2" || current.Difficulty != selected.Difficulty ||
+                        current.Name != selected.Name || current.LastSavedAt != selected.LastSavedAt ||
+                        current.MapPackage != selected.MapPackage || String.IsNullOrEmpty(current.Difficulty))
+                    throw new IOException("The save changed. Choose it again.");
+                string original = File.ReadAllText(index);
+                string entry = WithMap(OneEntry(original,selected.Slot).Value,map);
+                var checkpoint = verify(source,current.Difficulty);
+                string backup = BackupSave(NormalProfile,selected.Slot);
+                if (Hash(Path.Combine(backup,file)) != checkpoint.hash ||
+                        Hash(Path.Combine(backup,"slots.ron")) != Hash(index))
+                    throw new IOException("The recovery backup failed verification.");
+                Directory.CreateDirectory(Path.GetDirectoryName(folder));
+                if (!PlainDirectory(new DirectoryInfo(Path.GetDirectoryName(folder))))
+                    throw new IOException("The session directory is not a local folder.");
+                string stage = folder + "-" + Guid.NewGuid().ToString("N");
+                Directory.CreateDirectory(stage);
+                File.Copy(source,Path.Combine(stage,file));
+                File.WriteAllText(Path.Combine(stage,"slots.ron"),
+                    "SaveSlotIndex(\n    version: 1,\n    entries: {\n" + entry + "\n    },\n)\n");
+                Directory.Move(stage,folder);
+                return new NormalSession {Profile=profile, Slot=selected.Slot, Backup=backup, Folder=folder,
+                    FileName=file, Start=checkpoint, OriginalIndex=original, Map=map, Difficulty=current.Difficulty};
+            }
+        }
+
+        internal void CheckNormalRuntime(string path, string profile) {
+            if (VehicleProfile(path) != profile)
+                throw new IOException("Unexpected runtime save profile.");
+            InitialiseSessionSettings(path,false,true,true);
+            string config = Path.Combine(saves,profile,profile,"config","settings.ron");
+            if (!File.Exists(config) || !Regex.IsMatch(File.ReadAllText(config),@"(?m)^\s*steam_cloud:\s*false,"))
+                throw new IOException("Could not disable Cloud for the temporary session.");
+        }
+
+        internal static void RequireClosedGame() {
+            if (SpaceInUse() || System.Diagnostics.Process.GetProcessesByName("Groundwork Rake").Length != 0)
+                throw new IOException(L.T("Close Groundwork before starting another session."));
+        }
+
+        internal void RetireSession(NormalSession session) {
+            // Remove only our duplicate checkpoint and generated index. Preserve
+            // additional saves, game recovery files and companion data.
+            string file = Path.Combine(session.Folder,session.FileName);
+            if (Hash(file) != Hash(Path.Combine(SlotFolder(NormalProfile),session.FileName))) return;
+            string previous = Path.ChangeExtension(file,"previous.groundwork-simulator");
+            if (File.Exists(previous) && Hash(previous) == session.Start.hash &&
+                    Hash(Path.Combine(session.Backup,session.FileName)) == session.Start.hash)
+                File.Delete(previous);
+            if (Directory.EnumerateFileSystemEntries(session.Folder).Any(item =>
+                    item != file && Path.GetFileName(item) != "slots.ron")) return;
+            File.Delete(file);
+            if (!Directory.EnumerateFileSystemEntries(session.Folder).All(
+                    entry => Path.GetFileName(entry) == "slots.ron")) return;
+            File.Delete(Path.Combine(session.Folder,"slots.ron"));
+            Directory.Delete(session.Folder);
+        }
+
+        internal bool FinishNormalSave(NormalSession session, Func<string,string,Checkpoint> verify) {
+            string normal = SlotFolder(NormalProfile);
+            string source = Path.Combine(session.Folder,session.FileName);
+            string target = Path.Combine(normal,session.FileName);
+            string index = Path.Combine(normal,"slots.ron");
+            if (!PlainDirectory(new DirectoryInfo(normal)) || !PlainDirectory(new DirectoryInfo(session.Folder)) ||
+                    ExclusiveBytes(new FileInfo(source)) == 0 || ExclusiveBytes(new FileInfo(target)) == 0 ||
+                    ExclusiveBytes(new FileInfo(index)) == 0)
+                throw new IOException("The save is no longer available.");
+            using (var input = File.OpenRead(source)) {
+                if (Hash(input) == session.Start.hash) return false;
+                var next = verify(source,session.Difficulty);
+                if (next.seed != session.Start.seed || next.sequence <= session.Start.sequence ||
+                        next.saved < session.Start.saved)
+                    throw new InvalidDataException("The session did not continue the original checkpoint.");
+                string updated = File.ReadAllText(Path.Combine(session.Folder,"slots.ron"));
+                var saved = ReadSaveSlots(session.Profile)[session.Slot-1];
+                if (!saved.Exists || saved.Map != "MAIN MAP v2" || saved.Difficulty != session.Difficulty)
+                    throw new InvalidDataException("The saved map or difficulty changed.");
+                // Never import a runtime path, a renamed slot or another slot's metadata.
+                string original = session.OriginalIndex;
+                Match before = OneEntry(original,session.Slot);
+                string entry = WithMap(before.Value,session.Map);
+                string after = OneEntry(updated,session.Slot).Value;
+                foreach (string field in new[] {"saved_unix_millis","play_time_seconds"}) {
+                    var pattern = new Regex(@"(?m)^\s*" + field + @":\s*(?<value>\d+),");
+                    var left = pattern.Match(entry).Groups["value"];
+                    var right = pattern.Match(after).Groups["value"];
+                    if (!left.Success || !right.Success) throw new InvalidDataException("Incomplete save metadata.");
+                    entry = entry.Remove(left.Index,left.Length).Insert(left.Index,right.Value);
+                }
+                string pending = Path.Combine(normal,".normal-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(pending);
+                string data = Path.Combine(pending,"game"), meta = Path.Combine(pending,"index");
+                string rollback = Path.Combine(pending,"original");
+                string oldIndex = Path.Combine(pending,"old-index");
+                bool complete = false;
+                try {
+                    File.Copy(source,data);
+                    File.WriteAllText(meta,original.Remove(before.Index,before.Length).Insert(before.Index,entry));
+                    if (Hash(data) != next.hash || Hash(Path.Combine(session.Backup,session.FileName)) != session.Start.hash ||
+                            File.ReadAllText(Path.Combine(session.Backup,"slots.ron")) != original ||
+                            Hash(target) != session.Start.hash || File.ReadAllText(index) != original)
+                        throw new IOException("The original slot or index changed during play. Both saves have been kept.");
+                    File.Replace(data,target,rollback);
+                    try {
+                        if (Hash(rollback) != session.Start.hash || File.ReadAllText(index) != original)
+                            throw new IOException("Another program changed the save.");
+                        File.Replace(meta,index,oldIndex);
+                        if (File.ReadAllText(oldIndex) != original) {
+                            File.Replace(oldIndex,index,null);
+                            throw new IOException("Another program changed the save index.");
+                        }
+                        complete = true;
+                    } catch {
+                        File.Replace(rollback,target,null);
+                        throw;
+                    }
+                } finally {
+                    // Leave the original available if Windows could not roll back.
+                    try {
+                        foreach (string tmp in new[] {data,meta}) if (File.Exists(tmp)) File.Delete(tmp);
+                        if (complete) {
+                            File.Delete(rollback);
+                            File.Delete(oldIndex);
+                        }
+                        if (!Directory.EnumerateFileSystemEntries(pending).Any()) Directory.Delete(pending);
+                    } catch (Exception error) { FaultLog.Record("Save staging cleanup",error); }
+                }
+                return true;
+            }
+        }
+
         static readonly Regex SaveEntry = new Regex(
             @"(?ms)^[ \t]*(?<slot>10|[1-9])\s*:\s*SaveSlotEntry\(\s*(?<body>.*?)^[ \t]*\),");
         static readonly Regex SaveField = new Regex(
@@ -175,10 +381,8 @@ namespace GroundworkLauncher {
             string newEntry = entry.Value.Remove(number.Index-entry.Index,number.Length)
                 .Insert(number.Index-entry.Index,destinationSlot.ToString(CultureInfo.InvariantCulture));
             if (sessionMap != null) {
-                var map = Regex.Match(newEntry, @"(?m)^\s*map_package:\s*""(?<path>(?:[^""\\]|\\.)*)""").Groups["path"];
-                if (!map.Success || !File.Exists(sessionMap)) throw new IOException(L.T("The session map could not be located."));
-                string escaped = sessionMap.Replace("\\", "\\\\").Replace("\"", "\\\"");
-                newEntry = newEntry.Remove(map.Index, map.Length).Insert(map.Index, escaped);
+                if (!File.Exists(sessionMap)) throw new IOException(L.T("The session map could not be located."));
+                newEntry = WithMap(newEntry,sessionMap);
             }
             Directory.CreateDirectory(destinationFolder);
             string index = Path.Combine(destinationFolder, "slots.ron");
@@ -413,6 +617,109 @@ namespace GroundworkLauncher {
     }
 
     internal sealed partial class Launcher {
+        Button normalPlay;
+        bool normalSessionActive;
+
+        Button NormalPlayButton() {
+            var button = Command(L.T("Play normal save…"), "\uE768");
+            button.Click += async delegate {
+                if (busy) return;
+                try {
+                    var choices = store.ReadSaveSlots(Store.NormalProfile)
+                        .Where(row => row.Exists && row.Map == "MAIN MAP v2" && Difficulties.Contains(row.Difficulty))
+                        .OrderByDescending(row => row.LastSavedAt).ToList();
+                    if (choices.Count == 0) {
+                        ShowMessages(L.T("Your saves"), new[] {L.T("No MAIN MAP v2 saves in the normal game.")});
+                        return;
+                    }
+                    var selected = ChooseNormalSave(choices);
+                    if (selected != null) await Launch(normalSave:selected);
+                } catch (Exception error) {
+                    FaultLog.Record("Normal saves",error);
+                    ShowMessages(L.T("Could not read saves"),new[] {error.Message});
+                }
+            };
+            return button;
+        }
+
+        SaveSummary ChooseNormalSave(List<SaveSummary> choices) {
+            using (var dialog = new Form { Text=L.T("Play normal save…"), BackColor=Sidebar, ForeColor=Ink,
+                    StartPosition=FormStartPosition.CenterParent, Padding=new Padding(18),
+                    ClientSize=new Size(690,420), MinimumSize=new Size(520,380), MinimizeBox=false }) {
+                var layout = Stack(SizeType.AutoSize,SizeType.Percent,SizeType.AutoSize);
+                var note = TextLabel(L.T("Play with your selected mods. We back up the slot first and update it when you quit. In the normal game, vehicles use their standard models."),10,Ink);
+                note.MaximumSize = new Size(640,0);
+                dialog.ClientSizeChanged += delegate { note.MaximumSize = new Size(dialog.ClientSize.Width-50,0); };
+                layout.Controls.Add(note,0,0);
+                var list = new ListBox {Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=Ink,
+                    Font=Font, HorizontalScrollbar=true,AccessibleName=L.T("Local save slots")};
+                foreach (var row in choices)
+                    list.Items.Add(SlotLabel(row) + row.Name + "   ·   " + L.T(row.Difficulty) + "   ·   " + SaveTiming(row));
+                layout.Controls.Add(FramedList(list),0,1);
+                var buttons = Inline();
+                var cancel = Action(L.T("Cancel"));
+                var play = Action(L.T("Play solo"),true);
+                list.SelectedIndexChanged += delegate {
+                    play.Enabled = list.SelectedIndex >= 0;
+                    if (play.Enabled) play.Text = L.T("Play and update slot ") + choices[list.SelectedIndex].Slot.ToString("00");
+                };
+                list.SelectedIndex = 0;
+                cancel.DialogResult=DialogResult.Cancel;
+                play.DialogResult=DialogResult.OK;
+                buttons.Controls.AddRange(new Control[] {play,cancel});
+                layout.Controls.Add(buttons,0,2);
+                dialog.Controls.Add(layout);
+                dialog.CancelButton=cancel;
+                return dialog.ShowDialog(this)==DialogResult.OK ? choices[list.SelectedIndex] : null;
+            }
+        }
+
+        async Task PlayNormalSave(SaveSummary selected, List<Mod> vehicles, Mod dial, bool rake, string options) {
+            Store.NormalSession session = null;
+            normalSessionActive = true;
+            try {
+                using (var guard = new FileStream(Path.Combine(store.Home,"normal-session.lock"),FileMode.OpenOrCreate,
+                        FileAccess.ReadWrite, FileShare.None,4096,FileOptions.DeleteOnClose)) {
+                    string path = await Task.Run(() => {
+                        Store.RequireClosedGame();
+                        string map = store.VerifyNormalGame(settings);
+                        string profile = store.AvailableSessionProfile();
+                        string exe = store.PrepareVehicles(settings,vehicles,profile,dial);
+                        if (dial != null) exe = store.PrepareControlDial(settings,exe,dial,false);
+                        if (rake) exe = store.PrepareRake(exe,settings.Game);
+                        store.CheckNormalRuntime(exe,profile);
+                        session = store.StageNormalSave(selected,profile,map,store.CheckNormalSave);
+                        Store.RequireClosedGame();
+                        return exe;
+                    });
+                    string args = SessionArguments(false,true,selected.Slot,selected.Difficulty.ToLowerInvariant(),options);
+                    var start = new System.Diagnostics.ProcessStartInfo(path,args) {
+                        WorkingDirectory=Path.GetDirectoryName(path), UseShellExecute=false };
+                    if (rake) start.EnvironmentVariables["GWS_RAKE_INI"] = store.RakeSettings;
+                    footer.Text = SlotLabel(selected) + selected.Name + "  ·  " + L.T("Keep the launcher open until Groundwork closes.");
+                    using (var game = System.Diagnostics.Process.Start(start)) {
+                        await Task.Run(() => game.WaitForExit());
+                        if (game.ExitCode != 0) throw new IOException("Groundwork closed unexpectedly.");
+                    }
+                    footer.Text = L.T("Reading saves…");
+                    bool changed = await Task.Run(() => {
+                        Store.RequireClosedGame();
+                        if (store.VerifyNormalGame(settings) != session.Map) throw new IOException("Game folder changed.");
+                        return store.FinishNormalSave(session,store.CheckNormalSave);
+                    });
+                    footer.Text = SlotLabel(selected) + selected.Name + "  ·  " +
+                        (changed ? L.T("Normal game updated.") : L.T("No new save."));
+                    try { store.RetireSession(session); }
+                    catch (Exception cleanup) { FaultLog.Record("Session cleanup",cleanup); }
+                }
+            } catch (Exception error) {
+                FaultLog.Record("Normal save session",error);
+                footer.Text = L.T("Normal save not updated.");
+                ShowMessages(footer.Text,session == null ? new[] {error.Message} :
+                    new[] {error.Message,session.Folder,session.Backup});
+            } finally { normalSessionActive = false; }
+        }
+
         string savePreviewKey;
         int savePreviewVersion;
         bool loadingSaveLabels;
@@ -534,7 +841,7 @@ namespace GroundworkLauncher {
                 site.Kind == WorksiteKind.Legacy ? L.T("Choose a map in Groundwork.") :
                 slot == 0 ? L.T("Game menu opens Groundwork without choosing a save.") :
                 !existing && site.Kind == WorksiteKind.Stock && (placementVariant || selector == saveSlot)
-                    ? L.T("Open Your saves to use an existing MAIN MAP v2 save with these mods.") :
+                    ? selector == saveSlot ? L.T("Play normal save…") : L.T("Open Your saves to use an existing MAIN MAP v2 save with these mods.") :
                 existing ? L.T("Last saved ") + row.LastSaved + (String.IsNullOrEmpty(row.PlayTime) ? "" : "  ·  " + row.PlayTime + L.T(" played")) :
                 L.T("Play solo opens this slot. Online co-op opens the game menu.");
         }
@@ -676,7 +983,7 @@ namespace GroundworkLauncher {
                 page.RowStyles[2].Height = 384;
                 var change = Selector(L.T("Save worksite"), worksites.Select(w => w.Name).ToArray());
                 change.SelectedIndex = selectedWorksiteIndex;
-                change.Width = 238;
+                change.Width = selector == saveSlot ? 170 : 238;
                 change.Dock = DockStyle.None;
                 change.SelectedIndexChanged += async delegate {
                     if (busy || change.SelectedIndex < 0) return;
@@ -685,7 +992,10 @@ namespace GroundworkLauncher {
                     ShowWorkspace(false);
                     await ViewSaves();
                 };
-                var heading = Header(TextLabel(L.T("Your saves"), 23, Ink, FontStyle.Bold), change);
+                var normal = NormalPlayButton();
+                normal.Visible = selector == saveSlot;
+                var titleLabel = TextLabel(L.T("Your saves"), selector == saveSlot ? 19 : 23, Ink, FontStyle.Bold);
+                var heading = Header(titleLabel, change, normal);
                 page.Controls.Add(heading, 0, 0);
                 var layout = Stack(SizeType.Absolute, SizeType.Percent, SizeType.Absolute);
                 Card(layout);
@@ -785,7 +1095,7 @@ namespace GroundworkLauncher {
                     };
                     actions.Controls.Add(use);
                     if (vehicles.Count > 0 || (staged && (site.Kind == WorksiteKind.Stock || Store.HasPreviousMapVersion(site.Map)))) {
-                        var copy = Action(L.T("Use existing save…"));
+                        var copy = Action(L.T("Copy a save…"));
                         copy.Enabled = saves.Any(save => !save.Exists);
                         copy.Click += async delegate {
                             if (rows.CurrentRow == null) return;
@@ -831,7 +1141,7 @@ namespace GroundworkLauncher {
                         heading.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                         copy.Anchor = AnchorStyles.Right;
                         copy.Margin = new Padding(10,0,0,0);
-                        heading.Controls.Add(copy, 2, 0);
+                        heading.Controls.Add(copy, 3, 0);
                     }
                 }
                 layout.Controls.Add(actions, 0, 2);

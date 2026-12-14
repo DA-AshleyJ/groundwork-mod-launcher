@@ -1308,7 +1308,14 @@ namespace GroundworkLauncher {
             session.Click += delegate { ReviewSession(); };
             saveInfoButton = Command(L.T("Your saves"), "\uE74E");
             saveInfoButton.Click += async delegate { await ViewSaves(); };
-            page.Controls.Add(Header(TextLabel(L.T("Play"), 23, Ink, FontStyle.Bold), session, saveInfoButton), 0, 0);
+            normalPlay = NormalPlayButton();
+            FormClosing += delegate(object sender, FormClosingEventArgs e) {
+                if (normalSessionActive && e.CloseReason == CloseReason.UserClosing) {
+                    e.Cancel = true;
+                    footer.Text = L.T("Keep the launcher open until Groundwork closes.");
+                }
+            };
+            page.Controls.Add(Header(TextLabel(L.T("Play"), 23, Ink, FontStyle.Bold), session, saveInfoButton, normalPlay), 0, 0);
             var columns = Across(-51, -49);
             page.Controls.Add(columns, 0, 1);
             var left = Stack(SizeType.Percent, SizeType.Absolute);

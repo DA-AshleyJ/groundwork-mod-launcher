@@ -1591,6 +1591,8 @@ namespace GroundworkLauncher {
             rakeToggle.Enabled = !busy && !legacy && !Store.RailMap(worksite.Map);
             sessionPackages.Enabled = !busy && !Store.RailMap(worksite.Map);
             saveSlot.Visible = !mapSession && !legacy && !plainStock;
+            normalPlay.Visible = worksite.Kind == WorksiteKind.Stock && !mapSession && vehicles.Count > 0;
+            normalPlay.Enabled = !busy;
             mapSlot.Visible = mapSession;
             stockSlot.Visible = plainStock;
             soloSlotField.Visible = difficultyField.Visible = hasSoloSlot;
@@ -1882,7 +1884,7 @@ namespace GroundworkLauncher {
         }
 
 
-        async Task Launch(bool online = false, string joinCode = null, Action<string> prepared = null) {
+        async Task Launch(bool online = false, string joinCode = null, Action<string> prepared = null, SaveSummary normalSave = null) {
             if (busy) return;
             var worksite = worksites[selectedWorksiteIndex];
             bool legacy = worksite.Kind == WorksiteKind.Legacy;
@@ -1916,6 +1918,12 @@ namespace GroundworkLauncher {
                     throw new IOException(L.T("A selected package is missing. Refresh the Mods folder before launching."));
                 if (Process.GetProcesses().Any(process => process.MainWindowTitle == "Groundwork Simulator"))
                     throw new InvalidOperationException(L.T("Close Groundwork before starting another session."));
+                if (normalSave != null) {
+                    if (online || worksite.Kind != WorksiteKind.Stock || mapSession || vehicles.Count == 0)
+                        throw new InvalidOperationException("Normal saves require MAIN MAP v2 without map changes.");
+                    await PlayNormalSave(normalSave,vehicles,dial,rake,options);
+                    return;
+                }
                 bool openManMenu = !mapSession && vehicles.Any(mod => mod.RuntimeRole == "man-hooklift");
                 if (!openManMenu && !online && !legacy && (slot < 0 || (slot == 0 && slotSelector != stockSlot)))
                     throw new InvalidOperationException(L.T("Choose a save slot before starting solo play."));

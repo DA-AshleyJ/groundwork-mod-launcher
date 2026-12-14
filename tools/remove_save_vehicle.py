@@ -40,9 +40,9 @@ def directory_of(image):
     return msgpack.unpackb(contents, strict_map_key=False), sequence
 
 
-def decompress(image, entry):
+def decompress(image, entry, limit=CHUNK_SIZE):
     start, size = entry["offset"], entry["length"]
-    if start < 0 or size <= 0 or not 0 <= entry["encoded"] <= 4*CHUNK_SIZE:
+    if start < 0 or size <= 0 or not 0 <= entry["encoded"] <= 4*limit:
         raise ValueError("Invalid checkpoint chunk.")
     body = image[start:start+size]
     if sha256(body).digest() != bytes(entry["compressed_hash"]):
@@ -53,13 +53,13 @@ def decompress(image, entry):
     return data
 
 
-def committed(image, entry):
+def committed(image, entry, limit=CHUNK_SIZE):
     length = entry["decoded"]
-    if not 0 < length <= CHUNK_SIZE:
+    if not 0 < length <= limit:
         raise ValueError("Invalid checkpoint chunk length.")
-    data = decompress(image, entry)
+    data = decompress(image, entry, limit)
     if entry["base"]:
-        base = decompress(image, entry["base"])
+        base = decompress(image, entry["base"], limit)
         rebuilt = bytearray(length)
         rebuilt[:min(length, len(base))] = base[:length]
         at = last = 0

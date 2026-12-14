@@ -87,13 +87,19 @@ Run [Groundwork-Mod-Launcher-Fleet-Setup.exe](https://github.com/DA-AshleyJ/grou
 
 If you already have the launcher, run the new fleet setup to install changed package revisions. It keeps each mod's enabled state and saves. In **Launcher settings**, select the Steam folder containing game.exe if automatic detection misses it.
 
-In **Play**, use **Change map** to choose MAIN MAP v2 or an installed map, select the session mods and an empty save slot, then choose **Play solo**. Buy enabled vehicles from **Field Journal → Machine Dealer**. For an existing save, use **Your saves → Use existing save…**. The launcher backs up the source before making a copy. Resume with the same map and mod selection.
+In **Play**, use **Change map** to choose MAIN MAP v2 or an installed map, select the session mods and an empty save slot, then choose **Play solo**. Buy enabled vehicles from **Field Journal → Machine Dealer**. To continue a normal game with mods, choose **Play normal save…** and check the slot number before starting.
 
 [Groundwork-Mod-Launcher-GitHub-Windows-x64.exe](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe) is the standalone launcher without the bundled fleet. **GitHub mods** installs published packages and required dependencies. **Install from file** and drag and drop accept Groundwork packages or a ZIP containing package files. The launcher checks archives before importing them.
 
 For a fault report, use **Launcher settings → Open logs**. Logs are stored under %LOCALAPPDATA%\GroundworkLauncher\Logs and include launcher and runtime-builder errors. The launcher keeps one current and one previous bounded log file.
 
 ## Saves and co-op
+
+On Steam 0.1.4.10, choose **MAIN MAP v2** and select your vehicle or scenery mods without any map changes. Choose **Play normal save…** in Play or Your saves. Pick an existing save and select **Play and update slot**. Keep the launcher open, save in that slot and quit Groundwork. Wait for **Normal game updated** before starting Groundwork through Steam. Load the same slot there. Vehicles use their standard models without the mods.
+
+The launcher backs up the selected slot under `%LOCALAPPDATA%\GroundworkLauncher\Save Backups` and runs a private session with Cloud off. It checks the new checkpoint before updating the original. If the game crashes, the original changes during play or the checkpoint needs separate cargo data, the launcher keeps the session for recovery. Empty the mod tipper before saving.
+
+For a separate playthrough, use **Your saves → Copy a save…**. Custom maps, map placements and co-op stay separate from this solo workflow.
 
 **Play → Online co-op** guides the host and joining players through setup. Compare the launcher setup codes, then use Groundwork’s separate lobby code to connect. Install matching packages on each PC. The launcher does not send mods between players.
 
