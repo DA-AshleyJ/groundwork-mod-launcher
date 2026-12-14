@@ -266,7 +266,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     if offers:
         from Steam01410.interaction_names_01410 import install as install_names
         identity = machine_identity("r8", "stock", "matched", man=man, volvo=volvo, scania=scania,
-                                    ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr)
+                                    ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr, q52=q52)
         install_names(machine, jump, identity,
                       {o.kind: (names[f"name_{o.kind}"], len(o.title)) for o in offers})
         label = machine(display_cases("cl")+f"""
