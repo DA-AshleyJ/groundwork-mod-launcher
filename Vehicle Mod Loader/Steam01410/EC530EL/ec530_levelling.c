@@ -85,10 +85,20 @@ static void truck_tick(const unsigned char *ctx,float dt) {
     scania_audio_update(m!=NULL,m && U8(ctx,0x31b3)==2,m?F32(m,0x594):0,m?F32(m,0x59c):0,dt);
 }
 
+#ifdef GWS_Q52
+static const unsigned char *vehicle_tick(const unsigned char *,const unsigned char *,unsigned char *,float);
+#else
+static const unsigned char *vehicle_tick(const unsigned char *ctx,const unsigned char *input,unsigned char *scratch,float dt) {
+    (void)scratch;
+    truck_tick(ctx,dt);
+    return input;
+}
+#endif
+
 __declspec(dllexport) const void *scania_input(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt) {
     (void)s; (void)scratch;
-    if(!test) truck_tick(ctx,dt);
+    if(!test) input=vehicle_tick(ctx,input,scratch,dt);
     return input;
 }
 
@@ -394,6 +404,64 @@ static const void *merge(const unsigned char *input,unsigned char *scratch,
 }
 
 
+#ifdef GWS_Q52
+// Active return to the cutting plane. Preserve the game's own lift limit,
+// hydraulics, toggle and all unrelated axes, only adding bucket valve input.
+#include <stdio.h>
+extern volatile LONG q52pitch,q52pitchAge,q52pitchIndex;
+static int q52Countdown;
+static const void *q52Return(const unsigned char*ctx,const unsigned char*m,const unsigned char*input,
+                             unsigned char*scratch,float dt){
+ static int held,stable;
+ static uint64_t owner;
+ static DWORD lastTick;
+ // Use the game's mapped leveller action, including rebound keys and pads.
+ int press=m&&input&&action(input,8)>.12f;
+ int edge=press&&!held;held=press;
+ DWORD now=GetTickCount(),gap=now-lastTick;lastTick=now;
+ if(!m||!input||!scratch||!isfinite(dt)||dt<=0.f||dt>.2f){
+  q52Countdown=0;return input;
+ }
+ uint64_t index=U64(ctx,0x3178);
+ if(index!=owner||gap>500){q52Countdown=0;}
+ owner=index;
+ LONG sample=InterlockedCompareExchange(&q52pitchAge,0,0);
+ int fresh=now-(DWORD)sample<250&&InterlockedCompareExchange(&q52pitchIndex,0,0)==(LONG)index;
+ float angle=InterlockedCompareExchange(&q52pitch,0,0)*.000001f;
+ float manual=fmaxf(action(input,CURL),action(input,DUMP));
+ if(edge&&fresh){
+  q52Countdown=q52Countdown?0:1+(int)(6.f/fmaxf(.005f,dt));
+  stable=0;
+ }
+ if(!fresh||manual>.05f||!q52Countdown||!isfinite(angle)){
+  q52Countdown=0;return input;
+ }
+ --q52Countdown;
+ float cmd=clamp(angle*3.8f,-.83f,.83f);
+ if(fabsf(angle)<.010f){cmd=0;stable++;}
+ else stable=0;
+ if(stable*dt>.32f){q52Countdown=0;return input;}
+
+ if(!cmd)return input;
+ const void *result=merge(input,scratch,0,cmd,0,0);
+ return result?result:input;
+}
+
+extern void q52controls(const unsigned char*,const unsigned char*,const unsigned char*,float);
+extern void q52_audio_update(int,float,float,float,float,float,int,float);
+static const unsigned char *vehicle_tick(const unsigned char *ctx,const unsigned char *input,
+        unsigned char *scratch,float dt) {
+    truck_tick(ctx,dt);
+    const unsigned char *m=selected_kind(ctx,"-dunfell-q52",29);
+    const unsigned char *commands=q52Return(ctx,m,input,scratch,dt);
+    q52controls(ctx,m,commands,dt);
+    q52_audio_update(m!=NULL,m?F32(m,0x594):0,m?F32(m,0x59c):0,
+                     m?F32(m,0x5c8):0,m?F32(m,0x5d8):0,dt,
+                     m && U8(ctx,0x31b3)==2,m?F32(m,0x3b0):0);
+    return commands;
+}
+#endif
+
 /* Keep a reserve of boom/bucket flow for grade and pitch correction. A
    pull starts slowly while the cutting edge is being brought to the saved
    plane, then follows the stick within the available cylinder travel. */
@@ -608,13 +676,13 @@ static const void *assisted_input(const unsigned char *ctx,const unsigned char *
 
 __declspec(dllexport) const void *ec530_input(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt) {
-    if(!test) truck_tick(ctx,dt);
+    if(!test) input=vehicle_tick(ctx,input,scratch,dt);
     return assisted_input(ctx,input,s,scratch,test,dt,&released_rig,ec530_suffix,530);
 }
 
 __declspec(dllexport) const void *ec530_input_with_rig(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig) {
-    if(!test) truck_tick(ctx,dt);
+    if(!test) input=vehicle_tick(ctx,input,scratch,dt);
     return assisted_input(ctx,input,s,scratch,test,dt,rig && rig->version==1?rig:&released_rig,
                           ec530_suffix,530);
 }
@@ -624,7 +692,7 @@ __declspec(dllexport) const void *ec530_input_with_rig(const unsigned char *ctx,
 __declspec(dllexport) const void *ec530_input_with_cameras(const unsigned char *ctx,const unsigned char *input,
         struct Control *s,unsigned char *scratch,unsigned test,float dt,const struct DigRig *rig,
         const struct CameraConfig *cameras) {
-    if(!test) truck_tick(ctx,dt);
+    if(!test) input=vehicle_tick(ctx,input,scratch,dt);
     const unsigned char *ec950=selected_machine(ctx,ec950_suffix);
     if (ec950 && !(test&TEST_ENABLED)) ec950_camera_sample(ctx,ec950,&cameras->ec950_rear);
     if (ec950) {

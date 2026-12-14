@@ -216,8 +216,10 @@ static float take_sample(const int16_t *pcm,unsigned frame,unsigned next,float t
 }
 
 static int loader_active(void);
+static int q52_active(void);
 #include "scania_audio.h"
 #include "l120h_audio.h"
+#include "q52_audio.h"
 
 /* Run the recorded track loop from actual tread speed. Smooth both
    the rate and gain, then park the cursor in silence when stopped. */
@@ -252,6 +254,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
     if(!recording_idle || !recording_work || (!active && recording_gain<.0001f)) {
         memset(samples,0,count*sizeof(*samples));
         mix_loader(samples,count);
+        mix_q52(samples,count);
         mix_truck(samples,count);
         return;
     }
@@ -297,6 +300,7 @@ void ec950_audio_render(int16_t *samples,size_t count) {
         if(recording_frame>=LOOP_FRAMES) recording_frame-=LOOP_FRAMES;
     }
     mix_loader(samples,count);
+    mix_q52(samples,count);
     mix_truck(samples,count);
 }
 
@@ -401,6 +405,31 @@ void loader_audio_update(int active,float x,float z,float lift,float tilt,float 
     InterlockedExchange(&loader_lift,(LONG)lrintf(arms*1000));
     InterlockedExchange(&loader_pressure,(LONG)lrintf(fmaxf(arms,curl)*1000));
     InterlockedExchange64(&loader_timestamp,(LONG64)GetTickCount64());
+    InitOnceExecuteOnce(&once,start,NULL,NULL);
+}
+
+void q52_audio_update(int active,float x,float z,float lift,float tilt,float dt,int cab,float rpm) {
+    InterlockedExchange(&q52cab,cab);
+    InterlockedExchange(&q52rpm,isfinite(rpm)?(LONG)fminf(3000.f,fmaxf(0.f,rpm)):0);
+    static float last_x,last_z,last_lift,last_tilt;
+    if(!active || !isfinite(x+z+lift+tilt)) {
+        InterlockedExchange64(&q52_timestamp,0);
+        return;
+    }
+    InitOnceExecuteOnce(&q52_once,load_q52,NULL,NULL);
+    if(!q52_clips[5].frames) return;
+    float speed=0,arms=0,curl=0;
+    if(q52_active() && dt>.00001f && dt<.25f) {
+        float metres=hypotf(x-last_x,z-last_z);
+        if(metres<45.f*dt) speed=fminf(1,fmaxf(0,metres/dt-.08f)*.18f);
+        arms=fminf(1,fmaxf(0,fabsf(lift-last_lift)/dt-.01f)*1.8f);
+        curl=fminf(1,fmaxf(0,fabsf(tilt-last_tilt)/dt-.01f)*1.3f);
+    }
+    last_x=x; last_z=z; last_lift=lift; last_tilt=tilt;
+    InterlockedExchange(&q52_motion,(LONG)lrintf(speed*1000));
+    InterlockedExchange(&q52_lift,(LONG)lrintf(arms*1000));
+    InterlockedExchange(&q52_pressure,(LONG)lrintf(fmaxf(arms,curl)*1000));
+    InterlockedExchange64(&q52_timestamp,(LONG64)GetTickCount64());
     InitOnceExecuteOnce(&once,start,NULL,NULL);
 }
 

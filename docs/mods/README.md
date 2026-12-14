@@ -18,6 +18,7 @@ Enable any combination under **Prefabs** in Preview 42. The 4K boulder pack is t
 - [Volvo EC530EL](volvo-ec530el.md) — Set a target grade and recall a bucket angle.
 - [Volvo EC950EL](volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
 - [Volvo EWR130E](volvo-ewr130e.md) **Preview 38** — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.
+- [Dunfell Q52](dunfell-q52.md) — Check the load and rear camera from the cab.
 - [Volvo L120H](volvo-l120h.md) — Fill a tipper from a stockpile.
 
 ### Haulage and lifting

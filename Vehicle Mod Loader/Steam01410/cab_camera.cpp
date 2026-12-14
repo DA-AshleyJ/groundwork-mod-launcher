@@ -1,3 +1,4 @@
+#include <algorithm>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -13,7 +14,7 @@ std::mutex gate;
 Profile profile;
 HWND game=nullptr;
 WNDPROC original=nullptr;
-ULONGLONG lastFrame=0, savedUntil=0;
+ULONGLONG lastFrame=0, savedUntil=0, hintUntil=0;
 std::array<bool,256> consumed{};
 std::wstring ini;
 bool started=false;
@@ -60,6 +61,18 @@ void save() {
 bool live(ULONGLONG now) { return !profile.key.empty() && now-lastFrame<400; }
 
 bool editKey(unsigned k,bool shift,bool repeat) {
+    if(!profile.editing && profile.key=="mod-dunfell-q52" &&
+       (k==VK_MULTIPLY || (shift&&k=='8') || k==VK_ADD || k==VK_SUBTRACT)) {
+        auto dll=GetModuleHandleW(L"ec530_levelling.dll");
+        if(!dll)return false;
+        auto symbol=GetProcAddress(dll,"Q52Page");
+        void (*page)(int)=nullptr;
+        memcpy(&page,&symbol,sizeof(page));
+        if(!page)return false;
+        if(!repeat)page(k==VK_ADD?1:k==VK_SUBTRACT?-1:0);
+        hintUntil=0;
+        return true;
+    }
     if (k=='C' && shift) {
         if(!repeat) {
             if(profile.editing) save();
@@ -130,6 +143,7 @@ std::wstring label(const std::string& id) {
     if(id=="mod-liebherr-ltm1050") return L"LTM 1050 driver";
     if(id=="mod-liebherr-ltm1050-operator") return L"LTM 1050 operator";
     if(id.rfind("stock-",0)==0) return L"Stock vehicle "+wide(id.substr(6));
+    if(id=="mod-dunfell-q52") return L"Dunfell Q52";
     if(id=="mod-man8") return L"MAN TGS Hooklift";
     if(id=="mod-johndeere50g") return L"John Deere 50G";
     auto name=wide(id.substr(4));
@@ -193,6 +207,60 @@ LRESULT CALLBACK panel(HWND h,UINT msg,WPARAM w,LPARAM l) {
     return 0;
 }
 
+// Brief cab-entry hint. Layout uses only client dimensions.
+static int legendPitch(HWND target,POINT &pt){
+    RECT r{};
+    if(!GetClientRect(target,&r)||r.bottom<360||r.right<480||IsIconic(target))return 0;
+    const int pitch=std::clamp<int>(r.bottom*34/800,28,54);
+    pt={pitch*38/34, std::max<LONG>(10,r.bottom-pitch*368/34)};
+    return ClientToScreen(target,&pt)?pitch:0;
+}
+static void legend(HWND tip,bool visible){
+    static POINT last{};static int lastPitch=0;
+    POINT pt{};
+    int pitch=visible?legendPitch(game,pt):0;
+    if(!pitch){if(lastPitch)ShowWindow(tip,SW_HIDE);lastPitch=0;return;}
+    if(pt.x==last.x&&pt.y==last.y&&lastPitch==pitch)return;
+    last=pt;lastPitch=pitch;
+    auto sc=[=](int n){return (n*pitch+17)/34;};
+    int w=sc(193),h=sc(28);
+    BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth=w;bi.bmiHeader.biHeight=-h;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;
+    HDC dc=CreateCompatibleDC(nullptr);void *bits=nullptr;
+    auto bm=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&bits,nullptr,0);
+    if(!bm){DeleteDC(dc);return;}
+    auto old=SelectObject(dc,bm);
+    SetBkMode(dc,TRANSPARENT);
+    SelectObject(dc,GetStockObject(NULL_PEN));SelectObject(dc,GetStockObject(DC_BRUSH));
+    SetDCBrushColor(dc,RGB(243,243,243));
+    RoundRect(dc,0,0,sc(28),h,sc(14),sc(14));
+    auto font=CreateFontW(-sc(14),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI");
+    auto key=CreateFontW(-sc(21),0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI");
+    auto prev=SelectObject(dc,key);
+    RECT cap{0,sc(3),sc(27),h+sc(4)};
+    SetTextColor(dc,RGB(22,22,22));DrawTextW(dc,L"*",1,&cap,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
+    SelectObject(dc,font);
+    RECT label{sc(33),0,w,h};
+    SetTextColor(dc,RGB(255,255,255));DrawTextW(dc,L"Cycle cab screen",-1,&label,DT_SINGLELINE|DT_VCENTER);
+    GdiFlush();
+    auto pix=static_cast<DWORD*>(bits);
+    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+        auto &v=pix[y*w+x];
+        if(x<sc(28)){if(v&0xffffff)v|=0xff000000;continue;}
+        unsigned a=v&255;
+        v=(std::min(255u,105u+a)<<24)|((a*239/255)*0x10101);
+        if(!a)v=0;
+    }
+    // A one-pixel shadow keeps the label legible against snow and sky.
+    for(int y=h-1;y>0;y--)for(int x=w-1;x>sc(30);x--)
+        if(!pix[y*w+x]&&(pix[(y-1)*w+x-1]&255))pix[y*w+x]=0x85000000;
+    SIZE size{w,h};POINT zero{};BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+    UpdateLayeredWindow(tip,nullptr,&pt,&size,dc,&zero,0,&blend,ULW_ALPHA);
+    SetWindowPos(tip,HWND_TOPMOST,pt.x,pt.y,w,h,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    SelectObject(dc,prev);SelectObject(dc,old);
+    DeleteObject(key);DeleteObject(font);DeleteObject(bm);DeleteDC(dc);
+}
+
 DWORD WINAPI hud(void*) {
     WNDCLASSW wc{};
     wc.hInstance=GetModuleHandleW(nullptr); wc.lpfnWndProc=panel;
@@ -202,17 +270,21 @@ DWORD WINAPI hud(void*) {
         wc.lpszClassName,L"Cab camera",WS_POPUP,0,0,width,height,nullptr,nullptr,wc.hInstance,nullptr);
     if(!h) return 1;
     SetLayeredWindowAttributes(h,0,248,LWA_ALPHA);
+    auto tip=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TRANSPARENT|WS_EX_LAYERED,
+        L"STATIC",L"Cab screen control",WS_POPUP,0,0,1,1,nullptr,nullptr,wc.hInstance,nullptr);
+    ULONGLONG nextPoll=0;
     std::string previous;
     while(IsWindow(game)) {
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) DispatchMessageW(&msg);
-        bool visible, editing;
+        bool visible, editing, hint;
         std::string state;
         {
             std::lock_guard<std::mutex> lock(gate);
             auto now=GetTickCount64();
             if(!live(now)) profile.cancel();
             editing=profile.editing;
+            hint=live(now)&&now<hintUntil&&!editing&&profile.key=="mod-dunfell-q52"&&GetForegroundWindow()==game;
             visible=live(now) && (editing||savedUntil>now) && GetForegroundWindow()==game;
             if(visible) state=profile.key+profile.current.encode()+std::to_string(profile.native)
                                +(editing?"open":"saved")+(profile.failed?"error":"");
@@ -224,9 +296,13 @@ DWORD WINAPI hud(void*) {
             SetWindowPos(h,HWND_TOPMOST,pt.x,pt.y,width,editing?height:46,SWP_NOACTIVATE|SWP_SHOWWINDOW);
             if(state!=previous) InvalidateRect(h,nullptr,FALSE);
         } else if(IsWindowVisible(h)) ShowWindow(h,SW_HIDE);
+        if(tip&&(!hint||GetTickCount64()>=nextPoll)){
+            legend(tip,hint);nextPoll=GetTickCount64()+180;
+        }
         previous=state;
         MsgWaitForMultipleObjects(0,nullptr,FALSE,visible?32:80,QS_ALLINPUT);
     }
+    if(tip) DestroyWindow(tip);
     DestroyWindow(h);
     return 0;
 }
@@ -261,9 +337,13 @@ extern "C" __declspec(dllexport) void CabCamera(const unsigned char* world,
     auto key=model(record[0x616],id && len && len<=128?std::string_view(id,len):std::string_view());
     if(key=="mod-liebherr-ltm1050" && operatorSeat(world,record)) key+="-operator";
     const auto now=GetTickCount64();
+    if(key=="mod-dunfell-q52"&&(key!=profile.key||selected!=address||!live(now)))
+        hintUntil=now+6500;
     if(key!=profile.key) {
         if(ini.empty()) ini=path();
-        profile.select(key,load(key));
+        Values fallback=load(key);
+        if(key=="mod-dunfell-q52" && fallback.encode()=="0 0 0 0")fallback=Values{1,-7,-14,94};
+        profile.select(key,fallback);
         savedUntil=0;
     } else if(selected!=address || !live(now)) {
         profile.cancel();

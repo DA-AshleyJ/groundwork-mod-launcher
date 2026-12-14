@@ -37,6 +37,8 @@ MAX_THUMBNAIL = 2_000_000
 EC530EL_ID = "volvo-ec530el"
 EC950EL_ID = "volvo-ec950el"
 JD50G_ID = "johndeere50g"
+Q52_ID = "dunfell-q52"
+Q52_MODEL_SHA256 = "191a919ff118f6628c6cc82f3c4cbd9ac4dd996442f7de706afc445b3433c04e"
 EWR_ID = "volvo-ewr130e"
 CRANE_ID = "liebherr-ltm1050"
 CRANE_RUNTIME = "dr64-crane"
@@ -137,6 +139,8 @@ def _metadata(name, mod_id, runtime):
     if not isinstance(runtime, str) or runtime not in RUNTIMES:
         raise ValueError("Unsupported vehicle runtime")
     # This Studio export uses the EX-20C skeleton but has a reserved additive offer.
+    if mod_id == Q52_ID and runtime != "stock-cat980c":
+        raise ValueError("The Dunfell Q52 needs the CAT980C rig")
     if mod_id == EWR_ID and runtime != "stock-ex-25":
         raise ValueError("The Volvo EWR130E requires the EX-25 rig")
     if mod_id == JD50G_ID and runtime != "stock-ex-20c":
@@ -469,7 +473,7 @@ def vehicle_payloads(name, model_path, *, mod_id, runtime="wl19", audio_dir=None
     elif rig_path is not None:
         raise ValueError("This vehicle runtime has no custom rig adapter")
     artwork = _thumbnail(_bounded_file(thumbnail_path, MAX_THUMBNAIL)) if thumbnail_path is not None else None
-    if (runtime in (EC530EL_RUNTIME, CRANE_RUNTIME) or mod_id in (JD50G_ID, EWR_ID)) and artwork is None:
+    if (runtime in (EC530EL_RUNTIME, CRANE_RUNTIME) or mod_id in (JD50G_ID, EWR_ID, Q52_ID)) and artwork is None:
         raise ValueError("This vehicle requires a dealer thumbnail")
     if artwork is not None:
         manifest["thumbnail"] = _entry(THUMBNAIL_PATH, artwork)
@@ -615,6 +619,8 @@ def _read_archive(archive):
     if desired != members.keys():
         raise ValueError("Manifest and ZIP entries disagree")
     model = _read_payload(archive, members, manifest["model"], MODEL_PATH)
+    if manifest["mod_id"] == Q52_ID and manifest["model"]["sha256"] != Q52_MODEL_SHA256:
+        raise ValueError("The Q52 cab and linkage require the matching Dunfell model")
     if manifest["mod_id"] == JD50G_ID:
         # Check the original package digest above. The compatibility fit is
         # limited to one known GLB hash. Validate the actual runtime bytes.
@@ -629,7 +635,7 @@ def _read_archive(archive):
         audio[name] = data
     artwork = _thumbnail(_read_payload(archive, members, manifest["thumbnail"], THUMBNAIL_PATH)) \
         if "thumbnail" in manifest else None
-    if (manifest["runtime"] in (EC530EL_RUNTIME, CRANE_RUNTIME) or manifest["mod_id"] in (JD50G_ID, EWR_ID)) and artwork is None:
+    if (manifest["runtime"] in (EC530EL_RUNTIME, CRANE_RUNTIME) or manifest["mod_id"] in (JD50G_ID, EWR_ID, Q52_ID)) and artwork is None:
         raise ValueError("This vehicle requires a dealer thumbnail")
     rig = _read_payload(archive, members, manifest["rig"], rig_member) if "rig" in manifest else None
     if rig is not None:

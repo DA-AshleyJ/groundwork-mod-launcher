@@ -126,9 +126,9 @@ def validate(path):
     elif path.suffix.casefold() == ".gwsvehicle":
         package = vehicle_runtime.read_package(path)
         from stock_rigs import STOCK
-        from vehicle_package import EWR_ID, JD50G_ID
+        from vehicle_package import EWR_ID, JD50G_ID, Q52_ID
 
-        replacement = package.runtime in STOCK and package.mod_id not in (JD50G_ID, EWR_ID, "dada-low-loader")
+        replacement = package.runtime in STOCK and package.mod_id not in (JD50G_ID, Q52_ID, EWR_ID, "dada-low-loader")
         metadata = {"name": package.name, "mod_id": package.mod_id,
                     "stock_target": package.runtime[6:].upper() if replacement else ""}
     else:

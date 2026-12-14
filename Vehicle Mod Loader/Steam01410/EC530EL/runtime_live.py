@@ -13,6 +13,8 @@ from .mirror_bridge import (
     LEFT_RECORD, RIGHT_RECORD, REAR_RECORD, LEFT_IMAGE, RIGHT_IMAGE, REAR_IMAGE,
     EC950_PROC, EC950_FRAME, EC950_SIZE, EC950_INSTRUMENT_RECORD, EC950_REAR_RECORD,
     EC950_INSTRUMENT_IMAGE, EC950_REAR_IMAGE,
+    Q52_PROC, Q52_FRAME, Q52_SIZE, Q52_INSTRUMENT_RECORD, Q52_INSTRUMENT_IMAGE,
+    Q52_LEFT_RECORD, Q52_RIGHT_RECORD, Q52_LEFT_IMAGE, Q52_RIGHT_IMAGE,
     EC950_LEFT_RECORD, EC950_RIGHT_RECORD, EC950_LEFT_IMAGE, EC950_RIGHT_IMAGE,
 )
 
@@ -29,8 +31,8 @@ CHECK_STACK=0x9473AF0
 FRAME=0x13B8
 
 
-def initial_state(*,ec950=False):
-    data=bytearray(EC950_SIZE if ec950 else REAR_SIZE)
+def initial_state(*,ec950=False,q52=False):
+    data=bytearray(Q52_SIZE if q52 else EC950_SIZE if ec950 else REAR_SIZE)
     data[:8]=b'VOLVOLCD'
     data[80:108]=pack('<7I',0,0xffffffff,0,0,0xffffffff,0xffffffff,0xffffffff)
     data[CONTROL:CONTROL+4]=pack('<I',0x7fc00000)
@@ -38,7 +40,7 @@ def initial_state(*,ec950=False):
 
 
 def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec950=None,
-               ec950_rig=None):
+               ec950_rig=None,q52=False):
     def symbol(name):
         return imports[name]-base
 
@@ -80,6 +82,8 @@ def controller(base,state,imports,embed,thunk,patch,rel,*,rig=None,ec530=True,ec
     if ec950:
         render_exports.append(('ec950',b'ec950_all_displays',EC950_PROC))
         render_exports.append(('ec950_geometry',b'ec950_bucket_geometry',GEOMETRY_PROC))
+    if q52:
+        render_exports.append(('q52',b'q52_display',Q52_PROC))
     render_exports.append(('audio_ready',b'ec950_audio_ready',AUDIO_READY_PROC))
     render_exports.append(('truck_ready',b'scania_audio_ready',0x218))
     load_exports=[]
@@ -281,7 +285,7 @@ def _ec530_instrument(base,state,layout,emit,embed,add_unwind):
     return upload
 
 
-def display(base,state,embed,patch,add_unwind,*,loader_display=None,ec530=True,ec950=None):
+def display(base,state,embed,patch,add_unwind,*,loader_display=None,ec530=True,ec950=None,q52=False):
     def call(site,old,new):
         rel=lambda destination: b'\xe8'+pack('<i',destination-site-5)
         patch(site,rel(old),rel(new))
@@ -294,7 +298,7 @@ def display(base,state,embed,patch,add_unwind,*,loader_display=None,ec530=True,e
 
     for i,(site,slot) in enumerate(PREPARE_SITES,1):
         following=loader_display['prepare_hooks'][i-1] if loader_display else PREPARE
-        hook=emit(lambda address:prepare(address,base+state,base+following,slot,i,ec530=ec530,ec950=ec950))
+        hook=emit(lambda address:prepare(address,base+state,base+following,slot,i,ec530=ec530,ec950=ec950,q52=q52))
         call(site,PREPARE,hook)
 
     layout=embed(pack('<Q4I3I',0,1,BYTES_PER_ROW,1,HEIGHT,WIDTH,HEIGHT,1))
@@ -324,6 +328,15 @@ def display(base,state,embed,patch,add_unwind,*,loader_display=None,ec530=True,e
                          (EC950_REAR_RECORD,EC950_REAR_IMAGE,EC950_FRAME),
                          (EC950_LEFT_RECORD,EC950_LEFT_IMAGE,EC950_FRAME),
                          (EC950_RIGHT_RECORD,EC950_RIGHT_IMAGE,EC950_FRAME)))
+    if q52:
+        witness.update(q52_instrument=state+Q52_INSTRUMENT_RECORD,
+                       q52_instrument_image=state+Q52_INSTRUMENT_IMAGE,
+                       q52_frame=state+Q52_FRAME, q52_left=state+Q52_LEFT_RECORD,
+                       q52_right=state+Q52_RIGHT_RECORD, q52_left_image=state+Q52_LEFT_IMAGE,
+                       q52_right_image=state+Q52_RIGHT_IMAGE)
+        textures.extend(((Q52_INSTRUMENT_RECORD,Q52_INSTRUMENT_IMAGE,Q52_FRAME),
+                         (Q52_LEFT_RECORD,Q52_LEFT_IMAGE,Q52_FRAME),
+                         (Q52_RIGHT_RECORD,Q52_RIGHT_IMAGE,Q52_FRAME)))
     for record,texture,frame in textures:
         surface=emit(lambda address:upload_image(address,base,base+state,record,texture,base+layout,frame=frame))
         add_unwind(surface,embed(b'',1),UNWIND_UPLOAD)
@@ -332,11 +345,13 @@ def display(base,state,embed,patch,add_unwind,*,loader_display=None,ec530=True,e
         uploads.extend(base+loader_display[key] for key in ('dashboard_upload','tablet_upload'))
         if 'scania_speed_upload' in loader_display:
             uploads.append(base+loader_display['scania_speed_upload'])
-    scheduler=emit(lambda address:schedule_mirrors(address,base,base+state,uploads,ec530=ec530,ec950=bool(ec950)))
+    scheduler=emit(lambda address:schedule_mirrors(address,base,base+state,uploads,ec530=ec530,ec950=bool(ec950),q52=q52))
     add_unwind(scheduler,embed(b'',1),UNWIND_SCHEDULER)
     call(SCHEDULER_SITE,RESOURCE_READ,scheduler)
     if ec530:
         witness['ec530_display_scheduler']=scheduler
     if ec950:
         witness['ec950_display_scheduler']=scheduler
+    if q52:
+        witness['q52_display_scheduler']=scheduler
     return witness

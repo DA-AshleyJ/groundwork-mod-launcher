@@ -108,6 +108,7 @@ $previews = @{
     "fell-woodland" = "fell-woodland.jpg"
     "fell-grass" = "fell-scenery.jpg"
     "fell-stone" = "fell-scenery.jpg"
+    "dunfell-q52" = "dunfell-q52.png"
     "volvo-l120h" = "volvo-l120h.jpg"
     "man-hooklift" = "man-hooklift-loaded.png"
     "johndeere50g" = "johndeere50g-digging.png"

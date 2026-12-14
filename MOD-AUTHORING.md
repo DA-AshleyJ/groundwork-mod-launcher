@@ -173,6 +173,7 @@ $env:PYTHONPATH = "$PWD;$PWD\Vehicle Mod Loader;$PWD\Vehicle Mod Loader\Steam014
 $runtime = 'C:\Groundwork\Fleet Test\Groundwork Shared Vehicle Mods.exe'
 python 'Vehicle Mod Loader/Steam01410/tests/verify_dealer_01410.py' $runtime --previews
 python 'Vehicle Mod Loader/Steam01410/tests/verify_dealer_01410.py' $runtime --ec530el-only
+python 'Vehicle Mod Loader/Steam01410/tests/verify_dealer_01410.py' $runtime --q52
 python 'Vehicle Mod Loader/Steam01410/tests/verify_dealer_01410.py' $runtime --trailers-only
 ```
 
@@ -302,7 +303,7 @@ Import the finished archive and test with a disposable save. Check dealer name a
 
 Pick a permanent manifest `mod_id` and reserve a runtime shop ID that is unique within its dealer category. Keep the ID across releases and loadouts so saved equipment and multiplayer purchases resolve to the same model.
 
-On Steam 0.1.4.10, the machine dealer reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Volvo EC950EL `4`, Liebherr LTM 1050 `5`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The trailer and equipment dealer reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
+On Steam 0.1.4.10, the machine dealer reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Volvo EC950EL `4`, Liebherr LTM 1050 `5`, John Deere 50G `7`, Volvo EWR130E `8`, Dunfell Q52 `12`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The trailer and equipment dealer reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
 
 With your fleet packages and Groundwork PTO in one folder, run the command below from the repository root. Use your own path for `$fleet`. The report gives the fixed shop IDs and SHA-256 hashes of the supplied archives. The checker verifies the relevant package and dependency data. For an encrypted package, use the matching release key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys` or use the release's bundled builder via `--author check-vehicle-ids`.
 
