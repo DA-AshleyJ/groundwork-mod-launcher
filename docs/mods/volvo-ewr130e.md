@@ -2,7 +2,7 @@
 
 **Vehicles** · `volvo-ewr130e.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-ewr130e.gwsvehicle)
 
-The W14 is a wheeled excavator with a steering front axle and a tiltrotator. You can angle the bucket to trim a bank or turn it to work alongside a kerb without moving the wheels.
+The W14 is a wheeled excavator with a steering front axle and an optional tiltrotator. You can angle the bucket to trim a bank or turn it to work alongside a kerb without moving the wheels.
 
 [![Dunfell W14](../mod-screenshots/volvo-ewr130e-grading.png)](../mod-screenshots/volvo-ewr130e-grading.png?raw=1)
 
@@ -10,7 +10,11 @@ Preview 48 sets the bucket capacity to **0.73 m³** for this model. Stock capaci
 
 ## Find the machine
 
-Enable **Dunfell W14** under **Play → Session mods**, then choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment** and buy **Dunfell W14** under **Wheeled Excavator**. The stock **EX-25** is a separate purchase. Press **Tab** after delivery and **C** to change view.
+Enable **Dunfell W14** under **Play → Session mods**, then choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment** and open **Dunfell W14** under **Wheeled Excavator**.
+
+Scroll down to **Tiltrotator** and choose **Include** before buying or hiring the W14. Check the revised price, then use the machine's **Buy** or **Hire** button. Press **Tab** after delivery and **C** to change view.
+
+For an extra bucket, open the W14 page and choose **Buy** beside **Stone Bucket**, **Flat Bucket** or **Standard Bucket**. Collect it from the attachment pickup area. These buckets also fit the EX-25.
 
 ## Drive and dig
 

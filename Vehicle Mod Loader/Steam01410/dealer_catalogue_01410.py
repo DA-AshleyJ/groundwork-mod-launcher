@@ -144,6 +144,68 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
         """)
     return "\n".join((f"movzx eax, byte ptr [{pointer}+0x616]", man_case, *numbered, f"jmp {miss}"))
 
+def install_ewr_attachments(write, machine, jump):
+    """Use the EX-25 coupler on the W14 while retaining the numbered dealer ID."""
+    kind = STEAM_01410_LOADER_IDS["volvo-ewr130e"]
+    # Each bucket switch has its own table-relative branch targets.
+    for table_base, unavailable, ex25 in (
+        (0xA261FE4, 0x4C8DE2A, 0x4C8DC28),  # row visibility
+        (0xA26215C, 0x4C93C9F, 0x4C93C46),  # labels and prices
+        (0xA261784, 0x4C7DDB8, 0x4C7DD94),  # buy and sell selection
+    ):
+        write(table_base + kind * 4, pack("<i", unavailable - table_base),
+              pack("<i", ex25 - table_base))
+
+    # Stock offers 0 and 1 accept a tiltrotator. Extend only that predicate,
+    # preserving category checks, selection resets and the separate thumb rules.
+    for site, expected, reg, result, inverted in (
+        (0x4C8D974, "4080ff020f93c1", "dil", "cl", True),   # hidden
+        (0x4C92786, "80f9020f92c0", "cl", "al", False),     # detail
+        (0x4C744FE, "80f902410f92c0", "cl", "r8b", False),  # hire
+        (0x4C781F8, "3c02410f92c0", "al", "r8b", False),    # checkout
+        (0x4C7A76F, "80fa02410f92c2", "dl", "r10b", False),  # delivery
+    ):
+        resume = BASE + site + len(bytes.fromhex(expected))
+        code = machine(f"""
+            cmp {reg},{kind}
+            je w14
+            cmp {reg},2
+            {"setae" if inverted else "setb"} {result}
+            jmp {resume}
+        w14:
+            mov {result},{int(not inverted)}
+            jmp {resume}
+        """, {}, site)
+        jump(site, expected, code)
+
+    toggle = machine(f"""
+        cmp byte ptr [rcx+0x227],{kind}
+        je {BASE+0x4B4C9A8}
+        cmp byte ptr [rcx+0x227],1
+        jmp {BASE+0x4B4C9A6}
+    """, {}, 0x4B4C99F)
+    jump(0x4B4C99F, "80b92702000001", toggle)
+
+    # Reuse EX-25 pricing, including the native discount and hire calculation.
+    # The hire quote is a leaf function without an unwind record.
+    for site, expected, reg, ex25 in (
+        (0x4C9523E, "85c00f8410020000", "eax", 0x4C95456),  # option line
+        (0x4C927DD, "85c90f84a0000000", "ecx", 0x4C92885),  # displayed total
+        (0x4C93C52, "4585c0741d", "r8d", 0x4C93C74),       # hire display
+        (0x4B4C8E6, "4585db7413", "r11d", 0x4B4C8FE),     # hire quote
+        (0x4C7823D, "85c00f84bf000000", "eax", 0x4C78304),  # purchase
+    ):
+        resume = BASE + site + len(bytes.fromhex(expected))
+        code = machine(f"""
+            cmp {reg},{kind}
+            je {BASE+ex25}
+            test {reg},{reg}
+            je {BASE+ex25}
+            jmp {resume}
+        """, {}, None if site == 0x4B4C8E6 else site)
+        jump(site, expected, code)
+
+
 def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=False, previews=False,
             man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, q52=False, fw30=False, fw46=False, man_drawbar=False, listings=None):
     """Helpers use RVAs. Machine accepts data references and a native frame site."""
@@ -227,6 +289,9 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     mask = sum(1 << offer.kind for offer in offers)
     for site in (0x4C5793A,0x4C7455A):
         write(site,pack("<I",0x108211B0),pack("<I",0x108211B0 & ~mask))
+
+    if ewr:
+        install_ewr_attachments(write, machine, jump)
 
     rows = {f"row_{o.kind}": table + (ROW_COUNT+i)*ROW_SIZE for i,o in enumerate(offers)}
     choices = "\n".join(f"""
