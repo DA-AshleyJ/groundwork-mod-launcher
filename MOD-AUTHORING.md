@@ -1,5 +1,7 @@
 # Mod author guide
 
+Use the [Groundwork Mod Standard v1](docs/MOD-STANDARD.md) to choose the controls, package identity and in-game checks for your mod. The [player guides](docs/mods/README.md) show a first job for each catalogue item.
+
 ## Mod studio preview
 
 Open **Mods → Mod studio**. Drop one GLB, unsealed vehicle ZIP, .gwsvehicle or .gwsdraft onto the source page. If a single unsealed vehicle ZIP with a .gwsvehicle extension fails to import, the editor opens for repair. Keep the original file. Export always creates a new file.
@@ -14,7 +16,7 @@ Open **Mods → Mod studio**. Drop one GLB, unsealed vehicle ZIP, .gwsvehicle or
 4. Leave a stock rig blank. For TT-64, start from the installed rig and fit its measurements to your model. DR-64 needs an authored crane JSON rig. A node rename updates unambiguous required and optional RON node references. Check the remaining bindings manually.
 5. Run checks, export a package or build and import into the library. Save a draft to resume unfinished work. Drafts cannot be installed.
 
-On Steam 0.1.4.10 a local WL-19 uses the Dunfell loader slot in the fleet profile. Enable only one loader at a time. Keep your own ID. This is a local testing route, without a dedicated release dealer ID. Other vehicles need their existing runtime and dealer binding. The preview supports customised titles, descriptions and artwork. Price and physics follow the native vehicle. Older launchers cannot read packages with the new listing field.
+On Steam 0.1.4.10 a local WL-19 shares the Dunfell Q19 slot. Select the Q19 or one local WL-19 in a profile. Keep your own mod ID for local testing. This shared slot does not reserve a release ID. The Q52 has its own dealer entry. Other vehicles need their existing runtime and dealer binding. The preview supports customised titles, descriptions and artwork. Price and physics follow the native vehicle. Older launchers cannot read packages with the new listing field.
 
 The stock low-loader replacement needs the standard six wheel nodes, ramp, panels, foot and gooseneck. A different trailer layout can be inspected and saved as a draft. Standalone trailer delivery, hitch behaviour and equipment controls still need an adapter. Check purchases, controls and save reload in a disposable profile before distributing a vehicle.
 
@@ -303,14 +305,22 @@ Import the finished archive and test with a disposable save. Check dealer name a
 
 Pick a permanent manifest `mod_id` and reserve a runtime shop ID that is unique within its dealer category. Keep the ID across releases and loadouts so saved equipment and multiplayer purchases resolve to the same model.
 
-On Steam 0.1.4.10, the machine dealer reserves Tarwick Hooklift `2`, Dunfell X54 `3`, Dunfell X96 `4`, Cragmere C54 `5`, Fellward F06 `7`, Dunfell W14 `8`, Dunfell Q52 `12`, Rookden R48 6x4 `24` and Dunfell Q19 `28`. The trailer and equipment dealer reserves Tarwick Hooklift Drawbar `251`, Tarwick Hooklift Flatbed Body `252`, Tarwick Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
+On Steam 0.1.4.10, the machine dealer reserves Tarwick Hooklift `2`, Dunfell X54 `3`, Dunfell X96 `4`, Cragmere C54 `5`, Fellward F06 `7`, Dunfell W14 `8`, Dunfell Q52 `12`, Rookden R48 6x4 `24` and Dunfell Q19 `28`. The [trailer and equipment dealer](docs/TRAILERS.md) reserves Redmere Low Loader `246`, Tarwick Bolster Bed `248`, Mesh Cage `249`, Dropside `250`, Drawbar `251`, Tarwick Hooklift Flatbed Body `252`, Tarwick Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
 
-With your fleet packages and Groundwork PTO in one folder, run the command below from the repository root. Use your own path for `$fleet`. The report gives the fixed shop IDs and SHA-256 hashes of the supplied archives. The checker verifies the relevant package and dependency data. For an encrypted package, use the matching release key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys` or use the release's bundled builder via `--author check-vehicle-ids`.
+With the full catalogue vehicle set and Groundwork PTO in one folder, run the command below from the repository root. Use your own path for `$fleet`. The report gives the fixed shop IDs and SHA-256 hashes of the supplied archives. The checker verifies the relevant package and dependency data. For an encrypted package, use the matching release key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys` or use the release's bundled builder via `--author check-vehicle-ids`.
 
 ```powershell
 $fleet = 'C:\Groundwork\Fleet Packages'
-python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 "$fleet\volvo-l120h.gwsvehicle" "$fleet\volvo-ec530el.gwsvehicle" "$fleet\volvo-ec950el.gwsvehicle" "$fleet\liebherr-ltm1050.gwsvehicle" "$fleet\scania-xt-6x4.gwsvehicle" "$fleet\man-hooklift.gwsmod" "$fleet\uk-aggregate-tipper.gwsmod" "$fleet\groundwork-pto.gwsmod"
+$catalogue = Get-Content -LiteralPath '.\downloads\mod-catalogue.json' -Raw | ConvertFrom-Json
+$vehicles = @($catalogue.packages | Where-Object { $_.category -eq 'Vehicles' })
+$required = @($vehicles | ForEach-Object { $_.requires })
+$files = @($catalogue.packages | Where-Object {
+    $_.category -eq 'Vehicles' -or $_.id -in $required
+} | ForEach-Object { Join-Path -Path $fleet -ChildPath $_.file })
+python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 @files
 ```
+
+The example reads the repository catalogue. Include a new vehicle and its dependencies in your candidate catalogue before running it. Check that the report lists every expected package.
 
 For Steam 0.1.4.10 co-op, compare the launcher **Online co-op** setup codes with the same worksite and packages enabled. Then test purchases, delivery and controls with a second player on a disposable host save. See the [co-op guide](docs/INSTALLING-MODS.md#play-online).
 
@@ -476,6 +486,8 @@ For a library-only tool archive, the same root manifest layout is used with thes
 ```
 
 ## Author and validate a release
+
+Run the [class test](docs/MOD-STANDARD.md#run-the-class-test) and [record the result](docs/MOD-STANDARD.md#record-the-result) for the exact build you intend to distribute.
 
 1. Choose one category and start from the matching download. Use a ZIP reader to inspect unencrypted archives and keep their original extensions for import. Run `python tools/modkit.py check` on the finished packages, or pass `--author check` to the bundled builder.
 2. Give your mod a new, stable ID. Change the display name freely, but preserve the ID and category for updates. For maps, use the same rule for `slug`.

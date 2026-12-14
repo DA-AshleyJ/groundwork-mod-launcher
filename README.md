@@ -22,14 +22,14 @@ The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launch
 
 [Fell Grass](docs/mods/fell-grass.md) · [Fell Stone 4K](docs/mods/fell-stone.md) · [Fell Woodland](docs/mods/fell-woodland.md)
 
-Enable any combination under **Prefabs** in Preview 42. The 4K boulder pack is the largest download.
+Enable any combination under **Prefabs**. The 4K boulder pack is the largest download.
 
 ### Excavators and loaders
 
 - [Fellward F06](docs/mods/johndeere50g.md) — Dig beside a wall or cut a narrow trench.
 - [Dunfell X54](docs/mods/volvo-ec530el.md) — Set a target grade and recall a bucket angle.
 - [Dunfell X96](docs/mods/volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
-- [Dunfell W14](docs/mods/volvo-ewr130e.md) **Preview 38** — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.
+- [Dunfell W14](docs/mods/volvo-ewr130e.md) — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.
 - [Dunfell Q52](docs/mods/dunfell-q52.md) — Check the load and rear camera from the cab.
 - [Dunfell Q19](docs/mods/volvo-l120h.md) — Fill a tipper from a stockpile.
 
@@ -37,13 +37,13 @@ Enable any combination under **Prefabs** in Preview 42. The 4K boulder pack is t
 
 - [Rookden R48 6x4](docs/mods/scania-xt-6x4.md) — Line up the fifth wheel and couple a semi-trailer.
 - [UK Aggregate Tipper](docs/mods/uk-aggregate-tipper.md) — Collect loose soil and discharge it using Groundwork PTO.
-- [Redmere Low Loader](docs/mods/dada-low-loader.md) **Preview 38** — Extend the deck, set its width and lock the trailer steering.
+- [Redmere Low Loader](docs/mods/dada-low-loader.md) — Extend the deck, set its width and lock the trailer steering.
 - [Tarwick Hooklift](docs/mods/man-hooklift.md) — Swap bodies, tip material and operate the drawbar.
 - [Cragmere C54](docs/mods/liebherr-ltm1050.md) — Move a load using the telescopic boom and winch.
 
 ### Controls and hydraulics
 
-- [Cab Camera](docs/CAB-CAMERA.md) — From Preview 38, press **Shift+C** in cab view to adjust your seat position and field of view. Press **Enter** to save a profile for that model.
+- [Cab Camera](docs/CAB-CAMERA.md) — Press **Shift+C** in cab view to adjust your seat position and field of view. Press **Enter** to save a profile for that model.
 - [Groundwork PTO](docs/mods/groundwork-pto.md) — Raise and lower the UK tipper. The Tarwick includes its own controls.
 - [Groundwork Control Dial](docs/mods/groundwork-control-dial.md) — Change the icons and highlight the selected action.
 
@@ -98,6 +98,8 @@ For a fault report, use **Launcher settings → Open logs**. Logs are stored und
 Empty the UK tipper before saving. A loaded trailer can reopen without its soil. Keep a separate save for a new combination of vehicles. See the [release notes](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) for live checks and known issues on the published build.
 
 ## Build a vehicle mod
+
+Start with the [Groundwork Mod Standard v1](docs/MOD-STANDARD.md) for shared controls, naming, save compatibility and the first job to test for each class.
 
 **Build mod…** accepts a GLB, map export or placement manifest. For a vehicle, choose a stock vehicle type to use its mesh names, rig and controls. **Match nodes → Explore 3D** shows a selectable point-cloud view of the GLB. Review or change the proposed node assignments; the builder renames nodes in the package copy and leaves the source file alone. The 0.1.4.10 stock Motor Grader is available as a vehicle type. Stock-rig GLBs may be up to 160 MiB; the WL-19 limit remains 128 MiB.
 

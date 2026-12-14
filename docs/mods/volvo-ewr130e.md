@@ -1,10 +1,10 @@
 # Dunfell W14
 
+**Vehicles** · `volvo-ewr130e.gwsvehicle`
+
 The W14 is a wheeled excavator with a steering front axle and a tiltrotator. You can angle the bucket to trim a bank or turn it to work alongside a kerb without moving the wheels.
 
 ![Dunfell W14](../mod-screenshots/volvo-ewr130e-grading.png)
-
-> This guide covers the Preview 38 build. You need both the matching launcher and the vehicle package. Check the [release list](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) for availability.
 
 ## Find the machine
 
@@ -22,4 +22,8 @@ Press **V** for driving mode. **W/S** drive forwards and backwards and **A/D** s
 
 Press **F2** to check your controls. To change the attachment keys, open **Controls → Keyboard → Bindings → Roto Tilt**.
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+## Next session
+
+Reopen with the W14 selected. Check the bucket connection and centre the tiltrotator before making a straight cut.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

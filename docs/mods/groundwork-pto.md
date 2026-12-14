@@ -1,5 +1,9 @@
 # Groundwork PTO
 
+**Scripts / Tools** · `groundwork-pto.gwsmod` · Use with the [UK Aggregate Tipper](uk-aggregate-tipper.md).
+
+> **Before saving** — Empty the UK tipper, lower the bed and stop the PTO. Reopen with both the trailer and Groundwork PTO installed.
+
 The power take-off (PTO) powers the hydraulics on supported equipment. The panel shows which attachment you are controlling. Check its heading before moving a loaded body, especially when a truck and trailer both have hydraulic equipment.
 
 ![The UK Aggregate Tipper raised behind a tractor, with its hydraulic ram extended](../mod-screenshots/uk-aggregate-tipper.jpg)
@@ -27,4 +31,4 @@ The Tarwick uses the **left stick**. Move it right to load or tip, left to lower
 
 If an action is missing, check the hitch, the parking brake and the vehicle you are sitting in. See [panel layout and keyboard settings](../INSTALLING-MODS.md#configure-the-pto-panel) to customise the display.
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

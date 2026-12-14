@@ -1,5 +1,7 @@
 # Dunfell X54
 
+**Vehicles** · `volvo-ec530el.gwsvehicle`
+
 Use this tracked excavator to cut a level trench or finish a pad. Grade control remembers the height of the cutting edge and the bucket angle, so you can concentrate on drawing the stick towards you.
 
 ![Dunfell X54](../mod-screenshots/volvo-ec530el-cab.jpg)
@@ -14,7 +16,7 @@ Enable **Dunfell X54** in **Play → Session mods** and choose **Play solo**. Op
 
 ## Check behind the cab
 
-In Preview 38 both side mirrors and the rear monitor show nearby vehicles and trailers as you slew. The yellow counterweight can block one mirror. Look at the other side or use the rear monitor for a wider view. The displays use simplified vehicle shapes and colours.
+Both side mirrors and the rear monitor show nearby vehicles and trailers as you slew. The yellow counterweight can block one mirror. Look at the other side or use the rear monitor for a wider view. The displays use simplified vehicle shapes and colours.
 
 ## Make a level pass
 
@@ -27,4 +29,8 @@ The X54 shares the X96's recorded engine sound, played slightly faster. Listen f
 
 FS Miner and CYSG made the original Farming Simulator 25 model. [Model credits](../../CREDITS.md)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+## Next session
+
+Reopen with the X54 selected. Check the target height and angle before the next pass. Set the grade again if the target is missing.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

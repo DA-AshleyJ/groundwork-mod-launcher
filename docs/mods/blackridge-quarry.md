@@ -1,5 +1,7 @@
 # Blackridge Quarry
 
+**Maps** · `blackridge-quarry.groundwork-simulator-map`
+
 Stepped rock faces, short haul roads and a settling pond make this a useful first site for practising excavation and loading.
 
 ![Blackridge Quarry map overview showing the starter yard, settling pond and stepped quarry benches](../mod-screenshots/blackridge-quarry.webp)
@@ -14,10 +16,14 @@ Use **GitHub mods** in the [Windows launcher](https://github.com/DA-AshleyJ/grou
 
 ## First job
 
-Start on a level bench with the [Fellward F06](johndeere50g.md) or [Dunfell X54](volvo-ec530el.md). Park a tipper beside the cut and leave enough room to swing over the side.
+Start on a level bench with the [Fellward F06](johndeere50g.md) or [Dunfell X54](volvo-ec530el.md). Park a tipper beside the cut and leave enough room to swing over the side. Tip one bucket into the bed and check that the soil settles between the sides.
 
-To resume, choose the same map and mods before opening the save slot. The map uses Groundwork’s normal driving and machine controls.
+The map uses Groundwork’s normal driving and machine controls.
 
 [Map project and credits](https://github.com/DA-AshleyJ/groundwork-blackridge-quarry) · [Custom map setup](../INSTALLING-MODS.md#play-a-custom-map)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+## Next session
+
+Choose **Blackridge Quarry** and the same session mods before opening the slot.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

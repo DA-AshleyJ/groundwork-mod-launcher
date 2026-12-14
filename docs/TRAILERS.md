@@ -136,6 +136,8 @@ Key adapter sources in `Vehicle Mod Loader/Steam01410/`:
 
 ## Validation sequence
 
+Use the [Mod Standard v1 class tests](MOD-STANDARD.md#run-the-class-test) and the [full catalogue ID check](../MOD-AUTHORING.md#reserve-and-check-shop-ids). Test the loaded and empty states separately. Record any reset or loss on reopening in the player guide. See the [UK tipper](mods/uk-aggregate-tipper.md) and [Redmere](mods/dada-low-loader.md) for existing limits.
+
 Archive/fixture gates (necessary, not sufficient):
 
 ```powershell

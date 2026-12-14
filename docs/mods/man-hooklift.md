@@ -1,12 +1,16 @@
 # Tarwick Hooklift
 
+**Vehicles** · `man-hooklift.gwsmod` · Includes its own hydraulic controls.
+
+> **Before saving** — Empty the body. Bulk loads may not carry across sessions. Check which body the PTO panel names when you return.
+
 One truck can take a tipper to a dig, leave it on the ground and pick up a flatbed for the next job. The orange hook pulls each body onto the same chassis. You can also hitch a drawbar trailer behind the truck.
 
 ![Tarwick Hooklift](../mod-screenshots/man-hooklift-loaded.png)
 
 ## Choose a body
 
-Select **Tarwick Hooklift** in **Play → Session mods**. The package includes its own hydraulic controls. In **Field Journal → Machine Dealer → Machines & Equipment**, order the truck and the equipment you need as separate items.
+Select **Tarwick Hooklift** in **Play → Session mods**. In **Field Journal → Machine Dealer → Machines & Equipment**, order the truck and the equipment you need as separate items.
 
 - Choose the **tipper** for loose soil.
 - Choose the **flatbed**, **dropside**, **mesh cage** or **bolster bed** for cargo. Use the rear ramp and the game’s cargo restraints.
@@ -19,7 +23,6 @@ Select **Tarwick Hooklift** in **Play → Session mods**. The package includes i
 3. Choose **Stop PTO** to return the stick to steering. Release the parking brake before moving.
 4. To leave the body, park on level ground and select the hooklift again. Lower the body to the ground, centre the stick and choose **Release Body**. Stop the PTO and drive clear.
 
-
 The supplied keyboard controls are **K** to lower, **I** to load, **F9** to attach and **F10** to release. Follow the Tarwick panel if you have changed them. If the panel asks you to move closer, stop the PTO before adjusting the truck’s position.
 
 ## Empty a tipper or operate the drawbar
@@ -30,6 +33,6 @@ For the drawbar, switch the PTO off, reverse straight towards the drawbar and ap
 
 To operate the hitched trailer, engage the PTO. If the panel shows **Tipper PTO**, choose **Control Drawbar**. Check the panel says **Drawbar PTO**. With the parking brake on, hold **K** to lower the arm fully, then let go. Hold **1** and choose **Connect Trailer Flatbed** in the lower left when the hook lines up with the pickup bar. Hold **I** to seat the deck fully before driving. To set it down, lower it all the way, release **K** and choose **Release Trailer Flatbed** from the same slot. **F1** toggles the HUD.
 
-Allow room around overhanging bodies when turning. For multiplayer, use empty bodies. Bulk loads may not carry across sessions.
+Allow room around overhanging bodies when turning. Use empty bodies in multiplayer.
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

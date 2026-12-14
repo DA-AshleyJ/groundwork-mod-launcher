@@ -1,10 +1,10 @@
 # Dunfell Q19
 
+**Vehicles** · `volvo-l120h.gwsvehicle`
+
 The Q19 is an articulated wheel loader for shifting loose material from a stockpile into a tipper. It steers at the centre joint, so the bucket swings sideways as you turn. Straighten up before you enter the pile.
 
 ![Dunfell Q19](../mod-screenshots/volvo-l120h.jpg)
-
-> Preview 38 changes how the loader plays its engine recordings. Install the matching launcher to get the audio update.
 
 ## Get in the loader
 
@@ -19,6 +19,10 @@ If you're installing the encrypted vehicle file yourself, choose **Install from 
 3. Drive into the pile. Curl the bucket back with **J** and lift just clear with **K**. Stop, then release and press **S** again to reverse.
 4. Line up alongside the tipper. Use **K** to lift above the sides and **L** to empty the bucket. Curl back and lower the arms once you're clear.
 
-The sound set covers idle, driving, hydraulic pressure and lift. It includes a wheel loader recording by straget and effects by Mechanical Wave SFX. [Model and sound credits](https://github.com/DA-AshleyJ/groundwork-volvo-l120h#credits)
+Update the launcher and package together for the engine recordings. The sound set covers idle, driving, hydraulic pressure and lift. It includes a wheel loader recording by straget and effects by Mechanical Wave SFX. [Model and sound credits](https://github.com/DA-AshleyJ/groundwork-volvo-l120h#credits)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+## Next session
+
+Reopen with the Q19 selected. If you also have a local WL-19 loader, leave it unticked. It shares the Q19 dealer slot.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

@@ -185,22 +185,27 @@ Tarwick bulk cargo has not been verified in multiplayer. Use an empty Tarwick bo
 - [Fellward F06](mods/johndeere50g.md) for confined spaces and short trenches.
 - [Dunfell X54](mods/volvo-ec530el.md) for setting a grade and recalling the bucket angle.
 - [Dunfell X96](mods/volvo-ec950el.md) for bulk digging and loading.
-- [Dunfell W14](mods/volvo-ewr130e.md) for wheeled travel and tiltrotator work. Preview 38 adds this dealer entry alongside the stock EX-25.
+- [Dunfell W14](mods/volvo-ewr130e.md) for wheeled travel and tiltrotator work. The stock EX-25 has a separate dealer entry.
 - [Dunfell Q19](mods/volvo-l120h.md) for moving material from a stockpile.
+- [Dunfell Q52](mods/dunfell-q52.md) for weighing a scoop and checking the rear camera.
 
 ### Crane and haulage
 
 - [Cragmere C54](mods/liebherr-ltm1050.md) for cab selection, lifting and winching.
 - [Rookden R48 6x4](mods/scania-xt-6x4.md) for coupling, reversing and towing.
-- [Redmere Low Loader](mods/dada-low-loader.md) for deck adjustment and steering lock in Preview 38.
+- [Redmere Low Loader](mods/dada-low-loader.md) for deck adjustment and steering lock.
 
 ### Tarwick Hooklift bodies and drawbar
 
 The [Tarwick Hooklift](mods/man-hooklift.md) includes its own hydraulic controls. The dealer sells the truck, drawbar and five bodies separately. Buy the body you need for the job. A tipper handles soil, a bolster bed carries long loads and the flatbed, dropside and mesh cage provide different sides for loads on the deck.
 
+### Scenery
+
+Enable [Fell Grass](mods/fell-grass.md), [Fell Stone 4K](mods/fell-stone.md) or [Fell Woodland](mods/fell-woodland.md) under **Prefabs**. You can use them together or separately.
+
 ### Quarry maps and Control Dial
 
-Select [Blackridge Quarry](mods/blackridge-quarry.md) or [High Fell Quarries v7](mods/high-fell-quarries-v7.md) under **Play → Change map**. The optional [Control Dial](mods/groundwork-control-dial.md) changes the in-game icons and selection highlight.
+Select [Beckdale](mods/beckdale.md), [Blackridge Quarry](mods/blackridge-quarry.md) or [High Fell Quarries v7](mods/high-fell-quarries-v7.md) under **Play → Change map**. The optional [Control Dial](mods/groundwork-control-dial.md) changes the in-game icons and selection highlight.
 
 ### Use the tipper and its PTO together
 
@@ -223,7 +228,7 @@ The Compact example shows the Numpad bindings. Your panel lists its configured k
 
 Launch your tipper session once. Close the game and edit `Tipper PTO.ini` beside `Groundwork Shared Vehicle Mods.exe` in that session's folder under `%LOCALAPPDATA%\GroundworkLauncher\Vehicle Runtimes`. Each prepared session stores its own settings.
 
-The Tarwick Hooklift, UK Aggregate Tipper and Dunfell Q19 can share a session on the checked 0.1.4.8 build. Groundwork PTO follows the active vehicle and supported attachment. In the Tarwick, choose **Equipment → PTO ON** to open the panel and move the arm with the left stick. Choose **PTO OFF** through the Control Dial to close the panel and return the stick to steering. The UK trailer uses the configured keyboard controls when hitched to a TT-66. The Dunfell keeps its loader controls.
+For the [Tarwick Hooklift](mods/man-hooklift.md), use **Engage PTO** for the empty hook. Check whether the panel names the truck body or the drawbar. Use the left stick to work the selected equipment and **Stop PTO** to return to steering. The [UK tipper](mods/uk-aggregate-tipper.md) uses the right stick.
 
 For Tarwick body names, captions and capabilities, edit `Hooklift PTO.ini` in that session's folder. See the [PTO profile reference](../MOD-AUTHORING.md#pto-profiles).
 

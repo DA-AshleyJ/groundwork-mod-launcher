@@ -1,5 +1,7 @@
 # High Fell Quarries v7
 
+**Maps** · `high-fell-quarries-v7.groundwork-simulator-map`
+
 Four quarries share a network of mountain roads around a reservoir. Choose this site for longer trips with a loaded trailer.
 
 ![High Fell Quarries v7 map overview with four quarry areas linked by roads around the reservoir](../mod-screenshots/high-fell-quarries-v7.webp)
@@ -16,12 +18,16 @@ Use **GitHub mods** in the [Windows launcher](https://github.com/DA-AshleyJ/grou
 
 Start at the freight yard, locate the diesel station and scout the bends on the route to your chosen quarry before taking a [loaded tipper](uk-aggregate-tipper.md) up the hill.
 
-To resume, choose the same map and mods before opening the save slot. The map uses Groundwork’s normal driving and machine controls.
+The map uses Groundwork’s normal driving and machine controls.
 
 ## Continue an older v7 save
 
-Select High Fell and the same session mods. In **Your saves → Use existing save…**, copy your save to an empty slot. The copy includes the station building and pumps at Diesel Point 1. Your original stays in its previous profile.
+In **Your saves → Use existing save…**, copy your save to an empty slot. The copy includes the station building and pumps at Diesel Point 1. Your original stays in its previous profile.
 
 [Map project and credits](https://github.com/DA-AshleyJ/groundwork-high-fell-quarries) · [Custom map setup](../INSTALLING-MODS.md#play-a-custom-map)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+## Next session
+
+Choose **High Fell Quarries v7** and the same session mods before opening the slot.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

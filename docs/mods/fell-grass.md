@@ -1,11 +1,19 @@
 # Fell Grass
 
+**Prefabs** · `fell-grass.gwsmod`
+
 Look along a grassy verge on Main Map or Beckdale. Existing tall clumps use curved blades. The ground layer uses finer cutouts on all four maps.
 
 ![Modelled grass blades in front of enlarged test boulders at the garage](../mod-screenshots/fell-scenery.jpg)
 
-Use **Preview 42** or newer. In **Prefabs**, enable **Fell Grass** and launch a session. You can use each scenery package independently. To restore the original visuals, untick the package before starting the next session.
+## Check the change
 
-The 3D clumps use the dimensions of the GEMI Meadow preset. Groundwork controls the terrain colour and wind. The full Bevy renderer is separate.
+In **Prefabs**, enable **Fell Grass** and launch a session. You can use each scenery package independently.
 
-[Installation](../INSTALLING-MODS.md) · [All guides](README.md) · [Credits](../../CREDITS.md)
+The 3D clumps use the dimensions of the GEMI Meadow preset. Groundwork controls the terrain colour and wind. Compare a tall clump with the finer ground cover beside it.
+
+## Next session
+
+Untick Fell Grass under **Prefabs** and restart the session to restore the original grass.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

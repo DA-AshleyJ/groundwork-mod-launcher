@@ -1,10 +1,12 @@
 # UK Aggregate Tipper
 
+**Vehicles** · `uk-aggregate-tipper.gwsmod` · Requires [Groundwork PTO](groundwork-pto.md) and a compatible tractor.
+
+> **Before saving** — Empty the trailer. Soil can disappear when you reopen a loaded trailer.
+
 This three-axle semi-trailer carries up to **15.5 m³** of loose soil. An excavator loads the open bed from above. At the delivery point, a telescopic ram lifts the front of the bed and the tailgate opens as the load comes out.
 
 ![An excavator bucket over the UK tipper, with soil settled inside the bed behind the Rookden](../mod-screenshots/uk-aggregate-tipper-loading.png)
-
-> Preview 38 changes how the bed keeps its soil during turns. The save warning below still applies.
 
 ## Get ready to load
 
@@ -22,8 +24,6 @@ Install **UK Aggregate Tipper** and [Groundwork PTO](groundwork-pto.md) together
 
 ![A TT-66 with the UK trailer tipped, showing the extended ram and open space under the bed](../mod-screenshots/uk-aggregate-tipper.jpg)
 
-**Before saving**, finish the delivery and empty the trailer. Soil has disappeared from loaded trailers after reopening a save.
-
 If the bed will not move, check that the tractor offers **Unhitch trailer** and that the panel identifies the UK tipper. The [PTO guide](groundwork-pto.md) explains how to check the active controls.
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

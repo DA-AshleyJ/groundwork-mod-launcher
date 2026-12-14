@@ -1,12 +1,16 @@
 # Redmere Low Loader
 
+**Vehicles** · `dada-low-loader.gwsvehicle` · Hitch to a compatible tractor such as the [Rookden R48 6x4](scania-xt-6x4.md).
+
+> **Before saving** — Unload the machine and retract the deck and side extensions. The length and width reset when you restart.
+
 The Redmere carries machinery on a low deck with folding rear ramps. Its centre section slides out in two stages. Thirteen locking positions give you up to **6.132 m** of extra length, and the side extensions widen the deck for a broader machine.
 
 ![Redmere Low Loader](../mod-screenshots/dada-low-loader-side.png)
 
-> The ramp and Cragmere restraint fixes require Launcher Preview 39 or later. You need both the matching launcher and the vehicle package. Check the [release list](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) for availability.
-
 ## Set the deck length
+
+For the ramp and Cragmere restraint fixes, use Preview 39 or later with the matching vehicle package.
 
 Select **Redmere Low Loader** in **Play → Session mods** with a matching launcher. Order it from **Field Journal → Machine Dealer → Machines & Equipment**. Hitch a compatible tractor and find a straight stretch with room to move in both directions.
 
@@ -21,11 +25,8 @@ If the deck stays put, come to a complete stop, straighten the rig and check the
 
 Lower the ramps and drive the machine onto the deck. Switch back to the tractor, use **Secure · release cargo** and raise the ramps before setting off. The game’s Controls menu shows the bindings for the ramps and restraints.
 
-
 For a straight reverse, select **Equipment → Lock trailer steering**. All three axles stay straight while the wheels roll. Choose **Unlock trailer steering** to restore self-steering.
-
-**Before saving**, unload the machine and retract the deck and side extensions. The length and width reset when you restart.
 
 [Original model and conversion credits](../../CREDITS.md)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

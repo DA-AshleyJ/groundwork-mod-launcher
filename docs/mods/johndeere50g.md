@@ -1,5 +1,7 @@
 # Fellward F06
 
+**Vehicles** · `johndeere50g.gwsvehicle`
+
 The F06 is a compact tracked excavator for short trenches and work beside fences or buildings. The blade stays fixed to the undercarriage while the cab and boom turn. Use it as a reference for which way the tracks are pointing.
 
 ![Fellward F06](../mod-screenshots/johndeere50g-digging.png)
@@ -18,4 +20,8 @@ Press **Tab** after delivery. Use **C** to switch between the cab and outside vi
 
 The engine, hydraulics and track sounds use recordings by Joseph Sardin. [Recording credits](../../CREDITS.md)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+## Next session
+
+Reopen with the F06 selected. Check the blade direction before switching to travel. Slewing the cab leaves the tracks pointing the same way.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

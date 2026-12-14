@@ -1,12 +1,14 @@
 # Cragmere C54
 
+**Vehicles** · `liebherr-ltm1050.gwsvehicle` · The crane works without Groundwork PTO.
+
 Use the lower cab to drive to a job and the upper cab to place a load. The crane panel shows boom angle, length and working radius. A dash means that reading is unavailable.
 
 ![Cragmere C54](../mod-screenshots/liebherr-ltm1050-boom.png)
 
 ## Get into position
 
-Use the matching fleet build or [download Cragmere C54](../../downloads/fictional-fleet/liebherr-ltm1050.gwsvehicle) and choose **Install from file**. Enable the crane in **Play → Session mods**. Buy it from **Field Journal → Machine Dealer → Machines & Equipment → Mobile Crane**. Press **Tab** after delivery. You can use the crane without installing Groundwork PTO.
+For a manual install, [download Cragmere C54](../../downloads/fictional-fleet/liebherr-ltm1050.gwsvehicle) and choose **Install from file**. Enable the crane in **Play → Session mods**. Buy it from **Field Journal → Machine Dealer → Machines & Equipment → Mobile Crane**. Press **Tab** after delivery.
 
 ## Pick up and place a load
 
@@ -15,7 +17,10 @@ Use the matching fleet build or [download Cragmere C54](../../downloads/fictiona
 3. **I** pays out the line and **K** winds it in. Press **G** when the attachment prompt appears. Raise the load just clear of the ground before slewing.
 4. Lower the load into place, press **G** to release and wind the hook clear. Switch back to **Drive** to move the crane.
 
-
 Use **F2** to check your current bindings. Hook weight, rated capacity and controller behaviour still need live checks. The hook only works with objects the game recognises as liftable.
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+## Next session
+
+Set the load down and release the hook before saving. Reopen with the C54 selected and check the cab and boom mode before lifting again.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

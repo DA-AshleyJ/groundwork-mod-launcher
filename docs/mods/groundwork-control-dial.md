@@ -1,5 +1,7 @@
 # Groundwork Control Dial
 
+**Scripts / Tools** · `groundwork-control-dial.gwsmod`
+
 This optional mod changes the dial icons and highlights the selected action in blue. The available actions depend on your vehicle and what you have attached.
 
 ![Open Control Dial showing the highlighted sector and vehicle action icons](../mod-screenshots/groundwork-control-dial.png)
@@ -12,6 +14,8 @@ Use **GitHub mods** in the [Windows launcher](https://github.com/DA-AshleyJ/grou
 2. Move towards the action you want. Look for the blue highlight before releasing the control.
 3. For a trailer, sit in the towing vehicle and open **Equipment**. If a hydraulic action is missing, check the hitch and the [PTO requirements](groundwork-pto.md).
 
+## Next session
+
 To return to the original icons, untick the dial in **Session mods** and restart your session.
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

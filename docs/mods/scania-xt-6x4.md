@@ -1,10 +1,10 @@
 # Rookden R48 6x4
 
+**Vehicles** · `scania-xt-6x4.gwsvehicle`
+
 The Rookden is a three-axle tractor unit with a fifth wheel behind the cab. Couple it to the [UK Aggregate Tipper](uk-aggregate-tipper.md) for a soil run or use a low loader to move machinery between sites.
 
 ![Rookden R48 6x4](../mod-screenshots/scania-xt-6x4-hitch-prompt.png)
-
-> Preview 38 pairs the revised 6×4 cab with separate V8 cab and exterior recordings. The forward speed limit is 45 mph.
 
 ## Start a haul
 
@@ -14,7 +14,7 @@ The Rookden is a three-axle tractor unit with a fifth wheel behind the cab. Coup
 
 ## Drive and uncouple
 
-The steering gives you up to 42° of lock at low speed and less as speed rises. Slow down before turning into a yard to get the tighter turn. The forward speed limit is 45 mph.
+The cab and outside views use separate V8 recordings. The steering gives you up to 42° of lock at low speed and less as speed rises. Slow down before turning into a yard to get the tighter turn. The forward speed limit is 45 mph.
 
 The keyboard layout pictured above uses **B** for the parking brake, **G** to hitch or unhitch, **X** for the differential lock and **O** to cycle the lights. Hold **1** for the control dial. Use the bindings in your own **Controls** menu if they differ.
 
@@ -24,4 +24,8 @@ To uncouple, park on level ground with the trailer straight. Lower any raised bo
 
 [Cab and recording credits](../../CREDITS.md) · [Redmere Low Loader guide](dada-low-loader.md)
 
-[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Project home](../../README.md)
+## Next session
+
+Select the same tractor and trailer packages when you return. Check the hitch prompt before moving off.
+
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)
