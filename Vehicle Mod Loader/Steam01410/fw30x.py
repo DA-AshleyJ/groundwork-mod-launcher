@@ -1,28 +1,48 @@
-"""Scope the FW30X donor bindings to one vehicle build, including nested builders."""
+"""One isolated EX-76 visual adapter per builder invocation."""
 from contextvars import ContextVar
 from contextlib import contextmanager
 
 ID = "fellward-f30x"
-MODEL = b"models/fw30x.glb"
-MARKER = "!GWS_FELLWARD_30"
-_active = ContextVar("fw30x", default=False)
+LARGE = "fellward-f46x"
+_current = ContextVar("fellward", default=None)
 
 
 def active():
-    return _active.get()
+    return _current.get() is not None
+
+
+def large():
+    return _current.get() == LARGE
+
+
+def selected():
+    return _current.get()
+
+
+def variant():
+    return "fw46x" if large() else "fw30x"
+
+
+def model():
+    return f"models/{variant()}.glb".encode("ascii")
+
+
+def marker():
+    return "!GWS_FELLWARD_46" if large() else "!GWS_FELLWARD_30"
 
 
 def suffix():
-    return b"-fellward-f30x" if active() else b"-volvo-ec950el"
+    return ("-" + (selected() or "volvo-ec950el")).encode("ascii")
 
 
 @contextmanager
 def session(vehicles):
     ids = {mod.mod_id for mod, _ in vehicles}
-    if ID in ids and len(ids) != 1:
-        raise ValueError("Select Fellward FW30X on its own in the vehicle list.")
-    token = _active.set(ID in ids)
+    solo = ids & {ID, LARGE}
+    if solo and len(ids) != 1:
+        raise ValueError("Select one Fellward tracked excavator on its own.")
+    token = _current.set(next(iter(solo), None))
     try:
         yield
     finally:
-        _active.reset(token)
+        _current.reset(token)

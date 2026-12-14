@@ -13,7 +13,9 @@ def install(base, thunk, patch, rel, pivots, match_numbered, centre=(0., 2.12, 5
     # 0x78502a0 adds the standard EX-76 coupler before the final offset.
     # As a3 has that translation baked out, the offset is simply relative
     # to the rig's tool pin. Mode 1 zeroes that offset after this hook.
-    if fw30x.active():
+    if fw30x.large():
+        centre = (0.0, 1.1193484154224314, 3.9486286723598862)
+    elif fw30x.active():
         centre = (0, 0.7652114216940124, 4.177384451689584)
     site = 0x7850565
     original = bytes.fromhex("0f29742470")

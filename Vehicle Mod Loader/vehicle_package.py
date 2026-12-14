@@ -43,7 +43,7 @@ EWR_ID = "volvo-ewr130e"
 CRANE_ID = "liebherr-ltm1050"
 CRANE_RUNTIME = "dr64-crane"
 EC530EL_RUNTIME = "ex76-excavator"
-EX76_IDS = frozenset((EC530EL_ID, EC950EL_ID, "fellward-f30x"))
+EX76_IDS = frozenset((EC530EL_ID, EC950EL_ID, "fellward-f30x", "fellward-f46x"))
 RUNTIMES = frozenset((*STOCK, "wl19", "volvo-full-dash", "tt64-tractor", EC530EL_RUNTIME, CRANE_RUNTIME))
 WL19_PARTS = ("wheel_4", "door", "wheel_2", "front", "a2", "p2", "p1", "a1", "h2", "h3",
               "wheel_1", "body", "ground", "wheel_3")

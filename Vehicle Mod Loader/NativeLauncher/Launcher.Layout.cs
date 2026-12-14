@@ -1526,8 +1526,8 @@ namespace GroundworkLauncher {
                 e.NewValue = e.CurrentValue;
                 return;
             }
-            if (e.NewValue == CheckState.Checked && row.Package.Category == "Vehicles" && row.Package.Id != FellwardId) {
-                foreach (var excavator in settings.Mods.Where(mod => mod.Id == FellwardId))
+            if (e.NewValue == CheckState.Checked && row.Package.Category == "Vehicles") {
+                foreach (var excavator in settings.Mods.Where(mod => SoloExcavator(mod.Id) && mod.Id != row.Package.Id))
                     sessionSelections[Store.Key(excavator)] = false;
             }
             sessionSelections[Store.Key(row.Package)] = e.NewValue == CheckState.Checked;
@@ -1555,7 +1555,7 @@ namespace GroundworkLauncher {
                             sessionPackages.Items.Add(new SessionRow(DescribeMod(pto), null, pto), true);
                             addedPto = true;
                         }
-                        int index = sessionPackages.Items.Add(new SessionRow(DescribeMod(package) + (package.Id == FellwardId ? L.T("  ·  Solo vehicle") : ""), package),
+                        int index = sessionPackages.Items.Add(new SessionRow(DescribeMod(package) + (SoloExcavator(package.Id) ? L.T("  ·  Solo vehicle") : ""), package),
                             IsSessionSelected(package));
                         if (current != null && current.Package != null && Store.Key(current.Package) == Store.Key(package))
                             sessionPackages.SelectedIndex = index;

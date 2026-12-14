@@ -27,6 +27,11 @@ def ec950_work_lights():
     # Donor emitters measured in their Upper or Boom mount frame. The
     # housings are already part of the mesh. Aim outward to clear the cab.
     lamps = (
+        (1, b"Upper", "Headlight", (0.71, 1.956, 1.575), 19.944, 12000., 65., 70.),
+        (2, b"Upper", "WorkLight", (0.844, 1.956, 1.575), 19.944, 10000., 55., 75.),
+        (3, b"Upper", "WorkLight", (1.396, 1.956, 1.575), 24.0, 9000., 55., 85.),
+        (4, b"Upper", "WorkLight", (1.53, 1.956, 1.575), 24.0, 9000., 55., 85.),
+    ) if fw30x.large() else (
         (1, b"Upper", "Headlight", (0.655, 1.923, 1.455), 19.944, 12000., 65., 70.),
         (2, b"Upper", "WorkLight", (0.864, 1.923, 1.455), 19.944, 10000., 55., 75.),
         (3, b"Upper", "WorkLight", (1.073, 1.923, 1.455), 24.0, 9000., 55., 85.),

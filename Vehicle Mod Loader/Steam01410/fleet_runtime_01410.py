@@ -50,7 +50,7 @@ def scania_cab_placements(stock, cab_rig):
 def prepare(stock, library, vehicles, addons, package_hashes, profile, resources, artwork, builder):
     with fw30x.session(vehicles):
         if fw30x.active():
-            resources = resources / "FW30X"
+            resources = resources / fw30x.variant().upper()
         return _prepare(stock, library, vehicles, addons, package_hashes, profile, resources, artwork, builder)
 
 
@@ -81,7 +81,7 @@ def _prepare(stock, library, vehicles, addons, package_hashes, profile, resource
     from runtime.vehicle_dealer_ids import studio_loader
     local = studio_loader(by_id)
     local_ids = {local.mod_id} if local else set()
-    if len(by_id) + len(replacements) + int(dada is not None) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, fw30x.ID, CRANE_ID, JD50G_ID, EWR_ID, Q52_ID}:
+    if len(by_id) + len(replacements) + int(dada is not None) != len(vehicles) or by_id.keys() - local_ids - {"volvo-l120h", "scania-xt-6x4", EC530EL_ID, EC950EL_ID, fw30x.ID, fw30x.LARGE, CRANE_ID, JD50G_ID, EWR_ID, Q52_ID}:
         raise ValueError("Select one package per supported Steam 0.1.4.10 vehicle.")
     from q52_runtime_01410 import q52_recordings
     q52 = by_id.get(Q52_ID)
@@ -96,7 +96,7 @@ def _prepare(stock, library, vehicles, addons, package_hashes, profile, resource
     truck_pcm = scania_recordings(scania)
     scania_audio = audio_routes(scania)
     ec530el = by_id.get(EC530EL_ID)
-    ec950el = by_id.get(fw30x.ID if fw30x.active() else EC950EL_ID)
+    ec950el = by_id.get(fw30x.selected() if fw30x.active() else EC950EL_ID)
     crane = by_id.get(CRANE_ID)
     ewr = by_id.get(EWR_ID)
     jd50g = by_id.get(JD50G_ID)
@@ -148,7 +148,7 @@ def _prepare(stock, library, vehicles, addons, package_hashes, profile, resource
     if ec950el:
         from ec950_rig_01410 import rig_ron
 
-        sidecars["assets/rigs/fw30x.rig.ron" if fw30x.active() else "assets/rigs/v0950.rig.ron"] = rig_ron(ec950_rig)
+        sidecars[f"assets/rigs/{fw30x.variant()}.rig.ron" if fw30x.active() else "assets/rigs/v0950.rig.ron"] = rig_ron(ec950_rig)
     if ec530el and ec530el.rig is not None:
         from ec530_rig import read_ec530_rig
 

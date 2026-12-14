@@ -105,7 +105,7 @@ namespace GroundworkLauncher {
             }
             string path = Path.Combine(packageFolder, filename);
             StagePackage(source, path);
-            bool enabled = previous.Count == 0 ? id != "fellward-f30x" : previous[0].Enabled;
+            bool enabled = previous.Count == 0 ? id != "fellward-f30x" && id != "fellward-f46x" : previous[0].Enabled;
             // Existing archives remain on disk so older saves and manual rollback retain them.
             pending.RemoveAll(mod => String.Equals(mod.Id, id, StringComparison.OrdinalIgnoreCase));
             pending.Add(new Mod { Id = id, Name = filename, Category = "All mods",

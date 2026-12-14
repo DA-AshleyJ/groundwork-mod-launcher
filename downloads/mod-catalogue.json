@@ -1371,6 +1371,25 @@
         }
       ],
       "notes": "Model by United Ore (Max). Select this excavator on Play for a separate vehicle session. Num * switches the cab display. Requires Launcher Preview 48 or later."
+    },
+    {
+      "id": "fellward-f46x",
+      "name": "Fellward FW46X",
+      "category": "Vehicles",
+      "file": "fellward-f46x.gwsvehicle",
+      "tag": "launcher-preview-48",
+      "sha256": "1acabb50d5d37d902fe75bbd3d260a9cf031ca534278c5c13885ee529761f760",
+      "content": "1acabb50d5d37d902fe75bbd3d260a9cf031ca534278c5c13885ee529761f760",
+      "requires": [],
+      "version": "1.0.0",
+      "history": [
+        {
+          "date": "2026-12-14",
+          "version": "1.0.0",
+          "subject": "Add the Fellward FW46X tracked excavator"
+        }
+      ],
+      "notes": "Model by United Ore (Max). Select this excavator on Play for a separate vehicle session. Num * switches the cab display. Requires Launcher Preview 48 or later."
     }
   ]
 }

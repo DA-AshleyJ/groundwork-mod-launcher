@@ -1,6 +1,6 @@
 # Groundwork Mod Standard v1
 
-Use this checklist for a new catalogue mod or an update. Use matching launcher and package versions. The examples use Launcher Preview 46 and Steam 0.1.4.10. A published guide describes what players can do. It does not certify that every check below has passed.
+Use this checklist for a new catalogue mod or an update. Use matching launcher and package versions. The examples use Launcher Preview 48 and Steam 0.1.4.10. A published guide describes what players can do. It does not certify that every check below has passed.
 
 [Build a package](../MOD-AUTHORING.md) · [Trailer rigs and IDs](TRAILERS.md) · [Player guides](mods/README.md) · [Catalogue](../downloads/mod-catalogue.json)
 

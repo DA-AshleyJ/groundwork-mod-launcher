@@ -1,11 +1,11 @@
-"""FW30X hose render pass."""
+"""Fellward hose render pass."""
 import json
 from struct import pack, unpack, unpack_from
 from crane_panel_runtime_01410 import BASE
 DLL="ec530_levelling.dll"
 BIND_VISUALS_EXPORT=b"FwBind"
 RENDER_VISUALS_EXPORT=b"FwLines"
-MARKER="!GWS_FELLWARD_30"
+import fw30x
 # Use the following instructions so the drill crane can hook the same
 # stages independently, in either installation order.
 BIND_SITE = 0x3C07D8E
@@ -18,7 +18,7 @@ RENDER_STOCK = "41898424c0060000"
 
 def install_render(machine, jump, append, imports, *, cache_bind, cache_render, cache_drive, cache_audio, match_numbered):
     """Register named entities at model setup and apply the pose before propagation."""
-    first, second = unpack("<QQ", MARKER.encode("ascii"))
+    first, second = unpack("<QQ", fw30x.marker().encode("ascii"))
     dll = append(DLL.encode("utf-16le") + b"\0\0", 2)
     bind_export = append(BIND_VISUALS_EXPORT + b"\0", 1)
     render_export = append(RENDER_VISUALS_EXPORT + b"\0", 1)
@@ -188,7 +188,7 @@ def install(base, thunk, patch, rel, embed, imports, stock_unwind, read, ewr_cac
 
 def install_exhaust(base,thunk,patch,rel,match_numbered):
     from ec950_rig_01410 import float_store, hook
-    EXHAUST=(-.67,3.151823,-1.988653)
+    EXHAUST = (-.848, 3.439, -1.823) if fw30x.large() else (-.67, 3.151823, -1.988653)
     routes={}
     # Both particle paths consume a copy of the primary exhaust descriptor.
     # Retain the upper-body pivot transform, direction and heat.
@@ -196,10 +196,10 @@ def install_exhaust(base,thunk,patch,rel,match_numbered):
         (0x3F4B32A, "r13", 0x3B0, "488b85c0030000", "mov rax,[rbp+0x3c0]"),
         (0x3F4CA37, "r15", 0x1C0, "0f1085c0010000", "movups xmm0,[rbp+0x1c0]"),
     ):
-        select = match_numbered(record, 8, 0x10, b"runtime-spawn-", b"-fellward-f30x",
+        select = match_numbered(record, 8, 0x10, b"runtime-spawn-", fw30x.suffix(),
                                 "pipe_digits", "stock_pipe")
         update = "\n".join(float_store(offset+4*i, v) for i, v in enumerate(EXHAUST))
-        routes[f"fw30x-exhaust-{site:x}"] = hook(thunk, patch, rel, site, bytes.fromhex(opcode), f"""
+        routes[f"{fw30x.variant()}-exhaust-{site:x}"] = hook(thunk, patch, rel, site, bytes.fromhex(opcode), f"""
             cmp byte ptr [{record}+0x616],25
             jne stock_pipe
             {select}
@@ -210,9 +210,9 @@ def install_exhaust(base,thunk,patch,rel,match_numbered):
         """)
     # Native level 2 emits 12 to 55 particles/s versus the EX-20C's 60 to
     # 280 at level 5. Preserve a disabled or already lower smoke setting.
-    select = match_numbered("r15", 8, 0x10, b"runtime-spawn-", b"-fellward-f30x",
+    select = match_numbered("r15", 8, 0x10, b"runtime-spawn-", fw30x.suffix(),
                             "smoke_digits", "stock_smoke")
-    routes["fw30x-smoke"] = hook(thunk, patch, rel, 0x3F4CDB7, bytes.fromhex("440fb6a5ee030000"), f"""
+    routes[f"{fw30x.variant()}-smoke"] = hook(thunk, patch, rel, 0x3F4CDB7, bytes.fromhex("440fb6a5ee030000"), f"""
         movzx r12d,byte ptr [rbp+0x3ee]
         cmp r12d,2
         jbe stock_smoke

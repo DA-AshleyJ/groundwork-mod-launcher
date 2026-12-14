@@ -138,7 +138,7 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
         payloads[EC530EL_MODEL] = check_glb(ec530el.model)
         payloads[EC530EL_CARD] = ec530el.thumbnail
     if ec950el:
-        payloads[fw30x.MODEL if fw30x.active() else EC950EL_MODEL] = check_glb(ec950el.model)
+        payloads[fw30x.model() if fw30x.active() else EC950EL_MODEL] = check_glb(ec950el.model)
         payloads[EC950EL_CARD] = ec950el.thumbnail
     if jd50g:
         payloads[JD50G_MODEL] = check_glb(jd50g.model)
@@ -271,7 +271,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     raw_offset = align(raw_end, opt.FileAlignment)
     sec_file = pe.sections[-1].get_file_offset() + 40
     excavator = EC530EL_MODEL in payloads
-    excavator_model = fw30x.MODEL if fw30x.active() else EC950EL_MODEL
+    excavator_model = fw30x.model() if fw30x.active() else EC950EL_MODEL
     ec950el = excavator_model in payloads
     crane = CRANE_MODEL in payloads
     q52 = Q52_MODEL in payloads
@@ -450,7 +450,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     routes = list(MACHINES)
     if fw30x.active():
         index = next(i for i, route in enumerate(routes) if route[2] == EC950EL_MODEL)
-        routes[index] = (b"runtime-spawn-0-fellward-f30x", 25, fw30x.MODEL, b"models/ex-76.glb")
+        routes[index] = (b"runtime-spawn-0" + fw30x.suffix(), 25, fw30x.model(), b"models/ex-76.glb")
     machine_routes = [(index, route) for index, route in enumerate(routes) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
 

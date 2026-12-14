@@ -108,7 +108,7 @@ def read_rig(data: bytes, mod_id="volvo-ec950el"):
         links = mapping(rig["bucket_linkage"], "bucket linkage")
         for name in BUCKET_LINK_PINS:
             links[name] = vector(links.get(name), f"bucket linkage {name}")
-        if rig.get("id") in ("volvo-ec950el", "fellward-f30x"):
+        if rig.get("id") in ("volvo-ec950el", "fellward-f30x", "fellward-f46x"):
             tooth = vector(links.get("teeth_contact"), "bucket tooth contact")
             # Older version 1 packages only declared the tooth point. Keep
             # them importable; new packages may specify the separate trigger.

@@ -23,7 +23,7 @@ MAN_TRAILER_DEALER_IDS = MAN_BODY_DEALER_IDS | {
 
 def studio_loader(vehicles):
     """A local WL-19 may occupy the loader slot in its own fleet profile."""
-    candidates = set(vehicles) - STEAM_01410_LOADER_IDS.keys()
+    candidates = set(vehicles) - STEAM_01410_LOADER_IDS.keys() - {"fellward-f46x"}
     if not candidates:
         return None
     if len(candidates) > 1 or "volvo-l120h" in vehicles:

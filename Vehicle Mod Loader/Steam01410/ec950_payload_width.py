@@ -25,6 +25,27 @@ def install(base, thunk, patch, rel, measurements, match_numbered):
 # Native fitted contents are a second mesh, independent of the clod
 # instances. Measured inner surface of a3 in metres, cutting lip to heel.
 # Keep the 19-point order expected by the native partial-fill clipper.
+FW46X_INNER_YZ = (
+    (1.896851, 4.733722),
+    (1.799798, 4.568677),
+    (1.691813, 4.389052),
+    (1.583828, 4.209428),
+    (1.456997, 3.998608),
+    (1.330729, 3.798386),
+    (1.251382, 3.687258),
+    (1.146192, 3.604537),
+    (1.039863, 3.544537),
+    (0.926167, 3.522436),
+    (0.794927, 3.523145),
+    (0.678953, 3.546487),
+    (0.548067, 3.612817),
+    (0.271917, 3.886893),
+    (0.161917, 4.081829),
+    (0.153513, 4.394841),
+    (0.13721, 4.647321),
+    (0.317767, 4.898738),
+    (0.766338, 4.958402),
+)
 FW30X_INNER_YZ = (
     (1.3445571973568504, 4.70892852925191),
     (1.3038810736060422, 4.591253850826138),
@@ -66,7 +87,7 @@ PROFILE_SITES = (
 def install_contents(base, thunk, patch, rel, rig, match_numbered):
     from struct import pack
     tool = rig["pivots"]["tool"]
-    profile = b"".join(pack("<2f", y-tool[1], z-tool[2]) for y, z in (FW30X_INNER_YZ if fw30x.active() else INNER_YZ))
+    profile = b"".join(pack("<2f", y-tool[1], z-tool[2]) for y, z in (FW46X_INNER_YZ if fw30x.large() else FW30X_INNER_YZ if fw30x.active() else INNER_YZ))
     branches = {}
     for site, signature, replay, machine, geometry in PROFILE_SITES:
         original = bytes.fromhex(signature)
@@ -87,7 +108,7 @@ def install_contents(base, thunk, patch, rel, rig, match_numbered):
             mov r11,[r10+0x48]
             test r11,r11
             jz stock
-            mov dword ptr [r10+0x58],{int.from_bytes(pack('<f', .545 if fw30x.active() else 1.113), 'little'):#x}
+            mov dword ptr [r10+0x58],{int.from_bytes(pack('<f', .785 if fw30x.large() else .545 if fw30x.active() else 1.113), 'little'):#x}
             push rsi
             push rdi
             push rcx

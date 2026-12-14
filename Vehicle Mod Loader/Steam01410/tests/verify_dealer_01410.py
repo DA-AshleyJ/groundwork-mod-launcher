@@ -399,6 +399,11 @@ elif __name__ == '__main__' and '--fw30x-only' in sys.argv[2:]:
     from types import SimpleNamespace
     with fw30x.session([(SimpleNamespace(mod_id=fw30x.ID), None)]):
         verify_excavator(fw30x.ID.encode())
+elif __name__ == '__main__' and '--fw46x-only' in sys.argv[2:]:
+    import fw30x
+    from types import SimpleNamespace
+    with fw30x.session([(SimpleNamespace(mod_id=fw30x.LARGE), None)]):
+        verify_excavator(fw30x.LARGE.encode())
 elif __name__ == '__main__' and '--ec950el-only' in sys.argv[2:]:
     verify_excavator(EC950EL_ID)
 elif __name__ == '__main__' and '--both-excavators' in sys.argv[2:]:

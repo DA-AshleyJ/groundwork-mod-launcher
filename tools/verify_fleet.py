@@ -29,7 +29,8 @@ STOCK = "42902de1416fbb225e088c0eee89552fab25c6661b263afd94cbc5ceaf68ed7f"
 MAPS = {"beckdale", "blackridge-quarry", "high-fell-quarries-v7"}
 DIAL = "groundwork-control-dial"
 SOLO = "fellward-f30x"
-MODS = MAPS | {DIAL, SOLO, "fell-woodland", "fell-stone", "fell-grass", "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
+LARGE = "fellward-f46x"
+MODS = MAPS | {DIAL, LARGE, SOLO, "fell-woodland", "fell-stone", "fell-grass", "dada-low-loader", "groundwork-pto", "man-hooklift", "uk-aggregate-tipper",
                "liebherr-ltm1050", "scania-xt-6x4", "johndeere50g", "dunfell-q52",
                "volvo-ec530el", "volvo-ec950el", "volvo-l120h", "volvo-ewr130e"}
 EXTRACT = r"""
@@ -121,7 +122,7 @@ def prepare(args, report):
                 "Insufficient Steam volume space for the private fleet build")
     profile = "gws-map-" + secrets.token_hex(6)
     builder = out / "builder.exe"
-    vehicles = [packages[k] for k in sorted(MODS - MAPS - {DIAL, SOLO})]
+    vehicles = [packages[k] for k in sorted(MODS - MAPS - {DIAL, LARGE, SOLO})]
     command = [builder, "--project", ROOT, "--game", game, "--library", library,
                "--profile", profile, "--dial-package", packages[DIAL], "--", *vehicles]
     if args.local_runtime:
@@ -140,7 +141,7 @@ def prepare(args, report):
     report["receipt"] = receipt
     require(receipt["stock_exe_sha256"] == STOCK and receipt["save_profile"] == profile, "Wrong game/profile")
     require(receipt["builder_sha256"] == digest(builder), "Wrong builder")
-    expected = {k: package_digest(p) for k, p in packages.items() if k not in MAPS and k != SOLO}
+    expected = {k: package_digest(p) for k, p in packages.items() if k not in MAPS and k not in (SOLO, LARGE)}
     require(receipt["package_sha256"] == expected, "Runtime omitted or substituted a package")
     require(receipt["control_dial_sha256"] == expected[DIAL], "Wrong control dial")
     exe = folder / "Groundwork Shared Vehicle Mods.exe"
@@ -152,27 +153,28 @@ def prepare(args, report):
                     "Runtime does not list the exact assets for " + mod_id)
     report["exe_sha256"] = digest(exe)
     (out / "runtime.txt").write_text(str(exe), encoding="utf-8")
-    solo_profile = "gws-map-" + secrets.token_hex(6)
-    with TemporaryDirectory(dir=library.parent) as work:
-        local = Path(work) / "builder.exe"
-        shutil.copyfile(builder, local)
-        require(digest(local) == digest(builder), "FW30X builder transfer failed")
-        solo = subprocess.run([local, "--project", ROOT, "--game", game, "--library", library,
-                               "--profile", solo_profile, "--", packages[SOLO]],
-                              cwd=work, text=True, stdout=subprocess.PIPE, check=True)
-    solo_folder = Path(solo.stdout.splitlines()[-1]).resolve(strict=True)
-    require(solo_folder.is_relative_to(library), "Wrong FW30X runtime location")
-    dedicated = json.loads((solo_folder / "shared.json").read_text())
-    require(dedicated["save_profile"] == solo_profile and dedicated["builder_sha256"] == digest(builder)
-            and dedicated["stock_exe_sha256"] == STOCK, "Wrong FW30X builder or profile")
-    require(dedicated["package_sha256"] == {SOLO: package_digest(packages[SOLO])}, "Wrong FW30X selection")
-    require((solo_folder / "assets/rigs/fw30x.rig.ron").is_file(), "Missing FW30X rig")
-    for filename, wanted in dedicated["native_sha256"].items():
-        require(digest(solo_folder / filename) == wanted, "Incorrect FW30X native file")
-    solo_exe = solo_folder / exe.name
-    require(digest(solo_exe) == dedicated["runtime_sha256"], "Incorrect FW30X runtime")
-    report["fw30x"] = dedicated
-    (out / "fw30x.txt").write_text(str(solo_exe), encoding="utf-8")
+    for mod_id, variant in ((SOLO, "fw30x"), (LARGE, "fw46x")):
+        solo_profile = "gws-map-" + secrets.token_hex(6)
+        with TemporaryDirectory(dir=library.parent) as work:
+            local = Path(work) / "builder.exe"
+            shutil.copyfile(builder, local)
+            require(digest(local) == digest(builder), "Fellward builder transfer failed")
+            solo = subprocess.run([local, "--project", ROOT, "--game", game, "--library", library,
+                                   "--profile", solo_profile, "--", packages[mod_id]],
+                                  cwd=work, text=True, stdout=subprocess.PIPE, check=True)
+        solo_folder = Path(solo.stdout.splitlines()[-1]).resolve(strict=True)
+        require(solo_folder.is_relative_to(library), "Wrong Fellward runtime location")
+        dedicated = json.loads((solo_folder / "shared.json").read_text())
+        require(dedicated["save_profile"] == solo_profile and dedicated["builder_sha256"] == digest(builder)
+                and dedicated["stock_exe_sha256"] == STOCK, "Wrong Fellward builder or profile")
+        require(dedicated["package_sha256"] == {mod_id: package_digest(packages[mod_id])}, "Wrong Fellward selection")
+        require((solo_folder / f"assets/rigs/{variant}.rig.ron").is_file(), "Missing Fellward rig")
+        for filename, wanted in dedicated["native_sha256"].items():
+            require(digest(solo_folder / filename) == wanted, "Incorrect Fellward native file")
+        solo_exe = solo_folder / exe.name
+        require(digest(solo_exe) == dedicated["runtime_sha256"], "Incorrect Fellward runtime")
+        report[variant] = dedicated
+        (out / f"{variant}.txt").write_text(str(solo_exe), encoding="utf-8")
     return packages, exe
 
 
@@ -214,6 +216,8 @@ def run_checks(args, report, packages, exe):
     test("dealer_01410", exe, "--q52", label="dealer/q52")
     test("dealer_01410", Path((out / "fw30x.txt").read_text(encoding="utf-8")),
          "--fw30x-only", label="fw30x_dealer")
+    test("dealer_01410", Path((out / "fw46x.txt").read_text(encoding="utf-8")),
+         "--fw46x-only", label="fw46x_dealer")
     for option in ("--both-excavators", "--trailers-only", "--crane-labels", "--owned-fleet"):
         test("dealer_01410", exe, option, args.game / "game.exe", label="dealer" + option)
     for name in ("jd50g", "crane_equipment", "crane_lift_input", "crane_luff", "crane_rigging_runtime",

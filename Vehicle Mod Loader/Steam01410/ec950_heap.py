@@ -28,7 +28,7 @@ def install(base, thunk, patch, rel):
     site = 0x47f1937
     original = bytes.fromhex("f3440f595758")
     return hook(thunk, patch, rel, site, original, f"""
-        cmp dword ptr [rdi+0x58],{0x3f0b851f if fw30x.active() else 0x3f8e76c9:#x}
+        cmp dword ptr [rdi+0x58],{0x3f48f5c3 if fw30x.large() else 0x3f0b851f if fw30x.active() else 0x3f8e76c9:#x}
         jne resume
         cmp qword ptr [rdi+0x50],19
         jne resume

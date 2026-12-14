@@ -1,5 +1,7 @@
 # Credits
 
+- **United Ore (Max)** created the original model for the [Fellward FW46X](docs/FW46X.md). See the [audio credits](docs/FW46X.md#audio-credits).
+
 - **United Ore (Max)** created the original 3D model for the [Fellward FW30X](docs/FW30X.md). See the [recording credits and licences](docs/FW30X.md#audio-credits).
 
 - Ashley and the project contributors developed the Groundwork Mod Launcher and its mod integrations. [Repository contributors](https://github.com/DA-AshleyJ/groundwork-mod-launcher/graphs/contributors)

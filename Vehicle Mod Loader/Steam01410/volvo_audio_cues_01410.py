@@ -87,6 +87,14 @@ _CALL_READY = """
 """
 
 
+_FW46_GUARD = _READY_GUARD.format(vehicle_check="""        mov r11,0x7261776c6c65662d
+        cmp qword ptr [r10],r11
+        jne keep
+        cmp word ptr [r10+12],0x7836
+        jne keep
+        cmp dword ptr [r10+8],0x34662d64
+        jne keep
+""") + _CALL_READY
 _FW_GUARD = _READY_GUARD.format(vehicle_check="""        mov r11,0x7261776c6c65662d
         cmp qword ptr [r10],r11
         jne keep
@@ -253,7 +261,7 @@ def loader_guard(match_numbered, *, local, q52=False):
 
 
 def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, match_numbered=None, q52=False):
-    guard = _FW_GUARD if fw30x.active() else _READY_GUARD
+    guard = _FW46_GUARD if fw30x.large() else _FW_GUARD if fw30x.active() else _READY_GUARD
     refs = {"audio_ready": audio_ready_proc}
     if truck_mixer:
         refs["truck_ready"] = refs["loader_ready"] = audio_ready_proc + 8

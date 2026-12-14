@@ -1,7 +1,9 @@
 # Groundwork Mod Launcher
 
 Run vehicle, equipment, scenery and map mods in Groundwork Simulator on Windows x64. The launcher builds a separate session from your Steam 0.1.4.10 installation. No Python setup is needed to play.
-Preview 48 adds the [Fellward FW30X](docs/FW30X.md) by **United Ore (Max)**. Tick it on Play for a separate vehicle session. Untick it to return to your previous fleet.
+Preview 48 adds the [Fellward FW30X](docs/FW30X.md) and [FW46X](docs/FW46X.md) by **United Ore (Max)**. Select one on Play for a separate vehicle session. Untick it to return to your previous fleet.
+
+Use **Play normal save…** to continue a MAIN MAP v2 slot with mods and reopen it in Steam. See [save protection and recovery](docs/INSTALLING-MODS.md#continue-the-same-slot-in-steam). Machine Transport now uses dealer names. The X54, X96, W14 and Q19 have individual bucket capacities.
 
 Preview 47 makes Beckdale Rail an optional download in GitHub Mods. Preview 46 added the Dunfell Q52 quarry loader, [nine revised vehicle packages](downloads/fictional-fleet/README.md) and a new Beckdale Rail livery.
 

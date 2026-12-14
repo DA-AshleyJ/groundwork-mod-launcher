@@ -36,7 +36,7 @@ EC950_GEOMETRY_PROC = 0x208
 
 
 def tag_excavator(model):
-    return mark_model(model, fw30x.MARKER if fw30x.active() else MARKER)
+    return mark_model(model, fw30x.marker() if fw30x.active() else MARKER)
 
 
 def ron_number(number):
@@ -57,7 +57,7 @@ def rig_ron(rig):
     extents = ron_vector(undercarriage["half_extents"])
     centre = ron_vector(undercarriage["center"])
     lines = [
-        "(", f"  id: {json.dumps(rig['id'])},", '  asset: "models/fw30x.glb",' if fw30x.active() else '  asset: "models/v0950.glb",',
+        "(", f"  id: {json.dumps(rig['id'])},", f'  asset: "models/{fw30x.variant()}.glb",' if fw30x.active() else '  asset: "models/v0950.glb",',
         "  source_scale_metres: 1.0,", f"  required_nodes: {json.dumps(REQUIRED_NODES)},",
         "  optional_nodes: [],", "  node_aliases: {},",
     ]
@@ -88,7 +88,7 @@ def hook(thunk, patch, rel, site, original, code):
 
 def select_model(root, height, stock, *, marker=MARKER):
     if marker == MARKER and fw30x.active():
-        marker = fw30x.MARKER
+        marker = fw30x.marker()
     first, second = unpack("<QQ", marker.encode("ascii"))
     return f"""
         mov r10,{root}
@@ -137,6 +137,9 @@ def ram_stores(rig):
     for index, (name, offset) in enumerate(RAMS.items()):
         cylinder = cylinders.get(name)
         if cylinder:
+            if fw30x.large():
+                # Direct meshes supply both halves. Keep a positive procedural radius.
+                stores.append(float_store(offset + 28, .00001))
             endpoints = cylinder["base"] + cylinder["rod"]
             stores.extend(float_store(offset + axis * 4, value) for axis, value in enumerate(endpoints))
         elif index < 2:

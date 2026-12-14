@@ -151,5 +151,9 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError) as error:
+        if isinstance(error, OSError):
+            import traceback
+            frame = traceback.extract_tb(error.__traceback__)[-1]
+            print(f"{Path(frame.filename).name}:{frame.lineno} ({frame.name})", file=sys.stderr)
         print(str(error), file=sys.stderr)
         sys.exit(1)

@@ -92,8 +92,13 @@ def compare(register, value, miss):
 def dealer_offers():
     if not fw30x.active():
         return OFFERS
-    offer = Offer(STEAM_01410_LOADER_IDS[fw30x.ID], 25, 6, b"Fellward FW30X",
-                  b"Crawler with 6.15 m boom and 3.2 m arm", b"gwm08", fw30x.ID.encode())
+    # The two exclusive sessions share the spare dealer slot. Each save retains
+    # the individual numbered slug, model and product name.
+    title, description = ((b"Fellward FW46X", b"Crawler with 7 m boom and 3.35 m arm")
+                          if fw30x.large() else
+                          (b"Fellward FW30X", b"Crawler with 6.15 m boom and 3.2 m arm"))
+    offer = Offer(STEAM_01410_LOADER_IDS[fw30x.ID], 25, 6, title, description,
+                  b"gwm08", fw30x.selected().encode())
     return tuple(offer if row.numbered_slug == EC950EL_ID else row for row in OFFERS)
 
 
