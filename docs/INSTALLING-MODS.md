@@ -15,6 +15,8 @@ For individual mods, open the [standalone launcher](https://github.com/DA-Ashley
 
 To change the display for one session, use **Play → Window size**. Pick a preset such as 720p, 1080p, 1440p, 4K, 16:10 or ultrawide, or type a custom size like `3000x1250`. Select **Use game setting** to use Groundwork's own display settings. Set your default under **Launcher settings → Game window size**.
 
+<a name="map-game-folder-0147"></a>
+
 ## First launch
 
 For a manual install, download and run the [standalone launcher for Windows x64](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe). No Python installation is required. Developers can also [build from source](../README.md#source-build).
@@ -26,7 +28,7 @@ Select **Launcher settings** in the sidebar. The annotated screenshot below show
 1. Beside **Steam game folder**, click **Browse** and select the folder that directly contains `game.exe`. In Steam, right-click Groundwork Simulator and choose **Manage → Browse local files** to find it.
 2. Click **Save settings**. The launcher creates the `Mods` folder inside the game folder.
 
-Use the current Windows launcher with your Steam installation. Custom maps launch directly from **Play**.
+Use the current Windows launcher with your Steam installation. [Play a custom map](#play-a-custom-map) from **Play → Change map**.
 
 Example layout on Windows:
 
@@ -212,6 +214,8 @@ The [Tarwick Hooklift](mods/man-hooklift.md) includes its own hydraulic controls
 Enable [Fell Grass](mods/fell-grass.md), [Fell Stone 4K](mods/fell-stone.md) or [Fell Woodland](mods/fell-woodland.md) under **Prefabs**. You can use them together or separately.
 
 ### Quarry maps and Control Dial
+
+Install [Beckdale Rail](mods/beckdale-stations.md) separately through **GitHub mods** for the four-station freight route.
 
 Select [Beckdale](mods/beckdale.md), [Blackridge Quarry](mods/blackridge-quarry.md) or [High Fell Quarries v7](mods/high-fell-quarries-v7.md) under **Play → Change map**. The optional [Control Dial](mods/groundwork-control-dial.md) changes the in-game icons and selection highlight.
 

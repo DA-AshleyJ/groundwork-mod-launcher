@@ -1,10 +1,10 @@
 # Rookden R48 6x4
 
-**Vehicles** · `scania-xt-6x4.gwsvehicle`
+**Vehicles** · `scania-xt-6x4.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/scania-xt-6x4.gwsvehicle)
 
 The Rookden is a three-axle tractor unit with a fifth wheel behind the cab. Couple it to the [UK Aggregate Tipper](uk-aggregate-tipper.md) for a soil run or use a low loader to move machinery between sites.
 
-![Rookden R48 6x4](../mod-screenshots/scania-xt-6x4-hitch-prompt.png)
+[![Rookden R48 6x4](../mod-screenshots/scania-xt-6x4-hitch-prompt.png)](../mod-screenshots/scania-xt-6x4-hitch-prompt.png?raw=1)
 
 ## Start a haul
 

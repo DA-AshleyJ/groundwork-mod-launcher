@@ -1,12 +1,12 @@
 # Redmere Low Loader
 
-**Vehicles** · `dada-low-loader.gwsvehicle` · Hitch to a compatible tractor such as the [Rookden R48 6x4](scania-xt-6x4.md).
+**Vehicles** · `dada-low-loader.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/dada-low-loader.gwsvehicle) · Hitch to a compatible tractor such as the [Rookden R48 6x4](scania-xt-6x4.md).
 
 > **Before saving** — Unload the machine and retract the deck and side extensions. The length and width reset when you restart.
 
 The Redmere carries machinery on a low deck with folding rear ramps. Its centre section slides out in two stages. Thirteen locking positions give you up to **6.132 m** of extra length, and the side extensions widen the deck for a broader machine.
 
-![Redmere Low Loader](../mod-screenshots/dada-low-loader-side.png)
+[![Redmere Low Loader](../mod-screenshots/dada-low-loader-side.png)](../mod-screenshots/dada-low-loader-side.png?raw=1)
 
 ## Set the deck length
 

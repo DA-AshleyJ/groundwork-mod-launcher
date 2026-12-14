@@ -1,14 +1,14 @@
 # Cragmere C54
 
-**Vehicles** · `liebherr-ltm1050.gwsvehicle` · The crane works without Groundwork PTO.
+**Vehicles** · `liebherr-ltm1050.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/liebherr-ltm1050.gwsvehicle) · The crane works without Groundwork PTO.
 
 Use the lower cab to drive to a job and the upper cab to place a load. The crane panel shows boom angle, length and working radius. A dash means that reading is unavailable.
 
-![Cragmere C54](../mod-screenshots/liebherr-ltm1050-boom.png)
+[![Cragmere C54](../mod-screenshots/liebherr-ltm1050-boom.png)](../mod-screenshots/liebherr-ltm1050-boom.png?raw=1)
 
 ## Get into position
 
-For a manual install, [download Cragmere C54](../../downloads/fictional-fleet/liebherr-ltm1050.gwsvehicle) and choose **Install from file**. Enable the crane in **Play → Session mods**. Buy it from **Field Journal → Machine Dealer → Machines & Equipment → Mobile Crane**. Press **Tab** after delivery.
+For a manual install, download the package above and choose **Install from file**. Enable the crane in **Play → Session mods**. Buy it from **Field Journal → Machine Dealer → Machines & Equipment → Mobile Crane**. Press **Tab** after delivery.
 
 ## Pick up and place a load
 

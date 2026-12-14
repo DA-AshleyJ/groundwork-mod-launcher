@@ -1,14 +1,16 @@
 # Fellward FW46X
 
-![Fellward FW46X](mod-screenshots/fellward-f46x.png)
+[![Fellward FW46X](mod-screenshots/fellward-f46x.png)](mod-screenshots/fellward-f46x.png?raw=1)
 
 Original 3D model by **United Ore (Max)**.
 
 On **Play**, tick **Fellward FW46X**. Other vehicle selections pause for this session. Untick the excavator to restore them. Buy the FW46X from the Machine Dealer and use the standard excavator controls. In the cab, press `Num *` or **Shift + 8** to switch the display. The controls helper shows the shortcuts.
 
+[Player guide](mods/fellward-f46x.md) · [All mod guides](mods/README.md)
+
 ## Building the launcher
 
-Place the [release package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-48/fellward-f46x.gwsvehicle) in the folder supplied to `-FleetPackagesDirectory` or in `downloads` for a portable build. The build checks its SHA-256 before extracting ten mixer tracks. The model and recordings are supplied with permission for this release. The source code licence does not grant rights to the model or recordings.
+Download `fellward-f46x.gwsvehicle` from [Preview 48 or later](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases). Use the version that matches the [catalogue](../downloads/mod-catalogue.json). Place the package in the folder supplied to `-FleetPackagesDirectory` or in `downloads` for a portable build. The build checks its SHA-256 before extracting ten mixer tracks. The model and recordings are supplied with permission for this release. The source code licence does not grant rights to the model or recordings.
 
 ## Audio credits
 

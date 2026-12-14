@@ -1,10 +1,10 @@
 # Dunfell W14
 
-**Vehicles** · `volvo-ewr130e.gwsvehicle`
+**Vehicles** · `volvo-ewr130e.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-ewr130e.gwsvehicle)
 
 The W14 is a wheeled excavator with a steering front axle and a tiltrotator. You can angle the bucket to trim a bank or turn it to work alongside a kerb without moving the wheels.
 
-![Dunfell W14](../mod-screenshots/volvo-ewr130e-grading.png)
+[![Dunfell W14](../mod-screenshots/volvo-ewr130e-grading.png)](../mod-screenshots/volvo-ewr130e-grading.png?raw=1)
 
 Preview 48 sets the bucket capacity to **0.73 m³** for this model. Stock capacities stay unchanged.
 

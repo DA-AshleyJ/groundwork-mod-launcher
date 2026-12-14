@@ -1,10 +1,10 @@
 # Dunfell Q52
 
-**Vehicles** · `dunfell-q52.gwsvehicle`
+**Vehicles** · `dunfell-q52.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/dunfell-q52.gwsvehicle)
 
 Use this quarry loader to check the bucket weight and the space behind you without leaving the cab.
 
-![Dunfell Q52 quarry loader](../mod-screenshots/dunfell-q52.png)
+[![Dunfell Q52 quarry loader](../mod-screenshots/dunfell-q52.png)](../mod-screenshots/dunfell-q52.png?raw=1)
 
 ## Weigh a scoop
 

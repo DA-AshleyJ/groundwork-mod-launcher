@@ -1,10 +1,10 @@
 # High Fell Quarries v7
 
-**Maps** · `high-fell-quarries-v7.groundwork-simulator-map`
+**Maps** · `high-fell-quarries-v7.groundwork-simulator-map` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/high-fell-quarries-v7.groundwork-simulator-map)
 
 Four quarries share a network of mountain roads around a reservoir. Choose this site for longer trips with a loaded trailer.
 
-![High Fell Quarries v7 map overview with four quarry areas linked by roads around the reservoir](../mod-screenshots/high-fell-quarries-v7.webp)
+[![High Fell Quarries v7 map overview with four quarry areas linked by roads around the reservoir](../mod-screenshots/high-fell-quarries-v7.webp)](../mod-screenshots/high-fell-quarries-v7.webp?raw=1)
 
 ## Start on this map
 

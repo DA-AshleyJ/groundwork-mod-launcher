@@ -1,6 +1,8 @@
 # Fellward FW46X
 
-![Fellward FW46X](../mod-screenshots/fellward-f46x.png)
+**Vehicles** · `fellward-f46x.gwsvehicle` · [Release files](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases) (Preview 48 or later)
+
+[![Fellward FW46X](../mod-screenshots/fellward-f46x.png)](../mod-screenshots/fellward-f46x.png?raw=1)
 
 Original model by **United Ore (Max)**. [Build notes and recording credits](../FW46X.md)
 
@@ -14,4 +16,4 @@ Original model by **United Ore (Max)**. [Build notes and recording credits](../F
 
 Press **C** to change view. Use `Num *` or **Shift + 8** to cycle the display. Check **F2** for the excavator controls. Reopen a modded save with the same model selected.
 
-[Launcher setup and saves](../INSTALLING-MODS.md) · [All guides](README.md)
+[All mod guides](README.md) · [Launcher setup](../INSTALLING-MODS.md) · [Credits](../../CREDITS.md)

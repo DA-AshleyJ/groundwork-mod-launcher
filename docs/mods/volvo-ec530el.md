@@ -1,10 +1,10 @@
 # Dunfell X54
 
-**Vehicles** · `volvo-ec530el.gwsvehicle`
+**Vehicles** · `volvo-ec530el.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-ec530el.gwsvehicle)
 
 Use this tracked excavator to cut a level trench or finish a pad. Grade control remembers the height of the cutting edge and the bucket angle, so you can concentrate on drawing the stick towards you.
 
-![Dunfell X54](../mod-screenshots/volvo-ec530el-cab.jpg)
+[![Dunfell X54](../mod-screenshots/volvo-ec530el-cab.jpg)](../mod-screenshots/volvo-ec530el-cab.jpg?raw=1)
 
 Press **Shift+C** in the cab to adjust your seat or field of view with [Cab Camera](../CAB-CAMERA.md). **Enter** saves the view for this model.
 

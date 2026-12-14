@@ -1,14 +1,14 @@
 # Beckdale
 
-**Maps** · `beckdale.groundwork-simulator-map`
+**Maps** · `beckdale.groundwork-simulator-map` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/beckdale.groundwork-simulator-map)
 
 Haul paydirt to the lakeside wash plant, then explore the stepped quarry, clay pit and sand bank. The 896 × 832 m valley has ten vehicles and three filling stations.
 
-![Field map showing the haul roads, six working areas and three diesel stations](../mod-screenshots/beckdale.png)
+[![Field map showing the haul roads, six working areas and three diesel stations](../mod-screenshots/beckdale.png)](../mod-screenshots/beckdale.png?raw=1)
 
 ## Start a shift
 
-In **GitHub mods**, install **Beckdale** under **Maps**. For a manual install, [download the map](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/download/launcher-preview-46/beckdale.groundwork-simulator-map) and choose **Install from file**. In **Play**, choose **Change map → Beckdale**, select an empty slot and start **Play solo**. No vehicle mods are required.
+In **GitHub mods**, install **Beckdale** under **Maps**. For a manual install, download the package above and choose **Install from file**. In **Play**, choose **Change map → Beckdale**, select an empty slot and start **Play solo**. No vehicle mods are required.
 
 Press **E** to enter the pickup and hold **R** by a marked pump to refuel. Each station has two points. Find Beckdale Garage at E14, Mill End at D9 and High Moor at M4 on the [field map](../mod-screenshots/beckdale.png).
 

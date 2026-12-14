@@ -1,10 +1,10 @@
 # Fell Woodland
 
-**Prefabs** · `fell-woodland.gwsmod`
+**Prefabs** · `fell-woodland.gwsmod` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/fell-woodland.gwsmod)
 
 Walk up to the living conifers to see the new needles and bark. Nine tree slots use six fir shapes.
 
-![Conifers by a woodland road](../mod-screenshots/fell-woodland.jpg)
+[![Conifers by a woodland road](../mod-screenshots/fell-woodland.jpg)](../mod-screenshots/fell-woodland.jpg?raw=1)
 
 ## Check the change
 

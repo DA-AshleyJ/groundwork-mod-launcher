@@ -1,10 +1,10 @@
 # Groundwork Control Dial
 
-**Scripts / Tools** · `groundwork-control-dial.gwsmod`
+**Scripts / Tools** · `groundwork-control-dial.gwsmod` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/groundwork-control-dial.gwsmod)
 
 This optional mod changes the dial icons and highlights the selected action in blue. The available actions depend on your vehicle and what you have attached.
 
-![Open Control Dial showing the highlighted sector and vehicle action icons](../mod-screenshots/groundwork-control-dial.png)
+[![Open Control Dial showing the highlighted sector and vehicle action icons](../mod-screenshots/groundwork-control-dial.png)](../mod-screenshots/groundwork-control-dial.png?raw=1)
 
 ## Open the dial
 

@@ -1,10 +1,10 @@
 # Dunfell Q19
 
-**Vehicles** · `volvo-l120h.gwsvehicle`
+**Vehicles** · `volvo-l120h.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-l120h.gwsvehicle)
 
 The Q19 is an articulated wheel loader for shifting loose material from a stockpile into a tipper. It steers at the centre joint, so the bucket swings sideways as you turn. Straighten up before you enter the pile.
 
-![Dunfell Q19](../mod-screenshots/volvo-l120h.jpg)
+[![Dunfell Q19](../mod-screenshots/volvo-l120h.jpg)](../mod-screenshots/volvo-l120h.jpg?raw=1)
 
 Preview 48 sets the bucket capacity to **9.50 m³** for this model. Stock capacities stay unchanged.
 

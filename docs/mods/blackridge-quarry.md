@@ -1,10 +1,10 @@
 # Blackridge Quarry
 
-**Maps** · `blackridge-quarry.groundwork-simulator-map`
+**Maps** · `blackridge-quarry.groundwork-simulator-map` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/blackridge-quarry.groundwork-simulator-map)
 
 Stepped rock faces, short haul roads and a settling pond make this a useful first site for practising excavation and loading.
 
-![Blackridge Quarry map overview showing the starter yard, settling pond and stepped quarry benches](../mod-screenshots/blackridge-quarry.webp)
+[![Blackridge Quarry map overview showing the starter yard, settling pond and stepped quarry benches](../mod-screenshots/blackridge-quarry.webp)](../mod-screenshots/blackridge-quarry.webp?raw=1)
 
 ## Start on this map
 

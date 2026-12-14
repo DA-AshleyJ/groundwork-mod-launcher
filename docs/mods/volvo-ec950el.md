@@ -1,10 +1,10 @@
 # Dunfell X96
 
-**Vehicles** · `volvo-ec950el.gwsvehicle`
+**Vehicles** · `volvo-ec950el.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/volvo-ec950el.gwsvehicle)
 
 A large tracked excavator for bulk digging and loading tippers. The lower cab screen shows the bucket load, grade and angle. Switch to the outside view to see where the teeth meet the ground.
 
-![Dunfell X96](../mod-screenshots/volvo-ec950el-loading.png)
+[![Dunfell X96](../mod-screenshots/volvo-ec950el-loading.png)](../mod-screenshots/volvo-ec950el-loading.png?raw=1)
 
 Preview 48 sets the bucket capacity to **7.65 m³** for this model. Stock capacities stay unchanged.
 

@@ -1,12 +1,12 @@
 # Tarwick Hooklift
 
-**Vehicles** · `man-hooklift.gwsmod` · Includes its own hydraulic controls.
+**Vehicles** · `man-hooklift.gwsmod` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/man-hooklift.gwsmod) · Includes its own hydraulic controls.
 
 > **Before saving** — Empty the body. Bulk loads may not carry across sessions. Check which body the PTO panel names when you return.
 
 One truck can take a tipper to a dig, leave it on the ground and pick up a flatbed for the next job. The orange hook pulls each body onto the same chassis. You can also hitch a drawbar trailer behind the truck.
 
-![Tarwick Hooklift](../mod-screenshots/man-hooklift-loaded.png)
+[![Tarwick Hooklift](../mod-screenshots/man-hooklift-loaded.png)](../mod-screenshots/man-hooklift-loaded.png?raw=1)
 
 ## Choose a body
 
@@ -15,6 +15,12 @@ Select **Tarwick Hooklift** in **Play → Session mods**. In **Field Journal →
 - Choose the **tipper** for loose soil.
 - Choose the **flatbed**, **dropside**, **mesh cage** or **bolster bed** for cargo. Use the rear ramp and the game’s cargo restraints.
 - Choose the **drawbar** for a separate trailer with its own flatbed controls.
+
+| Tipper | Flatbed | Dropside |
+| --- | --- | --- |
+| [![Tarwick tipper](../mod-screenshots/man-tipper-dealer.png)](../mod-screenshots/man-tipper-dealer.png?raw=1) | [![Tarwick flatbed](../mod-screenshots/man-flatbed-dealer.png)](../mod-screenshots/man-flatbed-dealer.png?raw=1) | [![Tarwick dropside](../mod-screenshots/man-dropside-dealer.png)](../mod-screenshots/man-dropside-dealer.png?raw=1) |
+| **Mesh cage** | **Bolster bed** | **Drawbar trailer** |
+| [![Tarwick mesh cage](../mod-screenshots/man-cage-dealer.png)](../mod-screenshots/man-cage-dealer.png?raw=1) | [![Tarwick bolster bed](../mod-screenshots/man-bolster-dealer.png)](../mod-screenshots/man-bolster-dealer.png?raw=1) | [![Tarwick drawbar trailer](../mod-screenshots/man-drawbar-dealer.png)](../mod-screenshots/man-drawbar-dealer.png?raw=1) |
 
 ## Pick up or leave a body
 

@@ -1,10 +1,10 @@
 # Fellward F06
 
-**Vehicles** · `johndeere50g.gwsvehicle`
+**Vehicles** · `johndeere50g.gwsvehicle` · [Download package](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/johndeere50g.gwsvehicle)
 
 The F06 is a compact tracked excavator for short trenches and work beside fences or buildings. The blade stays fixed to the undercarriage while the cab and boom turn. Use it as a reference for which way the tracks are pointing.
 
-![Fellward F06](../mod-screenshots/johndeere50g-digging.png)
+[![Fellward F06](../mod-screenshots/johndeere50g-digging.png)](../mod-screenshots/johndeere50g-digging.png?raw=1)
 
 ## Find the F06
 
