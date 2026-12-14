@@ -244,6 +244,9 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
         offset = offer.kind * 8
         write(OWNED_FLEET_NAMES + offset, pack("<Q", BASE + REMOVED_VEHICLE_NAME),
               pack("<Q", BASE + names[f"name_{offer.kind}"]))
+        # The rental register indexes a different name table with the same lengths.
+        write(0xA238B48 + offset, pack("<Q", BASE + 0xA1A8A6B),
+              pack("<Q", BASE + names[f"name_{offer.kind}"]))
         write(OWNED_FLEET_NAME_LENGTHS + offset, pack("<Q", len(b"Removed vehicle")),
               pack("<Q", len(offer.title)))
 
@@ -258,6 +261,11 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
         """ for o in offers)
 
     if offers:
+        from Steam01410.interaction_names_01410 import install as install_names
+        identity = machine_identity("r8", "stock", "matched", man=man, volvo=volvo, scania=scania,
+                                    ec530el=ec530el, ec950el=ec950el, crane=crane, jd50g=jd50g, ewr=ewr)
+        install_names(machine, jump, identity,
+                      {o.kind: (names[f"name_{o.kind}"], len(o.title)) for o in offers})
         label = machine(display_cases("cl")+f"""
             movzx eax,cl
             shl eax,3
@@ -281,6 +289,32 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
             """ for offer in trailers)
             label = machine(cases + f"mov r9d,8; jmp {BASE+site+6}", trailer_names)
             jump(site, "41b908000000", label)
+    # Rental register rows, hire and return notices, and fleet details all
+    # have their own category-2 branches. Keep the stock trailer fallback.
+    if trailers:
+        for site, register, following in (
+            (0x3127804, "cl", 0x31278FF),
+            (0x3127C01, "cl", 0x3127CFC),
+            (0x4B50044, "r14b", 0x4B50159),
+            (0x4B55590, "bl", 0x4B5569F),
+            (0x4C805D3, "r13b", 0x4C806D1),
+            (0x4C95696, "byte ptr [rbp+0x798]", 0x4C957A1),
+        ):
+            fleet = site == 0x4C95696
+            ptr, size = ("r15", "r12d") if fleet else ("rax", "edx")
+            expected = "41bc08000000" if fleet else "ba08000000"
+            cases = "\n".join(f"""
+                cmp {register},{o.kind}
+                jne next_{o.kind}
+                lea {ptr},[rip+trailer_name_{o.kind}]
+                mov {size},{len(o.title)}
+                jmp {BASE+following}
+            next_{o.kind}:
+            """ for o in trailers)
+            resume = BASE + site + len(bytes.fromhex(expected))
+            label = machine(cases + f"mov {size},8; jmp {resume}", trailer_names, site)
+            jump(site, expected, label)
+
     title_cases = "".join(f"""
         cmp dl,{offer.kind}
         jne trailer_title_next_{offer.kind}

@@ -162,6 +162,7 @@ def suite(args, report):
         check(slug, lambda: check_map(packages[slug]))
     test("cab_camera_01410", exe)
     test("dealer_01410", exe, "--previews")
+    test("interaction_names_01410", exe)
     for option in ("--both-excavators", "--trailers-only", "--crane-labels", "--owned-fleet"):
         test("dealer_01410", exe, option, args.game / "game.exe", label="dealer" + option)
     for name in ("jd50g", "crane_equipment", "crane_lift_input", "crane_luff", "crane_rigging_runtime",

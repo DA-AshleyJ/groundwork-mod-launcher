@@ -4,7 +4,7 @@ Select Beckdale Rail in the launcher with Steam running. This route uses its own
 
 Stone Sidings    LOAD    >    Beck Mill    UNLOAD    >    Reed Bank    LOAD    >    East Works    UNLOAD
 
-Press Enter to dismiss the job card. Press E at the rear steps alongside the first hopper. The underlying interaction may say EX-25. Wait for the four hoppers to fill to 280 tonnes, then hold W to step up the power. The display shows the next station, its distance and whether it loads or unloads.
+Press Enter to dismiss the job card. Press E at the rear steps alongside the first hopper. The entry prompt identifies Beckdale Rail BDR 64018. Wait for the four hoppers to fill to 280 tonnes, then hold W to step up the power. The display shows the next station, its distance and whether it loads or unloads.
 
 At a booked stop, automatic braking cuts power and positions the wagons alongside the plant. Stay stopped for up to 10 seconds. Wait until the display shows 0 or 280 tonnes and the departure instruction. Release W and press again to move. At East Works use R then W. Reverse through the same stations, loading at Reed Bank and unloading at Beck Mill. Use A for Stone Sidings before crossing the points. At Stone Sidings use F then W for another trip.
 
