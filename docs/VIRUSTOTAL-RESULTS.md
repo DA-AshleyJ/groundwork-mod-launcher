@@ -13,7 +13,7 @@ The configurable PTO DLL received Cynet’s verdict **“Malicious (score: 100)�
 | [UK-Aggregate-Tipper-v2.zip](https://www.virustotal.com/gui/file/db607baad86da819c2c54bddc6b481d52387cb8f5b612a8ffe22b41fe15b556d) | 0/67 |  |
 | [UK-Aggregate-Tipper-v2.zip › GroundworkTipperPTO.dll](https://www.virustotal.com/gui/file/bdfd3c9f37c22160b883b074ade9c8c233581a83a9c23c1833995513714f1333) | 2/68 | Cynet and SecureAge flagged the DLL. |
 | [UK-Aggregate-Tipper.zip](https://www.virustotal.com/gui/file/5bfd7c761c4d7309a656a2ccbd105aaacf634314927b7ceb8eb5a4e0a2d5e637) | 0/66 |  |
-| [Volvo-L120H.gwsvehicle](https://www.virustotal.com/gui/file/afaf959249e11d3b292e36af6ebabd6221c6d69ff7c6a768511ebf0d6b3c5478) | 0/63 |  |
+| [Wheel loader package from 1 December 2026](https://www.virustotal.com/gui/file/afaf959249e11d3b292e36af6ebabd6221c6d69ff7c6a768511ebf0d6b3c5478) | 0/63 |  |
 | [groundwork-pto-configurable.gwsmod](https://www.virustotal.com/gui/file/d20c8c964811de1239af2b2273a5ef43fef4cc7e3038377f0459010b624d307f) | 0/66 |  |
 | [groundwork-pto-configurable.gwsmod › GroundworkTipperPTO.dll](https://www.virustotal.com/gui/file/7e20baa5224cb1f79eed40df212e50ff328e4f5ec86f92f9f1e5b3570567e219) | 1/68 | Cynet flagged the DLL. |
 | [groundwork-pto.gwsmod](https://www.virustotal.com/gui/file/ecb691bbb4962b57aa202ebc2d547431d0a57b699714a37373445125041455a8) | 0/66 |  |

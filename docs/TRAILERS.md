@@ -27,7 +27,7 @@ mirrored in `runtime/vehicle_dealer_ids.py`.
 - Tarwick Dropside, Mesh Cage and Bolster Bed use dealer IDs 0xFA, 0xF9
   and 0xF8, tokens 0x93, 0x94 and 0x95 and previews gwm12 through gwm14.
 - Redmere Low Loader uses dealer ID 0xF6, token 0x97, stock kind 1,
-  slug dada-low-loader and preview gwm16.
+  slug `dada-low-loader` and preview gwm16.
 
 ## Save compatibility
 

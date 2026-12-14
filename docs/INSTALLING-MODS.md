@@ -119,7 +119,7 @@ The screenshots below use an earlier launcher layout. Follow the current control
 
 ## Choose the right game session
 
-![Play screen with numbered callouts beside Map, Session mods, Save slot, Recent saves and the launch button. Blackridge Quarry is selected with a Volvo, a tipper and the required PTO.](guide-images/play-session.png)
+![Play screen with numbered callouts beside Map, Session mods, Save slot, Recent saves and the launch button. Blackridge Quarry is selected with a vehicle, a tipper and the required PTO.](guide-images/play-session.png)
 
 1. **Change map** opens the worksite list. **MAIN MAP v2** is the stock map. Pick your imported map here if you want a custom worksite.
 2. **Session mods** selects vehicles and matching placements for this run. Tick the mods you want. The launcher includes required PTO for the tipper when it is installed.

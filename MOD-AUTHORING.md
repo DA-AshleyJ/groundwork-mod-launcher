@@ -14,7 +14,7 @@ Open **Mods → Mod studio**. Drop one GLB, unsealed vehicle ZIP, .gwsvehicle or
 4. Leave a stock rig blank. For TT-64, start from the installed rig and fit its measurements to your model. DR-64 needs an authored crane JSON rig. A node rename updates unambiguous required and optional RON node references. Check the remaining bindings manually.
 5. Run checks, export a package or build and import into the library. Save a draft to resume unfinished work. Drafts cannot be installed.
 
-On Steam 0.1.4.10 a local WL-19 uses the Volvo loader slot in the fleet profile. Enable only one loader at a time. Keep your own ID. This is a local testing route, without a dedicated release dealer ID. Other vehicles need their existing runtime and dealer binding. The preview supports customised titles, descriptions and artwork. Price and physics follow the native vehicle. Older launchers cannot read packages with the new listing field.
+On Steam 0.1.4.10 a local WL-19 uses the Dunfell loader slot in the fleet profile. Enable only one loader at a time. Keep your own ID. This is a local testing route, without a dedicated release dealer ID. Other vehicles need their existing runtime and dealer binding. The preview supports customised titles, descriptions and artwork. Price and physics follow the native vehicle. Older launchers cannot read packages with the new listing field.
 
 The stock low-loader replacement needs the standard six wheel nodes, ramp, panels, foot and gooseneck. A different trailer layout can be inspected and saved as a draft. Standalone trailer delivery, hitch behaviour and equipment controls still need an adapter. Check purchases, controls and save reload in a disposable profile before distributing a vehicle.
 
@@ -35,9 +35,9 @@ Run **Match nodes** before packing. It checks named parts and material UV refere
 
 A `stock-*` runtime normally swaps a model on the existing machine. A new dealer offer needs a reserved ID, model route, thumbnail, ownership mapping and persistent spawn identity. Check the package details in the launcher before playing.
 
-The Steam 0.1.4.10 adapter recognises the **John Deere 50G** package ID `johndeere50g` with runtime `stock-ex-20c` and a PNG thumbnail. It adds offer 7 using native kind 13. The original EX-20C stays available. The compatibility fit runs only for the known original model digest and leaves the archive untouched. Other exports must already fit the rig. Keep your own project's ID.
+The Steam 0.1.4.10 adapter recognises the **Fellward F06** package ID `johndeere50g` with runtime `stock-ex-20c` and a PNG thumbnail. It adds offer 7 using native kind 13. The original EX-20C stays available. The compatibility fit runs only for the known original model digest and leaves the archive untouched. Other exports must already fit the rig. Keep your own project's ID.
 
-For the original 50G export the launcher fits the ten moving and fixed groups, builds 48 independent shoes on each track, removes the baked arm cylinders and sets the native cylinders' pin positions. EX-20C moving meshes bind 0.2 m above the physical pivot coordinates. The 50G uses a separate slew motor profile and four measured tooth contacts. The game rotates the cutting edge with the coupler, bucket, stick, boom and cab.
+For the original F06 export the launcher fits the ten moving and fixed groups, builds 48 independent shoes on each track, removes the baked arm cylinders and sets the native cylinders' pin positions. EX-20C moving meshes bind 0.2 m above the physical pivot coordinates. The F06 uses a separate slew motor profile and four measured tooth contacts. The game rotates the cutting edge with the coupler, bucket, stick, boom and cab.
 
 For new ports, test a purchased machine in a separate save alongside its stock counterpart.
 - In digging mode, slew in both directions. The cab and boom should turn together while the tracks and blade stay still.
@@ -166,7 +166,7 @@ The checker validates package structure and checksums. Confirm prefab availabili
 
 ### Run the dealer tests
 
-After the launcher prepares a full Steam 0.1.4.10 fleet runtime, run the local machine, EC530EL and trailer tests against that prepared executable. The developer requirements include Unicorn, which runs these checks without opening a game or save.
+After the launcher prepares a full Steam 0.1.4.10 fleet runtime, run the local machine, X54 and trailer tests against that prepared executable. The developer requirements include Unicorn, which runs these checks without opening a game or save.
 
 ```powershell
 $env:PYTHONPATH = "$PWD;$PWD\Vehicle Mod Loader;$PWD\Vehicle Mod Loader\Steam01410"
@@ -260,7 +260,7 @@ $env:PYTHONPATH = (Resolve-Path './Vehicle Mod Loader').Path
 python -c "from vehicle_package import pack_vehicle; pack_vehicle('my-loader.gwsvehicle', 'My Loader', 'my-loader.glb', mod_id='my-loader')"
 ```
 
-Use the `wl19` runtime profile for a new loader. Optional WAV files go under `audio/` in the archive. Pass the source directory as `audio_dir` to the packer. Recognised names include `Engine_low_exterior.wav`, `Engine_load_exterior.wav`, `Engine_accel_exterior.wav`, `Bucket_entry.wav`, `Hydraulic_pressure.wav` and `Hydraulic_lift.wav`. See `AUDIO_TARGETS` for the full list. The shared dealer uses the GLB, name and optional thumbnail. To supply dealer art, add a root `thumbnail.png` with an optional `thumbnail` manifest record using `path`, `size` and `sha256`. Use a PNG up to 1024 × 1024 px and 2,000,000 bytes. Pass `thumbnail_path` to the packer. A package with this field requires the current launcher. The Volvo can fall back to its local dealer image. The shared builder has no general per-mod audio or dashboard binding.
+Use the `wl19` runtime profile for a new loader. Optional WAV files go under `audio/` in the archive. Pass the source directory as `audio_dir` to the packer. Recognised names include `Engine_low_exterior.wav`, `Engine_load_exterior.wav`, `Engine_accel_exterior.wav`, `Bucket_entry.wav`, `Hydraulic_pressure.wav` and `Hydraulic_lift.wav`. See `AUDIO_TARGETS` for the full list. The shared dealer uses the GLB, name and optional thumbnail. To supply dealer art, add a root `thumbnail.png` with an optional `thumbnail` manifest record using `path`, `size` and `sha256`. Use a PNG up to 1024 × 1024 px and 2,000,000 bytes. Pass `thumbnail_path` to the packer. A package with this field requires the current launcher. The Dunfell can fall back to its local dealer image. The shared builder has no general per-mod audio or dashboard binding.
 
 Import the archive, enable it and choose **Play solo**. The shared builder accepts up to ten distinct mod IDs in one session, including at most nine loaders without reserved slots and gives them separate dealer offers. Keep the same enabled set when reopening a shared save. If you change the set, test in a separate save first.
 
@@ -272,21 +272,21 @@ Keep the rig with its model and dealer artwork inside the distributable archive.
 
 For `.gwsvehicle`, the packer accepts these `--runtime` values.
 
-- `wl19` is the default stock loader rig. `volvo-full-dash` is the existing Volvo loader profile. Both use the WL-19 mesh layout and omit `--rig`.
-- `tt64-tractor` requires `--rig` and packages the source as `tractor.rig.ron`. The Steam 0.1.4.10 fleet uses this profile for Scania G500 XT 6x4.
-- `ex76-excavator` accepts `volvo-ec530el` and `volvo-ec950el`. The EC530EL uses its existing bindings and omits `--rig`. The EC950EL requires `--rig` and packages it as `excavator.rig.json`.
+- `wl19` is the default stock loader rig. `volvo-full-dash` is the existing Dunfell loader profile. Both use the WL-19 mesh layout and omit `--rig`.
+- `tt64-tractor` requires `--rig` and packages the source as `tractor.rig.ron`. The Steam 0.1.4.10 fleet uses this profile for Rookden R48 6x4.
+- `ex76-excavator` accepts `volvo-ec530el` and `volvo-ec950el`. The X54 uses its existing bindings and omits `--rig`. The X96 requires `--rig` and packages it as `excavator.rig.json`.
 
 Build from the repository root. Use `--normalise` for WL-19 parts only. Give `-o` or `--output` a new archive path, or omit it to validate the inputs.
 
 ```powershell
-python tools/modkit.py pack-vehicle ec950el.glb --name "Volvo EC950EL" --id volvo-ec950el --runtime ex76-excavator --rig excavator.rig.json --thumbnail ec950el.png -o volvo-ec950el.gwsvehicle
-python tools/modkit.py pack-vehicle scania.glb --name "Scania G500 XT 6x4" --id scania-xt-6x4 --runtime tt64-tractor --rig tractor.rig.ron --thumbnail scania.png -o scania-xt-6x4.gwsvehicle
+python tools/modkit.py pack-vehicle ec950el.glb --name "Dunfell X96" --id volvo-ec950el --runtime ex76-excavator --rig excavator.rig.json --thumbnail ec950el.png -o volvo-ec950el.gwsvehicle
+python tools/modkit.py pack-vehicle scania.glb --name "Rookden R48 6x4" --id scania-xt-6x4 --runtime tt64-tractor --rig tractor.rig.ron --thumbnail scania.png -o scania-xt-6x4.gwsvehicle
 python tools/modkit.py check volvo-ec950el.gwsvehicle scania-xt-6x4.gwsvehicle
 ```
 
-The bundled **Vehicle Runtime Builder.exe** accepts the same commands after `--author`. The vehicle packer writes the rig at the archive root and records its path, size and SHA-256 in the manifest's `rig` entry. The EC950EL uses version `1` JSON with the same `id` as its manifest and coordinates in glTF metres. [Excavator rig fields](Vehicle%20Mod%20Loader/excavator_rig.py) · [Steam runtime binding](Vehicle%20Mod%20Loader/Steam01410/ec950_rig_01410.py)
+The bundled **Vehicle Runtime Builder.exe** accepts the same commands after `--author`. The vehicle packer writes the rig at the archive root and records its path, size and SHA-256 in the manifest's `rig` entry. The X96 uses version `1` JSON with the same `id` as its manifest and coordinates in glTF metres. [Excavator rig fields](Vehicle%20Mod%20Loader/excavator_rig.py) · [Steam runtime binding](Vehicle%20Mod%20Loader/Steam01410/ec950_rig_01410.py)
 
-The MAN and UK Aggregate Tipper use their native `.gwsmod` builders. Start from the checked base release each command expects and register the finished archive in its release checker before distribution.
+The Tarwick and UK Aggregate Tipper use their native `.gwsmod` builders. Start from the checked base release each command expects and register the finished archive in its release checker before distribution.
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path
@@ -294,7 +294,7 @@ python 'Vehicle Mod Loader/vehicle_man.py' pack-hook-rig man-with-drawbar.gwsmod
 python 'Vehicle Mod Loader/vehicle_tipper.py' pack-rig uk-tipper-base.gwsmod tipper.rig.json uk-aggregate-tipper.gwsmod
 ```
 
-The MAN embeds `carrier/hook-motion.bin`. Older approved MAN packages use the builder's bundled hook motion. The UK Aggregate Tipper embeds `tipper.rig.json`. Older approved tipper packages use the adapter's built-in cargo and hoist calibration. These defaults keep earlier releases importable.
+The Tarwick embeds `carrier/hook-motion.bin`. Older approved Tarwick packages use the builder's bundled hook motion. The UK Aggregate Tipper embeds `tipper.rig.json`. Older approved tipper packages use the adapter's built-in cargo and hoist calibration. These defaults keep earlier releases importable.
 
 Import the finished archive and test with a disposable save. Check dealer name and artwork, purchase and delivery, then drive and steer both ways. For an excavator also test slew in both directions and full curl and dump, watch the pins and rams from cab and exterior views, and save and reopen the slot with the same package enabled.
 
@@ -302,7 +302,7 @@ Import the finished archive and test with a disposable save. Check dealer name a
 
 Pick a permanent manifest `mod_id` and reserve a runtime shop ID that is unique within its dealer category. Keep the ID across releases and loadouts so saved equipment and multiplayer purchases resolve to the same model.
 
-On Steam 0.1.4.10, the machine dealer reserves MAN TGS Hooklift `2`, Volvo EC530EL `3`, Volvo EC950EL `4`, Liebherr LTM 1050 `5`, Scania G500 XT 6x4 `24` and Volvo L120H `28`. The trailer and equipment dealer reserves MAN Hooklift Drawbar `251`, MAN Hooklift Flatbed Body `252`, MAN Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
+On Steam 0.1.4.10, the machine dealer reserves Tarwick Hooklift `2`, Dunfell X54 `3`, Dunfell X96 `4`, Cragmere C54 `5`, Rookden R48 6x4 `24` and Dunfell Q19 `28`. The trailer and equipment dealer reserves Tarwick Hooklift Drawbar `251`, Tarwick Hooklift Flatbed Body `252`, Tarwick Hooklift Tipper Body `253` and UK Aggregate Tipper `254`. Maps, Groundwork PTO and Control Dial use package IDs and have no shop entries. The dealer and checker share the [ID registry](runtime/vehicle_dealer_ids.py).
 
 With your fleet packages and Groundwork PTO in one folder, run the command below from the repository root. Use your own path for `$fleet`. The report gives the fixed shop IDs and SHA-256 hashes of the supplied archives. The checker verifies the relevant package and dependency data. For an encrypted package, use the matching release key in `%LOCALAPPDATA%\GroundworkLauncher\Package Keys` or use the release's bundled builder via `--author check-vehicle-ids`.
 
@@ -313,7 +313,7 @@ python tools/modkit.py check-vehicle-ids --game-version 0.1.4.10 "$fleet\volvo-l
 
 For Steam 0.1.4.10 co-op, compare the launcher **Online co-op** setup codes with the same worksite and packages enabled. Then test purchases, delivery and controls with a second player on a disposable host save. See the [co-op guide](docs/INSTALLING-MODS.md#play-online).
 
-On Steam 0.1.4.8, the [legacy release registry](runtime/vehicle_dealer_ids.py) reserves Volvo L120H at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Check those legacy packages and their exact archive hashes with the following command.
+On Steam 0.1.4.8, the [legacy release registry](runtime/vehicle_dealer_ids.py) reserves Dunfell Q19 at loader ID `28` and UK Aggregate Tipper at shop variant `254` (`0xFE`). Check those legacy packages and their exact archive hashes with the following command.
 
 ```powershell
 python tools/modkit.py check-vehicle-ids --game-version 0.1.4.8 Volvo-L120H.gwsvehicle uk-aggregate-tipper.gwsmod groundwork-pto.gwsmod
@@ -323,14 +323,14 @@ The 0.1.4.8 runtime allocates published IDs first and excludes those slots from 
 
 ### Native package dependency example
 
-The UK Aggregate Tipper uses platform trailer physics. Its `.gwsmod` manifest declares `runtime_role: "aggregate-tipper"` and `requires: ["groundwork-pto"]`. The MAN TGS Hooklift uses `runtime_role: "man-hooklift"` for its separate native adapter. The launcher's GitHub catalogue installs Groundwork PTO alongside either mod. When both vehicles share a Steam 0.1.4.10 session, the runtime builder stages one Groundwork PTO library. The [package reader](Vehicle%20Mod%20Loader/vehicle_tipper.py) checks the manifest, files and hashes for supported native packages.
+The UK Aggregate Tipper uses platform trailer physics. Its `.gwsmod` manifest declares `runtime_role: "aggregate-tipper"` and `requires: ["groundwork-pto"]`. The Tarwick Hooklift uses `runtime_role: "man-hooklift"` for its separate native adapter. The launcher's GitHub catalogue installs Groundwork PTO alongside either mod. When both vehicles share a Steam 0.1.4.10 session, the runtime builder stages one Groundwork PTO library. The [package reader](Vehicle%20Mod%20Loader/vehicle_tipper.py) checks the manifest, files and hashes for supported native packages.
 
 #### PTO profiles
 
 A native adapter owns input routing, the physical attachment check and the actions it can execute. The PTO library reads the active adapter and displays its available controls. A profile controls captions and settings for an existing adapter.
 
-- Use [Hooklift PTO.ini](Vehicle%20Mod%20Loader/NativePTO/Hooklift%20PTO.ini) for the MAN. Both `[Platforms]` and `[BodyCapabilities]` use the native body spawn ID as their key. Capability bits are `1` for tipping, `2` for a tailgate and `4` for cargo securement. The MAN tipper supports `3` and the flatbed supports `4`. The profile can narrow those capabilities, and they are shown on a seated body. While a body is in transit, the panel keeps the arm controls. It exposes release when the native adapter reports the body fully lowered.
-- `[Controls]` holds the MAN captions and the corresponding keyboard action IDs. `ConnectAction` and `CargoAction` look up the active save profile's keyboard assignments. Use the IDs the native adapter already routes. The **Equipment → PTO ON/OFF** selections and held left stick come from the native Control Dial adapter.
+- Use [Hooklift PTO.ini](Vehicle%20Mod%20Loader/NativePTO/Hooklift%20PTO.ini) for the Tarwick. Both `[Platforms]` and `[BodyCapabilities]` use the native body spawn ID as their key. Capability bits are `1` for tipping, `2` for a tailgate and `4` for cargo securement. The Tarwick tipper supports `3` and the flatbed supports `4`. The profile can narrow those capabilities, and they are shown on a seated body. While a body is in transit, the panel keeps the arm controls. It exposes release when the native adapter reports the body fully lowered.
+- `[Controls]` holds the Tarwick captions and the corresponding keyboard action IDs. `ConnectAction` and `CargoAction` look up the active save profile's keyboard assignments. Use the IDs the native adapter already routes. The **Equipment → PTO ON/OFF** selections and held left stick come from the native Control Dial adapter.
 - Use [Tipper PTO.ini](Vehicle%20Mod%20Loader/NativePTO/Tipper%20PTO.ini) for the UK trailer. `[Keys]` configures the supported actions on the hitched TT-66. `[Panel]` controls placement and layout. Each adapter's `[Engine]` accepts raise, hold and lower RPM targets from 600 to 1,800. Relaunch to apply profile changes.
 
 To add a supported native vehicle or body, implement its adapter and provide a profile with matching IDs and actions. Keep the selected control group separate from its mapped keys or axes so a group can later be replaced without carrying buffered movement to the next vehicle.

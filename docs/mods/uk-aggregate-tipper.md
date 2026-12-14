@@ -2,7 +2,7 @@
 
 This three-axle semi-trailer carries up to **15.5 m³** of loose soil. An excavator loads the open bed from above. At the delivery point, a telescopic ram lifts the front of the bed and the tailgate opens as the load comes out.
 
-![An excavator bucket over the UK tipper, with soil settled inside the bed behind the Scania](../mod-screenshots/uk-aggregate-tipper-loading.png)
+![An excavator bucket over the UK tipper, with soil settled inside the bed behind the Rookden](../mod-screenshots/uk-aggregate-tipper-loading.png)
 
 > Preview 38 changes how the bed keeps its soil during turns. The save warning below still applies.
 

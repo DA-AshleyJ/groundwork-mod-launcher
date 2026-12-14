@@ -2,7 +2,7 @@
 
 In Preview 38, Cab Camera runs automatically in a modded fleet session on Windows x64 with Steam 0.1.4.10. Use **Play solo** in the launcher, enter a vehicle and press **C** until you reach the cab. Use windowed or borderless mode so you can see the adjustment panel.
 
-![Cab Camera open in the EC950EL with a loader in the rear view and Dig Assist showing 3.9 m³](mod-screenshots/volvo-ec950el-cab-camera.png)
+![Dunfell X96 tracked excavator](mod-screenshots/volvo-ec950el-cab-camera.png)
 
 Press **Shift+C** to open the panel. Release Shift for fine adjustments. The view updates as you move.
 

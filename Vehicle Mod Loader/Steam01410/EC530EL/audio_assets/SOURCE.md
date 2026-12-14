@@ -1,4 +1,4 @@
-# Volvo excavator recordings
+# Dunfell X54 and X96 excavator recordings
 
 Both 24-second, 48 kHz mono PCM16 engine loops come from the supplied [Volvo EC950 In Cab View](https://www.youtube.com/watch?v=8gVmJEHhDU0) MP3 by Awesome Earthmovers. The video describes an EC950F. The input SHA-256 is `63be15b218f305e86fa8696fcca3a280003d9136550a865b587d09f07c314286`. The project owner confirmed redistribution rights for this source on 11 December 2026.
 
@@ -18,4 +18,4 @@ The following inputs are for local builds with separately supplied recordings. N
 - `--working` uses [letsdig18's EC950F](https://www.youtube.com/watch?v=ztr5yZUVtBo) at 2031 seconds for the working motor outside.
 - `--loading` uses [EC950F loading A60H dump trucks](https://www.youtube.com/watch?v=jMIuXtiNibE) at 165 seconds for additional exterior sound.
 
-The resource compiler includes the tracks when `ec950_tracks.pcm` exists and the exterior layer when both `ec950_exterior_idle.pcm` and `ec950_exterior_work.pcm` exist. Start with a clean output directory for a base-only build. Both models use the same recordings with a faster playback rate for the EC530EL. Actual tread speed controls the travel layer, including counter-rotation. Camera changes crossfade the engine mix over 100 milliseconds.
+The resource compiler includes the tracks when `ec950_tracks.pcm` exists and the exterior layer when both `ec950_exterior_idle.pcm` and `ec950_exterior_work.pcm` exist. Start with a clean output directory for a base-only build. Both models use the same recordings with a faster playback rate for the X54. Actual tread speed controls the travel layer, including counter-rotation. Camera changes crossfade the engine mix over 100 milliseconds.
