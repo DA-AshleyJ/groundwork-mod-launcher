@@ -480,6 +480,8 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(install_crane_rig(base, thunk, patch, rel))
         witness.update(install_crane_controls(base, thunk, patch, rel, match_numbered))
 
+    from fleet_bucket import install as install_buckets
+    witness.update(install_buckets(base, pe, machine_routes, match_numbered, thunk, patch, rel, embed))
     if machine_routes:
         fallback = thunk(f".byte {','.join(map(str, RESOLVER_STOCK))}\n"
                          f"jmp {base+MODEL_RESOLVER+len(RESOLVER_STOCK)}", unwind=FALLBACK_UNWIND)
