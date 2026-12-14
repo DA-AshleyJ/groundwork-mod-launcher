@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="620" viewBox="0 0 1320 620" role="img" aria-label="Beckdale Rail freight stations and loading guide">
+<style>text{font-family:'Segoe UI',Arial,sans-serif;fill:#183237}.h{font-size:46px;font-weight:700}.station{font-size:28px;font-weight:700}.body{font-size:20px}.label{font-size:16px;font-weight:700;letter-spacing:2px}.load{fill:#006557}.tip{fill:#ae4028}.muted{fill:#4e6562}.paper{fill:#faf8ef}</style>
+<rect width="1320" height="620" fill="#faf8ef"/>
+<path fill="#183237" d="M0 0H1320V119H0Z"/>
+<path fill="#ffb235" d="M55 34h14v55H55zm21 0h14v55H76z"/>
+<text class="h paper" x="115" y="76">Beckdale Rail</text>
+<text x="1260" y="54" text-anchor="end" class="label paper">GBRf 66 792</text><text x="1260" y="86" text-anchor="end" class="body paper">Stone freight    /    Four 70-tonne hoppers</text>
+<path d="M64 335H351Q371 335 386 320L429 277Q443 263 465 263H1260" fill="none" stroke="#80928e" stroke-width="10"/>
+<path d="M64 335L117 282Q136 263 161 263H1260" stroke="#183237" stroke-width="13" fill="none"/>
+<path d="M62 312V357M1260 237V289" stroke="#183237" stroke-width="8"/>
+<path stroke="#183237" d="M337 248l19 15-19 15M644 248l19 15-19 15M957 248l19 15-19 15" stroke-width="6" fill="none"/>
+<g text-anchor="middle">
+<g transform="translate(197 0)"><text y="178" class="station">Stone Sidings</text><text y="211" class="label load">LOAD</text><circle cy="263" r="24" fill="#006557" stroke="#faf8ef" stroke-width="5"/><path stroke="white" stroke-width="4" d="M-10 263h20M0 253v20"/></g>
+<g transform="translate(506 0)"><text y="178" class="station">Beck Mill</text><text y="211" class="label tip">UNLOAD</text><circle cy="263" r="24" fill="#ae4028" stroke="#faf8ef" stroke-width="5"/><path stroke="white" stroke-width="4" d="M-10 263h20"/></g>
+<g transform="translate(806 0)"><text y="178" class="station">Reed Bank</text><text y="211" class="label load">LOAD</text><circle cy="263" r="24" fill="#006557" stroke="#faf8ef" stroke-width="5"/><path stroke="white" stroke-width="4" d="M-10 263h20M0 253v20"/></g>
+<g transform="translate(1124 0)"><text y="178" class="station">East Works</text><text y="211" class="label tip">UNLOAD</text><circle cy="263" r="24" fill="#ae4028" stroke="#faf8ef" stroke-width="5"/><path stroke="white" stroke-width="4" d="M-10 263h20"/></g></g>
+<text x="106" y="378" class="body muted">Main line bypass</text>
+<text x="1260" y="352" class="body" text-anchor="end">Return west in reverse. Select the siding with A to reach Stone Sidings.</text>
+<path d="M55 411H1265" stroke="#9fb1a9"/>
+<g class="body">
+<text x="58" y="463" class="label load">01   DEPARTURE</text>
+<text x="58" y="502">Press E at the rear steps.</text><text x="58" y="533">Wait for 280 t, then hold W</text><text x="58" y="564">to increase power.</text>
+<text x="466" y="463" class="label load">02   STATION STOPS</text>
+<text x="466" y="502">The train brakes automatically.</text><text x="466" y="533">Wait up to 10 seconds for transfer,</text><text x="466" y="564">then press W again to leave.</text>
+<text x="894" y="463" class="label load">03   RETURN TRIP</text>
+<text x="894" y="502">At East Works, press R then W.</text><text x="894" y="533">At rest, T switches between</text><text x="894" y="564">all stations and direct running.</text></g></svg>

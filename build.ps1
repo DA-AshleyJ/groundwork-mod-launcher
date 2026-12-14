@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Python = "python",
     [string]$OutputRoot = $PSScriptRoot,
     [string]$ReleaseKeyFile,
@@ -96,6 +96,12 @@ if ($LASTEXITCODE) { throw "Rake plugin compilation failed." }
 & $Python -m PyInstaller --noconfirm --onefile --name "RakeBuilder" --distpath $dist --workpath $build --specpath $build (Join-Path $rake "prepare_rake.py")
 if ($LASTEXITCODE) { throw "Rake session builder compilation failed." }
 
+$rail = Join-Path $launcher 'BeckdaleRail'
+& (Join-Path $rail 'driver/build.cmd')
+if ($LASTEXITCODE) {throw 'Rail DLL build failed'}
+Copy-Item -LiteralPath "$rail/driver/RailDriver.dll" -Destination "$rail/assets/RailDriver.dll" -Force
+& $Python -m PyInstaller --noconfirm --onefile --name RailBuilder --paths $root --paths $launcher --paths "$launcher/Steam01410" --paths "$root/runtime" --paths "$root/tools" --collect-binaries keystone --collect-binaries capstone --exclude-module numpy --exclude-module tkinter --add-data "$rail/assets;assets" --distpath $build --workpath $build --specpath $build "$rail/entry.py"
+if ($LASTEXITCODE) {throw 'Rail builder failed'}
 $rsp = Join-Path $build "launcher.rsp"
 $builder = Join-Path $dist "Vehicle Runtime Builder.exe"
 $previews = @{
@@ -169,6 +175,7 @@ if ($FleetPackagesDirectory) {
     ('/resource:"' + (Join-Path $dist "GroundworkRake.dll") + '",RakePlugin'),
     ('/resource:"' + (Join-Path $rake "LICENSE.txt") + '",RakeLicence'),
     ('/resource:"' + (Join-Path $rake "Apache-2.0.txt") + '",LiefLicence'),
+    ('/resource:"' + (Join-Path $build "RailBuilder.exe") + '",RailBuilder'),
     ('/resource:"' + $builder + '",VehicleRuntimeBuilder'),
     ('/resource:"' + (Join-Path $root "examples/starters/starter-worksite.groundwork-simulator-map") + '",Studio.StarterMap'),
     ('/out:"' + (Join-Path $application $launcherName) + '"'),

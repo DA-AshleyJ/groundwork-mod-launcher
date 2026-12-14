@@ -110,3 +110,7 @@ Use 64-bit Python 3.14, .NET Framework 4.x and Visual Studio C++ x64 build tools
 The [VirusTotal report](docs/VIRUSTOTAL-RESULTS.md) describes earlier files by exact hash. It is not a scan claim for this release.
 
 [Trailer and body adapters](docs/TRAILERS.md)
+
+## Beckdale Rail
+
+Open **Beckdale Rail** below Play with Steam running and Groundwork Simulator 0.1.4.10 selected. The launcher builds a local copy using your installed game. The train has its own local Easy slot 3 and separate controls. See the [driving guide](Vehicle%20Mod%20Loader/BeckdaleRail/assets/README.txt) and [route diagram](Vehicle%20Mod%20Loader/BeckdaleRail/assets/Line%20guide.svg).

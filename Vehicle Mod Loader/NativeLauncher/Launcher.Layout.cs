@@ -784,11 +784,11 @@ namespace GroundworkLauncher {
             });
             var tools = TextLabel(L.T("MOD TOOLS"), 9, Fade, FontStyle.Bold);
             tools.Margin = new Padding(12, 23, 0, 12);
-            var mainNav = Stack(Enumerable.Repeat(SizeType.AutoSize, 10).ToArray());
+            var mainNav = Stack(Enumerable.Repeat(SizeType.AutoSize, 11).ToArray());
             mainNav.AutoSize = true;
             mainNav.Dock = DockStyle.Top;
             mainNav.MaximumSize = new Size(199, 0);
-            mainNav.Controls.AddRange(new Control[] {playTab, modsTab, savesTab, coOpTab,
+            mainNav.Controls.AddRange(new Control[] {playTab, RailButton("Beckdale Rail", "\uE7C0", async delegate { await LaunchBeckdaleRail(); }), modsTab, savesTab, coOpTab,
                 new Panel {Height = 1, Dock = DockStyle.Top, BackColor = Line, Margin = new Padding(9, 19, 9, 0)},
                 tools, browseTab, installTab, authorMod, openMods});
             rail.Controls.Add(mainNav, 0, 1);
@@ -805,7 +805,7 @@ namespace GroundworkLauncher {
             system.Controls.Add(BuildLanguagePicker(), 0, 3);
             rail.Controls.Add(system, 0, 3);
             rail.SizeChanged += delegate {
-                int height = rail.Height < 660 ? 31 : rail.Height < 750 ? 35 : 43;
+                int height = rail.Height < 660 ? 28 : rail.Height < 750 ? 32 : 39;
                 rail.RowStyles[0].Height = rail.Height < 750 ? 67 : 84;
                 foreach (var b in mainNav.Controls.OfType<Button>().Concat(system.Controls.OfType<Button>()))
                     if (b.Height != height) b.Height = height;

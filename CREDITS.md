@@ -33,3 +33,9 @@ Fell Woodland uses [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) from Poly 
 Fell Stone 4K uses [Boulder 01](https://polyhaven.com/a/boulder_01) and [Namaqualand 04](https://polyhaven.com/a/namaqualand_boulder_04), [05](https://polyhaven.com/a/namaqualand_boulder_05) and [06](https://polyhaven.com/a/namaqualand_boulder_06). All are [Poly Haven CC0 assets](https://polyhaven.com/license). Four 4096 × 4096 colour maps share one atlas. Each mesh uses the corresponding normal map reduced to 512 × 512. The geometry is welded and simplified, preserving the native bounds and pivots.
 
 Fell Grass combines original Blender blade cutouts for Groundwork terrain with modelled blades for existing Plant 06 clumps. The clump generator reads the height, width and lean of the [GEMI bevy-grass meadow preset](https://github.com/GEMI/bevy-grass/blob/v0.20.6/assets/grass_styles/meadow.grass.ron) under the [MIT licence](https://github.com/GEMI/bevy-grass/blob/v0.20.6/LICENSE). Groundwork handles wind and tint. The separate Bevy Meadow example uses the original renderer. See the [licence notice](docs/BEVY-GRASS-LICENSE.txt).
+
+## Beckdale Rail
+
+GBRf 66792 was created by the project owner with Meshy and supplied for redistribution. The four hopper wagons, freight stations and route are project assets. Railway and operator names identify the model. No affiliation or endorsement is implied.
+
+The audio adaptations are CC BY-SA 2.0. See [Class 66 audio credits](Vehicle%20Mod%20Loader/BeckdaleRail/assets/Class%2066%20audio.txt) for the original recordings, authors and modifications.

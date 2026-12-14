@@ -699,7 +699,7 @@ namespace GroundworkLauncher {
                     return Hash(identity);
             }
         }
-        string ExtractRuntimeFile(string resourceName, string filename, string destination = null) {
+        internal string ExtractRuntimeFile(string resourceName, string filename, string destination = null) {
             using (var resource = typeof(Store).Assembly.GetManifestResourceStream(resourceName)) {
                 if (resource == null) throw new InvalidDataException(L.T("The launcher is missing its embedded vehicle runtime builder."));
                 string digest = Hash(resource);
@@ -1813,6 +1813,58 @@ namespace GroundworkLauncher {
                 } else Process.Start(new ProcessStartInfo(mod.File) { WorkingDirectory = directory, UseShellExecute = true });
             } catch (Exception error) { FaultLog.Record("Launcher.cs", error); footer.Text = error.Message; }
         }
+        async Task LaunchBeckdaleRail() {
+            if (busy) return;
+            busy = true;
+            footer.Text = "Preparing Beckdale Rail and its separate saveâ€¦";
+            ShowDetail();
+            try {
+                if (Process.GetProcesses().Any(p => p.MainWindowTitle == "Groundwork Simulator" ||
+                    p.ProcessName == "Class 66 Stations"))
+                    throw new InvalidOperationException("Close Groundwork before starting Beckdale Rail.");
+                if (Process.GetProcessesByName("steam").Length == 0)
+                    throw new InvalidOperationException("Start Steam before opening Beckdale Rail.");
+                string game = store.CompatibleGame(settings, allowSteam01410: true);
+                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "GroundworkLauncher", "Beckdale Rail 44");
+                string path = Path.Combine(folder, "Class 66 Stations.exe");
+                await Task.Run(delegate {
+                    var build = new ProcessStartInfo(store.ExtractRuntimeFile("RailBuilder", "RailBuilder.exe"),
+                        "\"" + game.TrimEnd('\\') + "\"") {
+                        UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
+                    };
+                    using (var process = Process.Start(build)) {
+                        string error = process.StandardError.ReadToEnd();
+                        process.WaitForExit();
+                        if (process.ExitCode != 0) {
+                            FaultLog.Record("RailBuilder", new Exception(error));
+                            var detail = error.Split(new [] {'\r','\n'}, StringSplitOptions.RemoveEmptyEntries)
+                                .FirstOrDefault(line => line.StartsWith("ValueError: "));
+                            throw new InvalidOperationException(detail == null ?
+                                "Could not prepare Beckdale Rail. Check the Steam installation and available disk space." :
+                                detail.Substring(12));
+                        }
+                    }
+                    using (var sha = SHA256.Create())
+                    using (var input = File.OpenRead(path))
+                        if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "") != "993BEA4FB98DEF7EE0A28D679F4FC1F67B10037DC2473A3FCA85B17BA2DE9FF5")
+                            throw new InvalidDataException("The Beckdale Rail game files failed verification.");
+                });
+                var start = new ProcessStartInfo(path, "--no-menu --slot 3 --difficulty easy") {
+                    UseShellExecute = false, WorkingDirectory = folder
+                };
+                start.EnvironmentVariables["SteamAppId"] = "5306540";
+                start.EnvironmentVariables["SteamGameId"] = "5306540";
+                Process.Start(start);
+                footer.Text = "Beckdale Rail started. Press E to board and F2 for the train controls.";
+            } catch (Exception error) {
+                FaultLog.Record("Beckdale Rail", error);
+                footer.Text = error.Message;
+                ShowMessages("Could not start Beckdale Rail", new[] {error.Message});
+            } finally { busy = false; ShowDetail(); }
+        }
+
+
         async Task Launch(bool online = false, string joinCode = null, Action<string> prepared = null) {
             if (busy) return;
             var worksite = worksites[selectedWorksiteIndex];

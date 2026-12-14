@@ -1,0 +1,19 @@
+Beckdale Rail   /   Class 66 audio
+
+The idle, power, and rolling sounds are adaptations released under Creative Commons Attribution-ShareAlike 2.0 Generic.
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Idle
+Secret Pilgrim, “66054 at Didcot”
+https://www.flickr.com/photos/umdrums/6858798676/
+https://commons.wikimedia.org/wiki/File:66054_at_Didcot_Flickr.webm
+CC BY-SA 2.0. Reconstructed idle from phase-averaged Class 66 engine harmonics, cyclic noise and synthesised exhaust and mechanical transients. No direct playback of the original recording.
+
+Power and rolling
+D.J.H Photography, “66232 DBS with London Overground Stock Movement after being put into a 5 car set.”
+https://www.flickr.com/photos/djh_photography/15632872726/
+https://commons.wikimedia.org/wiki/File:66232_DBS_with_London_Overground_Stock_Movement_after_being_put_into_a_5_car_set..webm
+CC BY-SA 2.0. Extracted audio, adjusted pitch, speed and tonal balance, blended loop ends and added paired wheel impacts.
+
+The game controls their levels during driving. The recordings are of other Class 66 locomotives. The photographers have no affiliation with this project.
+
