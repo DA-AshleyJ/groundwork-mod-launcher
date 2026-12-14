@@ -1,4 +1,5 @@
 """Port the instance-scoped MAN lighting fixtures and flash timing to Steam 0.1.4.10."""
+import fw30x
 
 import re
 
@@ -70,7 +71,7 @@ def install(base, ron_layout, model_key, identity, embed, thunk, patch, rel, com
     if ec950el is not None:
         key, records = ec950el
         ec950el_fixtures = embed(records)
-        numbered_lights.append(("ec950el", 25, 0xFC, key, b"-volvo-ec950el", records, ec950el_fixtures))
+        numbered_lights.append(("ec950el", 25, 0xFC, key, fw30x.suffix(), records, ec950el_fixtures))
 
     jd50g_fixtures = None
     if jd50g is not None:

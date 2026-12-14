@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Python = "python",
     [string]$OutputRoot = $PSScriptRoot,
     [string]$ReleaseKeyFile,
@@ -66,6 +66,18 @@ Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_ewr.cmd") @($steamBuild
 if ($LASTEXITCODE -ne 0) { throw "The EWR130E wheel controller did not compile." }
 Invoke-BuildBatch (Join-Path $launcher "Steam01410/build_cab_camera.cmd") @($steamBuild, $vcvars)
 if ($LASTEXITCODE -ne 0) { throw "The cab camera did not compile." }
+$fwBuild = Join-Path $steamBuild "FW30X"
+$fwSource = Join-Path $launcher "Steam01410/FW30X"
+$fwAssets = if ($FleetPackagesDirectory) { $FleetPackagesDirectory } else { Join-Path $root "downloads" }
+New-Item -ItemType Directory -Path $fwBuild -Force | Out-Null
+& $Python (Join-Path $fwSource "recordings.py") (Join-Path $fwAssets "fellward-f30x.gwsvehicle") $fwBuild
+if ($LASTEXITCODE) { throw "Supply fellward-f30x.gwsvehicle as described in docs/FW30X.md." }
+Invoke-BuildBatch (Join-Path $fwSource "build.cmd") @($fwBuild, $vcvars)
+if ($LASTEXITCODE) { throw "FW30X native build failed." }
+$fwBinaries = foreach ($name in @("ec530_levelling.dll", "GroundworkCabCamera.dll")) {
+    "--add-binary"
+    (Join-Path $fwBuild $name) + ";Steam01410/FW30X"
+}
 $steamBinaries = foreach ($name in @("GroundworkPTO.dll", "tipper_bed.dll", "tipper_visual.dll",
         "tipper_walk.dll", "dada.dll", "man_tipper_visual.dll", "man_drag_actuator.dll", "ec530_levelling.dll",
         "GroundworkCranePanel.dll", "EwrWheels.dll", "GroundworkCabCamera.dll")) {
@@ -87,7 +99,7 @@ $hookMotion = Join-Path $launcher "Steam01410/truck-hook-motion.bin"
 $volvoDash = Join-Path $launcher "Steam01410/volvo-dash-art.zip"
 $excavatorArt = Join-Path $launcher "Steam01410/EC530EL/ec530_instrument.zip"
 $excavatorLights = Join-Path $launcher "Steam01410/EC530EL/ec530_lights.ron"
-& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $root "runtime") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." @cargoArtwork --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --add-data "$excavatorArt;EC530EL" --add-data "$excavatorLights;EC530EL" --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
+& $Python -m PyInstaller --noconfirm --onefile --name "Vehicle Runtime Builder" --paths $root --paths $launcher --paths (Join-Path $root "tools") --paths (Join-Path $root "runtime") --paths (Join-Path $launcher "Steam01410") --collect-binaries keystone --collect-binaries capstone --add-binary "$pto;." @steamBinaries @fwBinaries @releaseKeyArgs --add-data "$manArtwork;." --add-data "$tipperArtwork;." --add-data "$flatbedArtwork;." @cargoArtwork --add-data "$volvoArtwork;." --add-data "$aggregateArtwork;." --add-data "$lightLayout;Steam01410" --add-data "$hookMotion;Steam01410" --add-data "$volvoDash;." --add-data "$excavatorArt;EC530EL" --add-data "$excavatorLights;EC530EL" --distpath $dist --workpath $build --specpath $build (Join-Path $native "runtime_entry.py")
 if ($LASTEXITCODE -ne 0) { throw "The bundled vehicle builder did not compile." }
 
 $rake = Join-Path $launcher "Rake"
@@ -105,6 +117,7 @@ if ($LASTEXITCODE) {throw 'Rail builder failed'}
 $rsp = Join-Path $build "launcher.rsp"
 $builder = Join-Path $dist "Vehicle Runtime Builder.exe"
 $previews = @{
+    "fellward-f30x" = "fellward-f30x.png"
     "fell-woodland" = "fell-woodland.jpg"
     "fell-grass" = "fell-scenery.jpg"
     "fell-stone" = "fell-scenery.jpg"

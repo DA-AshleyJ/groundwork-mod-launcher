@@ -87,7 +87,7 @@ def ec950_dig_assist(rig):
     # The back corner at the first lower contour rise is the second contact
     # point on the bucket's cutting face. It moves with the tool joint.
     heel = min(contour, key=lambda point: abs(point[1] - (tool[1] - .09))
-               + abs(point[2] - (tool[2] - 1.84)))
+               + abs(point[2] - (tool[2] - (.98 if rig.get("id") == "fellward-f30x" else 1.84))))
     local_tooth = (tooth[1] - tool[1], tooth[2] - tool[2])
     local_heel = (heel[1] - tool[1], heel[2] - tool[2])
     return DigAssistRig(

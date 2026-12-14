@@ -43,7 +43,7 @@ EWR_ID = "volvo-ewr130e"
 CRANE_ID = "liebherr-ltm1050"
 CRANE_RUNTIME = "dr64-crane"
 EC530EL_RUNTIME = "ex76-excavator"
-EX76_IDS = frozenset((EC530EL_ID, EC950EL_ID))
+EX76_IDS = frozenset((EC530EL_ID, EC950EL_ID, "fellward-f30x"))
 RUNTIMES = frozenset((*STOCK, "wl19", "volvo-full-dash", "tt64-tractor", EC530EL_RUNTIME, CRANE_RUNTIME))
 WL19_PARTS = ("wheel_4", "door", "wheel_2", "front", "a2", "p2", "p1", "a1", "h2", "h3",
               "wheel_1", "body", "ground", "wheel_3")
@@ -149,7 +149,7 @@ def _metadata(name, mod_id, runtime):
                                       "groundwork-pto", "groundwork-control-dial"}:
         raise ValueError("Use a new mod ID for a stock vehicle replacement.")
     if (runtime == EC530EL_RUNTIME) != (mod_id in EX76_IDS):
-        raise ValueError("The excavator runtime requires a supported Dunfell excavator package ID")
+        raise ValueError("The excavator runtime requires a supported excavator package ID")
     if (runtime == CRANE_RUNTIME) != (mod_id == CRANE_ID):
         raise ValueError("The DR-64 crane runtime requires the Cragmere C54 package ID")
 

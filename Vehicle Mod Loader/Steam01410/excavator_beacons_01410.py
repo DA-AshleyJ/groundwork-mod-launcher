@@ -1,4 +1,5 @@
 """Bind amber beacons to the upper-body mount authored in each Volvo model."""
+import fw30x
 
 from math import isfinite
 
@@ -26,6 +27,11 @@ def ec950_work_lights():
     # Donor emitters measured in their Upper or Boom mount frame. The
     # housings are already part of the mesh. Aim outward to clear the cab.
     lamps = (
+        (1, b"Upper", "Headlight", (0.655, 1.923, 1.455), 19.944, 12000., 65., 70.),
+        (2, b"Upper", "WorkLight", (0.864, 1.923, 1.455), 19.944, 10000., 55., 75.),
+        (3, b"Upper", "WorkLight", (1.073, 1.923, 1.455), 24.0, 9000., 55., 85.),
+        (4, b"Upper", "WorkLight", (1.282, 1.923, 1.455), 24.0, 9000., 55., 85.),
+    ) if fw30x.active() else (
         (1, b"Upper", "Headlight", (1.490000, .363851, 2.552710), 19.944, 12000., 65., 70.),
         (2, b"Upper", "WorkLight", (1.144828, 2.341776, 2.387738), 19.944, 10000., 55., 75.),
         (3, b"Boom", "WorkLight", (.452129, 1.204109, 5.251840), 49.003, 9000., 55., 85.),

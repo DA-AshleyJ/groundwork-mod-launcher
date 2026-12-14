@@ -1,4 +1,5 @@
 """Bind the EC950EL's packaged rig in the checked Steam 0.1.4.10 excavator constructor."""
+import fw30x
 
 import json
 from math import tau
@@ -35,7 +36,7 @@ EC950_GEOMETRY_PROC = 0x208
 
 
 def tag_excavator(model):
-    return mark_model(model, MARKER)
+    return mark_model(model, fw30x.MARKER if fw30x.active() else MARKER)
 
 
 def ron_number(number):
@@ -56,7 +57,7 @@ def rig_ron(rig):
     extents = ron_vector(undercarriage["half_extents"])
     centre = ron_vector(undercarriage["center"])
     lines = [
-        "(", f"  id: {json.dumps(rig['id'])},", '  asset: "models/v0950.glb",',
+        "(", f"  id: {json.dumps(rig['id'])},", '  asset: "models/fw30x.glb",' if fw30x.active() else '  asset: "models/v0950.glb",',
         "  source_scale_metres: 1.0,", f"  required_nodes: {json.dumps(REQUIRED_NODES)},",
         "  optional_nodes: [],", "  node_aliases: {},",
     ]
@@ -86,6 +87,8 @@ def hook(thunk, patch, rel, site, original, code):
 
 
 def select_model(root, height, stock, *, marker=MARKER):
+    if marker == MARKER and fw30x.active():
+        marker = fw30x.MARKER
     first, second = unpack("<QQ", marker.encode("ascii"))
     return f"""
         mov r10,{root}
@@ -118,7 +121,7 @@ def select_model(root, height, stock, *, marker=MARKER):
 
 
 def select_machine(match_numbered, record):
-    return match_numbered(record, 8, 0x10, b"runtime-spawn-", b"-volvo-ec950el", "ec950_digits", "stock")
+    return match_numbered(record, 8, 0x10, b"runtime-spawn-", fw30x.suffix(), "ec950_digits", "stock")
 
 
 def ram_stores(rig):
@@ -445,7 +448,7 @@ def install_slew_motor(base, thunk, patch, rel, motor, match_numbered, *, jd50g=
         # braking and contact solver, with a continuous turntable.
         routes.append((13, b"-johndeere50g", 9.0, 0.65, 0.45))
     if motor is not None:
-        routes.append((25, b"-volvo-ec950el", motor["max_rpm"],
+        routes.append((25, fw30x.suffix(), motor["max_rpm"],
                        motor["acceleration_seconds"], motor["brake_seconds"]))
     checks = []
     for kind, suffix, rpm, ramp, brake in routes:
@@ -489,6 +492,9 @@ def install(base, thunk, patch, rel, *, rig, with_ec530el=False, ec530_half_spac
     result = {"ec950el-hydraulic-ram-mounts": install_rams(base, thunk, patch, rel, rig, with_ec530el,
                                                          ec530_half_spacing)}
     pivots = rig["pivots"]
+    if fw30x.active():
+        from fw_lines import install_exhaust
+        result.update(install_exhaust(base, thunk, patch, rel, match_numbered))
     result.update(install_render_pivots(base, thunk, patch, rel, pivots, match_numbered))
     if rig.get("wheel_centres"):
         result["ec950el-track-wheel-centres"] = install_wheels(base, thunk, patch, rel, rig["wheel_centres"],

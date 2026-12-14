@@ -1,4 +1,5 @@
 """Fit the width of the contained payload to the EC950EL cutting bucket."""
+import fw30x
 from ec950_rig_01410 import hook, load_pair, select_machine
 
 
@@ -24,6 +25,27 @@ def install(base, thunk, patch, rel, measurements, match_numbered):
 # Native fitted contents are a second mesh, independent of the clod
 # instances. Measured inner surface of a3 in metres, cutting lip to heel.
 # Keep the 19-point order expected by the native partial-fill clipper.
+FW30X_INNER_YZ = (
+    (1.3445571973568504, 4.70892852925191),
+    (1.3038810736060422, 4.591253850826138),
+    (1.2543662713936605, 4.436774677388846),
+    (1.1777951045261106, 4.204754196168887),
+    (1.1006188486841562, 3.991013587167656),
+    (1.0291922494752845, 3.795130432033134),
+    (0.9796167677887964, 3.6944651643359157),
+    (0.9067972762406243, 3.614501472195885),
+    (0.8354296515720402, 3.556329145491823),
+    (0.8015318023990275, 3.5403483574810997),
+    (0.7021990856898963, 3.514136872742851),
+    (0.625383254951659, 3.511049497483105),
+    (0.4743546009027157, 3.571277558021068),
+    (-0.0476788427172235, 3.9489945284887797),
+    (-0.06281241339952981, 3.995603950373241),
+    (-0.06463054441607455, 4.241971068210842),
+    (-0.07250133772138476, 4.479620475097847),
+    (-0.01772055586538282, 4.535250420534141),
+    (0.22501356501593162, 4.60571185838475),
+)
 INNER_YZ = (
     (3.44, 5.87), (3.20, 5.53), (2.97, 5.23), (2.82, 4.93),
     (2.62, 4.69), (2.38, 4.46), (2.23, 4.35), (2.07, 4.25),
@@ -44,7 +66,7 @@ PROFILE_SITES = (
 def install_contents(base, thunk, patch, rel, rig, match_numbered):
     from struct import pack
     tool = rig["pivots"]["tool"]
-    profile = b"".join(pack("<2f", y-tool[1], z-tool[2]) for y, z in INNER_YZ)
+    profile = b"".join(pack("<2f", y-tool[1], z-tool[2]) for y, z in (FW30X_INNER_YZ if fw30x.active() else INNER_YZ))
     branches = {}
     for site, signature, replay, machine, geometry in PROFILE_SITES:
         original = bytes.fromhex(signature)
@@ -65,7 +87,7 @@ def install_contents(base, thunk, patch, rel, rig, match_numbered):
             mov r11,[r10+0x48]
             test r11,r11
             jz stock
-            mov dword ptr [r10+0x58],{int.from_bytes(pack('<f', 1.113), 'little'):#x}
+            mov dword ptr [r10+0x58],{int.from_bytes(pack('<f', .545 if fw30x.active() else 1.113), 'little'):#x}
             push rsi
             push rdi
             push rcx

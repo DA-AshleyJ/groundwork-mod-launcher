@@ -1,4 +1,5 @@
 """Per-instance driver and view placements for Steam 0.1.4.10 vehicles."""
+import fw30x
 from dataclasses import dataclass
 import json
 import re
@@ -284,7 +285,7 @@ def install(base, thunk, patch, rel, literal, match_numbered, *,
             else:
                 point = ec950_rig.get("driver_seat_trim")
             if point is not None:
-                placements.append(("ec950", 25, b"-volvo-ec950el", point))
+                placements.append(("ec950", 25, fw30x.suffix(), point))
         if not placements:
             continue
 

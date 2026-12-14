@@ -3,6 +3,7 @@
 The Volvo DLL supplies these voices. Native EX-76 and other machine audio
 must continue using the game's mixer.
 """
+import fw30x
 
 SITE = 0x48AC1A0
 ORIGINAL = bytes.fromhex("4801c14c89b570050000")
@@ -34,16 +35,7 @@ _READY_GUARD = """
         cmp word ptr [r9+12],0x2d6e
         jne keep
         lea r10,[r9+r8-14]
-        mov r11,0x652d6f766c6f762d
-        cmp qword ptr [r10],r11
-        jne keep
-        cmp word ptr [r10+12],0x6c65
-        jne keep
-        cmp dword ptr [r10+8],0x30333563
-        je digits
-        cmp dword ptr [r10+8],0x30353963
-        jne keep
-    digits:
+{vehicle_check}    digits:
         lea r8,[r9+14]
     digit_loop:
         cmp r8,r10
@@ -95,7 +87,24 @@ _CALL_READY = """
 """
 
 
-_READY_GUARD += _CALL_READY
+_FW_GUARD = _READY_GUARD.format(vehicle_check="""        mov r11,0x7261776c6c65662d
+        cmp qword ptr [r10],r11
+        jne keep
+        cmp word ptr [r10+12],0x7830
+        jne keep
+        cmp dword ptr [r10+8],0x33662d64
+        jne keep
+""") + _CALL_READY
+_READY_GUARD = _READY_GUARD.format(vehicle_check="""        mov r11,0x652d6f766c6f762d
+        cmp qword ptr [r10],r11
+        jne keep
+        cmp word ptr [r10+12],0x6c65
+        jne keep
+        cmp dword ptr [r10+8],0x30333563
+        je digits
+        cmp dword ptr [r10+8],0x30353963
+        jne keep
+""") + _CALL_READY
 
 
 def truck_guard(match_numbered, *, local):
@@ -244,6 +253,7 @@ def loader_guard(match_numbered, *, local, q52=False):
 
 
 def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, match_numbered=None, q52=False):
+    guard = _FW_GUARD if fw30x.active() else _READY_GUARD
     refs = {"audio_ready": audio_ready_proc}
     if truck_mixer:
         refs["truck_ready"] = refs["loader_ready"] = audio_ready_proc + 8
@@ -268,7 +278,7 @@ def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, mat
         mov rdx,[rdx+0x2e50]
         imul r8,r13,0x620
         add rdx,r8
-        {_READY_GUARD}
+        {guard}
         mov rcx,rax
     keep:
         pop r11
@@ -299,7 +309,7 @@ def install(base, thunk, patch, rel, audio_ready_proc, *, truck_mixer=False, mat
         cmp byte ptr [rdx+r15*8+4],25
         jne keep
         mov rdx,[rbp+0x8e0]
-        {_READY_GUARD}
+        {guard}
         xorps xmm3,xmm3
     keep:
         pop r11

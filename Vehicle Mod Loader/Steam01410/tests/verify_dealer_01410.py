@@ -183,8 +183,9 @@ def verify_owned_counts():
 
 
 def verify_excavator(mod_id, other_installed=False):
-    offer, = [entry for entry in OFFERS if entry.numbered_slug == mod_id]
-    other, = [entry for entry in OFFERS if entry.numbered_slug in EXCAVATORS and entry != offer]
+    from dealer_catalogue_01410 import dealer_offers
+    offer, = [entry for entry in dealer_offers() if entry.numbered_slug == mod_id]
+    other = next(entry for entry in OFFERS if entry.numbered_slug in EXCAVATORS and entry != offer)
     cpu, _ = run(0x4C80DF8, [returned], {RDX:offer.kind})
     assert image.get_data(cpu.reg_read(RAX)-BASE+52, 2) == bytes((0, offer.kind))
     cpu, _ = run(0x78EE9A0, [returned], {RCX:offer.kind})
@@ -393,6 +394,11 @@ elif __name__ == '__main__' and '--q52' in sys.argv[2:]:
     verify_q52()
 elif __name__ == '__main__' and '--ec530el-only' in sys.argv[2:]:
     verify_excavator(EC530EL_ID)
+elif __name__ == '__main__' and '--fw30x-only' in sys.argv[2:]:
+    import fw30x
+    from types import SimpleNamespace
+    with fw30x.session([(SimpleNamespace(mod_id=fw30x.ID), None)]):
+        verify_excavator(fw30x.ID.encode())
 elif __name__ == '__main__' and '--ec950el-only' in sys.argv[2:]:
     verify_excavator(EC950EL_ID)
 elif __name__ == '__main__' and '--both-excavators' in sys.argv[2:]:

@@ -1,4 +1,5 @@
 """Build the 0.1.4.10 model-routing probe for the copied Playthrough."""
+import fw30x
 import argparse
 import json
 from pathlib import Path
@@ -137,7 +138,7 @@ def fleet_payloads(carrier, drawbar, both_bodies, loader, aggregate, previews, *
         payloads[EC530EL_MODEL] = check_glb(ec530el.model)
         payloads[EC530EL_CARD] = ec530el.thumbnail
     if ec950el:
-        payloads[EC950EL_MODEL] = check_glb(ec950el.model)
+        payloads[fw30x.MODEL if fw30x.active() else EC950EL_MODEL] = check_glb(ec950el.model)
         payloads[EC950EL_CARD] = ec950el.thumbnail
     if jd50g:
         payloads[JD50G_MODEL] = check_glb(jd50g.model)
@@ -270,7 +271,8 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     raw_offset = align(raw_end, opt.FileAlignment)
     sec_file = pe.sections[-1].get_file_offset() + 40
     excavator = EC530EL_MODEL in payloads
-    ec950el = EC950EL_MODEL in payloads
+    excavator_model = fw30x.MODEL if fw30x.active() else EC950EL_MODEL
+    ec950el = excavator_model in payloads
     crane = CRANE_MODEL in payloads
     q52 = Q52_MODEL in payloads
     ewr = EWR_MODEL in payloads
@@ -299,6 +301,10 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
             state.extend(bytes(-len(state) % 16))
             excavator_rva = state_rva + len(state)
             state.extend(excavator_state(ec950=ec950_display is not None, q52=q52))
+        if fw30x.active():
+            state.extend(bytes(-len(state) % 8))
+            flex_cache = state_rva + len(state)
+            state.extend(bytes(32))
         if ewr:
             state.extend(bytes(-len(state) % 8))
             ewr_cache = state_rva + len(state)
@@ -394,6 +400,10 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
 
         lift_spacing = ec530_rig.lift_ram_half_spacing_m if ec530_rig is not None else HALF_SPACING
     if ec950el:
+        if fw30x.active():
+            from fw_lines import install as install_lines
+            witness.update(install_lines(base, thunk, patch, rel, embed, imports, stock_unwind,
+                                         pe.get_data, flex_cache, match_numbered))
         from ec950_rig_01410 import install as install_ec950el
 
         if ec950_rig.get("bucket_linkage"):
@@ -437,7 +447,11 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         witness.update(install_volvo_audio_cues(base, thunk, patch, rel, excavator_rva + 0x210,
                                                truck_mixer=truck_mixer, match_numbered=match_numbered, q52=q52))
 
-    machine_routes = [(index, route) for index, route in enumerate(MACHINES) if route[2] in payloads]
+    routes = list(MACHINES)
+    if fw30x.active():
+        index = next(i for i, route in enumerate(routes) if route[2] == EC950EL_MODEL)
+        routes[index] = (b"runtime-spawn-0-fellward-f30x", 25, fw30x.MODEL, b"models/ex-76.glb")
+    machine_routes = [(index, route) for index, route in enumerate(routes) if route[2] in payloads]
     trailer_routes = [(index, route) for index, route in enumerate(TRAILERS) if route[3] in payloads]
 
     scania_enabled = MACHINES[2][2] in payloads
@@ -703,7 +717,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
     if ec950el:
         from excavator_beacons_01410 import beacon_record
 
-        ec950el_beacon = beacon_record(payloads[EC950EL_MODEL], ec950_rig["pivots"]["upper"])
+        ec950el_beacon = beacon_record(payloads[excavator_model], ec950_rig["pivots"]["upper"])
     if man_lights is not None or volvo_lights or excavator or ec950el_beacon or jd50g_lamps or scania_enabled or ewr or q52:
         from man_lights_01410 import install as install_vehicle_lights
 
@@ -730,7 +744,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         if ec950el_beacon:
             from excavator_beacons_01410 import ec950_work_lights
 
-            ec950el_lamps = (EC950EL_MODEL, ec950_work_lights() + ec950el_beacon)
+            ec950el_lamps = (excavator_model, ec950_work_lights() + ec950el_beacon)
         ewr_lamps = None
         if ewr:
             from ewr_wheels import fixture_records as ewr_records
@@ -847,7 +861,7 @@ def build(stock, output, profile, payloads, *, legacy_parked_qa=False, preserve_
         if key == EC530EL_MODEL:
             from EC530EL.lift_pins import tag_excavator
             payload = tag_excavator(payload)
-        elif key == EC950EL_MODEL:
+        elif key == excavator_model:
             from ec950_rig_01410 import tag_excavator
 
             payload = tag_excavator(payload)

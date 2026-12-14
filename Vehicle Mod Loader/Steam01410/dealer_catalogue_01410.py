@@ -3,6 +3,7 @@
 This module installs machine catalogue and delivery routes. Model rendering,
 trailer commerce and Equipment publication have separate native adapters.
 """
+import fw30x
 from bisect import bisect_right
 from dataclasses import dataclass
 from hashlib import sha256
@@ -88,6 +89,14 @@ def compare(register, value, miss):
                 code.append(f"cmp byte ptr [{register}+{offset+i}],{byte}; jne {miss}")
     return "\n".join(code)
 
+def dealer_offers():
+    if not fw30x.active():
+        return OFFERS
+    offer = Offer(STEAM_01410_LOADER_IDS[fw30x.ID], 25, 6, b"Fellward FW30X",
+                  b"Crawler with 6.15 m boom and 3.2 m arm", b"gwm08", fw30x.ID.encode())
+    return tuple(offer if row.numbered_slug == EC950EL_ID else row for row in OFFERS)
+
+
 def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False, ec530el=False, ec950el=False, crane=False, jd50g=False, ewr=False, q52=False):
     """EAX receives the catalogue kind for one checked native machine record."""
     man_case = f"""
@@ -104,7 +113,7 @@ def machine_identity(pointer, miss, done, *, man=True, volvo=True, scania=False,
     identity_volvo:
     """ if man else ""
     numbered = []
-    for offer, enabled in zip(OFFERS[1:], (volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52), strict=True):
+    for offer, enabled in zip(dealer_offers()[1:], (volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52), strict=True):
         if not enabled:
             continue
         slug = offer.numbered_slug
@@ -144,7 +153,7 @@ def install(read, write, append, machine, jump, flag, *, uk_tipper=False, dada=F
     records = read(CATALOGUE, ROW_COUNT * ROW_SIZE)
     stock_ids = {row[53] for row in (records[i:i + ROW_SIZE]
                  for i in range(0, len(records), ROW_SIZE)) if row[52] == 0}
-    offers = tuple(offer for offer, enabled in zip(OFFERS, (man, volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52), strict=True) if enabled)
+    offers = tuple(offer for offer, enabled in zip(dealer_offers(), (man, volvo, scania, ec530el, ec950el, crane, jd50g, ewr, q52), strict=True) if enabled)
     if listings:
         from dataclasses import replace
         def customised(offer):

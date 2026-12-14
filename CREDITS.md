@@ -1,5 +1,7 @@
 # Credits
 
+- **United Ore (Max)** created the original 3D model for the [Fellward FW30X](docs/FW30X.md). See the [recording credits and licences](docs/FW30X.md#audio-credits).
+
 - Ashley and the project contributors developed the Groundwork Mod Launcher and its mod integrations. [Repository contributors](https://github.com/DA-AshleyJ/groundwork-mod-launcher/graphs/contributors)
 - XYZ STUDIO developed and published Groundwork Simulator. [Groundwork Simulator on Steam](https://store.steampowered.com/app/5306540/Groundwork_Simulator/)
 - SetAName created Menu Map Selector, which the launcher uses for the optional legacy map workflow. [Menu Map Selector v0.3.2](https://github.com/Set5dot0/groundwork-simulator-mods/releases/tag/menu-map-selector-v0.3.2)
