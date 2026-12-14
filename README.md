@@ -18,7 +18,7 @@ For co-op, both players need the same launcher build, map, packages and Rake sel
 
 ## Find your mod
 
-The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) includes Fleet Setup with all 19 packages. The smaller GitHub edition lets you choose individual downloads.
+The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) includes Fleet Setup with 21 packages. Beckdale Rail is the 22nd mod and downloads separately through GitHub Mods. The smaller GitHub edition lets you choose individual downloads.
 
 ### Scenery
 
@@ -29,6 +29,8 @@ Enable any combination under **Prefabs**. The 4K boulder pack is the largest dow
 ### Excavators and loaders
 
 - [Fellward F06](docs/mods/johndeere50g.md) — Dig beside a wall or cut a narrow trench.
+- [Fellward FW30X](docs/mods/fellward-f30x.md) — Use the articulated bucket and cab display.
+- [Fellward FW46X](docs/mods/fellward-f46x.md) — Operate the larger crawler in its own session.
 - [Dunfell X54](docs/mods/volvo-ec530el.md) — Set a target grade and recall a bucket angle.
 - [Dunfell X96](docs/mods/volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
 - [Dunfell W14](docs/mods/volvo-ewr130e.md) — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.

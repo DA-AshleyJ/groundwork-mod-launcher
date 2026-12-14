@@ -6,6 +6,8 @@ The W14 is a wheeled excavator with a steering front axle and a tiltrotator. You
 
 ![Dunfell W14](../mod-screenshots/volvo-ewr130e-grading.png)
 
+Preview 48 sets the bucket capacity to **0.73 m³** for this model. Stock capacities stay unchanged.
+
 ## Find the machine
 
 Enable **Dunfell W14** under **Play → Session mods**, then choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment** and buy **Dunfell W14** under **Wheeled Excavator**. The stock **EX-25** is a separate purchase. Press **Tab** after delivery and **C** to change view.

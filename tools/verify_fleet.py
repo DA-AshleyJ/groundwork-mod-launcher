@@ -210,6 +210,7 @@ def run_checks(args, report, packages, exe):
     test("cab_camera_01410", exe)
     test("dealer_01410", exe, "--previews")
     test("interaction_names_01410", exe)
+    test("fleet_buckets", exe)
     test("dealer_01410", exe, "--q52", label="dealer/q52")
     test("dealer_01410", Path((out / "fw30x.txt").read_text(encoding="utf-8")),
          "--fw30x-only", label="fw30x_dealer")

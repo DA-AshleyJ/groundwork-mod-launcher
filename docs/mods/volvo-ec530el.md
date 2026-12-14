@@ -8,6 +8,8 @@ Use this tracked excavator to cut a level trench or finish a pad. Grade control 
 
 Press **Shift+C** in the cab to adjust your seat or field of view with [Cab Camera](../CAB-CAMERA.md). **Enter** saves the view for this model.
 
+Preview 48 sets the bucket capacity to **4.20 m³** for this model. Stock capacities stay unchanged.
+
 ## Get in the cab
 
 Enable **Dunfell X54** in **Play → Session mods** and choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment**, order the X54 and press **Tab** after delivery. Press **C** to change view.

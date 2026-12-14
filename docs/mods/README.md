@@ -1,6 +1,6 @@
 # Groundwork mod guides
 
-These 19 guides cover the [Preview 46 fleet](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-46) for Steam 0.1.4.10. Match the name in the launcher to the guide heading. Older filenames are intentional. Keep them intact when updating.
+These 22 guides cover the [Preview 48 catalogue](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/tag/launcher-preview-48) for Steam 0.1.4.10. Match the name in the launcher to the guide heading. Older filenames are intentional. Keep them intact when updating.
 
 [Launcher setup](../INSTALLING-MODS.md) · [Fleet Setup download](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Fleet pictures](../mod-screenshots/fictional-fleet.jpg) · [Mod Standard v1 for authors](../MOD-STANDARD.md)
 
@@ -19,6 +19,8 @@ Enable any combination under **Prefabs**. The 4K boulder pack is the largest dow
 ## Excavators and loaders
 
 - [Fellward F06](johndeere50g.md) — Dig beside a wall or cut a narrow trench.
+- [Fellward FW30X](fellward-f30x.md) — Use the articulated bucket and cab display.
+- [Fellward FW46X](fellward-f46x.md) — Operate the larger crawler in its own session.
 - [Dunfell X54](volvo-ec530el.md) — Set a target grade and recall a bucket angle.
 - [Dunfell X96](volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
 - [Dunfell W14](volvo-ewr130e.md) — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.

@@ -6,7 +6,7 @@
 
 1. Run **[one-click fleet setup](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe)**. The launcher opens and imports the vehicles, equipment, tools and maps bundled with that release. Setup adds a Start menu shortcut for next time. No Python installation is required.
 2. If setup cannot find the game, open **Launcher settings → Steam game folder**, select the folder containing `game.exe` and save. In Steam, **Manage → Browse local files** opens that folder.
-3. In **Play**, choose **MAIN MAP v2** or a quarry and tick the mods you want under **Session mods**. Select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Use existing save…** and follow the prompts to copy it.
+3. In **Play**, choose **MAIN MAP v2** or a quarry and tick the mods you want under **Session mods**. Select an empty slot and click **Play solo**. To keep playing a compatible **MAIN MAP v2** save, choose **Your saves → Copy a save…** and follow the prompts to copy it.
 4. If Groundwork opens the game menu, choose **Load Existing Game** for the selected save or **New Game** for an empty slot. In the game, open **Field Journal → Machine Dealer → Machines & Equipment** and order the vehicle. Use **Tab** after delivery to cycle to vehicles you own.
 
 For individual mods, open the [standalone launcher](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-GitHub-Windows-x64.exe) and use **GitHub mods**. Select a package and click **Install**. The catalogue also installs Groundwork PTO for the UK Aggregate Tipper.
@@ -127,7 +127,7 @@ The screenshots below use an earlier launcher layout. Follow the current control
 4. **Recent saves** shows the latest saves for the current setup. Click a save to select it. **Your saves** lists every slot with its map, difficulty, time played and last saved date.
 5. **Play solo** starts the selected save. **Open game menu** lets you choose inside Groundwork. **Online co-op** guides you through preparation for hosting or joining.
 
-For a new game, choose an empty slot and click **Play solo**. To use a personal **MAIN MAP v2** save, select **MAIN MAP v2**, tick the vehicle and placement mods you want, then choose **Your saves → Use existing save…**. Select your save and confirm. If the selected slot is occupied, the launcher uses the first free slot and shows its number before you confirm. The original save is backed up before the copy is made. A different imported map has its own save slots.
+For a new game, choose an empty slot and click **Play solo**. To use a personal **MAIN MAP v2** save, select **MAIN MAP v2**, tick the vehicle and placement mods you want, then choose **Your saves → Copy a save…**. Select your save and confirm. If the selected slot is occupied, the launcher uses the first free slot and shows its number before you confirm. The original save is backed up before the copy is made. A different imported map has its own save slots.
 
 To back up a save without starting a session, open **Your saves**, select the slot and choose **Back up slot**. Backups are stored under `%LOCALAPPDATA%\GroundworkLauncher\Save Backups`. A backup includes the slot, its index and any companion files.
 
@@ -141,6 +141,12 @@ To back up a save without starting a session, open **Your saves**, select the sl
 Current map sessions use a separate save profile for each map, placement and vehicle combination. Re-enable the original selection to reopen its save.
 
 Shared vehicle slots remember their package IDs after launch. The launcher blocks loading a tracked slot with packages missing or added. Re-enable the original packages, or use a free slot for a different selection. Older slots prompt you to confirm their package list once. With all vehicle mods disabled the launcher opens the stock game using its own saves. The checks do not verify compatibility between different versions of a package with the same ID.
+
+### Continue the same slot in Steam
+
+For solo play on **MAIN MAP v2** in Steam 0.1.4.10, select your vehicle or scenery mods without map placements. Choose **Play normal save…**, check the slot and click **Play and update slot**. The launcher backs up the slot and starts a private session with Cloud disabled.
+
+Empty the tipper, save to the selected slot and quit the game. Keep the launcher open until **Normal game updated** appears. You can then open the same slot through Steam with standard vehicles. If the checkpoint fails validation or the original changed, the launcher keeps the session for recovery. Look under `%LOCALAPPDATA%\GroundworkLauncher\Save Backups` for the original.
 
 ### Copy a save without a vehicle mod
 
@@ -183,6 +189,8 @@ Tarwick bulk cargo has not been verified in multiplayer. Use an empty Tarwick bo
 ### Excavators and loaders
 
 - [Fellward F06](mods/johndeere50g.md) for confined spaces and short trenches.
+- [Fellward FW30X](mods/fellward-f30x.md) — Use the articulated bucket and cab display.
+- [Fellward FW46X](mods/fellward-f46x.md) — Operate the larger crawler in its own session.
 - [Dunfell X54](mods/volvo-ec530el.md) for setting a grade and recalling the bucket angle.
 - [Dunfell X96](mods/volvo-ec950el.md) for bulk digging and loading.
 - [Dunfell W14](mods/volvo-ewr130e.md) for wheeled travel and tiltrotator work. The stock EX-25 has a separate dealer entry.

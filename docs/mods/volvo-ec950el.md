@@ -6,6 +6,8 @@ A large tracked excavator for bulk digging and loading tippers. The lower cab sc
 
 ![Dunfell X96](../mod-screenshots/volvo-ec950el-loading.png)
 
+Preview 48 sets the bucket capacity to **7.65 m³** for this model. Stock capacities stay unchanged.
+
 ## Get ready to dig
 
 In **Play → Session mods**, tick **Dunfell X96** and choose **Play solo**. Order the X96 from **Field Journal → Machine Dealer → Machines & Equipment**. Press **Tab** after delivery, **C** to change view and **F2** to see your bindings.

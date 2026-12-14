@@ -6,6 +6,8 @@ The Q19 is an articulated wheel loader for shifting loose material from a stockp
 
 ![Dunfell Q19](../mod-screenshots/volvo-l120h.jpg)
 
+Preview 48 sets the bucket capacity to **9.50 m³** for this model. Stock capacities stay unchanged.
+
 ## Get in the loader
 
 Select **Dunfell Q19** in **Play → Session mods** and choose **Play solo**. Order **Dunfell Q19** from **Field Journal → Machine Dealer → Machines & Equipment**. Use **Tab** after delivery, **C** to change camera and **F2** to see your controls.
