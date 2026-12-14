@@ -12,7 +12,7 @@ Preview 48 sets the bucket capacity to **0.73 m³** for this model. Stock capaci
 
 Enable **Dunfell W14** under **Play → Session mods**, then choose **Play solo**. Open **Field Journal → Machine Dealer → Machines & Equipment** and open **Dunfell W14** under **Wheeled Excavator**.
 
-Scroll down to **Tiltrotator** and choose **Include** before buying or hiring the W14. Check the revised price, then use the machine's **Buy** or **Hire** button. Press **Tab** after delivery and **C** to change view.
+In Preview 50 or later, scroll down to **Tiltrotator** and choose **Include** before buying or hiring the W14. Check the revised price, then use the machine's **Buy** or **Hire** button. Existing W14s keep the equipment they had when ordered. Press **Tab** after delivery and **C** to change view.
 
 For an extra bucket, open the W14 page and choose **Buy** beside **Stone Bucket**, **Flat Bucket** or **Standard Bucket**. Collect it from the attachment pickup area. These buckets also fit the EX-25.
 

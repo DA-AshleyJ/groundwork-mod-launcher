@@ -1,6 +1,9 @@
 # Groundwork Mod Launcher
 
 Run vehicle, equipment, scenery and map mods in Groundwork Simulator on Windows x64. The launcher builds a separate session from your Steam 0.1.4.10 installation. No Python setup is needed to play.
+
+Preview 50 adds optional stone, flat and standard buckets for the [Dunfell W14](docs/mods/volvo-ewr130e.md). Select **Include** under **Tiltrotator** before buying or hiring a new W14. Existing machines keep their current equipment.
+
 Preview 49 lets you hire, buy and operate the [Fellward FW30X](docs/mods/fellward-f30x.md) and [FW46X](docs/mods/fellward-f46x.md) alongside the Dunfell X54, X96 and the rest of your fleet. The two crawlers and the [Dunfell Q52](docs/mods/dunfell-q52.md) feature models by **United Ore (Max)**.
 
 Use **Play normal save…** to continue a MAIN MAP v2 slot with mods and reopen it in Steam. See [save protection and recovery](docs/INSTALLING-MODS.md#continue-the-same-slot-in-steam). Machine Transport now uses dealer names. The X54, X96, W14 and Q19 have individual bucket capacities.

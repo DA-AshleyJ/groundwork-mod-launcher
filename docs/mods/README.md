@@ -1,6 +1,6 @@
 # Groundwork mod guides
 
-These 22 guides cover the [Preview 49 catalogue](../../downloads/mod-catalogue.json) for Steam 0.1.4.10. Select a picture or name to open the guide, then select its preview for the full-size image. Older filenames are intentional. Keep them intact when updating.
+These 22 guides cover the [Preview 50 catalogue](../../downloads/mod-catalogue.json) for Steam 0.1.4.10. Select a picture or name to open the guide, then select its preview for the full-size image. Older filenames are intentional. Keep them intact when updating.
 
 [Launcher setup](../INSTALLING-MODS.md) · [Fleet Setup download](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest/download/Groundwork-Mod-Launcher-Fleet-Setup.exe) · [Fleet pictures](../mod-screenshots/fictional-fleet.jpg) · [Mod Standard v1 for authors](../MOD-STANDARD.md)
 
