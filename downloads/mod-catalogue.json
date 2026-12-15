@@ -1352,44 +1352,6 @@
         }
       ],
       "notes": "Model by United Ore (Max). 25 mph quarry loader with working mirrors, load data and a rear camera. Requires Launcher Preview 46 or later."
-    },
-    {
-      "id": "fellward-f30x",
-      "name": "Fellward FW30X",
-      "category": "Vehicles",
-      "file": "fellward-f30x.gwsvehicle",
-      "tag": "launcher-preview-50",
-      "sha256": "b3155ec04c7f16e0144b45478255bb14af40486354a769f87324bf3e0443ece4",
-      "content": "b3155ec04c7f16e0144b45478255bb14af40486354a769f87324bf3e0443ece4",
-      "requires": [],
-      "version": "1.0.0",
-      "history": [
-        {
-          "date": "2026-12-14",
-          "version": "1.0.0",
-          "subject": "Add the Fellward FW30X tracked excavator"
-        }
-      ],
-      "notes": "Model by United Ore (Max). Available alongside other vehicles in the Machine Dealer from Preview 49. Num * switches the cab display."
-    },
-    {
-      "id": "fellward-f46x",
-      "name": "Fellward FW46X",
-      "category": "Vehicles",
-      "file": "fellward-f46x.gwsvehicle",
-      "tag": "launcher-preview-50",
-      "sha256": "1acabb50d5d37d902fe75bbd3d260a9cf031ca534278c5c13885ee529761f760",
-      "content": "1acabb50d5d37d902fe75bbd3d260a9cf031ca534278c5c13885ee529761f760",
-      "requires": [],
-      "version": "1.0.0",
-      "history": [
-        {
-          "date": "2026-12-14",
-          "version": "1.0.0",
-          "subject": "Add the Fellward FW46X tracked excavator"
-        }
-      ],
-      "notes": "Model by United Ore (Max). Available alongside other vehicles in the Machine Dealer from Preview 49. Num * switches the cab display."
     }
   ]
 }

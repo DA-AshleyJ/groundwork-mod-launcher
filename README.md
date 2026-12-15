@@ -4,8 +4,6 @@ Run vehicle, equipment, scenery and map mods in Groundwork Simulator on Windows 
 
 Preview 50 adds optional stone, flat and standard buckets for the [Dunfell W14](docs/mods/volvo-ewr130e.md). Select **Include** under **Tiltrotator** before buying or hiring a new W14. Existing machines keep their current equipment.
 
-Preview 49 lets you hire, buy and operate the [Fellward FW30X](docs/mods/fellward-f30x.md) and [FW46X](docs/mods/fellward-f46x.md) alongside the Dunfell X54, X96 and the rest of your fleet. The two crawlers and the [Dunfell Q52](docs/mods/dunfell-q52.md) feature models by **United Ore (Max)**.
-
 Use **Play normal save…** to continue a MAIN MAP v2 slot with mods and reopen it in Steam. See [save protection and recovery](docs/INSTALLING-MODS.md#continue-the-same-slot-in-steam). Machine Transport now uses dealer names. The X54, X96, W14 and Q19 have individual bucket capacities.
 
 Preview 47 makes Beckdale Rail an optional download in GitHub Mods. Preview 46 added the Dunfell Q52 quarry loader, [nine revised vehicle packages](downloads/fictional-fleet/README.md) and a new Beckdale Rail livery.
@@ -23,7 +21,7 @@ For co-op, both players need the same launcher build, map, packages and Rake sel
 
 ## Find your mod
 
-The [latest Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) includes Fleet Setup with 21 packages. Beckdale Rail is the 22nd mod and downloads separately through GitHub Mods. The smaller GitHub edition lets you choose individual downloads.
+Choose from 20 packages in **GitHub Mods**. The [Windows release](https://github.com/DA-AshleyJ/groundwork-mod-launcher/releases/latest) also offers Fleet Setup. Its bundled selection differs from the online catalogue. Download Beckdale Rail separately.
 
 ### Scenery
 
@@ -34,8 +32,6 @@ Enable any combination under **Prefabs**. The 4K boulder pack is the largest dow
 ### Excavators and loaders
 
 - [Fellward F06](docs/mods/johndeere50g.md) — Dig beside a wall or cut a narrow trench.
-- [Fellward FW30X](docs/mods/fellward-f30x.md) — Use the articulated bucket and cab display.
-- [Fellward FW46X](docs/mods/fellward-f46x.md) — Load trucks alongside the FW30X and Dunfell excavators.
 - [Dunfell X54](docs/mods/volvo-ec530el.md) — Set a target grade and recall a bucket angle.
 - [Dunfell X96](docs/mods/volvo-ec950el.md) — Cut a wide face and watch the bucket load from the cab.
 - [Dunfell W14](docs/mods/volvo-ewr130e.md) — Steer on tyres and grade with the tiltrotator. Buy it separately from the EX-25.
